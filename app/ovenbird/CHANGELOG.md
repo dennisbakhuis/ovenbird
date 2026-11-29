@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 - 2026-11-29
+
+- Fixed: after an upgrade the first page load could show empty charts or missing styles
+  behind a reverse proxy with a rate limit. The page now loads far fewer files and retries
+  a refused read. Stored history was never affected.
+
 ## 0.6.0 - 2026-11-28
 
 - Removed: the house model, its weekly learner, the model plan and the What if views. The

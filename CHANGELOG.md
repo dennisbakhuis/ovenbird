@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.1] - 2026-11-29
+
+### Fixed
+
+- The first page load after an upgrade no longer comes up with empty charts or missing
+  styles behind a reverse proxy with a rate limit. The UI is now built as one stylesheet
+  and a few large script files (a cold Home load sends about 37 requests instead of about
+  124), and a read that is refused with HTTP 429 is retried up to three times before it
+  counts as failed. Stored history was never affected.
+
 ## [0.6.0] - 2026-11-28
 
 The house model of 0.5.0 is removed and replaced by a simple heat-loss estimate; the sun

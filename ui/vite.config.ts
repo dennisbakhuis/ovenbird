@@ -41,6 +41,17 @@ function brandFavicon(): Plugin {
   };
 }
 
+/**
+ * Few, large chunks: a first load after an upgrade then stays far below the request
+ * burst a reverse proxy's rate limit allows (a page per file would send over a hundred).
+ */
+function chunkOf(id: string): string | undefined {
+  if (id.includes('/node_modules/')) return 'vendor';
+  if (id.includes('/src/lib/i18n/')) return 'i18n';
+  if (id.includes('/src/lib/') || id.includes('/src/components/')) return 'shared';
+  return undefined;
+}
+
 // Unit tests format times in one fixed zone, so they read the same on every machine and CI.
 if (process.env['VITEST']) process.env['TZ'] = 'Europe/Amsterdam';
 
@@ -61,7 +72,13 @@ export default defineConfig(({ mode }) => ({
     ...(process.env['VITEST'] ? [svelteTesting()] : []),
   ],
   css: { postcss: { plugins: [sharedMedia(), postcssCustomMedia()] } },
-  build: { outDir: 'dist', emptyOutDir: true, sourcemap: false },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    sourcemap: false,
+    cssCodeSplit: false,
+    rollupOptions: { output: { manualChunks: chunkOf } },
+  },
   server: {
     proxy:
       mode === 'mock'
