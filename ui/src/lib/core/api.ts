@@ -91,8 +91,33 @@ async function failure(path: string, response: Response): Promise<ApiError> {
   }
 }
 
+const BUSY_RETRY_MS = [400, 1200, 3000];
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason instanceof Error ? signal.reason : new Error('aborted'));
+      },
+      { once: true },
+    );
+  });
+}
+
+/**
+ * Read JSON. A 429 (a proxy's rate limit during a burst of requests) is retried a few
+ * times with a growing pause before it counts as a failure.
+ */
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: 'application/json' }, signal });
+  let response = await fetch(path, { headers: { Accept: 'application/json' }, signal });
+  for (const wait of BUSY_RETRY_MS) {
+    if (response.status !== 429) break;
+    await pause(wait, signal);
+    response = await fetch(path, { headers: { Accept: 'application/json' }, signal });
+  }
   if (!response.ok) throw await failure(path, response);
   return (await response.json()) as T;
 }

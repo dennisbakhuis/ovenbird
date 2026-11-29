@@ -5,6 +5,7 @@ import {
   applyConfig,
   conflictVersion,
   failureKind,
+  getJson,
   pauseControl,
   releaseHold,
   resumeControl,
@@ -98,5 +99,44 @@ describe('seriesStep', () => {
     expect([0, 60, 300, 600, 900, 1800, 3600, 7200].map(seriesStep)).toEqual([
       0, 300, 300, 900, 900, 3600, 3600, 3600,
     ]);
+  });
+});
+
+describe('reads during a request burst', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function stubSequence(statuses: number[]) {
+    let call = 0;
+    const fetchMock = vi.fn(() => {
+      const status = statuses[Math.min(call, statuses.length - 1)] ?? 200;
+      call += 1;
+      return Promise.resolve(new Response(JSON.stringify({ ok: status === 200 }), { status }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('retries a 429 and returns the later answer', async () => {
+    vi.useFakeTimers();
+    const fetchMock = stubSequence([429, 429, 200]);
+    const result = getJson<{ ok: boolean }>('api/v1/history');
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after the last retry', async () => {
+    vi.useFakeTimers();
+    const fetchMock = stubSequence([429]);
+    const result = getJson('api/v1/history').catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    expect(failureKind(await result)).toBe('rate_limited');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not retry other failures', async () => {
+    const fetchMock = stubSequence([500]);
+    await expect(getJson('api/v1/history')).rejects.toBeInstanceOf(ApiError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
