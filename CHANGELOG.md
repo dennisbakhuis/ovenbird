@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.2] - 2026-12-06
+
+### Fixed
+
+- A browser tab that was left open and woke after hours no longer shows a racing clock,
+  as if the installation ran a simulation. The page estimates the speed of the service
+  clock from the snapshot times; a single jump in that time was taken for a clock running
+  up to 3600 times faster. A faster clock is now only accepted when two measurements in a
+  row agree.
+
 ## [0.6.1] - 2026-11-29
 
 ### Fixed

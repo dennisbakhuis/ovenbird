@@ -116,7 +116,37 @@ describe('LiveStore', () => {
     store.applySnapshot(at(0));
     real += 10_000;
     store.applySnapshot(at(600_000));
+    real += 10_000;
+    store.applySnapshot(at(1_200_000));
     real += 1_000;
-    expect(store.serviceNow()).toBe(base + 600_000 + 60_000);
+    expect(store.serviceNow()).toBe(base + 1_200_000 + 60_000);
+  });
+
+  it('keeps real time when the snapshot time jumps once, as after a tab slept', () => {
+    let real = 10_000;
+    const store = new LiveStore({
+      createSocket: () => new FakeSocket(),
+      loadHealth: () => Promise.resolve(health),
+      loadSnapshot: () => Promise.resolve(makeSnapshot(0)),
+      setTimer: () => 1,
+      clearTimer: () => {},
+      random: () => 0.5,
+      now: () => real,
+    });
+    const base = Date.parse('2026-11-07T12:00:00Z');
+    const day = 24 * 3_600_000;
+    const at = (offsetMs: number) => ({
+      ...makeSnapshot(0),
+      at: new Date(base + offsetMs).toISOString(),
+    });
+    store.applySnapshot(at(0));
+    real += 5_000;
+    store.applySnapshot(at(day));
+    real += 1_000;
+    expect(store.serviceNow()).toBe(base + day + 1_000);
+    real += 4_000;
+    store.applySnapshot(at(day + 5_000));
+    real += 60_000;
+    expect(store.serviceNow()).toBe(base + day + 65_000);
   });
 });
