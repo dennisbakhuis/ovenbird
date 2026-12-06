@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 - 2026-12-06
+
+- Fixed: a tab left open for hours could show a racing clock when you came back to it, as
+  if a simulation was running. Nothing was wrong on the server.
+
 ## 0.6.1 - 2026-11-29
 
 - Fixed: after an upgrade the first page load could show empty charts or missing styles

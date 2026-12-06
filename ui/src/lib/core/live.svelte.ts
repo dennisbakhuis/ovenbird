@@ -62,6 +62,7 @@ export class LiveStore {
   #anchorAt = 0;
   #anchorReceived = 0;
   #rate = 1;
+  #candidate: number | null = null;
 
   constructor(deps: LiveDeps) {
     this.#deps = deps;
@@ -98,17 +99,35 @@ export class LiveStore {
     this.#observeRate(Date.parse(snapshot.at), this.receivedAt);
   }
 
+  /**
+   * Estimate how fast the service clock runs (a simulation runs faster than real time).
+   * A rate other than 1 is only adopted when two measurements in a row agree: a single
+   * jump in snapshot time, as after a tab slept for hours, is not a faster clock.
+   */
   #observeRate(at: number, received: number): void {
     if (Number.isNaN(at)) return;
     const elapsed = received - this.#anchorReceived;
     if (this.#anchorReceived === 0 || elapsed > 120_000 || at < this.#anchorAt) {
       this.#anchorAt = at;
       this.#anchorReceived = received;
+      this.#candidate = null;
       return;
     }
     if (elapsed < 3_000) return;
     const ratio = (at - this.#anchorAt) / elapsed;
-    this.#rate = ratio > 0.8 && ratio < 1.25 ? 1 : Math.min(Math.max(ratio, 0.1), 3_600);
+    this.#anchorAt = at;
+    this.#anchorReceived = received;
+    if (ratio > 0.8 && ratio < 1.25) {
+      this.#rate = 1;
+      this.#candidate = null;
+      return;
+    }
+    const measured = Math.min(Math.max(ratio, 0.1), 3_600);
+    const previous = this.#candidate;
+    this.#candidate = measured;
+    if (previous !== null && Math.abs(measured - previous) <= 0.25 * previous) {
+      this.#rate = measured;
+    }
   }
 
   /**

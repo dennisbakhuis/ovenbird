@@ -1,6 +1,6 @@
 [project]
 name = "ovenbird-harness"
-version = "0.6.1"
+version = "0.6.2"
 description = "Fast closed-loop runs of the whole ovenbird service against the simulated plant."
 readme = "README.md"
 requires-python = ">=3.14"
