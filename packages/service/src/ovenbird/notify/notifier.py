@@ -77,7 +77,7 @@ from ovenbird.control.alarms import (
     AlarmEventKind,
     Severity,
 )
-from ovenbird.notify.channels import CHANNELS, LABELS, NTFY, Channel, build_channels
+from ovenbird.notify.channels import CHANNELS, LABELS, NTFY, Channel, build_channels, dispatch
 from ovenbird.notify.deadman import DeadmanPing
 from ovenbird.notify.text import Language, alarm_text, word
 from ovenbird.notify.transport import (
@@ -676,7 +676,7 @@ class Notifier:
         channel = self.channels[name]
         state = self.states[name]
         try:
-            status = await asyncio.to_thread(self.transport, channel.request(message))
+            status = await asyncio.to_thread(dispatch, channel, self.transport, message)
             if not 200 <= status < 300:
                 raise NotifyError(f"HTTP {status}")
         except Exception as exc:

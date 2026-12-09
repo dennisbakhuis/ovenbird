@@ -6,7 +6,9 @@ import asyncio
 import base64
 import json
 import logging
+import urllib.error
 from collections.abc import Callable
+from email.message import Message as Message_
 from typing import Any
 
 import pytest
@@ -17,7 +19,7 @@ from ovenbird.config import ConfigError, Settings
 from ovenbird.configstore import Actor, ConfigManager, ConfigRefusedError, Source, provided_sources
 from ovenbird.configstore.fields import schema_payload
 from ovenbird.control.alarms import AlarmBoard, AlarmCode
-from ovenbird.notify.channels import HomeAssistantChannel, TelegramChannel
+from ovenbird.notify.channels import HomeAssistantChannel, TelegramChannel, dispatch
 from ovenbird.notify.notifier import (
     DELIVERY_KEY,
     FAILING_AFTER,
@@ -40,6 +42,7 @@ CHAT = "987654321"
 HA_URL = "http://192.0.2.10:8123"
 HA_TOKEN = "ha-token-" + "h" * 40
 SERVICE = "notify.mobile_app_phone"
+ENTITY = "notify.telegram_someone"
 TELEGRAM = {"notify_telegram_token": BOT, "notify_telegram_chat_id": CHAT}
 HOME = {"ha_url": HA_URL, "ha_token": HA_TOKEN, "notify_ha_service": SERVICE}
 NTFY = {"notify_ntfy_url": "https://ntfy.example.test", "notify_ntfy_topic": "topic-secret-x"}
@@ -49,15 +52,24 @@ MARK = {"X-Ovenbird-Request": "1"}
 
 
 class Transport:
-    """Fake transport: records requests and fails the hosts listed in ``failing``."""
+    """Fake transport: records requests and fails the hosts listed in ``failing``.
+
+    A state request is kept apart in ``probes`` and answered 200 for a name in
+    ``entities``, else 404.
+    """
 
     def __init__(self) -> None:
-        """Start with every host accepting."""
+        """Start with every host accepting and no notify entity."""
         self.requests: list[HttpRequest] = []
+        self.probes: list[HttpRequest] = []
+        self.entities: set[str] = set()
         self.failing: dict[str, Exception] = {}
 
     def __call__(self, request: HttpRequest) -> int:
-        """Record the request, then raise the error of its host or return 200."""
+        """Answer a state request, else record, then raise the host's error or return 200."""
+        if request.method == "GET" and "/api/states/" in request.url:
+            self.probes.append(request)
+            return 200 if request.url.rsplit("/", 1)[-1] in self.entities else 404
         self.requests.append(request)
         for host, error in self.failing.items():
             if host in request.url:
@@ -170,6 +182,59 @@ def test_the_home_assistant_request_shape(url: str, expected: str) -> None:
     }
     assert body(request) == {"title": "ovenbird · Low flow", "message": "Critical."}
     assert channel.target == SERVICE
+
+
+def test_a_notify_entity_is_called_through_send_message() -> None:
+    """A target with a state is an entity: ``notify.send_message`` with it as ``entity_id``."""
+    transport = Transport()
+    transport.entities.add(ENTITY)
+    channel = HomeAssistantChannel(HA_URL, HA_TOKEN, ENTITY)
+    assert dispatch(channel, transport, Message("ovenbird · Low flow", "Critical.")) == 200
+    (probe,) = transport.probes
+    assert probe.url == f"{HA_URL}/api/states/{ENTITY}"
+    assert probe.headers is not None
+    assert probe.headers["Authorization"] == f"Bearer {HA_TOKEN}"
+    (request,) = transport.requests
+    assert request.url == f"{HA_URL}/api/services/notify/send_message"
+    assert body(request) == {
+        "entity_id": ENTITY,
+        "title": "ovenbird · Low flow",
+        "message": "Critical.",
+    }
+
+
+def test_a_target_without_a_state_is_called_as_a_service() -> None:
+    """No state (a returned or raised 404) means the service of that name is called."""
+    message = Message("ovenbird · Low flow", "Critical.")
+    channel = HomeAssistantChannel(HA_URL, HA_TOKEN, SERVICE)
+    transport = Transport()
+    dispatch(channel, transport, message)
+    assert transport.requests[0].url == f"{HA_URL}/api/services/notify/mobile_app_phone"
+    assert "entity_id" not in body(transport.requests[0])
+
+    def missing(request: HttpRequest) -> int:
+        """Raise "not found" the way the real transport reports a 404."""
+        raise urllib.error.HTTPError(request.url, 404, "Not Found", Message_(), None)
+
+    assert channel.is_entity(missing) is False
+
+
+def test_a_failing_state_request_fails_the_send(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """When Home Assistant cannot say what the target is, nothing is sent and it counts."""
+
+    def refused(request: HttpRequest) -> int:
+        """Refuse every request the way the real transport reports a bad token."""
+        raise urllib.error.HTTPError(request.url, 401, "Unauthorized", Message_(), None)
+
+    notifier = Notifier(make_settings(**HOME), FakeClock(), Facts(), transport=refused)
+    sent = asyncio.run(notifier.send_channels(Message("ovenbird · Test", "Text.")))
+    error = sent["home_assistant"]
+    assert error is not None
+    assert "401" in error
+    assert HA_TOKEN not in error
+    assert notifier.states["home_assistant"].failures_in_row == 1
 
 
 def test_the_home_assistant_channel_needs_the_connection(

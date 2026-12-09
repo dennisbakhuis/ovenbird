@@ -30,7 +30,7 @@ export const topic: HelpTopic = {
       id: 'home-assistant',
       kind: 'do',
       title: 'Alarmen via Home Assistant sturen',
-      body: 'ovenbird vraagt Home Assistant om het bericht te sturen, bijvoorbeeld naar de Home Assistant-app op je telefoon. Vul de naam van de meldingsdienst in, zoals `notify.mobile_app_phone`. Je vindt hem in Home Assistant onder **Ontwikkelaarstools**, dan **Acties**: zoek op "notify".\n\nDit kanaal heeft ook de verbinding met Home Assistant nodig. Zonder die verbinding wordt de dienst wel bewaard, maar niet gebruikt, en dat staat op de pagina. Stel de verbinding in bij [Home Assistant](#/settings/ha).',
+      body: 'ovenbird vraagt Home Assistant om het bericht te sturen, bijvoorbeeld naar de Home Assistant-app op je telefoon. Vul de naam van de meldingsdienst in, zoals `notify.mobile_app_phone`. Je vindt hem in Home Assistant onder **Ontwikkelaarstools**, dan **Acties**: zoek op "notify".\n\nEen meldingsentiteit werkt ook. Nieuwere integraties zoals Telegram geven één entiteit per ontvanger, bijvoorbeeld `notify.telegram_naam`; die vind je onder **Instellingen**, dan **Entiteiten**. ovenbird vraagt Home Assistant bij elk bericht welke van de twee de naam is.\n\nDit kanaal heeft ook de verbinding met Home Assistant nodig. Zonder die verbinding wordt de dienst wel bewaard, maar niet gebruikt, en dat staat op de pagina. Stel de verbinding in bij [Home Assistant](#/settings/ha).',
       target: 'settings/notify.home-assistant',
     },
     {

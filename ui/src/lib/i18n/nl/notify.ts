@@ -11,7 +11,7 @@ export const notify: Record<keyof typeof en, string> = {
     'Het nummer van de chat tussen jou en de bot. Bij een groep begint het met een minteken. Een kanaalnaam die met @ begint werkt ook.',
   'cfg.notify_ha_service.label': 'Meldingsdienst',
   'cfg.notify_ha_service.help':
-    'De Home Assistant-dienst die een bericht naar je telefoon stuurt, bijvoorbeeld notify.mobile_app_phone.',
+    'De meldingsdienst of meldingsentiteit van Home Assistant die het bericht stuurt, bijvoorbeeld notify.mobile_app_phone.',
   'cfg.notify_min_severity.label': 'Laagste ernst om te sturen',
   'cfg.notify_min_severity.help':
     'Alarmen onder dit niveau worden niet verstuurd. Waarschuwing is een goed begin: je hoort van echte problemen, niet van kleinigheden.',
@@ -51,7 +51,7 @@ export const notify: Record<keyof typeof en, string> = {
   notifyProblem_token: 'Een bottoken bestaat uit cijfers, een dubbele punt en een lange sleutel.',
   notifyProblem_chat:
     'Een chat-ID is een getal, negatief bij een groep, of een kanaalnaam die met @ begint.',
-  notifyProblem_service: 'Een meldingsdienst ziet eruit als notify.mobile_app_phone.',
+  notifyProblem_service: 'Een meldingsdienst of -entiteit ziet eruit als notify.mobile_app_phone.',
   notifyLocked:
     'Ingesteld door de installatie ({env}). Wijzig het daar; het kan hier niet worden aangepast.',
   notifyRefused: 'De service weigerde dit:',

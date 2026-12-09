@@ -1,4 +1,4 @@
-"""The notification channels: ntfy, Telegram and a Home Assistant notify service.
+"""The notification channels: ntfy, Telegram and a Home Assistant notify service or entity.
 
 Each channel turns a message into one :class:`~ovenbird.notify.transport.HttpRequest`:
 
@@ -10,7 +10,12 @@ Each channel turns a message into one :class:`~ovenbird.notify.transport.HttpReq
   ``text`` (the title, a blank line, the body; plain text, no ``parse_mode``).
 - **Home Assistant** (``notify_ha_service`` with the HA connection ``ha_url`` and
   ``ha_token``): ``POST <ha>/api/services/notify/<name>`` with JSON ``title`` and
-  ``message``, the HA token as ``Authorization: Bearer``.
+  ``message``, the HA token as ``Authorization: Bearer``. Home Assistant has two kinds of
+  notify target under the same ``notify.<name>`` form: a service of its own (the phone
+  apps) and a notify entity (Telegram and other newer integrations), which is reached with
+  ``POST <ha>/api/services/notify/send_message`` and the name as ``entity_id``. Before
+  every send ``GET <ha>/api/states/notify.<name>`` tells which one it is: only an entity
+  has a state. See :func:`dispatch`.
 
 A channel is configured only when every value it needs is present. Its status names the
 server host and a target without secrets: never the ntfy topic, the bot token, the full
@@ -21,7 +26,9 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
 from dataclasses import dataclass
+from http import HTTPStatus
 from typing import TYPE_CHECKING, ClassVar, Final
 from urllib.parse import quote
 
@@ -32,6 +39,7 @@ from ovenbird.notify.transport import HttpRequest, host_of
 if TYPE_CHECKING:
     from ovenbird.config import Settings
     from ovenbird.notify.notifier import Message
+    from ovenbird.notify.transport import Transport
 
 NTFY: Final = "ntfy"
 TELEGRAM: Final = "telegram"
@@ -157,7 +165,7 @@ class TelegramChannel:
 
 @dataclass(frozen=True, slots=True)
 class HomeAssistantChannel:
-    """The Home Assistant channel: a ``notify.*`` service called through the HA connection.
+    """The Home Assistant channel: a ``notify.*`` service or entity through the HA connection.
 
     Parameters
     ----------
@@ -166,7 +174,7 @@ class HomeAssistantChannel:
     token
         HA long-lived access token (a secret).
     service
-        Notify service, ``notify.<name>``.
+        Notify service or notify entity, ``notify.<name>``.
     """
 
     url: str | None
@@ -187,28 +195,90 @@ class HomeAssistantChannel:
 
     @property
     def target(self) -> str | None:
-        """The notify service."""
+        """The notify service or entity."""
         return self.service
 
     def secrets(self) -> tuple[str | None, ...]:
         """Return the HA token."""
         return (self.token,)
 
-    def request(self, message: Message) -> HttpRequest:
-        """Return the service call for ``message``."""
+    def _headers(self) -> dict[str, str]:
+        """Return the JSON headers with the HA token."""
+        return {**JSON_HEADERS, "Authorization": f"Bearer {self.token}"}
+
+    def probe(self) -> HttpRequest:
+        """Return the request for the state of the target: only a notify entity has one."""
         assert self.url is not None
         assert self.service is not None
-        name = self.service.removeprefix("notify.")
-        headers = {**JSON_HEADERS, "Authorization": f"Bearer {self.token}"}
         return HttpRequest(
-            "POST",
-            f"{rest_url(self.url)}services/notify/{name}",
-            _json({"title": message.title, "message": message.text}),
-            headers,
+            "GET", f"{rest_url(self.url)}states/{self.service}", None, self._headers()
+        )
+
+    def is_entity(self, transport: Transport) -> bool:
+        """Return whether the target is a notify entity (it has a state in Home Assistant).
+
+        Parameters
+        ----------
+        transport
+            Transport the probe is sent with.
+
+        Raises
+        ------
+        OSError
+            When Home Assistant cannot be asked (any failure but "not found").
+        """
+        try:
+            status = transport(self.probe())
+        except urllib.error.HTTPError as exc:
+            if exc.code == HTTPStatus.NOT_FOUND:
+                return False
+            raise
+        return HTTPStatus.OK <= status < HTTPStatus.MULTIPLE_CHOICES
+
+    def request(self, message: Message, *, entity: bool = False) -> HttpRequest:
+        """Return the service call for ``message``.
+
+        Parameters
+        ----------
+        message
+            Message to send.
+        entity
+            Whether the target is a notify entity: then ``notify.send_message`` is called
+            with the target as ``entity_id``, else the service of that name.
+        """
+        assert self.url is not None
+        assert self.service is not None
+        content: dict[str, object] = {"title": message.title, "message": message.text}
+        if entity:
+            name = "send_message"
+            content = {"entity_id": self.service, **content}
+        else:
+            name = self.service.removeprefix("notify.")
+        return HttpRequest(
+            "POST", f"{rest_url(self.url)}services/notify/{name}", _json(content), self._headers()
         )
 
 
 type Channel = NtfyChannel | TelegramChannel | HomeAssistantChannel
+
+
+def dispatch(channel: Channel, transport: Transport, message: Message) -> int:
+    """Send ``message`` on ``channel`` and return the HTTP status.
+
+    The Home Assistant channel first asks whether its target is a notify entity.
+
+    Parameters
+    ----------
+    channel
+        Channel to send on.
+    transport
+        Transport the requests are sent with.
+    message
+        Message to send.
+    """
+    if isinstance(channel, HomeAssistantChannel):
+        return transport(channel.request(message, entity=channel.is_entity(transport)))
+    return transport(channel.request(message))
 
 
 def _secret(value: object) -> str | None:

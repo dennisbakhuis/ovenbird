@@ -13,7 +13,7 @@ export const notify = {
     'The number of the chat between you and the bot. For a group it starts with a minus sign. A channel name that starts with @ works too.',
   'cfg.notify_ha_service.label': 'Notify service',
   'cfg.notify_ha_service.help':
-    'The Home Assistant service that sends a message to your phone, for example notify.mobile_app_phone.',
+    'The Home Assistant notify service or notify entity that sends the message, for example notify.mobile_app_phone.',
   'cfg.notify_min_severity.label': 'Lowest severity to send',
   'cfg.notify_min_severity.help':
     'Alarms below this level are not sent. Warning is a good start: you hear about real problems, not about small things.',
@@ -53,7 +53,7 @@ export const notify = {
   notifyProblem_token: 'A bot token has digits, a colon and a long key.',
   notifyProblem_chat:
     'A chat ID is a number, negative for a group, or a channel name that starts with @.',
-  notifyProblem_service: 'A notify service looks like notify.mobile_app_phone.',
+  notifyProblem_service: 'A notify service or entity looks like notify.mobile_app_phone.',
   notifyLocked: 'Set by the installation ({env}). Change it there; it cannot be edited here.',
   notifyRefused: 'The service refused this:',
   notifySave: 'Save',

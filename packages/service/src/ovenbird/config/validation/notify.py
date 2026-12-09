@@ -84,7 +84,7 @@ def check_telegram_chat(value: str | None) -> str | None:
 
 
 def check_ha_notify(value: str | None) -> str | None:
-    """Return the Home Assistant notify service (``notify.<name>``).
+    """Return the Home Assistant notify service or entity (``notify.<name>``).
 
     Raises
     ------
