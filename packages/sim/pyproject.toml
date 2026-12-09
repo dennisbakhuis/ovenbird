@@ -1,6 +1,6 @@
 [project]
 name = "ovenbird-sim"
-version = "0.6.3"
+version = "0.6.4"
 description = "Simulated plant, open-loop and closed-loop runs for ovenbird."
 readme = "README.md"
 requires-python = ">=3.14"

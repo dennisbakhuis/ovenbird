@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.4 - 2026-12-09
+
+- Added: the Home Assistant notification channel also accepts a notify entity such as
+  `notify.telegram_name`, the form the Telegram integration uses. Enter it in the same
+  field as a notify service.
+
 ## 0.6.3 - 2026-12-09
 
 - Added: the Safety net card on the System page shows the envelope rule for the HeishaMon

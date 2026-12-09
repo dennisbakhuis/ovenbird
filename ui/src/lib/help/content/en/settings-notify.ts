@@ -30,7 +30,7 @@ export const topic: HelpTopic = {
       id: 'home-assistant',
       kind: 'do',
       title: 'Send alarms through Home Assistant',
-      body: 'ovenbird asks Home Assistant to send the message, for example to the Home Assistant app on your phone. Enter the name of the notify service, such as `notify.mobile_app_phone`. You find it in Home Assistant under **Developer tools**, then **Actions**: search for "notify".\n\nThis channel needs the connection to Home Assistant as well. Without it the service is stored but not used, and the page says so. Set the connection in [Home Assistant](#/settings/ha).',
+      body: 'ovenbird asks Home Assistant to send the message, for example to the Home Assistant app on your phone. Enter the name of the notify service, such as `notify.mobile_app_phone`. You find it in Home Assistant under **Developer tools**, then **Actions**: search for "notify".\n\nA notify entity works too. Newer integrations such as Telegram give one entity per recipient, for example `notify.telegram_name`; you find those under **Settings**, then **Entities**. ovenbird asks Home Assistant which of the two the name is each time it sends.\n\nThis channel needs the connection to Home Assistant as well. Without it the service is stored but not used, and the page says so. Set the connection in [Home Assistant](#/settings/ha).',
       target: 'settings/notify.home-assistant',
     },
     {

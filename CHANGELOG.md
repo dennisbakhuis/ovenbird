@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-09
+
+### Added
+
+- The Home Assistant notification channel also accepts a **notify entity**, the form newer
+  integrations such as Telegram use (one entity per recipient, `notify.<name>`). The field
+  is the same: before each send ovenbird asks Home Assistant whether the name has a state.
+  An entity is called with `notify.send_message` and the name as `entity_id`, a service by
+  its own name as before. When Home Assistant cannot answer, the send fails and counts as
+  a failed delivery.
+
 ## [0.6.3] - 2026-12-09
 
 ### Added

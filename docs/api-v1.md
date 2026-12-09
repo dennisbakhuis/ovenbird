@@ -74,7 +74,7 @@ A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.6.3", "api_version": 1,
+{"live": true, "ready": true, "version": "0.6.4", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1151,7 +1151,7 @@ Sets the notification channels that can be configured in the app: body with any 
 |---|---|---|
 | `telegram_token` | `notify_telegram_token` | Telegram bot token as BotFather gives it: `<digits>:<key>` (`[0-9]{1,20}:[A-Za-z0-9_-]{20,128}`); a secret |
 | `telegram_chat_id` | `notify_telegram_chat_id` | the chat the bot writes to: a number (negative for a group; a JSON number or string) or `@channelname` |
-| `ha_service` | `notify_ha_service` | a Home Assistant notify service, `notify.<name>` (`notify.[a-z0-9_]{1,128}`), e.g. `notify.mobile_app_phone` |
+| `ha_service` | `notify_ha_service` | a Home Assistant notify service or notify entity, `notify.<name>` (`notify.[a-z0-9_]{1,128}`), e.g. `notify.mobile_app_phone`. Before each send `GET api/states/notify.<name>` on Home Assistant tells which it is: an entity (it has a state) is called with `notify.send_message` and `entity_id`, a service by its own name; when that question fails the send fails |
 
 An absent key keeps the stored value; `null` or a blank string removes it, which
 unconfigures that channel. Surrounding spaces are stripped. Any other key: `400`. The
@@ -1310,7 +1310,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.6.3", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.6.4", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -2353,7 +2353,7 @@ malformed period. Audited as `archive_delete`.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.6.3", "api_version": 1, "service_time": "...",
+{"version": "0.6.4", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",
