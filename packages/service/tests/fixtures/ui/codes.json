@@ -69,6 +69,7 @@
     "ha_connection",
     "mqtt_connection",
     "mqtt_connection_reverted",
+    "notify_connection",
     "archive_delete"
   ],
   "binding": [
@@ -118,6 +119,7 @@
     "house",
     "ha",
     "mqtt",
+    "notify",
     "controller",
     "commands",
     "safety",
@@ -186,6 +188,11 @@
     "refused",
     "timeout",
     "no_heishamon"
+  ],
+  "notify_channel": [
+    "ntfy",
+    "telegram",
+    "home_assistant"
   ],
   "notify_health": [
     "not_configured",

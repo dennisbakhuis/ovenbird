@@ -33,6 +33,7 @@
   import HouseSection from './settings/HouseSection.svelte';
   import HaSection from './settings/HaSection.svelte';
   import MqttSection from './settings/MqttSection.svelte';
+  import NotifySection from './settings/NotifySection.svelte';
   import DataSection from './settings/DataSection.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
@@ -171,6 +172,8 @@
           <HaSection {live} {ctl} {schema} {config} />
         {:else if section.id === 'mqtt'}
           <MqttSection {ctl} {schema} {config} />
+        {:else if section.id === 'notify'}
+          <NotifySection {ctl} {schema} {config} />
         {:else if section.id === 'data'}
           <DataSection {schema} {config} />
         {:else}

@@ -30,14 +30,14 @@ export const topic: HelpTopic = {
       id: 'notifications',
       kind: 'see',
       title: 'Notifications',
-      body: 'Whether alerts reach your phone when no page is open. **Alerts (ntfy)** sends a push message for warnings and critical alarms. The **watchdog ping** calls an outside service every few minutes; when the pings stop, that service warns you that ovenbird itself has stopped.\n\nPress **Send test** to check that a message arrives. Both are set up in the add-on options or the environment, not in Settings.',
+      body: 'Whether alerts reach your phone when no page is open. Each channel that is set up gets its own line: **ntfy**, **Telegram** or **Home Assistant**. A line says whether the channel works, has not been tested yet or is failing, and why. Warnings and critical alarms go to every channel.\n\nPress **Send test** to check that a message arrives. The test goes to every channel and shows the result for each one. Set up Telegram and Home Assistant in [Notifications](#/settings/notify). ntfy is set in the add-on options or the environment.\n\nThe **watchdog ping** is optional. It calls an outside service every few minutes; when the pings stop, that service warns you that ovenbird itself has stopped. Alerts work fine without it.',
       target: 'system.notifications',
     },
     {
       id: 'safety',
       kind: 'know',
       title: 'Safety net',
-      body: "If ovenbird stops, a small [[envelope|envelope]] rule on the HeishaMon keeps the water temperature inside a safe band. ovenbird cannot see that rule, so it shows what it knows: **Not declared**, **Declared** (the installer says it is there) or **Proven** (the pump was seen being pulled back into the band without ovenbird). Below: the band now and ovenbird's own limits.",
+      body: "If ovenbird stops, a small [[envelope|envelope]] rule on the HeishaMon keeps the water temperature inside a safe band. ovenbird cannot see that rule, so it shows what it knows: **Not declared**, **Declared** (the installer says it is there) or **Proven** (the pump was seen being pulled back into the band without ovenbird). Below: the band now and ovenbird's own limits. **Rule for the HeishaMon** holds the rule text to paste on the board; it follows these limits, so replace it on the board after you change them.",
       target: 'system.safety',
     },
     {
@@ -73,7 +73,7 @@ export const topic: HelpTopic = {
     {
       id: 'alerts',
       q: 'How do I know an alarm at night reaches me?',
-      a: 'Look at **Notifications**: it should say the alerts work and the watchdog ping is healthy. Send a test after every change. Without notifications an alarm only shows on these pages.',
+      a: 'Look at **Notifications**: it should say the alerts work, with each channel working. Send a test after every change. Without notifications an alarm only shows on these pages.',
     },
   ],
   related: ['system/signals', 'system/shadow', 'system/trial', 'activity'],

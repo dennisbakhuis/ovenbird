@@ -1057,6 +1057,100 @@
         ],
         "type": "string"
       },
+      "ChannelStatus": {
+        "description": "One notification channel; only ``configured`` without a notifier.",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "failing": {
+            "type": "boolean"
+          },
+          "failing_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failures_in_row": {
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_sent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Delivery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sent": {
+            "type": "integer"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "configured"
+        ],
+        "type": "object"
+      },
+      "ChannelTest": {
+        "description": "The outcome of a test notification on one channel.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "type": "object"
+      },
       "CheckCounts": {
         "description": "Checklist items per status.",
         "properties": {
@@ -2887,7 +2981,7 @@
         "type": "object"
       },
       "Delivery": {
-        "description": "The last notification ntfy accepted.",
+        "description": "The last notification accepted (by one channel, or by every configured channel).",
         "properties": {
           "at": {
             "type": "string"
@@ -2903,10 +2997,13 @@
         "type": "object"
       },
       "DeliveryError": {
-        "description": "The last failed send or ping.",
+        "description": "The last failed send or ping.\n\n``channel`` names the channel of a failed send in the notifier-wide ``last_error``.",
         "properties": {
           "at": {
             "type": "string"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/NotifyChannelName"
           },
           "error": {
             "type": "string"
@@ -6174,8 +6271,14 @@
         "type": "object"
       },
       "NotificationStatus": {
-        "description": "``GET notifications/status``: what is configured, sent and failing (no secrets).",
+        "description": "``GET notifications/status``: what is configured, sent and failing (no secrets).\n\nThe service always sends ``configured`` and ``channels``; the schema keeps them\noptional, like ``health.failing_channels``, so a client of the earlier shape still\ntype-checks.",
         "properties": {
+          "channels": {
+            "$ref": "#/components/schemas/NotifyChannels"
+          },
+          "configured": {
+            "type": "boolean"
+          },
           "deadman": {
             "$ref": "#/components/schemas/DeadmanStatus"
           },
@@ -6192,11 +6295,57 @@
         ],
         "type": "object"
       },
+      "NotifyChannelName": {
+        "enum": [
+          "ntfy",
+          "telegram",
+          "home_assistant"
+        ],
+        "type": "string"
+      },
+      "NotifyChannels": {
+        "description": "Every notification channel.",
+        "properties": {
+          "home_assistant": {
+            "$ref": "#/components/schemas/ChannelStatus"
+          },
+          "ntfy": {
+            "$ref": "#/components/schemas/ChannelStatus"
+          },
+          "telegram": {
+            "$ref": "#/components/schemas/ChannelStatus"
+          }
+        },
+        "required": [
+          "ntfy",
+          "telegram",
+          "home_assistant"
+        ],
+        "type": "object"
+      },
+      "NotifyConnectionResult": {
+        "description": "``PUT config/notify``: the configuration after the notification channels changed.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/ConfigDoc"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "type": "object"
+      },
       "NotifyHealth": {
         "description": "Whether alarms reach the phone.",
         "properties": {
           "deadman_state": {
             "type": "string"
+          },
+          "failing_channels": {
+            "items": {
+              "$ref": "#/components/schemas/NotifyChannelName"
+            },
+            "type": "array"
           },
           "failing_since": {
             "anyOf": [
@@ -6251,7 +6400,7 @@
         "type": "string"
       },
       "NotifyTest": {
-        "description": "The outcome of a test notification.",
+        "description": "The outcome of a test notification; ``channels`` per configured channel.\n\n``channels`` is absent in a test kept from before there were several channels.",
         "properties": {
           "at": {
             "type": "string"
@@ -6265,6 +6414,15 @@
                 "type": "null"
               }
             ]
+          },
+          "channels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ChannelTest"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/NotifyChannelName"
+            },
+            "type": "object"
           },
           "error": {
             "anyOf": [
@@ -6305,7 +6463,7 @@
         "type": "object"
       },
       "NtfyStatus": {
-        "description": "The ntfy channel; only ``configured`` without a notifier.",
+        "description": "ntfy, and the notifier's counters, settings and outcomes; ``configured`` alone without one.\n\n``configured``, ``server`` and ``token`` are ntfy's own; the other keys describe the\nnotifier as a whole, across all channels.",
         "properties": {
           "clear_hold_s": {
             "type": "number"
@@ -8731,6 +8889,16 @@
                 "type": "null"
               }
             ]
+          },
+          "rule_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8740,7 +8908,8 @@
           "min_setpoint_c",
           "envelope_below_k",
           "envelope_above_k",
-          "ovenbird_corrections"
+          "ovenbird_corrections",
+          "rule_text"
         ],
         "type": "object"
       },
@@ -11127,6 +11296,25 @@
           }
         },
         "summary": "Mqtt Test"
+      }
+    },
+    "/api/v1/config/notify": {
+      "put": {
+        "description": "Store the Telegram bot token and chat id and the Home Assistant notify service.",
+        "operationId": "notify_connection_api_v1_config_notify_put",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifyConnectionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Notify Connection"
       }
     },
     "/api/v1/config/preview": {

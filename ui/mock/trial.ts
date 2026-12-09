@@ -1,5 +1,5 @@
 import type { Scenario } from './scenario.ts';
-import { makeNotifications } from './system.ts';
+import { makeNotifications, NO_NOTIFY_INPUTS, type NotifyInputs } from './system.ts';
 
 export interface MockResult {
   status: number;
@@ -598,24 +598,24 @@ interface NotifyHealth {
 
 /**
  * The `notifications` checklist item from the same facts as `GET notifications/status`, by the
- * service's rule: its `health` verdict (failing: fail, untested: warn), then the dead-man ping.
+ * service's rule: its `health` verdict (failing: fail, untested: warn), then the dead-man ping,
+ * which is optional: without one the item is ok.
  */
-function notificationsCheck(now: number, scenario: Scenario, key: string): CheckEntry {
-  const status = makeNotifications(now, scenario, key) as {
+function notificationsCheck(
+  now: number,
+  scenario: Scenario,
+  key: string,
+  inputs: NotifyInputs,
+): CheckEntry {
+  const status = makeNotifications(now, scenario, key, inputs) as {
+    configured?: boolean;
     ntfy: { configured: boolean; last_test: unknown; last_sent: unknown; last_error: unknown };
     deadman: { configured: boolean; last_ok: string | null; last_skip: string | null };
     health: NotifyHealth;
   };
   const health = status.health;
-  if (!status.ntfy.configured)
-    return check(
-      'notifications',
-      'fail',
-      'ntfy is not configured (OVENBIRD_NOTIFY_NTFY_URL and _TOPIC)',
-      {
-        health,
-      },
-    );
+  if (!(status.configured ?? status.ntfy.configured))
+    return check('notifications', 'fail', 'no notification channel is configured', { health });
   const evidence = {
     health,
     last_test: status.ntfy.last_test,
@@ -627,13 +627,13 @@ function notificationsCheck(now: number, scenario: Scenario, key: string): Check
   const item = (state: string, message: string) => check('notifications', state, message, evidence);
   if (health.state === 'failing') return item('fail', `alerts do not arrive: ${health.reason}`);
   if (health.state === 'untested') return item('warn', 'no test notification sent yet; send one');
-  if (health.deadman_state === 'not_configured')
-    return item('warn', 'no dead-man ping configured (OVENBIRD_NOTIFY_DEADMAN_URL)');
   if (health.deadman_state === 'waiting')
     return item('warn', 'the dead-man ping has not succeeded yet');
   if (health.deadman_state === 'failing') return item('warn', 'the last dead-man ping failed');
   if (health.deadman_state === 'skipped')
     return item('warn', `the dead-man ping is held back: ${status.deadman.last_skip}`);
+  if (health.deadman_state === 'not_configured')
+    return item('ok', 'alerts arrive; no dead-man ping is set (optional, recommended)');
   return item('ok', 'alerts arrive; dead-man ping alive');
 }
 
@@ -663,6 +663,7 @@ export function makeTrialStatus(
   key: string,
   paused = false,
   envelope: EnvelopeFacts = { installed: true, state: 'declared', count: 0, last: null },
+  notify: NotifyInputs = NO_NOTIFY_INPUTS,
 ): unknown {
   const state = stateOf(key);
   settle(state, now);
@@ -727,7 +728,7 @@ export function makeTrialStatus(
             'not declared installed (OVENBIRD_ENVELOPE_RULE_INSTALLED)',
             envelopeEvidence,
           ),
-    notificationsCheck(now, scenario, key),
+    notificationsCheck(now, scenario, key, notify),
     plan !== undefined && plan !== null
       ? check(
           'release_plan',

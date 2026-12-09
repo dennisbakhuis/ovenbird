@@ -89,6 +89,7 @@ export type MqttApplyState = Schemas['MqttApplyState'];
 export type MqttTestErrorCode = Schemas['MqttTestErrorCode'];
 export type MqttTestResult = Schemas['MqttTestResult'];
 export type MqttConnectionResult = Schemas['MqttConnectionResult'];
+export type NotifyConnectionResult = Schemas['NotifyConnectionResult'];
 
 export type WeatherPoint = Schemas['WeatherPoint'];
 export type ForecastPoint = Schemas['ForecastPoint'];

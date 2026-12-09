@@ -32,9 +32,11 @@ import {
   type ConfigState,
   makeSignals,
   setConnection,
+  setNotify,
   testConnection,
   validate,
   versionsList,
+  withNotifyEnv,
 } from './config.ts';
 import { health, makeHistory, makeSnapshot } from './fixtures.ts';
 import {
@@ -92,8 +94,10 @@ import {
 import {
   makeAbout,
   makeDiagnostics,
+  forgetNotifyTest,
   makeNotifications,
   NOTIFY_FAILING_MESSAGE,
+  notifyInputs,
   notifyFailingSince,
   testNotification,
 } from './system.ts';
@@ -761,7 +765,10 @@ export function mockApi(): Plugin {
           return broker;
         };
         const integrations = (current: ConfigDoc) =>
-          withOutside(withMqtt(current, mqtt(), scenario), scenario);
+          withOutside(
+            withMqtt(withNotifyEnv(current, scenario.notify === 'env'), mqtt(), scenario),
+            scenario,
+          );
         const doc = () => {
           const current = integrations(scenarioConfig(configDoc(configState, paused()), scenario));
           return release() === 'releasing'
@@ -953,8 +960,20 @@ export function mockApi(): Plugin {
               const result = explainEpisode(key, body, now);
               return send(result.body, result.status);
             }
+            if (req.method === 'PUT' && path.endsWith('/api/v1/config/notify')) {
+              if (scenario.role === 'viewer')
+                return send({ detail: 'this action needs the admin role' }, 403);
+              const result = setNotify(configState, body, paused(), scenario.notify === 'env');
+              if (result.status === 200) forgetNotifyTest(key);
+              return send(withScenarioDoc(result.body, scenario, integrations), result.status);
+            }
             if (path.endsWith('/api/v1/notifications/test')) {
-              const result = testNotification(now, scenario, key);
+              const result = testNotification(
+                now,
+                scenario,
+                key,
+                notifyInputs(configState, scenario),
+              );
               return send(result.body, result.status);
             }
             if (path.endsWith('/api/v1/replay')) {
@@ -1266,7 +1285,16 @@ export function mockApi(): Plugin {
           );
         }
         if (path.endsWith('/api/v1/trial/status'))
-          return send(makeTrialStatus(now, scenario, key, paused(), envelopeFacts()));
+          return send(
+            makeTrialStatus(
+              now,
+              scenario,
+              key,
+              paused(),
+              envelopeFacts(),
+              notifyInputs(configState, scenario),
+            ),
+          );
         if (path.endsWith('/api/v1/insight/runs')) {
           const days = Number(param('days') ?? 7);
           if (!Number.isInteger(days) || days < 1 || days > 90)
@@ -1277,7 +1305,7 @@ export function mockApi(): Plugin {
           return send(makeSnapshotState(now, scenario, publishing, key));
         if (path.endsWith('/api/v1/control/release')) return send(releaseState(key, now));
         if (path.endsWith('/api/v1/notifications/status'))
-          return send(makeNotifications(now, scenario, key));
+          return send(makeNotifications(now, scenario, key, notifyInputs(configState, scenario)));
         if (path.endsWith('/api/v1/system/about'))
           return send(makeAbout(now, scenario, doc(), paused(), release() === 'releasing'));
         if (path.endsWith('/api/v1/diagnostics')) {

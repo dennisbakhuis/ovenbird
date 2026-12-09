@@ -248,12 +248,19 @@ def envelope_proof_item(loop: ControlLoop | None, now: Instant) -> dict[str, Any
 
 
 def notifications_item(notifier: Notifier | None) -> dict[str, Any]:
-    """Return the ``notifications`` item from the notifier's health and dead-man ping."""
+    """Return the ``notifications`` item from the notifier's health and dead-man ping.
+
+    Any configured channel (ntfy, Telegram, a Home Assistant notify service) counts. The
+    dead-man ping is optional (recommended): without one the item is ``ok`` once alerts
+    arrive, and says so; a configured ping that has not succeeded, fails or is held back
+    makes it ``warn``.
+    """
     if notifier is None or not notifier.configured:
         return item(
             "notifications",
             FAIL,
-            "ntfy is not configured (OVENBIRD_NOTIFY_NTFY_URL and _TOPIC)",
+            "no notification channel is configured (ntfy, Telegram or a Home Assistant "
+            "notify service)",
             health=None if notifier is None else notifier.health(),
         )
     status = notifier.status()
@@ -261,6 +268,7 @@ def notifications_item(notifier: Notifier | None) -> dict[str, Any]:
     deadman = status["deadman"]
     evidence = {
         "health": health,
+        "channels": notifier.configured_channels(),
         "last_test": status["ntfy"]["last_test"],
         "last_sent": status["ntfy"]["last_sent"],
         "last_error": status["ntfy"]["last_error"],
@@ -280,8 +288,9 @@ def notifications_item(notifier: Notifier | None) -> dict[str, Any]:
         case "not_configured":
             return item(
                 "notifications",
-                WARN,
-                "no dead-man ping configured (OVENBIRD_NOTIFY_DEADMAN_URL)",
+                OK,
+                "alerts arrive; no dead-man ping is set (optional, recommended: "
+                "OVENBIRD_NOTIFY_DEADMAN_URL)",
                 **evidence,
             )
         case "waiting":
@@ -389,7 +398,15 @@ def room_item(loop: ControlLoop | None, now: Instant) -> dict[str, Any]:
         return item("room", WARN, "the cross-check does not trust the room value", **evidence)
     authority = room.get("authority")
     if authority is not None and authority < 1.0:
-        return item("room", WARN, "the room value is held long; reduced authority", **evidence)
+        alive_s = room.get("alive_s")
+        silent = "" if alive_s is None else f" (silent for {alive_s / 3600:.1f} h)"
+        return item(
+            "room",
+            WARN,
+            f"the room sensor is silent or unchanged longer than is set as normal{silent}; "
+            "its cooling feedback is reduced (Settings, Room: normal silence)",
+            **evidence,
+        )
     return item("room", OK, "the room value is fresh and trusted", **evidence)
 
 

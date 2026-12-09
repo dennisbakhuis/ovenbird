@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.3 - 2026-12-09
+
+- Added: the Safety net card on the System page shows the envelope rule for the HeishaMon
+  as text with a copy button, made from your current limits. The documentation explains
+  what the rule does and how to install it.
+- Added: Settings, Room has "Normal silence" and "Silence that is not normal" for a room
+  sensor that only reports on change, so a steady room no longer causes a warning.
+- Added: alarms can also go to Telegram and to a Home Assistant notify service (such as
+  the companion app on your phone), next to ntfy, set up in the app.
+
 ## 0.6.2 - 2026-12-06
 
 - Fixed: a tab left open for hours could show a racing clock when you came back to it, as

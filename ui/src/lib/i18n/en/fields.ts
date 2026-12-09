@@ -19,6 +19,12 @@ export const fields = {
   'cfg.control_room_report_interval_s.label': 'Report interval',
   'cfg.control_room_report_interval_s.help':
     'How often a periodic sensor reports. A value older than a few intervals is treated as stale.',
+  'cfg.control_room_alive_decay_start_s.label': 'Normal silence',
+  'cfg.control_room_alive_decay_start_s.help':
+    'How long this sensor is normally silent when the room is steady. Up to this time its value counts in full. Beyond it ovenbird gradually stops lowering the water temperature on this value, and the go-live checklist shows a warning.',
+  'cfg.control_room_alive_decay_end_s.label': 'Silence that is not normal',
+  'cfg.control_room_alive_decay_end_s.help':
+    'From this silence on ovenbird no longer lowers the water temperature on this value and raises the warning that the room sensor is quiet. Raising the water temperature for a cold room always keeps working.',
   'cfg.control_room_silence_limit_s.label': 'Silence limit',
   'cfg.control_room_silence_limit_s.help':
     'How long an on-change sensor may stay silent before its value is no longer trusted.',
@@ -174,8 +180,6 @@ export const fields = {
   'cfg.control_feedback_max_integration_step_s.label': 'Longest integration step',
   'cfg.control_mode.label': 'Control mode ceiling',
   'cfg.control_ramp_below_outlet_k.label': 'Start ramp: below outlet',
-  'cfg.control_room_alive_decay_end_s.label': 'Room trust ends (alive)',
-  'cfg.control_room_alive_decay_start_s.label': 'Room trust fades from (alive)',
   'cfg.control_room_crosscheck_sustain_s.label': 'Cross-check duration',
   'cfg.control_room_crosscheck_tau_s.label': 'Cross-check smoothing',
   'cfg.control_room_crosscheck_threshold_k.label': 'Cross-check threshold',

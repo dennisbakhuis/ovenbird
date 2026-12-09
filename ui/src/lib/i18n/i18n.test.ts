@@ -38,6 +38,7 @@ const PREFIXES: Record<string, string[]> = {
   snapshot_origin: ['snapshotOrigin_'],
   snapshot_capture_refusal: ['captureRefusal_'],
   notify_health: ['notifyHealth_'],
+  notify_channel: ['notifyChannel_'],
   ha_test_error: ['haTest_'],
   mqtt_test_error: ['mqttTest_'],
 };

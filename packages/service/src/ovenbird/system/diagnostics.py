@@ -8,8 +8,10 @@ status, the trial status and the current signals.
 Never in it: any secret field (passwords, tokens, the ntfy topic, the dead-man URL;
 they appear as ``set``/``unset``), the audit trail, and what identifies the home or
 the people in it: the location fields (:data:`PRIVATE_FIELDS`: latitude, longitude,
-MQTT host, user and client id, the Home Assistant URL, the admin user name, allowed
-origins, command brokers, other file paths; ``[removed]`` when set), the data and UI
+MQTT host, user and client id, the Home Assistant URL, the Telegram chat id and the
+Home Assistant notify service, the admin user name, allowed origins, command brokers,
+other file paths; ``[removed]`` when set; likewise the Telegram and Home Assistant
+channels' ``server`` and ``target`` in the notification status), the data and UI
 directories (``<data_dir>``, ``<ui_dir>`` wherever they appear), every
 ``by``/``actor`` value (``[removed]``), the actor named in command details
 (``release: [removed]: ...``), every IPv4/IPv6 address in any string (``[address]``)
@@ -57,6 +59,8 @@ PRIVATE_FIELDS: Final = frozenset(
         "mqtt_client_id",
         "mqtt_ca_file",
         "ha_url",
+        "notify_telegram_chat_id",
+        "notify_ha_service",
         "admin_username",
         "http_allowed_origins",
         "command_brokers",
@@ -64,6 +68,7 @@ PRIVATE_FIELDS: Final = frozenset(
         "weather_sim_file",
     }
 )
+PRIVATE_CHANNELS: Final = ("telegram", "home_assistant")
 PERSON_KEYS: Final = frozenset({"by", "actor", "user", "username", "source_ip"})
 COORDINATE_KEYS: Final = frozenset({"latitude", "longitude", "lat", "lon", "lng"})
 ACTOR_PREFIX: Final = re.compile(r"^(release|operator): .*?: ")
@@ -80,6 +85,19 @@ def secret_values(settings: Settings) -> list[str]:
         if len(text) >= MIN_SECRET:
             found.append(text)
     return sorted(set(found), key=len, reverse=True)
+
+
+def private_channels(status: dict[str, Any]) -> dict[str, Any]:
+    """Return the notification status with the Telegram and HA hosts and targets removed."""
+    channels = dict(status.get("channels") or {})
+    for name in PRIVATE_CHANNELS:
+        channel = channels.get(name)
+        if isinstance(channel, dict):
+            channels[name] = {
+                **channel,
+                **{key: REMOVED for key in ("server", "target") if channel.get(key) is not None},
+            }
+    return {**status, "channels": channels}
 
 
 def redact(value: Any, secrets: list[str]) -> Any:
@@ -183,7 +201,9 @@ def bundle(
             "active": [] if loop is None else [a.to_json() for a in loop.alarms.active()],
             "events": [row.to_json() for row in alarms],
         },
-        "notifications": None if supervision.notifier is None else supervision.notifier.status(),
+        "notifications": None
+        if supervision.notifier is None
+        else private_channels(supervision.notifier.status()),
         "release": None
         if loop is None or loop.release is None
         else {

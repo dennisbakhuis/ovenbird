@@ -1,4 +1,4 @@
-"""Rules of the notification settings: the ntfy server and topic and the dead-man URL."""
+"""Rules of the notification settings: ntfy, Telegram, the HA notify service, the dead-man URL."""
 
 from __future__ import annotations
 
@@ -7,7 +7,12 @@ from urllib.parse import urlsplit
 
 from pydantic import SecretStr
 
-from ovenbird.config.values import NTFY_TOPIC_RE
+from ovenbird.config.values import (
+    HA_NOTIFY_RE,
+    NTFY_TOPIC_RE,
+    TELEGRAM_CHAT_RE,
+    TELEGRAM_TOKEN_RE,
+)
 
 if TYPE_CHECKING:
     from ovenbird.config.settings import Settings
@@ -48,6 +53,59 @@ def check_ntfy_topic(value: SecretStr | None) -> SecretStr | None:
     return value
 
 
+def check_telegram_token(value: SecretStr | None) -> SecretStr | None:
+    """Return the Telegram bot token when it has the form BotFather gives (``<id>:<key>``).
+
+    Raises
+    ------
+    ValueError
+        Otherwise (the message never contains the value).
+    """
+    if value is not None and TELEGRAM_TOKEN_RE.fullmatch(value.get_secret_value()) is None:
+        raise ValueError(
+            "notify_telegram_token must be a bot token as BotFather gives it (<digits>:<key>)"
+        )
+    return value
+
+
+def check_telegram_chat(value: str | None) -> str | None:
+    """Return the Telegram chat id: a number (negative for groups) or ``@channelname``.
+
+    Raises
+    ------
+    ValueError
+        Otherwise.
+    """
+    if value is not None and TELEGRAM_CHAT_RE.fullmatch(value) is None:
+        raise ValueError(
+            "notify_telegram_chat_id must be a chat number (negative for a group) or @channelname"
+        )
+    return value
+
+
+def check_ha_notify(value: str | None) -> str | None:
+    """Return the Home Assistant notify service (``notify.<name>``).
+
+    Raises
+    ------
+    ValueError
+        When it is not ``notify.`` followed by lowercase letters, digits or ``_``.
+    """
+    if value is not None and HA_NOTIFY_RE.fullmatch(value) is None:
+        raise ValueError(
+            "notify_ha_service must be notify.<name> (lowercase letters, digits and _), "
+            "e.g. notify.mobile_app_phone"
+        )
+    return value
+
+
+def chat_hint(chat_id: str | None) -> str | None:
+    """Return a Telegram chat id shortened to its last three characters (status and audit)."""
+    if chat_id is None:
+        return None
+    return "…" + chat_id[-3:] if len(chat_id) > 3 else "…"
+
+
 def check_deadman_url(value: SecretStr | None) -> SecretStr | None:
     """Return the dead-man URL stripped of surrounding spaces.
 
@@ -65,7 +123,9 @@ def check_deadman_url(value: SecretStr | None) -> SecretStr | None:
 
 
 def check_notify(settings: Settings) -> None:
-    """Check that ntfy's URL and topic come together and the dead-man URL is https.
+    """Check that ntfy's URL and topic, and Telegram's token and chat id, come together.
+
+    The dead-man URL must be https unless plain http is allowed.
 
     Raises
     ------
@@ -74,6 +134,8 @@ def check_notify(settings: Settings) -> None:
     """
     if (settings.notify_ntfy_url is None) != (settings.notify_ntfy_topic is None):
         raise ValueError("notify_ntfy_url and notify_ntfy_topic must be set together")
+    if (settings.notify_telegram_token is None) != (settings.notify_telegram_chat_id is None):
+        raise ValueError("notify_telegram_token and notify_telegram_chat_id must be set together")
     deadman = settings.notify_deadman_url
     if (
         deadman is not None

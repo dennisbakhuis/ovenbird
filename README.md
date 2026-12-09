@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="ui/src/assets/brand/logo-dark.svg">
+    <img src="ui/src/assets/brand/logo-light.svg" alt="ovenbird" height="72">
+  </picture>
+</p>
+
 # ovenbird
 
 An open-source, standalone smart controller for air-to-water heat pumps. The first target is
@@ -10,13 +17,41 @@ weather forecast and daily figures for energy, COP, compressor starts and comfor
 decision carries a plain-language explanation, and every decision can be replayed on recorded
 data.
 
-Besides the heating curve and the room feedback it has a few features, each with its own
-switch in Settings → Features: a wood-stove mode, a slow start, a minimum run time, quiet
-mode (also after a compressor start), a summer switch, boost and away for a temporary room
-target, and a sun day shift (experimental: it records only, unless you accept that it did
-not pass its simulator evaluation and switch it on). House shows the heat loss of the
-house and the heat the pump puts in, estimated from the daily figures.
+![The ovenbird Home page: room temperature, heat pump status and the last 24 hours](docs/images/home.png)
+
+## What it does
+
+- Sets the water target from a heating curve plus room feedback, inside limits that follow
+  the outside temperature.
+- Starts in shadow mode: it reads and decides but sends nothing, until you switch it on.
+- Explains every decision in plain language, and can replay decisions on recorded data.
+- Offers a safety net rule for the HeishaMon, shown on the System page with a copy button.
+- Has features with their own switches: a wood-stove mode, a slow start, a minimum run time,
+  quiet mode (also after a compressor start), a summer switch, boost and away for a
+  temporary room target, and a sun day shift (experimental: it records only, unless you
+  accept that it did not pass its simulator evaluation and switch it on).
+- Sends alarm notifications through ntfy, Telegram or a Home Assistant notify service.
+- Shows the heat loss of the house and the heat the pump puts in, estimated from the daily
+  figures (the House page).
+- Speaks English and Dutch.
+
 Everything new is off or acts only on request; see the [changelog](CHANGELOG.md).
+
+## Screenshots
+
+All screenshots come from the built-in mock server with invented data, not from a real house.
+
+| Setpoint: the curve, the room feedback and the explanation | System: health, notifications and the safety net |
+| --- | --- |
+| ![The Setpoint page with the heating curve and the explanation of the decision](docs/images/setpoint.png) | ![The System page with health, notifications and the safety net](docs/images/system.png) |
+
+| Settings → Features: every feature has its own switch |
+| --- |
+| ![Settings, Features, with a switch per feature](docs/images/features.png) |
+
+| Home in the dark theme | Home on a phone |
+| --- | --- |
+| ![The Home page in the dark theme](docs/images/home-dark.png) | ![The Home page at phone width](docs/images/home-phone.png) |
 
 ## Status
 
@@ -24,28 +59,13 @@ Pre-alpha. The whole system runs fully simulated, on a plant model fitted to rec
 pump traffic, and a new installation starts in shadow: it reads and decides but sends
 nothing. It has not controlled a real pump yet; trials against a real pump come next.
 
-## Repository layout
+## Getting started
 
-| Path | Purpose |
-| --- | --- |
-| `packages/core` | `ovenbird-core`: pure domain logic and the control algorithm, no I/O |
-| `packages/service` | `ovenbird`: asyncio service (MQTT, storage, REST and WebSocket API), one package per feature |
-| `packages/sim` | `ovenbird-sim`: the simulated plant and HeishaMon, open-loop and closed-loop runs, the paired-replica gate |
-| `packages/harness` | `ovenbird-harness`: stepped closed-loop runs of the whole service on the simulated plant, invariants, fault scenarios, the golden decision log |
-| `ui/` | Web UI (Svelte 5, TypeScript, Vite) |
-| `capture/` | Live MQTT recorder, replayer and overview tooling |
-| `app/` | Optional Home Assistant app wrapper |
-| `custom_components/ovenbird/` | Planned: thin Home Assistant integration (placeholder) |
-| `integration/` | Planned: HA-pinned integration tests (placeholder) |
-| `dev/` | Docker compose dev stack |
-| `docs/` | Documentation |
+To run it, see [docs/deploy.md](docs/deploy.md): the container, its settings, and how to
+keep it in shadow until you are ready.
 
-Dependency direction: `core` is imported by `service` and `sim`; `harness` uses all of them.
-See [docs/architecture.md](docs/architecture.md).
-
-## Quickstart
-
-Requires [uv](https://docs.astral.sh/uv/) and Docker.
+To develop on it, the quickstart below starts a simulated stack. It requires
+[uv](https://docs.astral.sh/uv/) and Docker.
 
 ```fish
 make sync       # uv sync --all-packages
@@ -58,6 +78,29 @@ make dev-down
 The preview UI is served on `http://127.0.0.1:8099` with Basic auth `admin` / `ovenbird-dev`.
 Home Assistant (:8123) is optional and only starts with `COMPOSE_PROFILES=ha make dev-up`.
 UI development without a backend: `make ui-dev` (mock data).
+
+## Home Assistant
+
+The Home Assistant integration (watchdog, entities, actions and a dashboard card, installed
+through HACS) lives in its own repository with its own version:
+[ovenbird-ha-integration](https://github.com/dennisbakhuis/ovenbird-ha-integration).
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `packages/core` | `ovenbird-core`: pure domain logic and the control algorithm, no I/O |
+| `packages/service` | `ovenbird`: asyncio service (MQTT, storage, REST and WebSocket API), one package per feature |
+| `packages/sim` | `ovenbird-sim`: the simulated plant and HeishaMon, open-loop and closed-loop runs, the paired-replica gate |
+| `packages/harness` | `ovenbird-harness`: stepped closed-loop runs of the whole service on the simulated plant, invariants, fault scenarios, the golden decision log |
+| `ui/` | Web UI (Svelte 5, TypeScript, Vite) |
+| `capture/` | Live MQTT recorder, replayer and overview tooling |
+| `app/` | Optional Home Assistant app wrapper |
+| `dev/` | Docker compose dev stack |
+| `docs/` | Documentation |
+
+Dependency direction: `core` is imported by `service` and `sim`; `harness` uses all of them.
+See [docs/architecture.md](docs/architecture.md).
 
 ## Main make targets
 

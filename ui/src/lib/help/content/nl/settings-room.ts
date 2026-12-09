@@ -31,7 +31,7 @@ export const topic: HelpTopic = {
       id: 'behaviour',
       kind: 'know',
       title: 'Gedrag van de sensor',
-      body: 'Vertel ovenbird hoe je [[room-sensor|kamersensor]] meldt. Een **Periodiek** type meldt volgens een schema: vul het **Meldinterval** in. Een type **Bij verandering**, zoals veel Zigbee-sensoren op batterijen, meldt alleen als de waarde de **Stapgrootte van de sensor** verschuift, dus stilte is normaal.\n\n**Levenssignalen**, zoals de luchtvochtigheid van hetzelfde apparaat, laten zien dat het leeft. Een **Controlesensor** moet ongeveer overeenkomen, anders pauzeert de ruimtecorrectie.',
+      body: 'Vertel ovenbird hoe je [[room-sensor|kamersensor]] meldt. Een **Periodiek** type meldt volgens een schema: vul het **Meldinterval** in. Een type **Bij verandering**, zoals veel Zigbee-sensoren op batterijen, meldt alleen als de waarde de **Stapgrootte van de sensor** verschuift, dus stilte is normaal. **Normale stilte** zegt hoe lang: tot die tijd telt de waarde volledig mee, en vanaf **Stilte die niet normaal is** verlaagt hij de watertemperatuur niet meer. Stel beide in op wat je van je eigen sensor ziet als de kamer stabiel is.\n\n**Levenssignalen**, zoals de luchtvochtigheid van hetzelfde apparaat, laten zien dat het leeft. Een **Controlesensor** moet ongeveer overeenkomen, anders pauzeert de ruimtecorrectie.',
       target: 'settings/room.behaviour',
     },
     {

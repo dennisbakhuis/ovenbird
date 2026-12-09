@@ -1,14 +1,16 @@
-"""Notifications: ntfy messages for alarms and events, and an external dead-man ping.
+"""Notifications: alarm and event messages on every configured channel, and a dead-man ping.
 
-**ntfy** (``OVENBIRD_NOTIFY_NTFY_URL`` + ``_TOPIC``, optional ``_TOKEN``; environment
-or options file only, never the configuration store): every raised alarm at or above
-``OVENBIRD_NOTIFY_MIN_SEVERITY`` (``warning``) is sent as one JSON message to the
-server (``POST <url>`` with ``topic``, ``title``, ``message``, ``priority``, ``tags``;
-the token as ``Authorization: Bearer``), its clearing too when the raise was sent.
-Titles and bodies are in ``OVENBIRD_NOTIFY_LANGUAGE`` (``en`` or ``nl``): the alarm's
-display name, what ovenbird does and what the person can do. With
-``OVENBIRD_NOTIFY_EVENTS`` the hold, wood-stove, pause/resume and release events are
-sent as well.
+**Channels** (:mod:`ovenbird.notify.channels`): ntfy (``OVENBIRD_NOTIFY_NTFY_URL`` +
+``_TOPIC``, optional ``_TOKEN``; environment or options file only), Telegram (bot token
+and chat id) and a Home Assistant notify service (through the HA connection); the last
+two come from the environment or the configuration store (``PUT api/v1/config/notify``).
+Any combination may be configured. Every raised alarm at or above
+``notify_min_severity`` (``warning``) is sent as one message to every configured
+channel, its clearing too when the raise was sent. Titles and bodies are in
+``notify_language`` (``en`` or ``nl``): the alarm's display name, what ovenbird does and
+what the person can do. With ``notify_events`` the hold, wood-stove, pause/resume and
+release events are sent as well. :meth:`Notifier.reconfigure` takes changed channels and
+these three settings without a restart.
 
 **Per-alarm state.** The notifier keeps, per alarm code, what the phone was last told
 (raised or cleared; kept in ``config.db`` so a restart neither repeats nor loses it)
@@ -21,38 +23,45 @@ went before its raise could be delivered is sent once as "came and went".
 active alarms (and the clearings of alarms that were told raised before a restart).
 
 **Delivery.** Messages wait in a bounded in-memory outbox (one entry per alarm code,
-:data:`EVENT_QUEUE_SIZE` events) and are sent off the event loop, critical first. A
-failed send is retried with back-off (:data:`RETRY_BASE_S` doubling up to
-:data:`RETRY_MAX_S`): warning and critical states until they are delivered or
-superseded, info states and events a few times. Rate limits are per severity
-(:data:`RATE_LIMITS` per hour; critical has its own budget, so warnings never starve
-it); an alarm state over the limit waits, an event over it is dropped and counted.
-After :data:`FAILING_AFTER` failed sends in a row ``notify_failing`` (warning) is
-raised on the alarm board (never sent itself); the next delivered message clears it.
-:meth:`Notifier.health` is the one verdict the status tile and the trial checklist
-both read. ``POST api/v1/notifications/test`` sends a test at once, at most one per
-:data:`TEST_SPACING_S` and :data:`TEST_PER_HOUR` per hour; its outcome is kept across
-restarts.
+:data:`EVENT_QUEUE_SIZE` events) and are sent off the event loop, critical first. Each
+message remembers which channels accepted it: a retry goes only to the channels that
+failed, and the message counts as delivered (the phone was told) once every configured
+channel accepted it. A failed send is retried with back-off (:data:`RETRY_BASE_S`
+doubling up to :data:`RETRY_MAX_S`): warning and critical states until they are
+delivered or superseded, info states and events a few times. Rate limits are per
+severity (:data:`RATE_LIMITS` per hour, one per attempt whatever the number of
+channels; critical has its own budget, so warnings never starve it); an alarm state
+over the limit waits, an event over it is dropped and counted.
+
+**Failures** are counted per channel: a send that fails adds to that channel's streak,
+an accepted one ends it. When a channel reaches :data:`FAILING_AFTER` failed sends in a
+row ``notify_failing`` (warning) is raised on the alarm board (never sent itself),
+naming the channel, also while another channel still delivers; it clears once no
+configured channel is at that streak any more. :meth:`Notifier.health` is ``failing``
+while any configured channel's last send failed, and is the one verdict the status tile
+and the trial checklist both read. ``POST api/v1/notifications/test`` sends a test to
+every configured channel at once, at most one per :data:`TEST_SPACING_S` and
+:data:`TEST_PER_HOUR` per hour; its outcome (per channel) is kept across restarts.
 
 **Dead-man ping** (:mod:`ovenbird.notify.deadman`): an HTTP ``GET`` every interval
 while the service is healthy; the notifier runs it and reports its status.
 
 All HTTP goes through a :data:`~ovenbird.notify.transport.Transport` (stdlib
 ``urllib`` by default, only ``http``/``https``, redirects are not followed); tests
-pass a fake. Secrets (topic,
-token, dead-man URL) never appear in the status or the logs; error texts are redacted
-before they are shortened.
+pass a fake. Secrets (ntfy topic and token, the bot token, the chat id, the HA token,
+the dead-man URL) never appear in the status or the logs; error texts are redacted
+(also a ``/bot<token>`` path) before they are shortened.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
+import re
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
 
@@ -68,13 +77,12 @@ from ovenbird.control.alarms import (
     AlarmEventKind,
     Severity,
 )
+from ovenbird.notify.channels import CHANNELS, LABELS, NTFY, Channel, build_channels
 from ovenbird.notify.deadman import DeadmanPing
 from ovenbird.notify.text import Language, alarm_text, word
 from ovenbird.notify.transport import (
-    HttpRequest,
     NotifyError,
     Transport,
-    host_of,
     urllib_transport,
 )
 from ovenbird.stove.request import STOVE_JOURNAL_CODE
@@ -115,6 +123,8 @@ HEALTH_STATES: Final = ("not_configured", "untested", "ok", "failing")
 RAISED: Final = "raised"
 CLEARED: Final = "cleared"
 BRIEF: Final = "brief"
+NOT_CONFIGURED: Final = "no notification channel is configured (ntfy, Telegram or Home Assistant)"
+BOT_PATH: Final = re.compile(r"/bot[0-9]+:[^/\s]+")
 
 
 class TestLimitError(Exception):
@@ -159,6 +169,10 @@ class Message:
         Attempts before it is given up; ``None`` retries until delivered or superseded.
     since
         Monotonic time the alarm was raised (for "came and went").
+    deferred
+        Whether the rate limit has held it back (counted once).
+    accepted
+        Channels that accepted it; a retry goes to the other configured ones.
     """
 
     title: str
@@ -173,6 +187,7 @@ class Message:
     max_attempts: int | None = EVENT_ATTEMPTS
     since: float = 0.0
     deferred: bool = False
+    accepted: set[str] = field(default_factory=set)
 
     @property
     def budget(self) -> Severity:
@@ -180,13 +195,59 @@ class Message:
         return self.severity if self.state == RAISED else Severity.INFO
 
 
+@dataclass(slots=True)
+class ChannelState:
+    """What one channel delivered and how it fails (kept across restarts).
+
+    Parameters
+    ----------
+    sent
+        Messages it accepted since the start.
+    failures_in_row
+        Failed sends in a row; an accepted send ends the streak.
+    failing_since
+        Time of the first failure of the streak.
+    last_sent
+        Time and title of the last message it accepted.
+    last_error
+        Time and redacted text of its last failed send.
+    """
+
+    sent: int = 0
+    failures_in_row: int = 0
+    failing_since: str | None = None
+    last_sent: dict[str, Any] | None = None
+    last_error: dict[str, Any] | None = None
+
+    @classmethod
+    def from_json(cls, stored: Any) -> ChannelState:
+        """Return the state kept in the facts store (a fresh one for anything else)."""
+        if not isinstance(stored, dict):
+            return cls()
+        return cls(
+            failures_in_row=int(stored.get("failures_in_row") or 0),
+            failing_since=stored.get("failing_since"),
+            last_sent=stored.get("last_sent"),
+            last_error=stored.get("last_error"),
+        )
+
+    def to_json(self) -> dict[str, Any]:
+        """Return the part kept across restarts."""
+        return {
+            "failures_in_row": self.failures_in_row,
+            "failing_since": self.failing_since,
+            "last_sent": self.last_sent,
+            "last_error": self.last_error,
+        }
+
+
 class Notifier:
-    """Send ntfy messages and dead-man pings; report their status and health.
+    """Send messages to the configured channels and dead-man pings; report status and health.
 
     Parameters
     ----------
     settings
-        Settings (ntfy server, topic, token, severity, events, language, dead-man).
+        Settings (channels, severity, events, language, dead-man).
     clock
         Service clock (status times).
     facts
@@ -218,15 +279,12 @@ class Notifier:
         self.healthy = healthy
         self._sleep: Callable[[float], Awaitable[None]] = sleep or asyncio.sleep
         self._monotonic = monotonic
-        self.url = settings.notify_ntfy_url
-        topic = settings.notify_ntfy_topic
-        token = settings.notify_ntfy_token
         deadman = settings.notify_deadman_url
-        self._topic = None if topic is None else topic.get_secret_value()
-        self._token = None if token is None else token.get_secret_value()
+        self.channels: dict[str, Channel] = build_channels(settings)
         self.language: Language = settings.notify_language
         self.min_severity = Severity(settings.notify_min_severity)
         self.events = settings.notify_events
+        self.runner: Callable[[], None] | None = None
         self.deadman = DeadmanPing(
             None if deadman is None else deadman.get_secret_value(),
             settings.notify_deadman_interval_s,
@@ -245,15 +303,86 @@ class Notifier:
         self.dropped = 0
         self.deferred = 0
         self.retries = 0
-        self.failures_in_row = int(stored.get("failures_in_row") or 0)
-        self.failing_since: str | None = stored.get("failing_since")
         self.last_sent: dict[str, Any] | None = stored.get("last_sent")
         self.last_error: dict[str, Any] | None = stored.get("last_error")
+        kept = stored.get("channels")
+        if isinstance(kept, dict):
+            self.states = {name: ChannelState.from_json(kept.get(name)) for name in CHANNELS}
+        else:
+            self.states = {name: ChannelState() for name in CHANNELS}
+            self.states[NTFY] = ChannelState.from_json(stored)
 
     @property
     def configured(self) -> bool:
-        """Whether ntfy is configured."""
-        return self.url is not None and self._topic is not None
+        """Whether any channel is configured."""
+        return any(channel.configured for channel in self.channels.values())
+
+    def configured_channels(self) -> list[str]:
+        """Return the names of the configured channels, in :data:`CHANNELS` order."""
+        return [name for name, channel in self.channels.items() if channel.configured]
+
+    @property
+    def failures_in_row(self) -> int:
+        """The longest failure streak of a configured channel."""
+        return max(
+            (self.states[name].failures_in_row for name in self.configured_channels()), default=0
+        )
+
+    @property
+    def failing_since(self) -> str | None:
+        """When the oldest failure streak of a configured channel began."""
+        since = [
+            started
+            for name in self.failing_channels()
+            if (started := self.states[name].failing_since) is not None
+        ]
+        return min(since, default=None)
+
+    def failing_channels(self, threshold: int = 1) -> list[str]:
+        """Return the configured channels with at least ``threshold`` failed sends in a row."""
+        return [
+            name
+            for name in self.configured_channels()
+            if self.states[name].failures_in_row >= threshold
+        ]
+
+    def reconfigure(self, settings: Settings) -> None:
+        """Take changed channels, severity, events and language (a reconfigure hook).
+
+        A channel whose values changed starts afresh (its streak and last outcome
+        reset, and queued messages are offered to it again); dropping the last channel
+        empties the outbox. Active alarms that were not told yet are offered when the
+        notifier becomes configured or the minimum severity is lowered, and the
+        delivery loop is started through :attr:`runner` when it was not running.
+
+        Parameters
+        ----------
+        settings
+            The new effective settings.
+        """
+        was_configured = self.configured
+        old_min = self.min_severity
+        channels = build_channels(settings)
+        for name, channel in channels.items():
+            if channel != self.channels.get(name):
+                self.states[name] = ChannelState()
+                for message in [*self.pending.values(), *self.event_queue]:
+                    message.accepted.discard(name)
+        self.channels = channels
+        self.language = settings.notify_language
+        self.min_severity = Severity(settings.notify_min_severity)
+        self.events = settings.notify_events
+        self._store_delivery()
+        self._settle_failing()
+        if not self.configured:
+            self.pending.clear()
+            self.event_queue.clear()
+            return
+        if not was_configured or SEVERITY_RANK[self.min_severity] < SEVERITY_RANK[old_min]:
+            self._replay()
+        if self.runner is not None:
+            self.runner()
+        self._wake.set()
 
     @property
     def deadman_configured(self) -> bool:
@@ -261,9 +390,10 @@ class Notifier:
         return self.deadman.configured
 
     def secrets(self) -> tuple[str, ...]:
-        """Return the secret values and the dead-man URL's path (for redaction)."""
+        """Return every channel secret and the dead-man URL and its path (for redaction)."""
         url = self.deadman.url
-        values = [self._topic, self._token, url]
+        values = [secret for channel in self.channels.values() for secret in channel.secrets()]
+        values.append(url)
         if url is not None:
             values.append(urlsplit(url).path.strip("/"))
         found = {value for value in values if value and len(value) >= MIN_SECRET}
@@ -293,16 +423,25 @@ class Notifier:
         board.listeners.append(self.on_alarm)
         now = self._monotonic()
         active = {alarm.code.value for alarm in board.active()}
-        for alarm in board.active():
-            if alarm.code.value in SILENT_CODES or not self._qualifies(alarm.severity):
-                continue
-            if alarm.code.value not in self._notified:
-                self._put(self._raised(alarm.code.value, alarm.severity, alarm.message, now))
+        self._replay()
         for code in sorted(self._notified - active):
             severity = _severity_of(code)
             self._put(self._cleared(code, severity, "", now + CLEAR_HOLD_S))
-        if self.failures_in_row >= FAILING_AFTER:
+        if self.failing_channels(FAILING_AFTER):
             self._raise_failing()
+
+    def _replay(self) -> None:
+        """Offer every active alarm at or above the minimum that was not told and is not queued."""
+        board = self.board
+        if board is None:
+            return
+        now = self._monotonic()
+        for alarm in board.active():
+            code = alarm.code.value
+            if code in SILENT_CODES or not self._qualifies(alarm.severity):
+                continue
+            if code not in self._notified and code not in self.pending:
+                self._put(self._raised(code, alarm.severity, alarm.message, now))
 
     def _qualifies(self, severity: Severity) -> bool:
         """Return whether a severity reaches the minimum to notify."""
@@ -464,23 +603,6 @@ class Notifier:
         title = f"ovenbird · {word(action, lang)}"
         self._offer_event(Message(title, text, 3, ("information_source",)))
 
-    def _request(self, message: Message) -> HttpRequest:
-        """Return the ntfy request for a message."""
-        assert self.url is not None
-        body = {
-            "topic": self._topic,
-            "title": message.title,
-            "message": message.text,
-            "priority": message.priority,
-            "tags": list(message.tags),
-        }
-        headers = {"Content-Type": "application/json"}
-        if self._token:
-            headers["Authorization"] = f"Bearer {self._token}"
-        return HttpRequest(
-            "POST", self.url, json.dumps(body, ensure_ascii=False).encode("utf-8"), headers
-        )
-
     def _now_iso(self) -> str:
         """Return the current time as ISO text."""
         return iso_z(self.clock().wall)
@@ -493,10 +615,11 @@ class Notifier:
 
     def _error_text(self, exc: BaseException) -> str:
         """Return an error as short, redacted text."""
-        return self._redact(f"{type(exc).__name__}: {exc}")[:MAX_ERROR]
+        text = BOT_PATH.sub("/bot[redacted]", f"{type(exc).__name__}: {exc}")
+        return self._redact(text)[:MAX_ERROR]
 
     def _store_delivery(self) -> None:
-        """Store the delivery state: failure streak, last error and last sent."""
+        """Store the delivery state: per channel and overall streak, last error and last sent."""
         self.facts.set(
             DELIVERY_KEY,
             {
@@ -504,24 +627,110 @@ class Notifier:
                 "failing_since": self.failing_since,
                 "last_sent": self.last_sent,
                 "last_error": self.last_error,
+                "channels": {name: state.to_json() for name, state in self.states.items()},
             },
         )
 
     def _raise_failing(self) -> None:
-        """Raise the alarm for failing notification delivery."""
+        """Raise the alarm for failing delivery, naming the channels at the failure streak."""
         board = self.board
-        if board is None:
+        failing = self.failing_channels(FAILING_AFTER)
+        if board is None or not failing:
             return
-        error = (self.last_error or {}).get("error")
+        failures = max(self.states[name].failures_in_row for name in failing)
+        errors = [
+            f"{LABELS[name]}: {(self.states[name].last_error or {}).get('error')}"
+            for name in failing
+        ]
+        working = [name for name in self.configured_channels() if name not in failing]
+        still = f" ({', '.join(LABELS[n] for n in working)} still delivers)" if working else ""
+        error = "; ".join(errors)
         board.raise_alarm(
             AlarmCode.NOTIFY_FAILING,
-            f"{self.failures_in_row} messages in a row could not be sent to ntfy: {error}",
+            f"{failures} messages in a row could not be sent to "
+            f"{', '.join(LABELS[n] for n in failing)}{still}: {error}",
             self.clock(),
-            {"failures": self.failures_in_row, "since": self.failing_since, "error": error},
+            {
+                "failures": failures,
+                "since": self.failing_since,
+                "error": error,
+                "channels": failing,
+            },
         )
 
+    def _settle_failing(self) -> None:
+        """Clear ``notify_failing`` once no configured channel is at the failure streak."""
+        if self.board is not None and not self.failing_channels(FAILING_AFTER):
+            self.board.clear(AlarmCode.NOTIFY_FAILING, self.clock(), "a message was delivered")
+
+    async def _send(self, name: str, message: Message) -> str | None:
+        """Send ``message`` on channel ``name``; returns ``None`` when accepted, else the error.
+
+        Parameters
+        ----------
+        name
+            Channel name.
+        message
+            Message to send.
+        """
+        channel = self.channels[name]
+        state = self.states[name]
+        try:
+            status = await asyncio.to_thread(self.transport, channel.request(message))
+            if not 200 <= status < 300:
+                raise NotifyError(f"HTTP {status}")
+        except Exception as exc:
+            error = self._error_text(exc)
+            at = self._now_iso()
+            state.last_error = {"at": at, "error": error}
+            state.failures_in_row += 1
+            if state.failing_since is None:
+                state.failing_since = at
+            self.last_error = {"at": at, "error": f"{LABELS[name]}: {error}", "channel": name}
+            LOGGER.warning("%s message %r not sent: %s", LABELS[name], message.title, error)
+            self._store_delivery()
+            if state.failures_in_row >= FAILING_AFTER:
+                self._raise_failing()
+            return error
+        state.sent += 1
+        state.last_sent = {"at": self._now_iso(), "title": message.title}
+        state.failures_in_row = 0
+        state.failing_since = None
+        self._store_delivery()
+        self._settle_failing()
+        return None
+
+    async def send_channels(self, message: Message) -> dict[str, str | None]:
+        """Send ``message`` to every configured channel that has not accepted it yet.
+
+        Parameters
+        ----------
+        message
+            Message to send; the channels that accept it are added to its ``accepted``.
+
+        Returns
+        -------
+        dict
+            Per channel tried ``None`` (accepted) or the redacted error.
+        """
+        results: dict[str, str | None] = {}
+        for name in self.configured_channels():
+            if name in message.accepted:
+                continue
+            results[name] = error = await self._send(name, message)
+            if error is None:
+                message.accepted.add(name)
+        if all(name in message.accepted for name in self.configured_channels()):
+            self.sent += 1
+            self.last_sent = {"at": self._now_iso(), "title": message.title}
+            self._store_delivery()
+        return results
+
     async def deliver(self, message: Message) -> str | None:
-        """Send one message now; returns ``None`` on success, else the (redacted) error.
+        """Send one message now to the channels still missing it.
+
+        Returns ``None`` once every configured channel accepted it, else the redacted
+        errors as ``<channel>: <error>`` joined with ``; ``.
 
         Parameters
         ----------
@@ -529,31 +738,10 @@ class Notifier:
             Message to send.
         """
         if not self.configured:
-            return "ntfy is not configured"
-        try:
-            status = await asyncio.to_thread(self.transport, self._request(message))
-            if not 200 <= status < 300:
-                raise NotifyError(f"HTTP {status}")
-        except Exception as exc:
-            error = self._error_text(exc)
-            at = self._now_iso()
-            self.last_error = {"at": at, "error": error}
-            self.failures_in_row += 1
-            if self.failing_since is None:
-                self.failing_since = at
-            LOGGER.warning("ntfy message %r not sent: %s", message.title, error)
-            self._store_delivery()
-            if self.failures_in_row >= FAILING_AFTER:
-                self._raise_failing()
-            return error
-        self.sent += 1
-        self.last_sent = {"at": self._now_iso(), "title": message.title}
-        self.failures_in_row = 0
-        self.failing_since = None
-        self._store_delivery()
-        if self.board is not None:
-            self.board.clear(AlarmCode.NOTIFY_FAILING, self.clock(), "a message was delivered")
-        return None
+            return NOT_CONFIGURED
+        results = await self.send_channels(message)
+        errors = [f"{LABELS[name]}: {error}" for name, error in results.items() if error]
+        return "; ".join(errors) if errors else None
 
     def _budget_left(self, budget: Severity, now: float) -> bool:
         """Return whether the rate budget of a severity allows another message."""
@@ -672,7 +860,11 @@ class Notifier:
             raise TestLimitError(times[0] + RATE_WINDOW_S - now)
 
     async def send_test(self, actor: Actor) -> dict[str, Any]:
-        """Send a test message now and keep its outcome (``POST api/v1/notifications/test``).
+        """Send a test message to every configured channel now and keep its outcome.
+
+        ``POST api/v1/notifications/test``: ``ok`` when every configured channel
+        accepted it, ``error`` the failed channels' errors, ``channels`` the outcome per
+        configured channel.
 
         Raises
         ------
@@ -685,15 +877,26 @@ class Notifier:
         self._test_times.append(now)
         lang = self.language
         who = public_name(actor.name)
-        error = await self.deliver(
-            Message(
-                f"ovenbird · {word('test_title', lang)}",
-                word("test_body", lang).format(who=who),
-                3,
-                ("white_check_mark",),
-            )
+        message = Message(
+            f"ovenbird · {word('test_title', lang)}",
+            word("test_body", lang).format(who=who),
+            3,
+            ("white_check_mark",),
         )
-        result = {"at": self._now_iso(), "ok": error is None, "error": error, "by": who}
+        results = await self.send_channels(message) if self.configured else {}
+        errors = [f"{LABELS[name]}: {error}" for name, error in results.items() if error]
+        error = "; ".join(errors) if errors else None
+        if not self.configured:
+            error = NOT_CONFIGURED
+        result = {
+            "at": self._now_iso(),
+            "ok": error is None,
+            "error": error,
+            "by": who,
+            "channels": {
+                name: {"ok": failed is None, "error": failed} for name, failed in results.items()
+            },
+        }
         self.facts.set(TEST_KEY, result)
         return result
 
@@ -711,26 +914,44 @@ class Notifier:
         -------
         dict
             ``state`` (``not_configured``, ``untested``, ``ok`` or ``failing``),
-            ``reason``, ``failing_since``, ``failures_in_row``, ``pending`` (alarm
-            states not yet delivered) and the dead-man's ``deadman_state``
-            (``not_configured``, ``waiting``, ``ok``, ``failing``, ``skipped``).
+            ``reason``, ``failing_since`` and ``failures_in_row`` (the oldest and the
+            longest streak of a configured channel), ``failing_channels`` (configured
+            channels whose last send failed), ``pending`` (alarm states not yet
+            delivered) and the dead-man's ``deadman_state`` (``not_configured``,
+            ``waiting``, ``ok``, ``failing``, ``skipped``). ``failing`` wins over
+            ``untested``: a configured channel that has never been tried (no message
+            and no failure since it was set) makes the verdict ``untested``.
         """
         test = self.last_test()
+        failing = self.failing_channels()
+        untried = [
+            name
+            for name in self.configured_channels()
+            if self.states[name].last_sent is None and self.states[name].failures_in_row == 0
+        ]
         state, reason = "ok", None
         if not self.configured:
-            state, reason = "not_configured", "ntfy is not configured"
-        elif self.failures_in_row > 0:
-            error = (self.last_error or {}).get("error")
-            state, reason = "failing", f"the last {self.failures_in_row} sends failed: {error}"
+            state, reason = "not_configured", NOT_CONFIGURED
+        elif failing:
+            state = "failing"
+            reason = "; ".join(
+                f"{LABELS[name]}: the last {self.states[name].failures_in_row} sends failed: "
+                f"{(self.states[name].last_error or {}).get('error')}"
+                for name in failing
+            )
         elif test is not None and not test.get("ok") and not self._sent_after(test.get("at")):
             state, reason = "failing", f"the last test failed: {test.get('error')}"
         elif test is None and self.last_sent is None:
             state, reason = "untested", "no test notification sent yet"
+        elif untried:
+            state = "untested"
+            reason = f"nothing sent to {', '.join(LABELS[name] for name in untried)} yet"
         return {
             "state": state,
             "reason": reason,
             "failing_since": self.failing_since,
             "failures_in_row": self.failures_in_row,
+            "failing_channels": failing,
             "pending": sorted(self.pending),
             "deadman_state": self.deadman.state(),
         }
@@ -752,14 +973,47 @@ class Notifier:
             await self.ping_once()
             await self._sleep(self.deadman.interval_s)
 
-    def status(self) -> dict[str, Any]:
-        """Return the body of ``GET api/v1/notifications/status`` (no secrets)."""
-        reason = self.healthy() if self.healthy is not None else None
+    def channel_status(self, name: str) -> dict[str, Any]:
+        """Return the status of channel ``name`` (no secrets).
+
+        Returns
+        -------
+        dict
+            ``configured``, ``server`` (host), ``target`` (the HA notify service, the
+            Telegram chat id's last three characters, ``null`` for ntfy), ``sent``,
+            ``last_sent``, ``last_error``, ``failures_in_row``, ``failing_since`` and
+            ``failing`` (configured and its last send failed).
+        """
+        channel = self.channels[name]
+        state = self.states[name]
         return {
+            "configured": channel.configured,
+            "server": channel.server,
+            "target": channel.target,
+            "sent": state.sent,
+            "last_sent": state.last_sent,
+            "last_error": state.last_error,
+            "failures_in_row": state.failures_in_row,
+            "failing_since": state.failing_since,
+            "failing": channel.configured and state.failures_in_row > 0,
+        }
+
+    def status(self) -> dict[str, Any]:
+        """Return the body of ``GET api/v1/notifications/status`` (no secrets).
+
+        ``ntfy`` keeps its former keys: ``configured``, ``server`` and ``token`` are
+        ntfy's own, the others describe the notifier as a whole (all channels).
+        ``configured`` is true when any channel is; ``channels`` holds one
+        :meth:`channel_status` per channel.
+        """
+        reason = self.healthy() if self.healthy is not None else None
+        ntfy = self.channels[NTFY]
+        return {
+            "configured": self.configured,
             "ntfy": {
-                "configured": self.configured,
-                "server": host_of(self.url),
-                "token": self._token is not None,
+                "configured": ntfy.configured,
+                "server": ntfy.server,
+                "token": ntfy.token is not None,
                 "min_severity": self.min_severity.value,
                 "events": self.events,
                 "language": self.language,
@@ -777,6 +1031,7 @@ class Notifier:
                 "clear_hold_s": CLEAR_HOLD_S,
                 "test_spacing_s": TEST_SPACING_S,
             },
+            "channels": {name: self.channel_status(name) for name in CHANNELS},
             "deadman": self.deadman.status(reason),
             "health": self.health(),
         }

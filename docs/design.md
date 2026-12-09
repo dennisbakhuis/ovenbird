@@ -95,8 +95,10 @@ unsupported topology. Capabilities per model are data-driven.
    heartbeat): a `setTimer` loop computes a conservative curve from `@Outside_Temp` and
    rewrites the setpoint only when it is outside [curve − X, curve + Y] or above the hard
    maximum. Works with WiFi/broker/service down. The core clamps to the same envelope; the
-   controller recognises rule corrections via `Z1_Water_Target_Temp` (not a foreign writer),
-   checks the rule is alive, and the wizard installs it. Validated in a phase-0 spike.
+   controller recognises rule corrections via `Z1_Water_Target_Temp` (not a foreign writer).
+   The service renders the rule text from its safety limits and the owner pastes it on the
+   board ([deploy.md](deploy.md#envelope-rule)); the service cannot see or install the
+   rule, so each installation proves it in the trial by stopping the service.
 3. **Single writer**: foreign-writer detection by read-back mismatch (covers another
    controller such as a Node-RED flow, the Panasonic remote, a CZ-TAW1) → hold + alarm;
    broker ACLs as documented hardening. In shadow, the existing controller is the expected
@@ -266,8 +268,8 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   ovenbird's reason, the writer is ovenbird only when the value equals its last verified
   command (`api/v1/shadow/divergence`).
 - **Go-live checklist** from live facts (`api/v1/trial/status`): 14 shadow days, divergence
-  reviewed, envelope rule declared and seen acting, notifications tested with a live
-  dead-man ping, a rehearsed release within 5 min, no open critical alarm, a trusted
+  reviewed, envelope rule declared and seen acting, notifications tested (a dead-man ping
+  is optional and recommended; when set it must be live), a rehearsed release within 5 min, no open critical alarm, a trusted
   room value, a go-live snapshot. The trial summary compares the trial period with an
   equal baseline period on the cut-over criteria (room mean ±0.5 K, short-run share not
   worse, no pump errors, writes per day within the budget).
@@ -279,8 +281,10 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
 - **Safety net visibility**: the envelope rule cannot be observed directly; it is
   declared by the owner and proven by recognising its correction (a change from outside
   the band to inside it that ovenbird did not send), e.g. in the stop-the-service test.
-- **Notifications**: ntfy for alarms (rate-limited, de-duplicated) and an external
-  dead-man ping only while the control loop is healthy; secrets only from env/options.
+- **Notifications**: ntfy, Telegram or a Home Assistant notify service for alarms
+  (rate-limited, de-duplicated) and an optional (recommended) external dead-man ping only
+  while the control loop is healthy; secrets only from env/options or, for the channels
+  set in the app, the store's connection table.
 
 ### Decision record
 Inputs (value, age, source, forecast issue time), ladder level, controller state
@@ -329,8 +333,8 @@ proposal of 0.5.0 were removed in 0.6.0: see the [note](notes/house-model-attemp
   supervision; liveness vs readiness; ntfy + external dead-man ping; MQTT discovery hygiene.
 - HA presence: MQTT discovery entities are **read-only** — Energy-dashboard-ready sensors
   (electricity in, heat out with correct `device_class`/`state_class`), status/reason/plan
-  sensors, problem binary sensors. **Writes go through the custom integration** (HACS,
-  `custom_components/<domain>/` at repo root, tests in its own `integration/` uv project):
+  sensors, problem binary sensors. **Writes go through the custom integration** (HACS, in its own repository
+  [ovenbird-ha-integration](https://github.com/dennisbakhuis/ovenbird-ha-integration) with its own version and tests):
   climate entity with presets (comfort/eco/away/boost), override/boost/away services,
   repairs for problems, sidebar link to the UI; talks to the API with an operate-scoped
   token; checks `api_version`. Manual URL + token config; Supervisor discovery when installed
@@ -439,7 +443,7 @@ then runs in the owner's cluster (not on the NAS; the NAS only hosts the recorde
 
 **Cut-over**: open-loop run clean on the full recording; counterfactual gate passed; ≥ 14 days
 shadow incl. defrosts without unexplained divergence; envelope fallback proven by killing
-the service at night-time load; rollback rehearsed < 5 min; alerts and dead-man ping live;
+the service at night-time load; rollback rehearsed < 5 min; alerts live (and the dead-man ping, when one is set);
 7 live days incl. frost: room within ±0.5 K of the existing controller's baseline, share of
 runs < 20 min not worse, no pump errors. The existing controller then disabled (kept
 installed 30 days).
@@ -453,6 +457,6 @@ log, open-loop CLI, status UI, setup reproducible by a second user from the docs
   gates; nightly open-loop run of the full recording (report artefact); 1–2 day fixture per PR.
 - Adapter contract tests against Mosquitto with the capture replayer; spike results recorded.
 - Chaos (v1 set): `kill -9`, broker loss, HA restart.
-- Integration: pytest-homeassistant-custom-component in `integration/`; HA restart in the
-  dev stack does not interrupt control.
+- Integration: pytest-homeassistant-custom-component in the integration's own repository;
+  HA restart in the dev stack does not interrupt control.
 - Live: supervised trials and the cut-over criteria in the definition of done.

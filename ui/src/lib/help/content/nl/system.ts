@@ -30,14 +30,14 @@ export const topic: HelpTopic = {
       id: 'notifications',
       kind: 'see',
       title: 'Meldingen',
-      body: 'Of waarschuwingen op je telefoon aankomen als er geen pagina openstaat. **Waarschuwingen (ntfy)** stuurt een pushbericht bij waarschuwingen en kritieke alarmen. De **waakhond-ping** belt elke paar minuten een dienst buiten je huis; stoppen de pings, dan waarschuwt die dienst je dat ovenbird zelf gestopt is.\n\nMet **Test sturen** controleer je of een bericht aankomt. Beide stel je in bij de add-on-opties of de omgeving, niet bij Instellingen.',
+      body: 'Of waarschuwingen op je telefoon aankomen als er geen pagina openstaat. Elk kanaal dat is ingesteld krijgt een eigen regel: **ntfy**, **Telegram** of **Home Assistant**. Een regel zegt of het kanaal werkt, nog niet is getest of mislukt, en waarom. Waarschuwingen en kritieke alarmen gaan naar elk kanaal.\n\nMet **Test sturen** controleer je of een bericht aankomt. De test gaat naar elk kanaal en toont per kanaal de uitkomst. Telegram en Home Assistant stel je in bij [Meldingen](#/settings/notify). ntfy stel je in bij de add-on-opties of de omgeving.\n\nDe **waakhond-ping** is optioneel. Hij belt elke paar minuten een dienst buiten je huis; stoppen de pings, dan waarschuwt die dienst je dat ovenbird zelf gestopt is. Waarschuwingen werken ook zonder.',
       target: 'system.notifications',
     },
     {
       id: 'safety',
       kind: 'know',
       title: 'Vangnet',
-      body: 'Als ovenbird stopt, houdt een kleine [[envelope|veiligheidsregel]] op de HeishaMon de watertemperatuur binnen een veilige band. ovenbird kan die regel niet zien en toont wat hij weet: **Niet opgegeven**, **Opgegeven** (de installateur zegt dat hij er is) of **Bewezen** (de pomp werd zonder ovenbird terug de band in gezet). Daaronder: de band van nu en de eigen grenzen van ovenbird.',
+      body: 'Als ovenbird stopt, houdt een kleine [[envelope|veiligheidsregel]] op de HeishaMon de watertemperatuur binnen een veilige band. ovenbird kan die regel niet zien en toont wat hij weet: **Niet opgegeven**, **Opgegeven** (de installateur zegt dat hij er is) of **Bewezen** (de pomp werd zonder ovenbird terug de band in gezet). Daaronder: de band van nu en de eigen grenzen van ovenbird. **Regel voor de HeishaMon** bevat de regeltekst om op de HeishaMon te plakken; die volgt deze grenzen, dus vervang hem daar nadat je ze hebt gewijzigd.',
       target: 'system.safety',
     },
     {
@@ -73,7 +73,7 @@ export const topic: HelpTopic = {
     {
       id: 'alerts',
       q: "Hoe weet ik dat een alarm 's nachts bij mij aankomt?",
-      a: "Kijk bij **Meldingen**: daar hoort te staan dat de waarschuwingen werken en de waakhond-ping gezond is. Stuur na elke wijziging een test. Zonder meldingen staat een alarm alleen op deze pagina's.",
+      a: "Kijk bij **Meldingen**: daar hoort te staan dat de waarschuwingen werken, met elk kanaal in orde. Stuur na elke wijziging een test. Zonder meldingen staat een alarm alleen op deze pagina's.",
     },
   ],
   related: ['system/signals', 'system/shadow', 'system/trial', 'activity'],

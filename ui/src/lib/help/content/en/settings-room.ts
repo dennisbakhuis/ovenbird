@@ -31,7 +31,7 @@ export const topic: HelpTopic = {
       id: 'behaviour',
       kind: 'know',
       title: 'Sensor behaviour',
-      body: 'Tell ovenbird how your [[room-sensor]] reports. **Periodic** sensors report on a schedule: set the **Report interval**. **On change** sensors, like many battery Zigbee sensors, only report when the value moves by the **Sensor step size**, so silence is normal.\n\n**Liveness signals**, such as the humidity of the same device, prove it is alive. A **Cross-check sensor** must roughly agree, or room correction pauses.',
+      body: 'Tell ovenbird how your [[room-sensor]] reports. **Periodic** sensors report on a schedule: set the **Report interval**. **On change** sensors, like many battery Zigbee sensors, only report when the value moves by the **Sensor step size**, so silence is normal. **Normal silence** says how long: up to that time the value counts in full, and from **Silence that is not normal** on it no longer lowers the water temperature. Set both to what you see from your own sensor when the room is steady.\n\n**Liveness signals**, such as the humidity of the same device, prove it is alive. A **Cross-check sensor** must roughly agree, or room correction pauses.',
       target: 'settings/room.behaviour',
     },
     {

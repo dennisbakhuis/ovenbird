@@ -172,23 +172,19 @@ export const system: Record<keyof typeof en, string> = {
   notifyVerdictOk:
     'Waarschuwingen komen op je telefoon aan, en een waakhond merkt het als ovenbird stopt.',
   notifyVerdictOff: 'Waarschuwingen staan alleen op deze pagina: er is geen meldkanaal ingesteld.',
-  notifyVerdictTestFailed: 'De laatste test is niet aangekomen. Controleer het topic en het token.',
+  notifyVerdictTestFailed:
+    'De laatste test is niet aangekomen. Controleer de instellingen van het kanaal.',
   notifyVerdictDelivery:
-    'De laatste melding is niet verstuurd. Controleer de ntfy-server en de internetverbinding.',
+    'De laatste melding is op een kanaal niet verstuurd. Controleer de instellingen en de internetverbinding.',
   notifyPending: '{n} meldingen wachten nog om verstuurd te worden',
   notifyDelivery: 'Bezorging',
   notifyVerdictDeadman: 'De waakhond-ping mislukt: niemand zou merken dat ovenbird stopt.',
   notifyVerdictUntested:
     'Ingesteld, maar nooit getest. Stuur een test om zeker te weten dat hij aankomt.',
   notifyVerdictNoDeadman:
-    'Waarschuwingen werken, maar geen waakhond merkt het als ovenbird zelf stopt.',
-  notifyNtfy: 'Waarschuwingen (ntfy)',
+    'Waarschuwingen werken. Een waakhond is optioneel: hij kan je ook vertellen dat ovenbird zelf gestopt is.',
   notifyConfiguredAt: 'via {server}',
-  notifyMinSeverity: 'vanaf {severity}',
-  notifyNotConfigured: 'niet ingesteld',
-  notifyLastSent: 'Laatste waarschuwing',
   notifyLastTest: 'Laatste test',
-  notifyLastError: 'Laatste fout',
   notifyNever: 'nooit',
   notifyTestOk: 'aangekomen',
   notifyTestBad: 'mislukt',
@@ -196,14 +192,14 @@ export const system: Record<keyof typeof en, string> = {
   notifyDeadmanOk: 'gezond',
   notifyDeadmanBad: 'mislukt',
   notifyDeadmanAt: '{server}, laatst gelukt {last}',
-  notifyDeadmanOff: 'niet ingesteld',
+  notifyDeadmanOff: 'niet ingesteld (optioneel)',
   notifySendTest: 'Test sturen',
   notifyTestSent: 'Test verstuurd. Kijk op je telefoon.',
   notifyTestFailed: 'De test kon niet worden bezorgd: {error}',
   notifyTestNotConfigured: 'Niets te testen: er is geen meldkanaal ingesteld.',
   notifyTestForbidden: 'Voor een test is het bedieningstoken of een beheerder nodig.',
   notifyWhere:
-    'In te stellen in de add-on-opties of de omgeving (OVENBIRD_NOTIFY_…), niet bij Instellingen.',
+    'Telegram en Home Assistant stel je in bij Instellingen. ntfy en de waakhond-ping stel je in bij de add-on-opties of de omgeving.',
   safetyNetTitle: 'Vangnet',
   safetyNetMissing:
     'Deze service geeft het vangnet nog niet door. Werk ovenbird bij om het te zien.',
@@ -227,6 +223,12 @@ export const system: Record<keyof typeof en, string> = {
   safetyBandWidth: 'Band rond de veilige lijn',
   safetyBandWidthValue: '{below} eronder, {above} erboven',
   safetyCorrections: 'Veiligheidscorrecties',
+  envelopeRuleInstall: 'Regel voor de HeishaMon',
+  envelopeRuleInstallText:
+    'Plak dit op de pagina Rules van de HeishaMon en sla het op; de Console meldt of de regel is geaccepteerd. Laat regels die je al hebt staan en geef elke regel een eigen timernummer. Zet daarna OVENBIRD_ENVELOPE_RULE_INSTALLED=true. De tekst volgt de grenzen hieronder: vervang de regel op de HeishaMon nadat je die hebt gewijzigd.',
+  envelopeRuleCopy: 'Regel kopiëren',
+  envelopeRuleCopied: 'Gekopieerd.',
+  envelopeRuleCopyFailed: 'Kopiëren lukte niet. Selecteer de tekst en kopieer hem met de hand.',
   aboutTitle: 'Over deze installatie',
   aboutMissing: 'Deze service geeft deze gegevens nog niet door. Werk ovenbird bij om ze te zien.',
   aboutVersion: 'Versie',

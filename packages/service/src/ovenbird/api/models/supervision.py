@@ -21,6 +21,7 @@ type CriterionStatusName = Literal["ok", "fail", "info", "unknown"]
 type TrialStateName = Literal["no_trial", "running", "ended_early", "complete", "not_a_trial"]
 type EnvelopeStateName = Literal["not_declared", "declared", "proven"]
 type NotifyStateName = Literal["not_configured", "untested", "ok", "failing"]
+type NotifyChannelName = Literal["ntfy", "telegram", "home_assistant"]
 type CaptureRefusalName = Literal["controlling", "in_use", "in_progress"]
 type ReleaseOutcomeName = Literal["running", "ok", "incomplete", "interrupted"]
 type ReleaseItemStatusName = Literal[
@@ -338,31 +339,72 @@ class ExplainResult(ApiModel):
     explained: EpisodeMark | None
 
 
+class ChannelTest(ApiModel):
+    """The outcome of a test notification on one channel."""
+
+    ok: bool
+    error: str | None
+
+
 class NotifyTest(ApiModel):
-    """The outcome of a test notification."""
+    """The outcome of a test notification; ``channels`` per configured channel.
+
+    ``channels`` is absent in a test kept from before there were several channels.
+    """
 
     at: str
     ok: bool
     error: str | None
     by: str | None
+    channels: dict[NotifyChannelName, ChannelTest] = absent()
 
 
 class Delivery(ApiModel):
-    """The last notification ntfy accepted."""
+    """The last notification accepted (by one channel, or by every configured channel)."""
 
     at: str
     title: str
 
 
 class DeliveryError(ApiModel):
-    """The last failed send or ping."""
+    """The last failed send or ping.
+
+    ``channel`` names the channel of a failed send in the notifier-wide ``last_error``.
+    """
 
     at: str
     error: str
+    channel: NotifyChannelName = absent()
+
+
+class ChannelStatus(ApiModel):
+    """One notification channel; only ``configured`` without a notifier."""
+
+    configured: bool
+    server: str | None = absent()
+    target: str | None = absent()
+    sent: int = absent()
+    last_sent: Delivery | None = absent()
+    last_error: DeliveryError | None = absent()
+    failures_in_row: int = absent()
+    failing_since: str | None = absent()
+    failing: bool = absent()
+
+
+class NotifyChannels(ApiModel):
+    """Every notification channel."""
+
+    ntfy: ChannelStatus
+    telegram: ChannelStatus
+    home_assistant: ChannelStatus
 
 
 class NtfyStatus(ApiModel):
-    """The ntfy channel; only ``configured`` without a notifier."""
+    """ntfy, and the notifier's counters, settings and outcomes; ``configured`` alone without one.
+
+    ``configured``, ``server`` and ``token`` are ntfy's own; the other keys describe the
+    notifier as a whole, across all channels.
+    """
 
     configured: bool
     server: str | None = absent()
@@ -406,14 +448,22 @@ class NotifyHealth(ApiModel):
     reason: str | None
     failing_since: str | None
     failures_in_row: int
+    failing_channels: list[NotifyChannelName] = absent()
     pending: list[str]
     deadman_state: str
 
 
 class NotificationStatus(ApiModel):
-    """``GET notifications/status``: what is configured, sent and failing (no secrets)."""
+    """``GET notifications/status``: what is configured, sent and failing (no secrets).
 
+    The service always sends ``configured`` and ``channels``; the schema keeps them
+    optional, like ``health.failing_channels``, so a client of the earlier shape still
+    type-checks.
+    """
+
+    configured: bool = absent()
     ntfy: NtfyStatus
+    channels: NotifyChannels = absent()
     deadman: DeadmanStatus
     health: NotifyHealth = absent()
 
@@ -512,6 +562,7 @@ class SafetyNet(ApiModel):
     envelope_below_k: Number
     envelope_above_k: Number
     ovenbird_corrections: EnvelopeCorrections | None
+    rule_text: str | None
 
 
 class SystemAbout(ApiModel):

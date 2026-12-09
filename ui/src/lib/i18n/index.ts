@@ -9,6 +9,7 @@ import { help as enHelp } from './en/help';
 import { home as enHome } from './en/home';
 import { hotwater as enHotwater } from './en/hotwater';
 import { integrations as enIntegrations } from './en/integrations';
+import { notify as enNotify } from './en/notify';
 import { insight as enInsight } from './en/insight';
 import { pump as enPump } from './en/pump';
 import { settings as enSettings } from './en/settings';
@@ -30,6 +31,7 @@ import { help as nlHelp } from './nl/help';
 import { home as nlHome } from './nl/home';
 import { hotwater as nlHotwater } from './nl/hotwater';
 import { integrations as nlIntegrations } from './nl/integrations';
+import { notify as nlNotify } from './nl/notify';
 import { insight as nlInsight } from './nl/insight';
 import { pump as nlPump } from './nl/pump';
 import { settings as nlSettings } from './nl/settings';
@@ -63,6 +65,7 @@ export const en = {
   ...enReplay,
   ...enHotwater,
   ...enIntegrations,
+  ...enNotify,
 };
 
 export type MessageKey = keyof typeof en;
@@ -90,6 +93,7 @@ export const nl: Dictionary = {
   ...nlReplay,
   ...nlHotwater,
   ...nlIntegrations,
+  ...nlNotify,
 };
 
 export const dictionaries = { en, nl } as const;

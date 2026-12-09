@@ -4,6 +4,69 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.6.3] - 2026-12-09
+
+### Added
+
+- The envelope rule for the HeishaMon as text. The service renders it from the current
+  safety limits and setpoint register (`safety_net.rule_text` in `GET api/v1/system/about`)
+  and the Safety net card on the System page shows it with a copy button, so the rule on
+  the board cannot drift from the band ovenbird clamps with. The rule acts only when the
+  setpoint stayed outside the band for three checks, so it does not race ovenbird's own
+  correction after the outside temperature moved. Before, the rule was
+  described but its text was nowhere to be found. `docs/deploy.md` has a new section
+  "Envelope rule": what it does, why it is needed, how to install, declare and prove it.
+
+- The silence that is normal for an on-change room sensor is a setting (Settings, Room:
+  "Normal silence" and "Silence that is not normal", stored as
+  `control_room_alive_decay_start_s` and `_end_s`, defaults 3 h and 8 h as before). A
+  coarse sensor in a steady room stays silent for hours; with the fixed 3 h its cooling
+  feedback was reduced and the go-live checklist warned although nothing was wrong. Both
+  were display-only expert values.
+
+- Two more channels for alarm notifications next to ntfy, in any combination:
+  **Telegram** (a bot token and a chat id; `sendMessage` as plain text) and a **Home
+  Assistant notify service** such as `notify.mobile_app_phone`, called through the Home
+  Assistant connection ovenbird already has. Both are set in the app with the new
+  `PUT api/v1/config/notify` (admin; kept in `config.db` outside the configuration
+  versions like the HA connection, the bot token write-only, audited as
+  `notify_connection` without secrets) or by `OVENBIRD_NOTIFY_TELEGRAM_TOKEN`,
+  `OVENBIRD_NOTIFY_TELEGRAM_CHAT_ID` and `OVENBIRD_NOTIFY_HA_SERVICE`, which lock the field.
+  A change takes effect without a restart. `GET api/v1/notifications/status` adds
+  `configured` (any channel) and `channels` (per channel: server, a target without
+  secrets, sent, last sent, last error, failure streak, failing); `health` adds
+  `failing_channels`. The schema has a new group `notify`, the codes a set
+  `notify_channel`.
+
+### Changed
+
+- `notify_min_severity`, `notify_events` and `notify_language` are ordinary settings
+  (group `notify`, basic) that can be changed in the app with `PUT api/v1/config`; before
+  they came from the environment only, which still sets and locks them. A change reaches
+  the notifier without a restart.
+- A message goes to every configured channel and counts as delivered once every one
+  accepted it; a retry goes only to the channels that failed. Failures are counted per
+  channel: `notify_failing` is raised when one channel failed 3 sends in a row, names it
+  (also while another channel still delivers) and clears once no channel is at that
+  streak. The health verdict is `failing` while any configured channel's last send
+  failed, and `untested` while a newly configured channel has not sent anything yet.
+- `POST api/v1/notifications/test` sends to every configured channel and reports each in
+  `test.channels` (also in the `notify_test` audit detail); it answers `409` only when no
+  channel is configured. The go-live checklist's notifications item accepts any channel
+  and no longer says that only ntfy is missing.
+- The dead-man ping is optional: without one the go-live checklist's notifications item
+  is `ok` once alerts arrive and says no dead-man ping is set (recommended); one that is
+  set but fails or has not succeeded still makes it `warn`.
+- The diagnostics leave out the Telegram chat id, the Home Assistant notify service and
+  the HA host of the channels.
+
+- The room item of the go-live checklist says how long the sensor has been silent and
+  names the setting, instead of "held long; reduced authority".
+- `docs/design.md` no longer says a wizard installs the envelope rule: the owner pastes
+  the text on the board.
+
 ## [0.6.2] - 2026-12-06
 
 ### Fixed

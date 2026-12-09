@@ -290,6 +290,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/config/notify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Notify Connection
+     * @description Store the Telegram bot token and chat id and the Home Assistant notify service.
+     */
+    put: operations['notify_connection_api_v1_config_notify_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/config/preview': {
     parameters: {
       query?: never;
@@ -1499,6 +1519,23 @@ export interface components {
     };
     /** @enum {string} */
     CaptureRefusalName: 'controlling' | 'in_use' | 'in_progress';
+    /** @description One notification channel; only ``configured`` without a notifier. */
+    ChannelStatus: {
+      configured: boolean;
+      failing?: boolean;
+      failing_since?: string | null;
+      failures_in_row?: number;
+      last_error?: components['schemas']['DeliveryError'] | null;
+      last_sent?: components['schemas']['Delivery'] | null;
+      sent?: number;
+      server?: string | null;
+      target?: string | null;
+    };
+    /** @description The outcome of a test notification on one channel. */
+    ChannelTest: {
+      error: string | null;
+      ok: boolean;
+    };
     /** @description Checklist items per status. */
     CheckCounts: {
       fail: number;
@@ -1892,14 +1929,19 @@ export interface components {
       outside_at_start_c: number | null;
       since: string | null;
     };
-    /** @description The last notification ntfy accepted. */
+    /** @description The last notification accepted (by one channel, or by every configured channel). */
     Delivery: {
       at: string;
       title: string;
     };
-    /** @description The last failed send or ping. */
+    /**
+     * @description The last failed send or ping.
+     *
+     *     ``channel`` names the channel of a failed send in the notifier-wide ``last_error``.
+     */
     DeliveryError: {
       at: string;
+      channel?: components['schemas']['NotifyChannelName'];
       error: string;
     };
     /** @description A derived signal with the reason it has no value. */
@@ -2536,15 +2578,36 @@ export interface components {
       port: number;
       topic: string | null;
     };
-    /** @description ``GET notifications/status``: what is configured, sent and failing (no secrets). */
+    /**
+     * @description ``GET notifications/status``: what is configured, sent and failing (no secrets).
+     *
+     *     The service always sends ``configured`` and ``channels``; the schema keeps them
+     *     optional, like ``health.failing_channels``, so a client of the earlier shape still
+     *     type-checks.
+     */
     NotificationStatus: {
+      channels?: components['schemas']['NotifyChannels'];
+      configured?: boolean;
       deadman: components['schemas']['DeadmanStatus'];
       health?: components['schemas']['NotifyHealth'];
       ntfy: components['schemas']['NtfyStatus'];
     };
+    /** @enum {string} */
+    NotifyChannelName: 'ntfy' | 'telegram' | 'home_assistant';
+    /** @description Every notification channel. */
+    NotifyChannels: {
+      home_assistant: components['schemas']['ChannelStatus'];
+      ntfy: components['schemas']['ChannelStatus'];
+      telegram: components['schemas']['ChannelStatus'];
+    };
+    /** @description ``PUT config/notify``: the configuration after the notification channels changed. */
+    NotifyConnectionResult: {
+      config: components['schemas']['ConfigDoc'];
+    };
     /** @description Whether alarms reach the phone. */
     NotifyHealth: {
       deadman_state: string;
+      failing_channels?: components['schemas']['NotifyChannelName'][];
       failing_since: string | null;
       failures_in_row: number;
       pending: string[];
@@ -2553,10 +2616,17 @@ export interface components {
     };
     /** @enum {string} */
     NotifyStateName: 'not_configured' | 'untested' | 'ok' | 'failing';
-    /** @description The outcome of a test notification. */
+    /**
+     * @description The outcome of a test notification; ``channels`` per configured channel.
+     *
+     *     ``channels`` is absent in a test kept from before there were several channels.
+     */
     NotifyTest: {
       at: string;
       by: string | null;
+      channels?: {
+        [key: string]: components['schemas']['ChannelTest'];
+      };
       error: string | null;
       ok: boolean;
     };
@@ -2570,7 +2640,12 @@ export interface components {
       id: string;
       message: string;
     };
-    /** @description The ntfy channel; only ``configured`` without a notifier. */
+    /**
+     * @description ntfy, and the notifier's counters, settings and outcomes; ``configured`` alone without one.
+     *
+     *     ``configured``, ``server`` and ``token`` are ntfy's own; the other keys describe the
+     *     notifier as a whole, across all channels.
+     */
     NtfyStatus: {
       clear_hold_s?: number;
       configured: boolean;
@@ -3049,6 +3124,7 @@ export interface components {
       max_supply_c: number;
       min_setpoint_c: number;
       ovenbird_corrections: components['schemas']['EnvelopeCorrections'] | null;
+      rule_text: string | null;
     };
     /** @description A settings group and its fields, in display order. */
     SchemaGroup: {
@@ -3815,6 +3891,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['MqttTestResult'];
+        };
+      };
+    };
+  };
+  notify_connection_api_v1_config_notify_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotifyConnectionResult'];
         };
       };
     };

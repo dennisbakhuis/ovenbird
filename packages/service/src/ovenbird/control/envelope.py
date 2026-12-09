@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Any, Final
 from ovenbird.clock import iso_from_unix
 from ovenbird.control.adapter import CommandEvent, CommandStatus
 from ovenbird.control.alarms import ENVELOPE_JOURNAL_CODE, AlarmEvent
+from ovenbird.control.envelope_rule import READ_TOPICS, rule_text
 from ovenbird_core import HeishaSignal, Instant
 from ovenbird_core.control import IntentKind, Mode
 from ovenbird_core.control.observe import as_number
@@ -62,12 +63,22 @@ class EnvelopeWatch:
         Where the evidence is kept.
     installed
         The owner declared the rule installed.
+    register
+        Setpoint register ovenbird writes; the rule text is rendered for it.
     """
 
-    def __init__(self, loop: ControlLoop, facts: Facts, *, installed: bool) -> None:
+    def __init__(
+        self,
+        loop: ControlLoop,
+        facts: Facts,
+        *,
+        installed: bool,
+        register: str = "setcurves_target_high",
+    ) -> None:
         self.loop = loop
         self.facts = facts
         self.installed = installed
+        self.register = register
         self._previous: tuple[float, float, float] | None = None
         self._sent: list[tuple[float, int]] = []
         if loop.adapter is not None:
@@ -243,6 +254,7 @@ class EnvelopeWatch:
             status = adapter.status(moment)
             corrections = {**status["corrections"], "total": status["counters"]["corrections"]}
             adopted = status["counters"]["envelope_corrections"]
+        register = self.register if self.register in READ_TOPICS else None
         return {
             "envelope_rule": {
                 "installed": self.installed,
@@ -256,4 +268,5 @@ class EnvelopeWatch:
             "envelope_below_k": safety.envelope_below_k,
             "envelope_above_k": safety.envelope_above_k,
             "ovenbird_corrections": corrections,
+            "rule_text": None if register is None else rule_text(safety, register),
         }

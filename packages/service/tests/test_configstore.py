@@ -546,3 +546,20 @@ def test_config_db_commits_are_durable(base: Settings) -> None:
         assert store._conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     finally:
         store.close()
+
+
+def test_the_normal_silence_of_the_room_sensor_is_editable(base: Settings) -> None:
+    """The silence at which the room value loses its cooling authority can be stored."""
+    manager = open_manager(base)
+    result = manager.validate(
+        {"control_room_alive_decay_start_s": 8 * 3600, "control_room_alive_decay_end_s": 16 * 3600}
+    )
+    assert result.valid, result.errors
+    assert result.effective == {
+        "control_room_alive_decay_start_s": 28800.0,
+        "control_room_alive_decay_end_s": 57600.0,
+    }
+    reversed_order = manager.validate(
+        {"control_room_alive_decay_start_s": 16 * 3600, "control_room_alive_decay_end_s": 8 * 3600}
+    )
+    assert not reversed_order.valid

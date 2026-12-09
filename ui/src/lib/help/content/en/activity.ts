@@ -51,7 +51,7 @@ export const topic: HelpTopic = {
       id: 'room',
       kind: 'know',
       title: 'Room sensor and Home Assistant alarms',
-      body: '- **Room sensor quiet**: an on-change sensor showed no sign of life for 8 hours.\n- **Room sensor silent**: no sign of life beyond its silence limit.\n- **Room report overdue**: a periodic sensor missed three reports.\n- **Room value implausible**: the cross-check sensor disagrees.\n- **Home Assistant link down**: no contact for 5 minutes.\n\novenbird then trusts the room value less or not at all and leans on the heating curve.',
+      body: '- **Room sensor quiet**: an on-change sensor showed no sign of life for longer than **Silence that is not normal** (8 hours unless you changed it).\n- **Room sensor silent**: no sign of life beyond its silence limit.\n- **Room report overdue**: a periodic sensor missed three reports.\n- **Room value implausible**: the cross-check sensor disagrees.\n- **Home Assistant link down**: no contact for 5 minutes.\n\novenbird then trusts the room value less or not at all and leans on the heating curve.',
     },
   ],
   questions: [

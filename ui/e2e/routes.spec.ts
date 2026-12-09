@@ -105,6 +105,16 @@ const ROUTES: RouteSpec[] = [
   { name: 'settings-house', hash: '#/settings/house', landmarks: ['house-section'] },
   { name: 'settings-ha', hash: '#/settings/ha', landmarks: ['ha-card', 'ha-sensors'] },
   {
+    name: 'settings-notify',
+    hash: '#/settings/notify',
+    landmarks: [
+      'notify-telegram-card',
+      'notify-home_assistant-card',
+      'notify-what',
+      'notify-test-pointer',
+    ],
+  },
+  {
     name: 'system-data',
     hash: '#/system/data',
     landmarks: ['storage-card', 'storage-resolutions', 'export-card', 'export-estimate'],

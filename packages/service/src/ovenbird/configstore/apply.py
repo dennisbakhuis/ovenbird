@@ -19,7 +19,10 @@ Home Assistant connection (:meth:`ConfigManager.set_connection`): ``ha_url`` and
 secret ``ha_token`` are kept in the store's ``connection`` table, not in a version; a
 change is validated like an apply (pairing, the ``ha/`` signals still known), audited
 without the token, and handed to the connection listeners at once (the HA input
-reconnects) and to the control loop at its next tick.
+reconnects) and to the control loop at its next tick. The notification channels
+(:meth:`ConfigManager.set_notify`: the Telegram bot token and chat id, the Home Assistant
+notify service) live in the same table and follow the same path, handed to the notify
+listeners at once.
 
 Modes: the environment's ``control_mode`` is the ceiling. Pause turns an ``auto``
 installation into shadow (the publish guard's :class:`~ovenbird.control.guard.ModeHold`);
@@ -40,6 +43,7 @@ from pydantic import ValidationError
 from ovenbird import __version__
 from ovenbird.clock import Clock, iso_from_unix
 from ovenbird.config import SECRET_FIELDS, ConfigError, Issue, Settings
+from ovenbird.config.validation.notify import chat_hint
 from ovenbird.configstore.effective import (
     Source,
     Validation,
@@ -52,9 +56,15 @@ from ovenbird.configstore.effective import (
     validate_connection,
     validate_doc,
     validate_mqtt,
+    validate_notify,
     validation_issues,
 )
-from ovenbird.configstore.fields import CONNECTION_FIELDS, MQTT_FIELDS, effective_value
+from ovenbird.configstore.fields import (
+    CONNECTION_FIELDS,
+    MQTT_FIELDS,
+    NOTIFY_FIELDS,
+    effective_value,
+)
 from ovenbird.configstore.store import ConfigStore, ConfigVersion, Origin, StoreLoss
 from ovenbird.control.alarms import AlarmBoard, AlarmCode
 from ovenbird.control.guard import ModeHold
@@ -168,7 +178,7 @@ class ConfigManager:
     loss
         Why the stored configuration was not used at start, if it was not.
     connection
-        The stored Home Assistant connection (``ha_url``, ``ha_token``).
+        The stored connections (Home Assistant, broker, notification channels).
     """
 
     def __init__(
@@ -195,6 +205,7 @@ class ConfigManager:
         self.connection: dict[str, str] = dict(connection or {})
         self.connection_listeners: list[Callable[[Settings], None]] = []
         self.mqtt_listeners: list[Callable[[Settings], None]] = []
+        self.notify_listeners: list[Callable[[Settings], None]] = []
         self.loop: ControlLoop | None = None
         self.alarms: AlarmBoard | None = None
         self.on_applied: list[Callable[[int | None, Instant], None]] = []
@@ -778,6 +789,70 @@ class ConfigManager:
             except Exception:
                 LOGGER.exception("connection listener failed")
         LOGGER.warning("Home Assistant connection changed by %s (%s)", actor.name, changed)
+        return {"config": self.payload()}
+
+    def set_notify(self, changes: Mapping[str, Any], actor: Actor) -> dict[str, Any]:
+        """Change the notification channels (Telegram bot token and chat id, HA notify service).
+
+        The new values are stored, audited (``notify_connection``: the changed fields,
+        the token as ``set``/``unset``, the chat id shortened to its last three
+        characters) and handed to the notify listeners at once; the control loop gets
+        the settings at its next tick. No configuration version is written.
+
+        Parameters
+        ----------
+        changes
+            ``notify_telegram_token``, ``notify_telegram_chat_id`` and/or
+            ``notify_ha_service``; ``None`` or a blank string removes the stored value,
+            an absent field keeps it.
+        actor
+            Who changes them.
+
+        Returns
+        -------
+        dict
+            ``{"config"}``: the configuration after the change.
+
+        Raises
+        ------
+        ConfigRefusedError
+            ``422`` for an unknown, locked, invalid or unpaired value and for no change.
+        """
+        errors, candidate, settings = validate_notify(
+            self.base, self.locked, self._doc(), self.connection, changes
+        )
+        if not errors and candidate == self.connection:
+            errors = [Issue(None, "no_change", "the notification channels stay as they are")]
+        if errors or settings is None:
+            raise ConfigRefusedError(
+                422, {"errors": [issue.to_json() for issue in errors], "warnings": []}
+            )
+        if self.loop is not None:
+            self.loop.reconfigure(settings, self.version)
+        now = self.clock().wall.timestamp()
+        self.store.set_connection({name: candidate.get(name) for name in NOTIFY_FIELDS}, now)
+        changed = sorted(
+            name for name in NOTIFY_FIELDS if candidate.get(name) != self.connection.get(name)
+        )
+        self.audit(
+            actor,
+            "notify_connection",
+            {
+                "changed": changed,
+                "telegram_token": "set" if candidate.get("notify_telegram_token") else "unset",
+                "telegram_chat_id": chat_hint(candidate.get("notify_telegram_chat_id")),
+                "ha_service": candidate.get("notify_ha_service"),
+            },
+        )
+        self.connection = candidate
+        self.settings = settings
+        self.store.snapshot()
+        for listener in self.notify_listeners:
+            try:
+                listener(settings)
+            except Exception:
+                LOGGER.exception("notify listener failed")
+        LOGGER.warning("notification channels changed by %s (%s)", actor.name, changed)
         return {"config": self.payload()}
 
     def version_payload(self, item: ConfigVersion, *, values: bool = False) -> dict[str, Any]:

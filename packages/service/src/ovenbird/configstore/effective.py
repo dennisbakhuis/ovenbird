@@ -1,7 +1,8 @@
 """Merge the stored configuration with the installation's settings; sources, locks, checks.
 
 Precedence, highest first: environment, options file, configuration store (its
-newest version, and for ``ha_url`` and ``ha_token`` its connection table), then the
+newest version, and for the HA and broker connections and the notification channels its
+connection table), then the
 installation's base (keyword arguments of :func:`~ovenbird.config.load_settings`,
 used by tests and the harness) and the defaults (emitter preset where a field
 defaults to ``None``). A field provided by the environment or the options file is
@@ -44,6 +45,7 @@ from ovenbird.configstore.fields import (
     KP_SOFT_FACTORS,
     MQTT_FIELDS,
     NEVER_IN_STORE,
+    NOTIFY_FIELDS,
     STORED_CONNECTION,
     default_value,
     effective_value,
@@ -228,6 +230,13 @@ def connection_values(
         for name, value in (connection or {}).items()
         if name in STORED_CONNECTION and name not in locked
     }
+
+
+def connection_route(name: str) -> str:
+    """Return the route that sets the connection field ``name`` (without ``api/v1/``)."""
+    if name in CONNECTION_FIELDS:
+        return "config/ha"
+    return "config/notify" if name in NOTIFY_FIELDS else "config/mqtt"
 
 
 def merge(
@@ -570,7 +579,7 @@ def validate_doc(
         if name not in Settings.model_fields:
             errors.append(Issue(name, "unknown_field", f"{name} is not a setting"))
         elif name in STORED_CONNECTION:
-            where = "config/ha" if name in CONNECTION_FIELDS else "config/mqtt"
+            where = connection_route(name)
             errors.append(
                 Issue(
                     name,
@@ -1007,3 +1016,105 @@ def _mqtt_text(name: str, value: Any) -> tuple[str | None, Issue | None]:
     if name == "mqtt_ca_file" and not Path(text).is_file():
         return None, Issue(name, "ca_file_missing", f"{name} {text!r} is not a readable file")
     return (value if name == "mqtt_password" else text), None
+
+
+NOTIFY_PAIR: Final = ("notify_telegram_token", "notify_telegram_chat_id")
+
+
+def _notify_text(name: str, value: Any) -> tuple[str | None, Issue | None]:
+    """Return the stored text of one notification channel field, or the issue with it.
+
+    Parameters
+    ----------
+    name
+        Channel field (``notify_telegram_token``, ``notify_telegram_chat_id``,
+        ``notify_ha_service``).
+    value
+        Value from the request; a chat id may also be a whole number.
+    """
+    if value is None:
+        return None, None
+    chat = name == "notify_telegram_chat_id"
+    if chat and isinstance(value, int) and not isinstance(value, bool):
+        return str(value), None
+    if not isinstance(value, str):
+        return None, Issue(name, "type", f"{name} must be a string or null")
+    return value.strip() or None, None
+
+
+def _pair_issue(
+    base: Settings, locked: Mapping[str, Source], candidate: Mapping[str, Any]
+) -> Issue | None:
+    """Return the issue when the Telegram token and chat id would not come together."""
+    present = {
+        name: (getattr(base, name) if name in locked else candidate.get(name)) is not None
+        for name in NOTIFY_PAIR
+    }
+    token, chat = NOTIFY_PAIR
+    if present[token] and not present[chat]:
+        return Issue(chat, "missing", "a Telegram bot token needs the chat id to write to")
+    if present[chat] and not present[token]:
+        return Issue(token, "missing", "a Telegram chat id needs the bot token")
+    return None
+
+
+def validate_notify(
+    base: Settings,
+    locked: Mapping[str, Source],
+    doc: Mapping[str, Any],
+    connection: Mapping[str, str],
+    changes: Mapping[str, Any],
+) -> tuple[list[Issue], dict[str, str], Settings | None]:
+    """Validate a change of the notification channels on top of the stored ones.
+
+    Parameters
+    ----------
+    base
+        Installation settings.
+    locked
+        Fields provided by the environment or the options file.
+    doc
+        The stored document now.
+    connection
+        The stored connection now (HA, broker and channel values).
+    changes
+        ``notify_telegram_token``, ``notify_telegram_chat_id`` and/or
+        ``notify_ha_service`` to new values; ``None`` (or a blank string) removes the
+        stored value, an absent field keeps it.
+
+    Returns
+    -------
+    tuple
+        The errors, the candidate connection and its merged settings (``None`` when
+        invalid). The bot token and the chat id must come together (``missing`` on the
+        absent one, counting a value the environment sets); no error repeats a value.
+    """
+    errors: list[Issue] = []
+    candidate = dict(connection)
+    for name, value in changes.items():
+        if name not in NOTIFY_FIELDS:
+            errors.append(
+                Issue(name, "unknown_field", f"{name} is not a notification channel field")
+            )
+            continue
+        if name in locked:
+            errors.append(_locked(name, locked))
+            continue
+        cleaned, issue = _notify_text(name, value)
+        if issue is not None:
+            errors.append(issue)
+        elif cleaned is None:
+            candidate.pop(name, None)
+        else:
+            candidate[name] = cleaned
+    if errors:
+        return errors, candidate, None
+    pair = _pair_issue(base, locked, candidate)
+    if pair is not None:
+        return [pair], candidate, None
+    try:
+        settings = merge(base, locked, doc, candidate)
+    except ValidationError as exc:
+        return validation_issues(exc), candidate, None
+    errors = store_rules(settings, doc, locked)
+    return errors, candidate, None if errors else settings
