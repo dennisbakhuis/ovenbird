@@ -95,6 +95,7 @@ const WRITES: [string, string, unknown][] = [
   ['POST', '/api/v1/replay', { from: '2026-11-14T00:00:00Z', to: '2026-11-15T00:00:00Z' }],
   ['POST', '/api/v1/config/mqtt/test', { host: 'broker.local' }],
   ['PUT', '/api/v1/config/mqtt', { host: 'broker.local' }],
+  ['PUT', '/api/v1/config/notify', { ha_service: 'notify.mobile_app_phone' }],
 ];
 
 function monthsAgo(n: number): string {

@@ -1,0 +1,69 @@
+import type { HelpTopic } from '$lib/help/types';
+
+export const topic: HelpTopic = {
+  id: 'settings/notify',
+  title: 'Notifications',
+  lead: 'Where ovenbird sends an alarm besides this app: Telegram and a Home Assistant notify service. ntfy is set up in the add-on options or the environment, and keeps working next to them.',
+  art: 'settings',
+  sections: [
+    {
+      id: 'telegram',
+      kind: 'do',
+      title: 'Send alarms to Telegram',
+      body: 'ovenbird uses a Telegram bot of your own. The token and the chat ID always go together: one without the other is refused.',
+      steps: [
+        'In Telegram, open a chat with **BotFather** and send `/newbot`. Answer its questions.',
+        'BotFather replies with the **bot token**. Paste it into **Bot token**.',
+        'Open your new bot and send it any message.',
+        'The **Chat ID** is the number of that chat. After your message, open `https://api.telegram.org/bot<token>/getUpdates` in a browser, with your token in place of `<token>`, and look for "chat" and "id". For a group, add the bot to the group first; its number starts with a minus sign.',
+        'Press **Save**, then send a test from the [System](#/system) page.',
+      ],
+      target: 'settings/notify.telegram',
+    },
+    {
+      id: 'token',
+      kind: 'know',
+      title: 'The token stays secret',
+      body: 'The bot token is stored on the ovenbird server and never shown again: the page only says that one is stored. Exports, diagnostics and the audit log leave it out. To change it, paste a new one and save. **Remove Telegram** deletes the token and the chat ID.',
+    },
+    {
+      id: 'home-assistant',
+      kind: 'do',
+      title: 'Send alarms through Home Assistant',
+      body: 'ovenbird asks Home Assistant to send the message, for example to the Home Assistant app on your phone. Enter the name of the notify service, such as `notify.mobile_app_phone`. You find it in Home Assistant under **Developer tools**, then **Actions**: search for "notify".\n\nThis channel needs the connection to Home Assistant as well. Without it the service is stored but not used, and the page says so. Set the connection in [Home Assistant](#/settings/ha).',
+      target: 'settings/notify.home-assistant',
+    },
+    {
+      id: 'what',
+      kind: 'know',
+      title: 'What is sent',
+      body: '**Lowest severity to send** keeps small things off your phone: warning is a good start. **Also send events** adds short notes that need no action, such as the wood stove starting. **Language of the messages** is the language on your phone, not the language of this app.\n\nThese three are ordinary settings: change them, then apply them like other settings. Telegram and Home Assistant are saved at once with their own **Save**.',
+      target: 'settings/notify.what',
+    },
+    {
+      id: 'test',
+      kind: 'see',
+      title: 'Check that it arrives',
+      body: 'Open [System](#/system) and press **Send test** on the Notifications card. The test goes to every channel, and the card shows the result for each one. A channel that fails shows the reason.',
+    },
+    {
+      id: 'locked',
+      kind: 'know',
+      title: 'Set by the installation',
+      body: 'When a value comes from an environment variable or the options file, it is locked here and wins over a saved one. The page shows the variable.',
+    },
+  ],
+  questions: [
+    {
+      id: 'chat-id',
+      q: 'I do not know my chat ID.',
+      a: 'Send your bot a message first. Then open `https://api.telegram.org/bot<token>/getUpdates` in a browser, with your token in place of `<token>`. The number after "chat" and "id" is the chat ID.',
+    },
+    {
+      id: 'nothing-arrives',
+      q: 'The test fails or nothing arrives.',
+      a: 'Look at the System page: the Notifications card names the channel that failed and why. For Telegram, check the token and that you sent your bot a message first. For Home Assistant, check the service name and that ovenbird is connected to Home Assistant.',
+    },
+  ],
+  related: ['settings', 'settings/ha', 'system'],
+};

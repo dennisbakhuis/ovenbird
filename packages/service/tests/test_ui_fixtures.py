@@ -35,6 +35,7 @@ from ovenbird.control.envelope import STATES as ENVELOPE_STATES
 from ovenbird.control.monitors import MonitorStatus
 from ovenbird.hacheck import ERROR_CODES
 from ovenbird.mqttcheck import ERROR_CODES as MQTT_ERROR_CODES
+from ovenbird.notify.channels import CHANNELS
 from ovenbird.notify.notifier import HEALTH_STATES
 from ovenbird.pump.settings import OWNERS, REFUSAL_CODES, SETTING_IDS
 from ovenbird.stove.request import STOVE_JOURNAL_CODE
@@ -72,6 +73,7 @@ AUDIT_ACTIONS = (
     "ha_connection",
     "mqtt_connection",
     "mqtt_connection_reverted",
+    "notify_connection",
     "archive_delete",
 )
 
@@ -184,6 +186,7 @@ def codes() -> dict[str, list[str]]:
         "trial_phase": list(PHASES),
         "trial_summary_state": list(SUMMARY_STATES),
         "notify_health": list(HEALTH_STATES),
+        "notify_channel": list(CHANNELS),
         "envelope_rule_state": list(ENVELOPE_STATES),
         "ha_test_error": list(ERROR_CODES),
         "mqtt_test_error": list(MQTT_ERROR_CODES),

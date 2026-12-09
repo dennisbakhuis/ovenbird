@@ -21,7 +21,8 @@ One container, `ghcr.io/dennisbakhuis/ovenbird`:
 
 Outbound it talks to the broker, Home Assistant's WebSocket API (optional; a connection
 test also makes one `GET /api/`), Open-Meteo
-(optional, only with the weather forecast on) and ntfy plus a dead-man URL (optional).
+(optional, only with the weather forecast on), the notification channels (optional: ntfy,
+the Telegram Bot API, a Home Assistant notify service) and a dead-man URL (optional).
 Nothing calls in except the browser and your reverse proxy.
 
 ### Getting the image
@@ -100,14 +101,15 @@ Two kinds of settings:
 | `OVENBIRD_HTTP_ALLOWED_ORIGINS` | the public origin behind a reverse proxy, e.g. `https://ovenbird.example` (the service does not trust `X-Forwarded-*`, so the browser's WebSocket and state-changing requests are checked against this list) |
 | `OVENBIRD_CONFIG_SEED` | path of the seed file (below) |
 | `OVENBIRD_CONTROL_MODE`, `_ALLOW_COMMANDS`, `_COMMAND_BROKERS`, `_SIMULATION` | the shadow values above |
-| `OVENBIRD_NOTIFY_NTFY_URL` / `_NTFY_TOPIC` / `_NTFY_TOKEN`, `_DEADMAN_URL` | optional alarms and dead-man ping (topic, token and URL are secrets) |
+| `OVENBIRD_NOTIFY_NTFY_URL` / `_NTFY_TOPIC` / `_NTFY_TOKEN`, `_DEADMAN_URL` | optional alarms and dead-man ping (optional, recommended; topic, token and URL are secrets) |
+| `OVENBIRD_NOTIFY_TELEGRAM_TOKEN` / `_TELEGRAM_CHAT_ID`, `_HA_SERVICE` | optional alarm channels Telegram and a Home Assistant notify service (the bot token is a secret); they can also be set in the app, and a variable set here locks the field |
 | `OVENBIRD_LOG_LEVEL` | `INFO` |
 
 Secrets (`mqtt_password`, `ha_token`, `admin_password`, `operate_token`,
-`notify_ntfy_topic`, `notify_ntfy_token`, `notify_deadman_url`) are never logged and
-appear as `set`/`unset` in the API. Only the Home Assistant token and the broker password
-can be stored, and only when they are entered in the app (below); the others are never
-stored. Keep them in an env file of mode `0600`
+`notify_ntfy_topic`, `notify_ntfy_token`, `notify_telegram_token`, `notify_deadman_url`)
+are never logged and appear as `set`/`unset` in the API. Only the Home Assistant token,
+the broker password and the Telegram bot token can be stored, and only when they are
+entered in the app (below); the others are never stored. Keep them in an env file of mode `0600`
 outside the data directory. Leave `OVENBIRD_OPERATE_TOKEN` unset until the HA
 integration needs it.
 
@@ -249,12 +251,143 @@ Read-only, in this order:
 5. The Shadow page fills: ovenbird's would-be setpoint next to the pump's
    `Z1_Water_Target_Temp`, minute by minute.
 
+## Envelope rule
+
+The envelope rule is the safety net for the case that ovenbird is not there. The pump
+keeps the last water setpoint it was given until someone sends another. When the service,
+the broker, the network or the host stops, that value stays: a low one (a mild afternoon,
+stove mode) through a frost night, or a high one into mild weather. The rule runs on the
+HeishaMon board itself and needs only the board and the pump.
+
+**What it does.** Once a minute it computes the envelope curve from the pump's
+`Outside_Temp`. When the water setpoint lies outside the band around that curve
+(`control_envelope_below_k` below, `control_envelope_above_k` above, never under the
+minimum setpoint or over the maximum supply temperature) on three checks in a row, it
+writes the curve value. Inside the band it does nothing. The wait of two to three
+minutes keeps the rule from racing ovenbird: the band moves with the outside
+temperature, so a value at its edge lies outside it until ovenbird's next tick. HeishaMon rules cannot see MQTT, so the rule cannot
+check whether ovenbird is alive; it only keeps the setpoint acceptable for the weather.
+ovenbird clamps every setpoint to the same band, so the two do not disagree in normal
+operation. The rule acts only in direct mode (`Heating_Mode` 1) and on the register
+ovenbird writes (`OVENBIRD_COMMAND_SETPOINT_REGISTER`).
+
+**Install.**
+
+1. Open the System page, Safety net card, "Rule for the HeishaMon" and copy the text
+   (also `safety_net.rule_text` in `GET api/v1/system/about`). The service renders it
+   from the current limits; do not write it by hand.
+2. Open the HeishaMon web page, Rules. Keep rules that are already there and add the
+   text below them; the rule uses timer 3, which no other rule may use.
+3. Save and read the Console: an invalid ruleset is refused and the previous one stays
+   active. The rule needs a HeishaMon firmware with the rules engine and its `concat`
+   function.
+4. While another controller still writes the setpoint, check first that its setpoints
+   stay inside the band (`envelope_now` on the same card), or the two will overwrite
+   each other.
+
+**Declare.** Set `OVENBIRD_ENVELOPE_RULE_INSTALLED=true` and restart. The checklist item
+`envelope_rule` turns ok, and the command adapter then treats a correction by the rule as
+the rule's, not as a foreign writer.
+
+**Prove.** The service cannot see the rule. The proof is part of the trial: with ovenbird
+in control, stop the service and let the outside temperature or a deliberate setpoint put
+the value outside the band; after the restart the Safety net card says "Proven" with the
+correction it saw (`envelope_proof` on the checklist).
+
+**Keep in step.** The text follows the envelope curve, the band, the minimum setpoint and
+the maximum supply temperature. After a change of one of these, copy the new text to the
+board.
+
+For a floor-heating preset the text looks like this:
+
+```text
+on System#Boot then
+  #envelopeStrikes = 0;
+  setTimer(3, 60);
+end
+
+on timer=3 then
+  setTimer(3, 60);
+  if @Heating_Mode == 1 then
+    if @Outside_Temp <= -10 then
+      $curve = 39;
+    elseif @Outside_Temp < 0 then
+      $curve = 39 - ((@Outside_Temp + 10) * 5 / 10);
+    elseif @Outside_Temp < 15 then
+      $curve = 34 - (@Outside_Temp * 9 / 15);
+    else
+      $curve = 25;
+    end
+    $high = max(20, min(40, $curve + 5));
+    $low = min($high, max(20, $curve - 6));
+    if @Z1_Heat_Curve_Target_High_Temp < $low || @Z1_Heat_Curve_Target_High_Temp > $high then
+      #envelopeStrikes = #envelopeStrikes + 1;
+    else
+      #envelopeStrikes = 0;
+    end
+    if #envelopeStrikes >= 3 then
+      #envelopeStrikes = 0;
+      $set = min($high, max($low, $curve));
+      @SetCurves = concat('{zone1:{heat:{target:{high:', round($set), '}}}}');
+    end
+  else
+    #envelopeStrikes = 0;
+  end
+end
+```
+
+## Watchdog without an outside service
+
+Alerts tell you when ovenbird sees a problem. They cannot tell you that ovenbird itself
+has stopped. The dead-man ping covers that: while it is healthy, ovenbird calls one
+address every five minutes, and whoever owns that address raises the alarm when the calls
+stop. The ping is optional. An outside service is the most complete owner of that
+address, because it also notices when your whole network or host is down. If you prefer
+no outside service, Home Assistant can do it with one automation:
+
+```yaml
+alias: ovenbird watchdog
+mode: restart
+triggers:
+  - trigger: webhook
+    webhook_id: choose-a-long-random-id
+    allowed_methods: [GET]
+    local_only: true
+  - trigger: homeassistant
+    event: start
+actions:
+  - delay: "00:15:00"
+  - action: notify.your_notify_service
+    data:
+      title: ovenbird
+      message: ovenbird has not reported for 15 minutes.
+```
+
+Every call restarts the automation, so the message is only sent when no call arrived for
+15 minutes (three missed pings). The second trigger starts the count after a restart of
+Home Assistant, so an ovenbird that was already down is still noticed.
+
+Then point ovenbird at the webhook:
+
+```text
+OVENBIRD_NOTIFY_DEADMAN_URL=http://<home-assistant>:8123/api/webhook/choose-a-long-random-id
+OVENBIRD_NOTIFY_DEADMAN_ALLOW_HTTP=true
+```
+
+The webhook id is the only protection of that address, so treat it as a secret; over
+`https` the second line is not needed. The System page shows the ping as healthy after
+the first call.
+
+What this does not cover: when ovenbird and Home Assistant run on the same host and that
+host goes down, neither can warn you.
+
 ## Go-live
 
 Not before the checklist on the Trial page (`GET api/v1/trial/status`, see
 [design.md](design.md#shadow-mode-and-the-supervised-trial-service)): 14 shadow days with
-the divergence reviewed, the HeishaMon envelope rule declared and seen acting,
-notifications and the dead-man ping live, a rehearsed release, no open critical alarm and a
+the divergence reviewed, the HeishaMon [envelope rule](#envelope-rule) declared and seen acting,
+notifications live (a dead-man ping is optional and recommended; when set it must be
+live), a rehearsed release, no open critical alarm and a
 trusted room value. Going live is a local change of all three gates
 (`OVENBIRD_CONTROL_MODE=auto`, `OVENBIRD_ALLOW_COMMANDS=true`,
 `OVENBIRD_COMMAND_BROKERS=<broker>`) plus the broker ACL's write line, and a restart. A

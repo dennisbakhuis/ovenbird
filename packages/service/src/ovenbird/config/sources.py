@@ -37,6 +37,7 @@ SECRET_FIELDS: Final = frozenset(
         "operate_token",
         "notify_ntfy_topic",
         "notify_ntfy_token",
+        "notify_telegram_token",
         "notify_deadman_url",
     }
 )

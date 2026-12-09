@@ -40,6 +40,8 @@
       ? [
           'control_room_profile',
           'control_room_step_k',
+          'control_room_alive_decay_start_s',
+          'control_room_alive_decay_end_s',
           'control_room_silence_limit_s',
           'control_room_liveness_signals',
           'control_room_crosscheck_signal',

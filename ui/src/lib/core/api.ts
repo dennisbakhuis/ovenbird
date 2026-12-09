@@ -18,6 +18,7 @@ import type {
   DecisionSeries,
   CompactResult,
   HaConnectionResult,
+  NotifyConnectionResult,
   HaTestResult,
   MqttConnectionResult,
   MqttStatus,
@@ -418,6 +419,17 @@ export const saveHaConnection = (body: { url?: string | null; token?: string | n
  */
 export const testHaConnection = (body: { url?: string; token?: string; signals?: string[] }) =>
   postJson<HaTestResult>('api/v1/config/ha/test', body);
+
+/**
+ * Store the notification channels set in the app (admin): the Telegram bot token and chat id and
+ * the Home Assistant notify service. A key left out keeps its value; `null` removes it. The token
+ * is write-only: the answer shows it only as "set"/"unset".
+ */
+export const saveNotifyConnection = (body: {
+  telegram_token?: string | null;
+  telegram_chat_id?: string | null;
+  ha_service?: string | null;
+}) => sendJson<NotifyConnectionResult>('PUT', 'api/v1/config/notify', body);
 
 /**
  * The broker link and the last broker change made in the app; null for a service without an

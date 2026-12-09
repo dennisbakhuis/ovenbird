@@ -51,7 +51,7 @@ export const topic: HelpTopic = {
       id: 'room',
       kind: 'know',
       title: 'Alarmen over de kamersensor en Home Assistant',
-      body: '- **Kamersensor laat niets horen**: een sensor die bij verandering meldt, gaf 8 uur geen teken van leven.\n- **Kamersensor stil**: geen teken van leven voorbij de stiltegrens.\n- **Kamermelding te laat**: een periodieke sensor miste drie meldingen.\n- **Kamerwaarde onwaarschijnlijk**: de controlesensor is het er niet mee eens.\n- **Verbinding met Home Assistant verbroken**: 5 minuten geen contact.\n\novenbird vertrouwt de kamerwaarde dan minder of niet en leunt op de stooklijn.',
+      body: '- **Kamersensor laat niets horen**: een sensor die bij verandering meldt, gaf langer dan **Stilte die niet normaal is** geen teken van leven (8 uur, tenzij je dat hebt gewijzigd).\n- **Kamersensor stil**: geen teken van leven voorbij de stiltegrens.\n- **Kamermelding te laat**: een periodieke sensor miste drie meldingen.\n- **Kamerwaarde onwaarschijnlijk**: de controlesensor is het er niet mee eens.\n- **Verbinding met Home Assistant verbroken**: 5 minuten geen contact.\n\novenbird vertrouwt de kamerwaarde dan minder of niet en leunt op de stooklijn.',
     },
   ],
   questions: [

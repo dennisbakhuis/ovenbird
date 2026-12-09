@@ -1,8 +1,11 @@
 <!--
-  NotificationsCard: whether alerts reach anyone when no page is open. ntfy (configured, server,
-  minimum severity, last sent, last error, last test) and the external dead-man ping (configured,
-  last success, healthy or why not), one verdict line on top, and "Send test" (operate role).
-  Both channels are set in the environment or the add-on options, never in Settings.
+  NotificationsCard: whether alerts reach anyone when no page is open. One verdict line on top,
+  then each configured channel (ntfy, Telegram, Home Assistant) with its state (working, failing
+  with the error the service redacted, not tested yet), server and target, last alert and, after
+  "Send test", the result on that channel; the external watchdog ping (optional) and "Send test"
+  (operate role). Without a channel the card says so and links to Settings → Notifications. A
+  service older than the channels reports only ntfy: it shows as one channel.
+  Telegram and Home Assistant are set in Settings; ntfy and the watchdog in the environment.
 
   Props: status (NotificationStatus; null when the service does not offer it, undefined while
   loading), failed (the last load failed), ontest() -> null or the failure (kind, seconds to wait
@@ -15,7 +18,14 @@
   import type { FailureKind } from '$lib/core/api';
   import type { TestFailure } from '$lib/notify/notify';
   import { formatDateTime } from '$lib/core/format';
-  import { notifyVerdict } from '$lib/notify/notify';
+  import {
+    anyConfigured,
+    channelRows,
+    haWaitingService,
+    notifyVerdict,
+    type ChannelRow,
+  } from '$lib/notify/notify';
+  import { buildHash } from '$lib/core/router.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
   import Card from '$ui/Card.svelte';
   import Icon from '$ui/Icon.svelte';
@@ -35,12 +45,31 @@
 
   const when = (iso: string | null | undefined) =>
     iso ? formatDateTime(iso, settings.language) : '–';
-  const errorText = (
-    value: { at: string; error: string } | string | null | undefined,
-  ): string | null =>
-    value === null || value === undefined ? null : typeof value === 'string' ? value : value.error;
 
   const verdict = $derived(notifyVerdict(status));
+  const rows = $derived(status ? channelRows(status) : []);
+  const configured = $derived(status ? anyConfigured(status) : false);
+  const waitingService = $derived(status ? haWaitingService(status) : null);
+  const stateTone = { working: 'good', failing: 'bad', untested: 'neutral' } as const;
+
+  function where(row: ChannelRow): string {
+    const parts: string[] = [];
+    if (row.server) parts.push(t('notifyConfiguredAt', { server: row.server }));
+    if (row.target)
+      parts.push(
+        t(row.name === 'telegram' ? 'notifyTargetChat' : 'notifyTargetService', {
+          target: row.target,
+        }),
+      );
+    return parts.join(' · ');
+  }
+
+  function failureText(row: ChannelRow): string {
+    const parts: string[] = [];
+    if (row.failuresInRow > 0) parts.push(`${t('notifyChannelFailed', { n: row.failuresInRow })}.`);
+    if (row.lastError) parts.push(t('notifyChannelError', { error: row.lastError.error }));
+    return parts.join(' ');
+  }
 
   async function test(): Promise<void> {
     busy = true;
@@ -100,51 +129,80 @@
         <span>{t(verdict.key)}</span>
       </p>
     {/if}
+
+    {#if rows.length > 0}
+      <ul class="channels" data-testid="notify-channels">
+        {#each rows as row (row.name)}
+          <li class="channel" data-testid="notify-channel-{row.name}" data-state={row.state}>
+            <div class="head">
+              <strong>{t(`notifyChannel_${row.name}` as 'notifyChannel_ntfy')}</strong>
+              <Pill
+                tone={stateTone[row.state]}
+                icon={row.state === 'working'
+                  ? 'check'
+                  : row.state === 'failing'
+                    ? 'warning'
+                    : undefined}
+                testid="notify-channel-{row.name}-state"
+              >
+                {t(`notifyState_${row.state}` as 'notifyState_working')}
+              </Pill>
+            </div>
+            {#if where(row)}<p class="muted line">{where(row)}</p>{/if}
+            <p class="line" data-testid="notify-channel-{row.name}-sent">
+              {#if row.lastSent}
+                {t('notifyChannelLastSent', { when: when(row.lastSent.at) })}
+                <span class="muted">· {row.lastSent.title}</span>
+              {:else}
+                <span class="muted">{t('notifyChannelNoAlert')}</span>
+              {/if}
+            </p>
+            {#if row.state === 'failing'}
+              <p class="line err-text" data-testid="notify-channel-{row.name}-error">
+                {failureText(row)}
+              </p>
+            {/if}
+            {#if row.test}
+              <p
+                class="line"
+                class:err-text={!row.test.ok}
+                data-testid="notify-channel-{row.name}-test"
+              >
+                {row.test.ok
+                  ? t('notifyChannelTestOk')
+                  : t('notifyChannelTestBad', { error: row.test.error ?? '–' })}
+              </p>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {:else if !configured}
+      <p class="empty" data-testid="notify-none">
+        {t('notifyNoChannel')}
+        <a href={buildHash('settings', ['notify'])} data-testid="notify-settings-link"
+          >{t('notifySettingsLink')}</a
+        >
+      </p>
+    {/if}
+
+    {#if waitingService}
+      <p class="line" data-testid="notify-ha-waiting">
+        {t('notifyHaWaiting', { service: waitingService })}
+        <a href={buildHash('settings', ['ha'])}>{t('notifyHaWaitingLink')}</a>
+      </p>
+    {/if}
+
     <dl class="facts">
-      <dt>{t('notifyNtfy')}</dt>
-      <dd data-testid="notify-ntfy">
-        {#if status.ntfy.configured}
-          {t('notifyConfiguredAt', { server: status.ntfy.server ?? '–' })}
-          <span class="muted">
-            · {t('notifyMinSeverity', {
-              severity: t(`severity_${status.ntfy.min_severity}` as 'severity_warning'),
-            })}</span
-          >
-        {:else}
-          {t('notifyNotConfigured')}
-        {/if}
-      </dd>
-      {#if status.ntfy.configured}
-        <dt>{t('notifyLastSent')}</dt>
-        <dd>
-          {#if status.ntfy.last_sent}
-            {when(status.ntfy.last_sent.at)}
-            <span class="muted">· {status.ntfy.last_sent.title}</span>
-          {:else}
-            {t('notifyNever')}
-          {/if}
-        </dd>
+      {#if configured}
         <dt>{t('notifyLastTest')}</dt>
         <dd data-testid="notify-last-test">
           {#if status.ntfy.last_test}
             {when(status.ntfy.last_test.at)} ·
             {status.ntfy.last_test.ok ? t('notifyTestOk') : t('notifyTestBad')}
-            {#if status.ntfy.last_test.error}<span class="muted">
-                · {status.ntfy.last_test.error}</span
-              >{/if}
           {:else}
             {t('notifyNever')}
           {/if}
         </dd>
-        {#if errorText(status.ntfy.last_error)}
-          <dt>{t('notifyLastError')}</dt>
-          <dd class="err-text" data-testid="notify-last-error">
-            {#if typeof status.ntfy.last_error === 'object' && status.ntfy.last_error}{when(
-                status.ntfy.last_error.at,
-              )} ·
-            {/if}{errorText(status.ntfy.last_error)}
-          </dd>
-        {/if}
         {#if status.health?.state === 'failing' && status.health.reason}
           <dt>{t('notifyDelivery')}</dt>
           <dd class="err-text" data-testid="notify-delivery">
@@ -174,7 +232,7 @@
       </dd>
     </dl>
     <ActionRow center loose class="notify-actions">
-      <Button onclick={test} disabled={busy || !status.ntfy.configured} data-testid="notify-test">
+      <Button onclick={test} disabled={busy || !configured} data-testid="notify-test">
         <Icon name="bell" size={16} />{t('notifySendTest')}
       </Button>
       {#if outcomeText}
@@ -188,7 +246,14 @@
         </p>
       {/if}
     </ActionRow>
-    <p class="caption muted">{t('notifyWhere')}</p>
+    {#if configured}
+      <p class="caption muted">
+        {t('notifyWhere')}
+        <a href={buildHash('settings', ['notify'])} data-testid="notify-settings-link"
+          >{t('notifySettingsLink')}</a
+        >
+      </p>
+    {/if}
   {/if}
 </Card>
 
@@ -203,6 +268,37 @@
     gap: var(--space-2);
     margin-bottom: var(--space-3);
     font-weight: var(--fw-semibold);
+  }
+  .channels {
+    list-style: none;
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .channel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-width: 0;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+  }
+  .line {
+    overflow-wrap: anywhere;
+    font-size: var(--fs-caption);
+  }
+  .empty {
+    margin-bottom: var(--space-3);
   }
   .facts {
     display: grid;

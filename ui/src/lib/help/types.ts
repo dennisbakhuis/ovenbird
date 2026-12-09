@@ -39,6 +39,7 @@ export type HelpTopicId =
   | 'settings/house'
   | 'settings/ha'
   | 'settings/mqtt'
+  | 'settings/notify'
   | 'settings/emitter'
   | 'settings/weather'
   | 'settings/versions'

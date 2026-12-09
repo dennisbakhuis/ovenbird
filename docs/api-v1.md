@@ -74,7 +74,7 @@ A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.6.2", "api_version": 1,
+{"live": true, "ready": true, "version": "0.6.3", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -758,9 +758,14 @@ Default window the last 24 h, `limit` 1..5000 (default 500, newest kept, oldest 
 `phase: finished` with the run as in `control/release`; the release also writes a
 `mode_pause` with reason `release control`; a dry rehearsal writes one `phase: planned`
 with the plan), `snapshot_capture` (detail `items`, `outside_c`), `divergence_explain`
-(detail `start`, `note`; `note` null removes the mark), `notify_test` (detail `ok`, `error`),
+(detail `start`, `note`; `note` null removes the mark), `notify_test` (detail `ok`, `error`,
+`channels`: per configured channel `true`/`false`),
 `auth_refused` (detail `status`, `reason`, `path`), `ha_connection` (detail `changed`,
-`url`, `token` `set`/`unset`; never the token). Append-only.
+`url`, `token` `set`/`unset`; never the token), `notify_connection` (detail `changed`: the
+changed fields of `notify_telegram_token`, `notify_telegram_chat_id`,
+`notify_ha_service`; `telegram_token` `set`/`unset`; `telegram_chat_id` its last three
+characters as `"…321"` or null; `ha_service` the service or null; never the token).
+Append-only.
 
 ## Configuration
 
@@ -819,7 +824,12 @@ dynamic bounds follow the current emitter and limits).
   `house_learn_*` and `control_model_*`, and the older `house_floor_heating_share` are
   gone: a stored value is ignored with a warning in the log, a change that sets one is
   `unknown_field`), `ha`, `mqtt` (the broker
-  connection of `config/mqtt` and `mqtt_inputs`), `controller`, `commands`, `safety`,
+  connection of `config/mqtt` and `mqtt_inputs`), `notify` (the notification channels of
+  `config/notify`: `notify_telegram_token` (type `secret`), `notify_telegram_chat_id`,
+  `notify_ha_service`; and three ordinary fields set with `PUT config`:
+  `notify_min_severity` (`info`, `warning`, `critical`; default `warning`),
+  `notify_events` (boolean, default `false`) and `notify_language` (`en`, `nl`; default
+  `en`); all basic), `controller`, `commands`, `safety`,
   `history` (the advanced retention fields `history_raw_days`, `history_1m_days`,
   `history_15m_days`, `history_1h_days`, `history_decision_days`; the rest of the group
   is expert) and `installation`. `dayshift` (after `stove`) holds the sun day shift (see
@@ -918,7 +928,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 |---|---|---|---|
 | `unknown_field` | error | `path` (nested keys only) | not a settings field, or an unknown key inside one |
 | `not_editable` | error | - | never stored, or an expert field |
-| `connection_field` | error | - | a connection field in a configuration change: `ha_url`/`ha_token` are set with `PUT api/v1/config/ha`, the broker fields with `PUT api/v1/config/mqtt` |
+| `connection_field` | error | - | a connection field in a configuration change: `ha_url`/`ha_token` are set with `PUT api/v1/config/ha`, the broker fields with `PUT api/v1/config/mqtt`, `notify_telegram_token`/`notify_telegram_chat_id`/`notify_ha_service` with `PUT api/v1/config/notify` |
 | `ca_file_missing` | error | - | `mqtt_ca_file` is not a readable file (`config/mqtt`) |
 | `password_locked` | error | `source`, `env` | the broker password comes from the deployment (`OVENBIRD_MQTT_PASSWORD` or the options file) and the change would send it elsewhere: another effective host or port, TLS switched off or another CA file (`config/mqtt`) |
 | `locked` | error | `source`, `env` | set by the environment or the options file |
@@ -1133,6 +1143,46 @@ without a unit outside a metric unit system). `error` is a human-readable Englis
 `auth_failed`, `http_error` (another status, e.g. a redirect: use the final URL),
 `protocol`, `timeout`, `websocket`. The token never appears in the result or the logs.
 
+### `PUT api/v1/config/notify` (admin)
+
+Sets the notification channels that can be configured in the app: body with any of
+
+| Key | Field | Value |
+|---|---|---|
+| `telegram_token` | `notify_telegram_token` | Telegram bot token as BotFather gives it: `<digits>:<key>` (`[0-9]{1,20}:[A-Za-z0-9_-]{20,128}`); a secret |
+| `telegram_chat_id` | `notify_telegram_chat_id` | the chat the bot writes to: a number (negative for a group; a JSON number or string) or `@channelname` |
+| `ha_service` | `notify_ha_service` | a Home Assistant notify service, `notify.<name>` (`notify.[a-z0-9_]{1,128}`), e.g. `notify.mobile_app_phone` |
+
+An absent key keeps the stored value; `null` or a blank string removes it, which
+unconfigures that channel. Surrounding spaces are stripped. Any other key: `400`. The
+same request rules as `config/ha` (admin, `X-Ovenbird-Request`). Token and chat id belong
+together: after the change (counting a value the environment sets) one without the other
+is refused with `missing` on the absent field. The Home Assistant channel uses the HA
+connection (`ha_url`, `ha_token`, from `config/ha` or the environment) and counts as
+configured only when the service and that URL and token are all present; storing the
+service without a connection is allowed. The values live in `config.db` (table
+`connection`, outside the configuration versions, like the HA connection, in the store
+snapshot); the bot token is **write-only** (`"set"`/`"unset"` in `GET config` and the
+audit, never in an export, the diagnostics or a log), the chat id and the service are
+plain fields of `GET config` (`fields.notify_telegram_chat_id`,
+`fields.notify_ha_service`). A field set by `OVENBIRD_NOTIFY_TELEGRAM_TOKEN`,
+`OVENBIRD_NOTIFY_TELEGRAM_CHAT_ID`, `OVENBIRD_NOTIFY_HA_SERVICE` or the options file is
+locked and wins (a stored value stays, inactive); an empty variable locks nothing.
+
+The change applies at once: audited as `notify_connection` (without the token), the
+notifier takes the channels without a restart (a channel whose values changed starts
+afresh: its streak and last outcome reset, and it is offered the queued messages again;
+the first configured channel starts the delivery loop and offers the active alarms), and
+the control loop gets the settings at its next tick. Nothing is sent; use
+`POST notifications/test`.
+
+- `200` `{"config": <as GET config>}`;
+- `422` `{"errors": [...], "warnings": []}` with the validation codes `locked`, `type`
+  (not a string or null; a whole number for the chat id), `invalid` (a value of the wrong
+  form; the message never repeats it), `missing` (token without chat id or the reverse),
+  `no_change`, or a rule of the configuration the change would break;
+- `400` for a malformed body or an unknown key.
+
 ### `GET api/v1/config/mqtt`
 
 The broker link and the last broker change made in the app:
@@ -1260,7 +1310,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.6.2", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.6.3", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -1651,7 +1701,7 @@ can only be shown once ovenbird controls (`ready_for_cutover` when every item is
 | `shadow_days` | go_live | at least 14 days in shadow in the decision journal (ticks, gaps not counted) |
 | `divergence` | go_live | the last 14 days compared with at least 80 % coverage and no episode of 120 min or longer that is not marked as explained (`shadow/episodes/explain`; unexplained ones are `warn`); `fail` without data |
 | `envelope_rule` | go_live | declared installed (`OVENBIRD_ENVELOPE_RULE_INSTALLED`) |
-| `notifications` | go_live | the notifier's `health.state` is `ok` (the same verdict as `notifications/status`; `fail` when `failing` or not configured, `warn` when `untested`) and the dead-man ping configured, succeeding and not held back |
+| `notifications` | go_live | the notifier's `health.state` is `ok` (the same verdict as `notifications/status`; `fail` when `failing` or no channel is configured, `warn` when `untested`; any channel counts: ntfy, Telegram or a Home Assistant notify service; evidence `channels` lists the configured ones). The dead-man ping is optional (recommended): without one the item is `ok` and its message says none is set; a configured one that has not succeeded yet, fails or is held back makes it `warn`. Evidence also `deadman_configured`, `deadman_last_ok` |
 | `release_plan` | go_live | a dry rehearsal (or a real one) planned or restored every setting (`outcome: ok`) |
 | `alarms` | go_live | no active alarm (`warn` with warnings, `fail` with a critical one) |
 | `room` | go_live | the room value is fresh, plausible and at full authority |
@@ -1907,64 +1957,129 @@ Commands journal with `detail` starting `release: <actor>: `.
 
 ## Notifications
 
-Configured only by environment or options file (never the configuration store):
+Three channels, any combination: **ntfy** (environment or options file only:
 `OVENBIRD_NOTIFY_NTFY_URL` (no credentials, query or fragment), `_NTFY_TOPIC`,
-`_NTFY_TOKEN`, `_MIN_SEVERITY`, `_EVENTS`, `_LANGUAGE` (`en`/`nl`), `_DEADMAN_URL`
-(`https` unless `_DEADMAN_ALLOW_HTTP`), `_DEADMAN_INTERVAL_S` (see the service README).
+`_NTFY_TOKEN`), **Telegram** (`notify_telegram_token` and `notify_telegram_chat_id`)
+and a **Home Assistant** notify service (`notify_ha_service`, through the HA connection);
+the last two from the environment (`OVENBIRD_NOTIFY_TELEGRAM_TOKEN`,
+`_TELEGRAM_CHAT_ID`, `_HA_SERVICE`) or `PUT api/v1/config/notify`. What is sent:
+`notify_min_severity`, `notify_events`, `notify_language` (`en`/`nl`), ordinary
+configuration fields (group `notify`, `PUT api/v1/config`) or the environment
+(`OVENBIRD_NOTIFY_MIN_SEVERITY`, `_EVENTS`, `_LANGUAGE`, which lock them). The dead-man
+ping stays environment only: `_DEADMAN_URL` (`https` unless `_DEADMAN_ALLOW_HTTP`),
+`_DEADMAN_INTERVAL_S` (see the service README). A change of the channels, of the HA
+connection or of these three settings reaches the notifier without a restart.
+
+Requests: ntfy `POST <url>` with JSON `topic`, `title`, `message`, `priority`, `tags`
+(the token as `Authorization: Bearer`); Telegram
+`POST https://api.telegram.org/bot<token>/sendMessage` with JSON `chat_id` (a number,
+or the `@channelname` text) and `text` (the title, a blank line, the body; plain text,
+no `parse_mode`; at most 4096 characters); Home Assistant
+`POST <ha>/api/services/notify/<name>` (the REST root of `ha_url`, as `config/ha/test`
+uses it) with JSON `title` and `message` and the HA token as `Authorization: Bearer`. A
+2xx status is accepted; redirects are never followed.
 
 Per alarm the notifier keeps what the phone was told (kept across restarts) and one
 message still to deliver: a raise is sent at once, a clearing once the alarm has stayed
 clear for `clear_hold_s` (600 s), so a flapping alarm sends one raise and never ends
 as "resolved" while it is active; a raise after a sent clearing is never dropped; an
 alarm that came and went before its raise could be delivered is sent once as "came and
-went". At start the active alarms are replayed. Failed sends are retried with back-off
-(30 s doubling to 15 min; warning and critical until delivered or superseded). Rate
-limits per hour are per severity (`rate_limits`; critical has its own budget, clearings
-and events count as info); an alarm over the limit waits (`deferred`), an event is
-dropped (`suppressed`). Titles and bodies are human-readable in `_LANGUAGE`: the
-alarm's name, then the severity, "You:" what to do, what ovenbird does, and the
-service's details.
+went". At start the active alarms are replayed. Every message goes to every configured
+channel and remembers which accepted it: a retry goes only to the channels that failed,
+and the message counts as delivered (the phone was told; `sent`, `last_sent`) once every
+configured channel accepted it. Failed sends are retried with back-off (30 s doubling to
+15 min; warning and critical until delivered or superseded). Rate limits per hour are per
+severity (`rate_limits`, one per attempt whatever the number of channels; critical has
+its own budget, clearings and events count as info); an alarm over the limit waits
+(`deferred`), an event is dropped (`suppressed`). Titles and bodies are human-readable
+in `notify_language`: the alarm's name, then the severity, "You:" what to do, what
+ovenbird does, and the service's details.
+
+Failures are counted per channel (`channels.<name>.failures_in_row`; an accepted send
+ends the streak). After 3 failed sends in a row on a channel the alarm `notify_failing`
+(warning, never sent itself) is raised naming that channel ("3 messages in a row could
+not be sent to Telegram (ntfy still delivers): ..."; detail `failures`, `since`,
+`error`, `channels`), also while another channel still delivers; it clears once no
+configured channel is at that streak any more (the failing channel accepted a message,
+or it was removed or changed).
 
 ### `GET api/v1/notifications/status` (read)
 
 ```json
-{"ntfy": {"configured": true, "server": "ntfy.sh", "token": true, "min_severity": "warning",
+{"configured": true,
+ "ntfy": {"configured": true, "server": "ntfy.sh", "token": true, "min_severity": "warning",
           "events": false, "language": "en", "sent": 3, "suppressed": 0, "dropped": 0,
-          "deferred": 0, "retries": 0, "queued": 0,
+          "deferred": 0, "retries": 1, "queued": 0,
           "last_sent": {"at": "...", "title": "ovenbird · Low flow"},
-          "last_error": null,
-          "last_test": {"at": "...", "ok": true, "error": null, "by": "admin"},
+          "last_error": {"at": "...", "error": "Telegram: OSError: timed out",
+                         "channel": "telegram"},
+          "last_test": {"at": "...", "ok": true, "error": null, "by": "admin",
+                        "channels": {"ntfy": {"ok": true, "error": null},
+                                     "telegram": {"ok": true, "error": null}}},
           "rate_limit_per_hour": 20,
           "rate_limits": {"critical": 30, "warning": 20, "info": 20},
           "clear_hold_s": 600.0, "test_spacing_s": 30.0},
+ "channels": {
+   "ntfy": {"configured": true, "server": "ntfy.sh", "target": null, "sent": 3,
+            "last_sent": {"at": "...", "title": "ovenbird · Low flow"}, "last_error": null,
+            "failures_in_row": 0, "failing_since": null, "failing": false},
+   "telegram": {"configured": true, "server": "api.telegram.org", "target": "…321",
+                "sent": 3, "last_sent": {"at": "...", "title": "ovenbird · Low flow"},
+                "last_error": {"at": "...", "error": "OSError: timed out"},
+                "failures_in_row": 0, "failing_since": null, "failing": false},
+   "home_assistant": {"configured": false, "server": null, "target": null, "sent": 0,
+                      "last_sent": null, "last_error": null, "failures_in_row": 0,
+                      "failing_since": null, "failing": false}},
  "deadman": {"configured": true, "server": "hc-ping.com", "interval_s": 300, "pings": 288,
              "last_ok": "...", "last_error": null, "last_skip": null,
              "healthy": true, "unhealthy_reason": null},
  "health": {"state": "ok", "reason": null, "failing_since": null, "failures_in_row": 0,
-            "pending": [], "deadman_state": "ok"}}
+            "failing_channels": [], "pending": [], "deadman_state": "ok"}}
 ```
 
-Never the topic, the token or the dead-man URL; only the server host names. Errors are
-redacted before they are shortened; `last_test.by` is the actor without its address.
+`configured` is true when any channel is. `ntfy` keeps its former keys: `configured`,
+`server` and `token` are ntfy's own; the others describe the notifier as a whole:
+the settings in force, the counters, `queued`, `last_sent` (the last message every
+configured channel accepted), `last_error` (the last failed send on any channel, its
+`error` prefixed with the channel's label and `channel` its id) and `last_test`.
+`channels` has one entry per channel id (`ntfy`, `telegram`, `home_assistant`, always
+all three): `configured`, `server` (host only: the ntfy server, `api.telegram.org`, the
+HA host; `null` when the channel is not configured), `target` (ntfy `null`, Telegram
+the chat id's last three characters `"…321"`, Home Assistant the notify service, also
+when the channel is not configured for want of the HA connection), `sent` (accepted since
+the start), `last_sent`, `last_error`, `failures_in_row`, `failing_since` (kept across
+restarts) and `failing` (configured and its last send failed). A channel whose values
+change starts afresh. Never the ntfy topic or token, the bot token, the full chat id,
+the HA token or the dead-man URL; errors are redacted of every secret (also a
+`/bot<token>` path in a URL) before they are shortened; `last_test.by` is the actor
+without its address. Without a notifier the body is `{"configured": false, "ntfy":
+{"configured": false}, "channels": {"ntfy": {"configured": false}, "telegram":
+{"configured": false}, "home_assistant": {"configured": false}}, "deadman":
+{"configured": false}}`.
+
 `health` is the single verdict the System tile and the checklist's `notifications` item
-both use: `state` `not_configured`, `untested` (no test and nothing delivered yet),
-`ok`, or `failing` (the last send failed, or the last test failed and nothing was
-delivered since; `reason` says why); `pending` the alarm codes not yet delivered;
-`deadman_state` `not_configured`, `waiting` (no ping yet), `ok`, `failing`, `skipped`
-(held back because the service is unhealthy: `last_skip`). `last_sent`, `last_error`
-and the failure count survive restarts. After 3 failed sends in a row the alarm
-`notify_failing` (warning, never sent itself) is raised; the next delivered message
-clears it.
+both use: `state` `not_configured` (no channel), `failing` (a configured channel's last
+send failed, or the last test failed and nothing was delivered since; `reason` names
+the channels), `untested` (no test and nothing delivered yet, or a configured channel
+has never sent anything since it was set: `reason` "nothing sent to Telegram yet"), or
+`ok`; `failing_channels` the configured channels whose last send failed,
+`failures_in_row` and `failing_since` the longest and the oldest streak among them;
+`pending` the alarm codes not yet delivered; `deadman_state` `not_configured`, `waiting`
+(no ping yet), `ok`, `failing`, `skipped` (held back because the service is unhealthy:
+`last_skip`).
 
 ### `POST api/v1/notifications/test` (operate)
 
-Body `{}`. Sends a test message now; `200` `{"test": <last_test>, "status": <as above>}`
-(also when sending failed: `test.ok` false with a redacted `error`). At most one test
-per 30 s and 10 per hour, its own limit (it never uses the alarms' budget): `429`
-`{"detail": {"code": "test_rate", "message": "...", "retry_after_s": 12}}` with
-`Retry-After`. `409` without ntfy. Audited `notify_test`. Operate rather than admin so
-the Home Assistant integration can test the channel; the limit keeps a misused token
-from exhausting the ntfy quota.
+Body `{}`. Sends a test message now to every configured channel; `200` `{"test":
+<last_test>, "status": <as above>}`, also when sending failed: `test.ok` is true only
+when every configured channel accepted it, `test.error` joins the failed channels'
+redacted errors (`"Telegram: OSError: HTTP Error 401: Unauthorized"`), and
+`test.channels` has `{"ok", "error"}` per configured channel (absent in a test kept from
+before this version). At most one test per 30 s and 10 per hour, its own limit (it never
+uses the alarms' budget): `429` `{"detail": {"code": "test_rate", "message": "...",
+"retry_after_s": 12}}` with `Retry-After`. `409` only when no channel is configured.
+Audited `notify_test`. Operate rather than admin so the Home Assistant integration can
+test the channels; the limit keeps a misused token from exhausting a channel's quota.
 
 ## Data
 
@@ -2238,7 +2353,7 @@ malformed period. Audited as `archive_delete`.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.6.2", "api_version": 1, "service_time": "...",
+{"version": "0.6.3", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",
@@ -2258,7 +2373,8 @@ malformed period. Audited as `archive_delete`.
                 "envelope_now": {"outside_c": 5.0, "low_c": 33.5, "high_c": 38.5},
                 "max_supply_c": 45.0, "min_setpoint_c": 24.0,
                 "envelope_below_k": 3.0, "envelope_above_k": 2.0,
-                "ovenbird_corrections": {"...": "adapter corrections", "total": 0}}}
+                "ovenbird_corrections": {"...": "adapter corrections", "total": 0},
+                "rule_text": "on System#Boot then\n  setTimer(3, 60);\nend\n..."}}
 ```
 
 The envelope rule runs on the HeishaMon board; the service cannot see it. `state`:
@@ -2270,7 +2386,11 @@ to exactly the value the rule writes there that no known writer explains was see
 the command adapter recognised the rule correcting ovenbird's own value (an
 `envelope_correction` journal entry; one correction seen both ways counts once); kept
 across restarts. `adopted` is the adapter's `envelope_corrections` since start (null
-without a publishing adapter). `service_starts` counts starts of this data directory.
+without a publishing adapter). `rule_text` is the envelope rule in HeishaMon's rules
+language, rendered from the current safety limits and setpoint register: the text to
+paste on the board's Rules page (see [deploy.md](deploy.md#envelope-rule)); it changes
+when the envelope curve, the band, the minimum setpoint or the maximum supply changes.
+`service_starts` counts starts of this data directory.
 
 ### `GET api/v1/diagnostics?format=json|zip&items=100` (admin)
 
@@ -2279,11 +2399,14 @@ A redacted bundle for issue reports (a download): `version`, `about`, `health`,
 `items` (1..1000) `decisions`, `commands` and `alarms`, `notifications`, `release`,
 `trial` and `signals`. `format=zip` puts each part in its own `<part>.json`.
 
-Never in it: passwords, tokens, the ntfy topic, the dead-man URL, the audit trail; any
-string containing a configured secret value is replaced by `[redacted]`. Removed as
-well: `weather_latitude`/`_longitude`, `mqtt_host`, `mqtt_username`, `mqtt_client_id`,
-`mqtt_ca_file`, `ha_url`, `admin_username`, `http_allowed_origins`, `command_brokers`,
-`config_seed`, `weather_sim_file` (`[removed]` when set), every `by`, `actor`, `user`
+Never in it: passwords, tokens (the Telegram bot token too), the ntfy topic, the
+dead-man URL, the audit trail; any string containing a configured secret value (or the
+Telegram chat id) is replaced by `[redacted]`. Removed as well:
+`weather_latitude`/`_longitude`, `mqtt_host`, `mqtt_username`, `mqtt_client_id`,
+`mqtt_ca_file`, `ha_url`, `notify_telegram_chat_id`, `notify_ha_service`,
+`admin_username`, `http_allowed_origins`, `command_brokers`, `config_seed`,
+`weather_sim_file` (`[removed]` when set), the `server` and `target` of the `telegram`
+and `home_assistant` notification channels, every `by`, `actor`, `user`
 and coordinate value (`[removed]`), the actor in command details (`release: [removed]:
 …`), every IPv4/IPv6 address in any string (`[address]`) and the data and UI
 directories (`<data_dir>`, `<ui_dir>`). What is left: the version, the other effective

@@ -21,6 +21,12 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_room_report_interval_s.label': 'Meldinterval',
   'cfg.control_room_report_interval_s.help':
     'Hoe vaak een periodieke sensor meldt. Een waarde die ouder is dan een paar intervallen geldt als verouderd.',
+  'cfg.control_room_alive_decay_start_s.label': 'Normale stilte',
+  'cfg.control_room_alive_decay_start_s.help':
+    'Hoe lang deze sensor normaal stil is als de kamer stabiel is. Tot die tijd telt zijn waarde volledig mee. Daarna verlaagt ovenbird de watertemperatuur steeds minder op deze waarde, en toont de checklist voor de overstap een waarschuwing.',
+  'cfg.control_room_alive_decay_end_s.label': 'Stilte die niet normaal is',
+  'cfg.control_room_alive_decay_end_s.help':
+    'Vanaf deze stilte verlaagt ovenbird de watertemperatuur niet meer op deze waarde en volgt de waarschuwing dat de kamersensor stil is. Het verhogen van de watertemperatuur voor een koude kamer blijft altijd werken.',
   'cfg.control_room_silence_limit_s.label': 'Stiltegrens',
   'cfg.control_room_silence_limit_s.help':
     'Hoe lang een sensor die bij verandering meldt stil mag zijn voordat zijn waarde niet meer wordt vertrouwd.',
@@ -181,8 +187,6 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_feedback_max_integration_step_s.label': 'Langste integratiestap',
   'cfg.control_mode.label': 'Hoogste regelmodus',
   'cfg.control_ramp_below_outlet_k.label': 'Startrem: onder aanvoer',
-  'cfg.control_room_alive_decay_end_s.label': 'Vertrouwen in kamer eindigt (in leven)',
-  'cfg.control_room_alive_decay_start_s.label': 'Vertrouwen in kamer neemt af vanaf (in leven)',
   'cfg.control_room_crosscheck_sustain_s.label': 'Duur van de kruiscontrole',
   'cfg.control_room_crosscheck_tau_s.label': 'Afvlakking van de kruiscontrole',
   'cfg.control_room_crosscheck_threshold_k.label': 'Drempel van de kruiscontrole',

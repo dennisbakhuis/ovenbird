@@ -3,6 +3,8 @@
   board (not declared / declared / proven, with the last evidence: a change of the pump's water
   target into the band that ovenbird did not send), the band at the current outside temperature,
   and ovenbird's own limits (maximum supply, minimum setpoint, band width, safety corrections).
+  A folded block holds the rule text for the board's Rules page, rendered by the service from the
+  current limits, with a copy button.
 
   Props: net (SafetyNet; null when the service does not report it, undefined while loading),
   failed (the last load failed).
@@ -11,7 +13,9 @@
   import type { SafetyNet } from '$lib/system/about';
   import { formatDateTime, formatNumber } from '$lib/core/format';
   import { settings, t } from '$lib/core/settings.svelte';
+  import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Details from '$ui/Details.svelte';
   import Pill from '$ui/Pill.svelte';
 
   interface Props {
@@ -35,6 +39,19 @@
   const corrections = $derived(
     typeof net?.ovenbird_corrections?.total === 'number' ? net.ovenbird_corrections.total : null,
   );
+  const ruleText = $derived(typeof net?.rule_text === 'string' ? net.rule_text : null);
+
+  let copied = $state<'ok' | 'failed' | null>(null);
+
+  async function copyRule(): Promise<void> {
+    if (ruleText === null) return;
+    try {
+      await navigator.clipboard.writeText(ruleText);
+      copied = 'ok';
+    } catch {
+      copied = 'failed';
+    }
+  }
 </script>
 
 <Card title={t('safetyNetTitle')} icon="lock" testid="safety-net-card" help="system.safety">
@@ -95,6 +112,22 @@
         <dd>{corrections}</dd>
       {/if}
     </dl>
+    {#if ruleText !== null}
+      <Details summary={t('envelopeRuleInstall')} icon="cpu" testid="envelope-rule-install">
+        <p class="how">{t('envelopeRuleInstallText')}</p>
+        <pre data-testid="envelope-rule-text">{ruleText}</pre>
+        <p class="copy">
+          <Button size="sm" onclick={copyRule} data-testid="envelope-rule-copy">
+            {t('envelopeRuleCopy')}
+          </Button>
+          {#if copied}
+            <span class="muted" role="status" data-testid="envelope-rule-copied">
+              {t(copied === 'ok' ? 'envelopeRuleCopied' : 'envelopeRuleCopyFailed')}
+            </span>
+          {/if}
+        </p>
+      </Details>
+    {/if}
   {/if}
 </Card>
 
@@ -121,6 +154,24 @@
   }
   dt {
     color: var(--muted);
+  }
+  .how {
+    margin-bottom: var(--space-2);
+  }
+  pre {
+    margin: 0 0 var(--space-2);
+    padding: var(--space-2);
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-caption);
+    line-height: 1.4;
+  }
+  .copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
   }
   dd {
     margin: 0;

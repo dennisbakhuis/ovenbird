@@ -272,6 +272,7 @@ export const codes: Record<keyof typeof en, string> = {
     'De kamersensor meldt geen temperatuureenheid en Home Assistant gebruikt geen °C, dus de waarde wordt niet gebruikt.',
   audit_archive_delete: 'Verwijderd uit het jaararchief',
   audit_ha_connection: 'Verbinding met Home Assistant gewijzigd',
+  audit_notify_connection: 'Meldkanalen gewijzigd',
   alarm_outside_sensor_stale: 'Buitensensor niet vers',
   alarmText_outside_sensor_stale:
     'De buitensensor die voor de stooklijn is gekozen heeft geen verse waarde; de stooklijn gebruikt de sensor van de pomp.',

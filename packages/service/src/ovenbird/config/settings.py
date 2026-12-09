@@ -318,6 +318,12 @@ class Settings(
         unset disables them. Environment or options file only, like the topic.
     notify_ntfy_topic, notify_ntfy_token
         ntfy topic and optional access token (secrets).
+    notify_telegram_token, notify_telegram_chat_id
+        Telegram bot token (a secret) and the chat it writes to; set together, in the
+        environment or with ``PUT api/v1/config/notify``.
+    notify_ha_service
+        Home Assistant notify service (``notify.<name>``) called through the HA
+        connection; set in the environment or with ``PUT api/v1/config/notify``.
     notify_min_severity
         Lowest alarm severity sent (``info``, ``warning``, ``critical``).
     notify_events
@@ -331,7 +337,7 @@ class Settings(
         Accept a plain ``http://`` dead-man URL (it is a secret; ``https`` is
         required otherwise).
     notify_language
-        Language of the ntfy messages (``en`` or ``nl``).
+        Language of the notification messages (``en`` or ``nl``).
     envelope_rule_installed
         The owner installed the HeishaMon envelope fallback rule (the service
         cannot see the rule; it reports its recognised corrections as evidence).

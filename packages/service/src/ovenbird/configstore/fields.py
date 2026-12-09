@@ -158,6 +158,8 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_room_step_k": FieldMeta("room", B, step=0.05, preset=True),
     "control_room_report_interval_s": FieldMeta("room", B, display="min", step=10.0),
     "control_room_silence_limit_s": FieldMeta("room", B, display="h", step=1800.0),
+    "control_room_alive_decay_start_s": FieldMeta("room", A, display="h", step=1800.0, preset=True),
+    "control_room_alive_decay_end_s": FieldMeta("room", A, display="h", step=1800.0, preset=True),
     "control_room_liveness_signals": FieldMeta("room", B, kind="signal_list"),
     "control_room_crosscheck_signal": FieldMeta("room", B, kind="signal"),
     "control_comfort_c": FieldMeta("room", B, step=0.1, soft_min=18.0, soft_max=24.0),
@@ -276,6 +278,12 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "mqtt_client_id": FieldMeta("mqtt", B),
     "heishamon_base": FieldMeta("mqtt", B),
     "mqtt_inputs": FieldMeta("mqtt", B, kind="mqtt_inputs"),
+    "notify_telegram_token": FieldMeta("notify", B),
+    "notify_telegram_chat_id": FieldMeta("notify", B),
+    "notify_ha_service": FieldMeta("notify", B),
+    "notify_min_severity": FieldMeta("notify", B),
+    "notify_events": FieldMeta("notify", B),
+    "notify_language": FieldMeta("notify", B),
     "control_envelope_curve": FieldMeta("controller", X, "°C", preset=True, kind="curve"),
     "control_envelope_below_k": FieldMeta("controller", X, preset=True),
     "control_envelope_above_k": FieldMeta("controller", X, preset=True),
@@ -288,8 +296,6 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_cycling_decrease_headroom_k": FieldMeta("controller", X, preset=True),
     "control_feedback_max_integration_step_s": FieldMeta("controller", X, preset=True),
     "control_room_decay_start_s": FieldMeta("controller", X, display="h", preset=True),
-    "control_room_alive_decay_start_s": FieldMeta("controller", X, display="h", preset=True),
-    "control_room_alive_decay_end_s": FieldMeta("controller", X, display="h", preset=True),
     "control_room_crosscheck_threshold_k": FieldMeta("controller", X, preset=True),
     "control_room_crosscheck_sustain_s": FieldMeta("controller", X, display="h", preset=True),
     "control_room_crosscheck_tau_s": FieldMeta("controller", X, display="h", preset=True),
@@ -324,7 +330,11 @@ MQTT_FIELDS: Final = (
 ``POST api/v1/config/mqtt/test`` and kept in the ``connection`` table like the HA
 connection."""
 
-STORED_CONNECTION: Final = (*CONNECTION_FIELDS, *MQTT_FIELDS)
+NOTIFY_FIELDS: Final = ("notify_telegram_token", "notify_telegram_chat_id", "notify_ha_service")
+"""The notification channels set in the app: set with ``PUT api/v1/config/notify`` and kept
+in the ``connection`` table like the HA connection (the bot token write-only)."""
+
+STORED_CONNECTION: Final = (*CONNECTION_FIELDS, *MQTT_FIELDS, *NOTIFY_FIELDS)
 """Every field kept in the ``connection`` table instead of a configuration version."""
 
 EDITABLE: Final = frozenset(
@@ -360,11 +370,10 @@ NEVER_IN_STORE: Final = frozenset(
         "config_seed",
         "weather_sim_file",
         "notify_ntfy_url",
-        "notify_min_severity",
-        "notify_events",
+        "notify_telegram_chat_id",
+        "notify_ha_service",
         "notify_deadman_interval_s",
         "notify_deadman_allow_http",
-        "notify_language",
         "envelope_rule_installed",
     }
 )
@@ -390,6 +399,7 @@ GROUP_ORDER: Final = (
     "house",
     "ha",
     "mqtt",
+    "notify",
     "controller",
     "commands",
     "safety",

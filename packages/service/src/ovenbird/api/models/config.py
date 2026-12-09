@@ -293,6 +293,12 @@ class HaConnectionResult(ApiModel):
     config: ConfigDoc
 
 
+class NotifyConnectionResult(ApiModel):
+    """``PUT config/notify``: the configuration after the notification channels changed."""
+
+    config: ConfigDoc
+
+
 class HaEntityCheck(ApiModel):
     """What a connection test found for one ``ha/`` signal."""
 

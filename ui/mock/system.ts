@@ -1,5 +1,6 @@
 import { asCurve, curveWater } from '../src/lib/core/curve.ts';
 import type { ConfigDoc } from '../src/lib/core/types';
+import { MOCK_ENV_NOTIFY, type ConfigState } from './config.ts';
 import { health } from './fixtures.ts';
 import type { Scenario } from './scenario.ts';
 import type { MockResult } from './trial.ts';
@@ -8,12 +9,49 @@ const MINUTE = 60_000;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const OUTSIDE_C = 4.2;
+const ENVELOPE_RULE_TEXT = [
+  'on System#Boot then',
+  '  #envelopeStrikes = 0;',
+  '  setTimer(3, 60);',
+  'end',
+  '',
+  'on timer=3 then',
+  '  setTimer(3, 60);',
+  '  if @Heating_Mode == 1 then',
+  '    if @Outside_Temp <= -10 then',
+  '      $curve = 39;',
+  '    elseif @Outside_Temp < 0 then',
+  '      $curve = 39 - ((@Outside_Temp + 10) * 5 / 10);',
+  '    elseif @Outside_Temp < 15 then',
+  '      $curve = 34 - (@Outside_Temp * 9 / 15);',
+  '    else',
+  '      $curve = 25;',
+  '    end',
+  '    $high = max(24, min(40, $curve + 5));',
+  '    $low = min($high, max(24, $curve - 6));',
+  '    if @Z1_Heat_Curve_Target_High_Temp < $low || @Z1_Heat_Curve_Target_High_Temp > $high then',
+  '      #envelopeStrikes = #envelopeStrikes + 1;',
+  '    else',
+  '      #envelopeStrikes = 0;',
+  '    end',
+  '    if #envelopeStrikes >= 3 then',
+  '      #envelopeStrikes = 0;',
+  '      $set = min($high, max($low, $curve));',
+  "      @SetCurves = concat('{zone1:{heat:{target:{high:', round($set), '}}}}');",
+  '    end',
+  '  else',
+  '    #envelopeStrikes = 0;',
+  '  end',
+  'end',
+  '',
+].join('\n');
 
 interface TestRecord {
   at: string;
   ok: boolean;
   error: string | null;
   by: string;
+  channels?: Record<string, { ok: boolean; error: string | null }>;
 }
 
 const tests = new Map<string, TestRecord>();
@@ -127,6 +165,7 @@ export function makeAbout(
       envelope_below_k: numberField(doc, 'control_envelope_below_k', 6),
       envelope_above_k: numberField(doc, 'control_envelope_above_k', 5),
       ovenbird_corrections: { recent: 0, limit: 3, window_s: 3600, total: 0 },
+      rule_text: ENVELOPE_RULE_TEXT,
     },
   };
 }
@@ -145,122 +184,269 @@ export function notifyFailingSince(now: number): string {
 export const NOTIFY_FAILING_MESSAGE = `the last ${FAILED_SENDS} notifications could not be sent: HTTP 403`;
 
 /**
- * `GET notifications/status`: configured and healthy by default; `notify:off` has no channel,
- * `notify:failing` a failed last test, the last sends failed and an unhealthy dead-man ping.
- * `health` is the service's one verdict (the System tile and the trial checklist). A test sent
- * from this browser (`POST notifications/test`) shows up as the last test.
+ * What the notification channels set in the app need to be told apart from the scenario: the chat
+ * id and the notify service as stored (or set by `notify:env`) and whether the Home Assistant
+ * connection (address and token) exists.
  */
-export function makeNotifications(now: number, scenario: Scenario, key: string): unknown {
-  if (scenario.notify === 'off')
-    return {
-      ntfy: {
-        configured: false,
-        server: null,
-        token: false,
-        min_severity: 'warning',
-        events: false,
-        sent: 0,
-        suppressed: 0,
-        dropped: 0,
-        queued: 0,
-        last_sent: null,
-        last_error: null,
-        last_test: null,
-        rate_limit_per_hour: 20,
-      },
-      deadman: {
-        configured: false,
-        server: null,
-        interval_s: 300,
-        pings: 0,
-        last_ok: null,
-        last_error: null,
-        last_skip: null,
-        healthy: false,
-        unhealthy_reason: 'not configured',
-      },
-      health: {
-        state: 'not_configured',
-        reason: 'ntfy is not configured',
-        failing_since: null,
-        failures_in_row: 0,
-        pending: [],
-        deadman_state: 'not_configured',
-      },
-    };
-  const failing = scenario.notify === 'failing';
-  const test: TestRecord = tests.get(key) ?? {
-    at: iso(now - 26 * HOUR),
-    ok: !failing,
-    error: failing ? 'HTTP 403 from ntfy.sh' : null,
-    by: 'admin from 192.168.1.20',
-  };
+export interface NotifyInputs {
+  telegramChat: string | null;
+  haService: string | null;
+  haReady: boolean;
+}
+
+export const NO_NOTIFY_INPUTS: NotifyInputs = {
+  telegramChat: null,
+  haService: null,
+  haReady: false,
+};
+
+/**
+ * The inputs of a browser's configuration: Telegram counts when the token and the chat id are
+ * both stored (or the environment sets them under `notify:env`), Home Assistant when the service
+ * is stored; it only sends when the connection exists too.
+ */
+export function notifyInputs(state: ConfigState, scenario: Scenario): NotifyInputs {
+  const env = scenario.notify === 'env';
+  const chat = env
+    ? MOCK_ENV_NOTIFY.notify_telegram_chat_id
+    : state.notify.telegram_token
+      ? state.notify.telegram_chat_id
+      : null;
   return {
-    ntfy: {
-      configured: true,
-      server: 'ntfy.sh',
-      token: true,
-      min_severity: 'warning',
-      events: false,
-      sent: failing ? 1 : 4,
-      suppressed: 1,
-      dropped: failing ? FAILED_SENDS : 0,
-      queued: 0,
-      last_sent: {
-        at: iso(now - 2 * HOUR - 14 * MINUTE),
-        title: 'ovenbird warning: foreign_writer',
-      },
-      last_error: failing ? { at: iso(now - 40 * MINUTE), error: 'HTTP 403 from ntfy.sh' } : null,
-      last_test: test,
-      rate_limit_per_hour: 20,
-    },
-    deadman: {
-      configured: true,
-      server: 'hc-ping.com',
-      interval_s: 300,
-      pings: failing ? 12 : 288,
-      last_ok: iso(now - (failing ? 3 * HOUR : 3 * MINUTE)),
-      last_error: failing ? { at: iso(now - 2 * MINUTE), error: 'timeout after 10 s' } : null,
-      last_skip: null,
-      healthy: !failing,
-      unhealthy_reason: failing ? 'no successful ping for 3 h' : null,
-    },
-    health: failing
-      ? {
-          state: 'failing',
-          reason: `the last ${FAILED_SENDS} sends failed: HTTP 403`,
-          failing_since: notifyFailingSince(now),
-          failures_in_row: FAILED_SENDS,
-          pending: [],
-          deadman_state: 'failing',
-        }
-      : {
-          state: test.ok ? 'ok' : 'failing',
-          reason: test.ok ? null : `the last test failed: ${test.error}`,
-          failing_since: test.ok ? null : test.at,
-          failures_in_row: 0,
-          pending: [],
-          deadman_state: 'ok',
-        },
+    telegramChat: chat,
+    haService: state.notify.ha_service,
+    haReady: Boolean(state.ha.url && state.ha.token),
   };
 }
 
+const MIXED_SERVICE = 'notify.mobile_app_phone';
+const TELEGRAM_ERROR = 'OSError: HTTP Error 401: Unauthorized';
+const LABEL = { ntfy: 'ntfy', telegram: 'Telegram', home_assistant: 'Home Assistant' } as const;
+type ChannelId = keyof typeof LABEL;
+
+interface ChannelSpec {
+  configured: boolean;
+  server: string | null;
+  target: string | null;
+  failing: boolean;
+  error: string | null;
+}
+
+function channelSpecs(scenario: Scenario, inputs: NotifyInputs): Record<ChannelId, ChannelSpec> {
+  const mixed = scenario.notify === 'mixed';
+  const chat = mixed ? '…321' : inputs.telegramChat ? `…${inputs.telegramChat.slice(-3)}` : null;
+  const service = mixed ? MIXED_SERVICE : inputs.haService;
+  const haOn = mixed || (inputs.haService !== null && inputs.haReady);
+  return {
+    ntfy: {
+      configured: scenario.notify !== 'off',
+      server: scenario.notify === 'off' ? null : 'ntfy.sh',
+      target: null,
+      failing: scenario.notify === 'failing',
+      error: scenario.notify === 'failing' ? 'HTTP 403 from ntfy.sh' : null,
+    },
+    telegram: {
+      configured: chat !== null,
+      server: chat !== null ? 'api.telegram.org' : null,
+      target: chat,
+      failing: mixed,
+      error: mixed ? TELEGRAM_ERROR : null,
+    },
+    home_assistant: {
+      configured: haOn,
+      server: haOn ? 'homeassistant.local' : null,
+      target: service,
+      failing: false,
+      error: null,
+    },
+  };
+}
+
+const SENT_TITLE = 'ovenbird warning: foreign_writer';
+
 /**
- * `POST notifications/test` for a browser: 409 without ntfy; otherwise the test is recorded
- * (failing under `notify:failing`).
+ * `GET notifications/status`: ntfy configured and healthy by default; `notify:off` has no ntfy,
+ * `notify:failing` a failed ntfy (last test failed, last sends failed, unhealthy dead-man ping),
+ * `notify:mixed` a working ntfy next to a failing Telegram and a Home Assistant service that
+ * never sent, `notify:legacy` the answer of a service older than the channels (no `channels`,
+ * `configured` or `failing_channels`). Telegram and Home Assistant also follow what this
+ * browser saved (`inputs`) and `notify:env`. `health` is the service's one verdict (the System
+ * tile and the trial checklist). A test sent from this browser (`POST notifications/test`) shows
+ * up as the last test.
  */
-export function testNotification(now: number, scenario: Scenario, key: string): MockResult {
-  if (scenario.notify === 'off')
-    return { status: 409, body: { detail: 'notifications are not configured' } };
+export function makeNotifications(
+  now: number,
+  scenario: Scenario,
+  key: string,
+  inputs: NotifyInputs = NO_NOTIFY_INPUTS,
+): unknown {
+  const specs = channelSpecs(scenario, inputs);
+  const names = Object.keys(specs) as ChannelId[];
+  const configured = names.filter((name) => specs[name].configured);
+  const legacy = scenario.notify === 'legacy';
   const failing = scenario.notify === 'failing';
+  const testFailing = names.filter((name) => specs[name].configured && specs[name].failing);
+  const recorded = tests.get(key);
+  const test: TestRecord | null =
+    recorded ??
+    (specs.ntfy.configured
+      ? {
+          at: iso(now - 26 * HOUR),
+          ok: !failing,
+          error: failing ? 'HTTP 403 from ntfy.sh' : null,
+          by: 'admin from 192.168.1.20',
+        }
+      : null);
+  const sentBefore = (name: ChannelId): boolean =>
+    name === 'ntfy' || (recorded?.channels?.[name]?.ok ?? false);
+  const channelStatus = (name: ChannelId) => {
+    const spec = specs[name];
+    const sent = spec.configured && name === 'ntfy' ? (failing ? 1 : 4) : 0;
+    return {
+      configured: spec.configured,
+      server: spec.server,
+      target: spec.target,
+      sent,
+      last_sent:
+        spec.configured && name === 'ntfy'
+          ? { at: iso(now - 2 * HOUR - 14 * MINUTE), title: SENT_TITLE }
+          : null,
+      last_error: spec.failing
+        ? { at: iso(now - 40 * MINUTE), error: spec.error ?? 'failed' }
+        : null,
+      failures_in_row: spec.failing ? FAILED_SENDS : 0,
+      failing_since: spec.failing ? notifyFailingSince(now) : null,
+      failing: spec.configured && spec.failing,
+    };
+  };
+  const untried = configured.filter((name) => !sentBefore(name) && !specs[name].failing);
+  const lastError = testFailing.length
+    ? {
+        at: iso(now - 40 * MINUTE),
+        error: testFailing.map((name) => `${LABEL[name]}: ${specs[name].error}`).join('; '),
+        channel: testFailing[0],
+      }
+    : null;
+  const state =
+    configured.length === 0
+      ? 'not_configured'
+      : testFailing.length > 0
+        ? 'failing'
+        : untried.length > 0
+          ? 'untested'
+          : 'ok';
+  const reason =
+    state === 'not_configured'
+      ? 'no notification channel is configured'
+      : state === 'failing'
+        ? testFailing
+            .map(
+              (name) =>
+                `${LABEL[name]}: the last ${FAILED_SENDS} sends failed: ${specs[name].error}`,
+            )
+            .join('; ')
+        : state === 'untested'
+          ? `nothing sent to ${untried.map((name) => LABEL[name]).join(', ')} yet`
+          : null;
+  const status: Record<string, unknown> = {
+    configured: configured.length > 0,
+    ntfy: {
+      configured: specs.ntfy.configured,
+      server: specs.ntfy.server,
+      token: specs.ntfy.configured,
+      min_severity: 'warning',
+      events: false,
+      sent: specs.ntfy.configured ? (failing ? 1 : 4) : 0,
+      suppressed: specs.ntfy.configured ? 1 : 0,
+      dropped: failing ? FAILED_SENDS : 0,
+      queued: 0,
+      last_sent: specs.ntfy.configured
+        ? { at: iso(now - 2 * HOUR - 14 * MINUTE), title: SENT_TITLE }
+        : null,
+      last_error: lastError,
+      last_test: test && (legacy ? { ...test, channels: undefined } : test),
+      rate_limit_per_hour: 20,
+    },
+    channels: Object.fromEntries(names.map((name) => [name, channelStatus(name)])),
+    deadman:
+      scenario.notify === 'off'
+        ? {
+            configured: false,
+            server: null,
+            interval_s: 300,
+            pings: 0,
+            last_ok: null,
+            last_error: null,
+            last_skip: null,
+            healthy: false,
+            unhealthy_reason: 'not configured',
+          }
+        : {
+            configured: true,
+            server: 'hc-ping.com',
+            interval_s: 300,
+            pings: failing ? 12 : 288,
+            last_ok: iso(now - (failing ? 3 * HOUR : 3 * MINUTE)),
+            last_error: failing ? { at: iso(now - 2 * MINUTE), error: 'timeout after 10 s' } : null,
+            last_skip: null,
+            healthy: !failing,
+            unhealthy_reason: failing ? 'no successful ping for 3 h' : null,
+          },
+    health: {
+      state,
+      reason,
+      failing_since: testFailing.length ? notifyFailingSince(now) : null,
+      failures_in_row: testFailing.length ? FAILED_SENDS : 0,
+      failing_channels: testFailing,
+      pending: [],
+      deadman_state: scenario.notify === 'off' ? 'not_configured' : failing ? 'failing' : 'ok',
+    },
+  };
+  if (legacy) {
+    delete status['configured'];
+    delete status['channels'];
+    delete (status['health'] as Record<string, unknown>)['failing_channels'];
+  }
+  return status;
+}
+
+/**
+ * `POST notifications/test` for a browser: 409 without any channel; otherwise the test goes to
+ * every configured channel and is recorded: `notify:failing` fails ntfy, `notify:mixed` fails
+ * Telegram, and `ok` is true only when every channel accepted it.
+ */
+export function testNotification(
+  now: number,
+  scenario: Scenario,
+  key: string,
+  inputs: NotifyInputs = NO_NOTIFY_INPUTS,
+): MockResult {
+  const specs = channelSpecs(scenario, inputs);
+  const names = (Object.keys(specs) as ChannelId[]).filter((name) => specs[name].configured);
+  if (names.length === 0)
+    return { status: 409, body: { detail: 'notifications are not configured' } };
+  const channels = Object.fromEntries(
+    names.map((name) => [name, { ok: !specs[name].failing, error: specs[name].error }]),
+  );
+  const failed = names.filter((name) => specs[name].failing);
   const test: TestRecord = {
     at: iso(now),
-    ok: !failing,
-    error: failing ? 'HTTP 403 from ntfy.sh' : null,
-    by: 'admin from 127.0.0.1',
+    ok: failed.length === 0,
+    error: failed.length
+      ? failed.map((name) => `${LABEL[name]}: ${specs[name].error}`).join('; ')
+      : null,
+    by: 'admin',
+    ...(scenario.notify === 'legacy' ? {} : { channels }),
   };
   tests.set(key, test);
-  return { status: 200, body: { test, status: makeNotifications(now, scenario, key) } };
+  return { status: 200, body: { test, status: makeNotifications(now, scenario, key, inputs) } };
+}
+
+/**
+ * Forget the last test of a browser: a channel whose values changed starts afresh.
+ */
+export function forgetNotifyTest(key: string): void {
+  tests.delete(key);
 }
 
 /**

@@ -16,6 +16,7 @@ export const SECTIONS = [
   { id: 'house', groups: ['house'], icon: 'home' },
   { id: 'ha', groups: ['ha'], icon: 'link' },
   { id: 'mqtt', groups: ['mqtt'], icon: 'globe' },
+  { id: 'notify', groups: ['notify'], icon: 'bell' },
   { id: 'data', groups: ['history'], icon: 'download' },
   { id: 'versions', groups: [], icon: 'clock' },
 ] as const satisfies readonly { id: string; groups: readonly string[]; icon: IconName }[];
@@ -23,7 +24,7 @@ export const SECTIONS = [
 export type SectionId = (typeof SECTIONS)[number]['id'];
 
 /**
- * Connection fields: set with `PUT config/ha` or `config/mqtt`, never through a configuration
+ * Connection fields: set with `PUT config/ha`, `config/mqtt` or `config/notify`, never through a configuration
  * change (the service answers `connection_field`).
  */
 export const CONNECTION_FIELDS: ReadonlySet<string> = new Set([
@@ -37,6 +38,9 @@ export const CONNECTION_FIELDS: ReadonlySet<string> = new Set([
   'mqtt_ca_file',
   'mqtt_client_id',
   'heishamon_base',
+  'notify_telegram_token',
+  'notify_telegram_chat_id',
+  'notify_ha_service',
 ]);
 
 /**

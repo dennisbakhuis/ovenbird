@@ -22,6 +22,7 @@
   import { FEATURES } from '$lib/settings/features';
   import { haHost } from '$lib/settings/ha';
   import { asMqttInputs } from '$lib/settings/mqtt';
+  import { haConnectionSet, storedText } from '$lib/settings/notify';
 
   interface Props {
     ctl: ControlStore;
@@ -63,6 +64,23 @@
     const port = config.fields['mqtt_port']?.value;
     return typeof host === 'string' && host ? (port ? `${host}:${String(port)}` : host) : null;
   });
+  const notifyChannels = $derived(
+    [
+      config.fields['notify_telegram_token']?.value === 'set' &&
+      storedText(config, 'notify_telegram_chat_id')
+        ? t('notifyChannel_telegram')
+        : '',
+      storedText(config, 'notify_ha_service') && haConnectionSet(config)
+        ? t('notifyChannel_home_assistant')
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
+  const severityText = $derived(
+    tOpt(`cfg.notify_min_severity.opt.${String(value('notify_min_severity'))}`) ??
+      String(value('notify_min_severity') ?? '–'),
+  );
   const featuresOn = $derived(
     FEATURES.filter((f) => {
       const on = value(f.switch);
@@ -189,6 +207,9 @@
           <span class="line"
             >{t('overviewMqttInputs', { n: asMqttInputs(value('mqtt_inputs')).length })}</span
           >
+        {:else if s.id === 'notify'}
+          <span class="emph" data-testid="overview-notify">{notifyChannels || '–'}</span>
+          <span class="line">{t('overviewNotifyLine', { severity: severityText })}</span>
         {:else if s.id === 'data'}
           <span class="emph" data-testid="overview-data">{show('history_raw_days')}</span>
           <span class="line">{t('cfg.history_raw_days.label')}</span>

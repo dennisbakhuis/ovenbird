@@ -638,14 +638,14 @@
     },
     "control_room_alive_decay_end_s": {
       "default": 28800.0,
-      "locked": true,
+      "locked": false,
       "source": "preset",
       "stored": null,
       "value": 28800.0
     },
     "control_room_alive_decay_start_s": {
       "default": 10800.0,
-      "locked": true,
+      "locked": false,
       "source": "preset",
       "stored": null,
       "value": 10800.0
@@ -1182,21 +1182,28 @@
     },
     "notify_events": {
       "default": false,
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": false
     },
+    "notify_ha_service": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
+    },
     "notify_language": {
       "default": "en",
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": "en"
     },
     "notify_min_severity": {
       "default": "warning",
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": "warning"
@@ -1221,6 +1228,20 @@
       "source": "default",
       "stored": null,
       "value": null
+    },
+    "notify_telegram_chat_id": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
+    },
+    "notify_telegram_token": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": "unset"
     },
     "operate_token": {
       "default": null,

@@ -48,6 +48,7 @@ export default defineConfig({
     { name: 'ha', testMatch: 'ha.spec.ts', dependencies: ['routes'] },
     { name: 'deice', testMatch: 'deice.spec.ts', dependencies: ['routes'] },
     { name: 'system', testMatch: 'system.spec.ts', dependencies: ['routes'] },
+    { name: 'notify', testMatch: 'notify.spec.ts', dependencies: ['routes'] },
     { name: 'chunks', testMatch: 'chunks.spec.ts', dependencies: ['routes'] },
     { name: 'live', testMatch: 'live.spec.ts', dependencies: ['routes'] },
     { name: 'topbar', testMatch: 'topbar.spec.ts', dependencies: ['routes'] },

@@ -1,8 +1,9 @@
-"""Notification endpoints: the ntfy and dead-man status, and a test message.
+"""Notification endpoints: the channels' and dead-man status, and a test message.
 
-``GET notifications/status`` is open to every role. ``POST notifications/test`` needs
-``operate`` (at most one per 30 s and ten per hour, ``429`` otherwise), follows the
-request rules of :mod:`ovenbird.api.deps` and is audited.
+``GET notifications/status`` is open to every role. ``POST notifications/test`` sends a
+test to every configured channel; it needs ``operate`` (at most one per 30 s and ten per
+hour, ``429`` otherwise), follows the request rules of :mod:`ovenbird.api.deps` and is
+audited.
 """
 
 from __future__ import annotations
@@ -17,7 +18,8 @@ from ovenbird.api.auth import Role
 from ovenbird.api.deps import SupervisionDeps, bound, read_json, require_role
 from ovenbird.api.models.base import returns
 from ovenbird.api.models.supervision import NotificationStatus, NotifyTestResult
-from ovenbird.notify.notifier import TestLimitError
+from ovenbird.notify.channels import CHANNELS
+from ovenbird.notify.notifier import NOT_CONFIGURED, TestLimitError
 from ovenbird.payloads import Json
 
 NOTIFY_AUDIT: Final = "notify_test"
@@ -27,7 +29,12 @@ async def notifications(deps: SupervisionDeps) -> Json:
     """``GET notifications/status``: what is configured, sent and failing (no secrets)."""
     notifier = deps.supervision.notifier
     if notifier is None:
-        return {"ntfy": {"configured": False}, "deadman": {"configured": False}}
+        return {
+            "configured": False,
+            "ntfy": {"configured": False},
+            "channels": {name: {"configured": False} for name in CHANNELS},
+            "deadman": {"configured": False},
+        }
     return notifier.status()
 
 
@@ -38,7 +45,7 @@ async def notifications_test(deps: SupervisionDeps, request: Request) -> Json | 
     await read_json(request)
     notifier = supervision.notifier
     if notifier is None or not notifier.configured:
-        raise HTTPException(409, "ntfy is not configured (OVENBIRD_NOTIFY_NTFY_URL and _TOPIC)")
+        raise HTTPException(409, NOT_CONFIGURED)
     try:
         result = await notifier.send_test(who.actor)
     except TestLimitError as exc:
@@ -50,7 +57,13 @@ async def notifications_test(deps: SupervisionDeps, request: Request) -> Json | 
         )
     if supervision.config is not None:
         supervision.config.audit(
-            who.actor, NOTIFY_AUDIT, {"ok": result["ok"], "error": result["error"]}
+            who.actor,
+            NOTIFY_AUDIT,
+            {
+                "ok": result["ok"],
+                "error": result["error"],
+                "channels": {name: item["ok"] for name, item in result["channels"].items()},
+            },
         )
     return {"test": result, "status": notifier.status()}
 

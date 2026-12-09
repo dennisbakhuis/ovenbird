@@ -9,7 +9,7 @@ import zipfile
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,7 +29,7 @@ from ovenbird.system.about import record_start
 from ovenbird.system.diagnostics import REDACTED, bundle, redact
 from ovenbird.system.facts import Facts
 from ovenbird.testing import FakeClock, pump_messages
-from ovenbird.trial.checklist import shadow_seconds
+from ovenbird.trial.checklist import room_item, shadow_seconds
 from ovenbird.trial.divergence import divergence_payload, episodes, minutes
 from ovenbird.trial.explained import annotate
 from ovenbird.trial.release import PumpSnapshot
@@ -336,6 +336,7 @@ def test_about_reports_the_installation(service: dict[str, Any]) -> None:
     assert body["control_interval_s"] == 60.0
     assert body["connections"]["mqtt"]["connected"] is False
     assert body["safety_net"]["envelope_rule"]["state"] == "declared"
+    assert "@SetCurves = concat(" in body["safety_net"]["rule_text"]
     assert body["control"]["mode"] == "shadow"
 
 
@@ -673,3 +674,27 @@ def test_diagnostics_leave_out_addresses_names_and_the_location(
     assert effective["ha_url"] == "[removed]"
     assert effective["heishamon_base"] == "panasonic_heat_pump"
     assert body["commands"][0]["detail"] == "release: [removed]: restore water_setpoint 34 → 30"
+
+
+class QuietRoomLoop:
+    """A control loop stand-in that reports a room value with reduced authority."""
+
+    def room_status(self, now: Any) -> dict[str, Any]:
+        """Return a fresh, plausible room value that was silent for five hours."""
+        return {
+            "signal": "ha/sensor.room",
+            "value": 21.5,
+            "fresh": True,
+            "plausible": True,
+            "authority": 0.6,
+            "held_s": 18000.0,
+            "alive_s": 18000.0,
+        }
+
+
+def test_a_quiet_room_sensor_warns_with_the_silence_and_the_setting() -> None:
+    """The room item says how long the sensor was silent and where normal is set."""
+    found = room_item(cast("Any", QuietRoomLoop()), cast("Any", None))
+    assert found["status"] == "warn"
+    assert "silent for 5.0 h" in found["message"]
+    assert "normal silence" in found["message"]

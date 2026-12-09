@@ -7,7 +7,8 @@ One top-level :class:`asyncio.TaskGroup` runs every component under
 server. The components are the MQTT ingest, the history writer, the HA input (idle
 until a URL and a token are configured; it follows every configuration change), the
 control loop, the weather component (idle unless the forecast is opted
-in), the notifier and dead-man ping when configured and, only when the publish guard
+in), the notifier and dead-man ping when configured (the notifier is started later when
+a channel is set in the app: :meth:`Service.start_component`) and, only when the publish guard
 permits it, the command worker (the single publishing connection). Stopping (SIGTERM)
 shuts HTTP down gracefully, cancels the components, flushes history and releases the data directory
 lock.
@@ -22,7 +23,7 @@ import logging
 import socket
 import time
 from collections.abc import Awaitable, Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 import uvicorn
@@ -306,6 +307,26 @@ class Service:
     control: ControlLoop
     worker: CommandWorker | None = None
     config: ConfigManager | None = None
+    _group: asyncio.TaskGroup | None = field(default=None, repr=False)
+    _tasks: list[asyncio.Task[None]] = field(default_factory=list, repr=False)
+
+    def start_component(self, component: Component) -> None:
+        """Add a component after the build (the notifier once a channel is set in the app).
+
+        It starts at once while the service runs, else with the others; a component of
+        the same name is never started twice.
+
+        Parameters
+        ----------
+        component
+            The component.
+        """
+        if any(item.name == component.name for item in self.components):
+            return
+        self.components.append(component)
+        if self._group is not None:
+            task = self._group.create_task(supervise(component, self.runtime), name=component.name)
+            self._tasks.append(task)
 
     async def run(self, stop: asyncio.Event) -> None:
         """Run until ``stop`` is set, then shut down cleanly.
@@ -327,7 +348,8 @@ class Service:
         try:
             clean_build_folders(self.settings.data_dir)
             async with asyncio.TaskGroup() as group:
-                tasks = [
+                self._group = group
+                self._tasks = [
                     group.create_task(supervise(component, self.runtime), name=component.name)
                     for component in self.components
                 ]
@@ -336,9 +358,11 @@ class Service:
                 LOGGER.info("ovenbird stopping")
                 self.server.should_exit = True
                 await http
-                for task in tasks:
+                self._group = None
+                for task in self._tasks:
                     task.cancel()
         finally:
+            self._group = None
             self.writer.stop()
             if self.config is not None:
                 self.config.close()
@@ -491,7 +515,12 @@ def build_control(
         limits=AdapterConfig.from_settings(settings, config.safety),
         register=settings.command_setpoint_register,
     )
-    loop.envelope = EnvelopeWatch(loop, store, installed=settings.envelope_rule_installed)
+    loop.envelope = EnvelopeWatch(
+        loop,
+        store,
+        installed=settings.envelope_rule_installed,
+        register=settings.command_setpoint_register,
+    )
     runtime.alarm_level = "starting"
     return loop, worker
 
@@ -607,6 +636,9 @@ def build_service(
     supervision.notifier = notifier
     notifier.attach(control.alarms)
     manager.audit_listeners.append(notifier.on_audit)
+    manager.notify_listeners.append(notifier.reconfigure)
+    manager.connection_listeners.append(notifier.reconfigure)
+    control.reconfigure_hooks.append(notifier.reconfigure)
     manager.attach(control, control.alarms)
     if control.release is not None:
         control.release.config = manager
@@ -666,7 +698,7 @@ def build_service(
         ws_max_size=WS_MAX_MESSAGE_BYTES,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
     )
-    return Service(
+    service = Service(
         settings,
         runtime,
         writer,
@@ -677,3 +709,5 @@ def build_service(
         worker,
         manager,
     )
+    notifier.runner = functools.partial(service.start_component, Component("notify", notifier.run))
+    return service

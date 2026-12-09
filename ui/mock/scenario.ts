@@ -49,8 +49,13 @@ export type PumpPhase = 'idle' | 'heating' | 'defrost' | 'dhw';
  * - `dayshift`: idle | boost | setback | recovery | blocked (the phase of the sun day shift, stored
  *   as `shadow`: the offset is only recorded) | shadow (same as boost) | on (stored `on` with the
  *   experimental acknowledgement: the boost is applied)
- * - `notify`: off (ntfy not configured) | failing (the last test failed, dead-man unhealthy);
- *   default: configured, tested, dead-man alive
+ * - `notify`: off (ntfy not configured) | failing (the last test failed, dead-man unhealthy)
+ *   | mixed (ntfy works, Telegram fails with an error, a Home Assistant notify service never sent)
+ *   | legacy (an older service: the status has no `channels`, `configured` or
+ *   `failing_channels`) | env (the Telegram token and chat id come from the environment, so
+ *   `PUT config/notify` answers `locked` for them); default: ntfy configured, tested, dead-man
+ *   alive. Telegram and the Home Assistant service also follow what the browser saved with
+ *   `PUT config/notify`, per scenario cookie
  * - `snapshot`: none (no go-live snapshot recorded yet)
  * - `envelope`: proven (the envelope rule was seen acting) | none (not declared installed); default:
  *   declared, not seen acting yet
@@ -97,7 +102,7 @@ export interface Scenario {
   away?: 'active' | 'returning';
   summer?: 'on' | 'warming';
   dayshift?: 'idle' | 'boost' | 'setback' | 'recovery' | 'blocked' | 'shadow' | 'on';
-  notify?: 'off' | 'failing';
+  notify?: 'off' | 'failing' | 'mixed' | 'legacy' | 'env';
   snapshot?: 'none';
   envelope?: 'proven' | 'none';
   newapi?: 'missing';
@@ -131,7 +136,7 @@ export const SCENARIO_OPTIONS: {
   away: ['active', 'returning'],
   summer: ['on', 'warming'],
   dayshift: ['idle', 'boost', 'setback', 'recovery', 'blocked', 'shadow', 'on'],
-  notify: ['off', 'failing'],
+  notify: ['off', 'failing', 'mixed', 'legacy', 'env'],
   snapshot: ['none'],
   envelope: ['proven', 'none'],
   newapi: ['missing'],

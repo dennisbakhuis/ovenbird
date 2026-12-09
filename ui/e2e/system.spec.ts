@@ -25,7 +25,8 @@ test.describe('System overview tiles', () => {
     await page.goto('./#/system');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-verdict')).toHaveAttribute('data-tone', 'good');
-    await expect(card.getByTestId('notify-ntfy')).toContainText('ntfy.sh');
+    await expect(card.getByTestId('notify-channel-ntfy')).toContainText('ntfy.sh');
+    await expect(card.getByTestId('notify-channel-ntfy')).toHaveAttribute('data-state', 'working');
     await expect(card.getByTestId('notify-deadman')).toContainText('healthy');
     await card.getByTestId('notify-test').click();
     await expect(card.getByTestId('notify-test-outcome')).toHaveText(
@@ -46,6 +47,7 @@ test.describe('System overview tiles', () => {
     await expect(card.getByTestId('notify-verdict')).toHaveAttribute('data-tone', 'bad');
     await expect(card.getByTestId('notify-verdict')).toContainText('only show on this page');
     await expect(card.getByTestId('notify-test')).toBeDisabled();
+    await expect(card.getByTestId('notify-none')).toBeVisible();
   });
 
   test('a failing channel shows the failed test and the unhealthy watchdog', async ({
@@ -96,6 +98,9 @@ test.describe('System overview tiles', () => {
     await expect(net.getByTestId('envelope-rule')).toHaveAttribute('data-state', 'declared');
     await expect(net.getByTestId('envelope-evidence')).toHaveCount(0);
     await expect(net.getByTestId('envelope-band')).toContainText('°C');
+    await net.getByTestId('envelope-rule-install').locator('summary').click();
+    await expect(net.getByTestId('envelope-rule-text')).toContainText('on System#Boot then');
+    await expect(net.getByTestId('envelope-rule-text')).toContainText('@SetCurves = concat(');
 
     await scenario(context, 'envelope:proven', baseURL);
     await page.reload();
