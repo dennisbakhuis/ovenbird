@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.5 - 2026-12-11
+
+- Changed: quiet mode around a compressor start (still off by default) now sets the quiet
+  level as soon as a run ends, so the next start is already quiet. Two new settings: switch
+  that off, and an outside temperature below which no quiet mode is used around a start
+  (−5 °C). The start level now defaults to 3.
+- Documentation: switch on HeishaMon's "Installer settings" topic group; newer firmware
+  leaves it off, and ovenbird needs its `Max_Pump_Duty`.
+
 ## 0.6.4 - 2026-12-09
 
 - Added: the Home Assistant notification channel also accepts a notify entity such as
