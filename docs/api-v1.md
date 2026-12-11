@@ -379,8 +379,9 @@ safety minimum) and reason `summer` while it holds the water at the minimum; wit
 switch off none of it is present. A boost or away carries `room_override`
 (`room_target` or `away`), `room_override_k` and `room_override_paused` (`stove`,
 `summer` or null), the `room_target` term and reasons `room_target` / `away`.
-`controller_state.quiet_start` is true while quiet mode after a start applies
-(`control_quiet_start_*`; reason `quiet_start` on the quiet-mode intent).
+`controller_state.quiet_start` is true inside the quiet window after a start and
+`controller_state.quiet_start_armed` while the start level is requested ahead of the next
+start (`control_quiet_start_*`; reason `quiet_start` on the quiet-mode intent in both).
 `control` is null when the service runs without a control loop.
 
 ## CSV exports (`?format=csv`)
@@ -857,10 +858,13 @@ dynamic bounds follow the current emitter and limits).
   `control_boost_default_k` (0.5 to 2 K, 1 K), `control_away_enabled` (on),
   `control_away_target_c` (10 to 20 °C, 16 °C), `control_away_comfort_lead_s` (0 to 24 h,
   6 h). `quiet` adds `control_quiet_enabled` (on; off ignores the windows),
-  `control_quiet_start_enabled` (off), `control_quiet_start_minutes` (1 to 30, 10) and
-  `control_quiet_start_level` (1 to 3, 2): quiet mode for the first minutes after a
-  compressor start, the quieter of it and a window, held through a defrost (sent through
-  the same quiet-mode path). `monitors` adds `safety_starts_alarm_enabled` (on),
+  `control_quiet_start_enabled` (off), `control_quiet_start_minutes` (1 to 30, 10),
+  `control_quiet_start_level` (1 to 3, 3), `control_quiet_start_arm` (on) and
+  `control_quiet_start_min_outside_c` (−25 to 15 °C, −5 °C): quiet mode around a
+  compressor start, the quieter of it and a window. Armed, the level is also requested
+  while the compressor is off so the next run starts quiet; below the outside limit
+  (filtered curve temperature) and during hot water it is not used; held through a
+  defrost (sent through the same quiet-mode path). `monitors` adds `safety_starts_alarm_enabled` (on),
   `safety_starts_per_hour_max` (1 to 20, 4) and `safety_starts_per_day_max` (1 to 200,
   30) for `compressor_starts`. `control_cycling_max_raise_k` is an advanced field of
   `cycling`.

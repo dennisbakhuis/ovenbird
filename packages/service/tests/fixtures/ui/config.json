@@ -566,6 +566,13 @@
       "stored": null,
       "value": true
     },
+    "control_quiet_start_arm": {
+      "default": true,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": true
+    },
     "control_quiet_start_enabled": {
       "default": false,
       "locked": false,
@@ -574,11 +581,18 @@
       "value": false
     },
     "control_quiet_start_level": {
-      "default": 2,
+      "default": 3,
       "locked": false,
       "source": "default",
       "stored": null,
-      "value": 2
+      "value": 3
+    },
+    "control_quiet_start_min_outside_c": {
+      "default": -5.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": -5.0
     },
     "control_quiet_start_minutes": {
       "default": 10,

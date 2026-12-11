@@ -458,6 +458,8 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_CONTROL_MAX_SUPPLY_C` | preset (40 / 55) | hard maximum water setpoint; only here can it be raised above the emitter's |
 | `OVENBIRD_CONTROL_FEEDBACK_*`, `_DEADBAND_K`, `_DWELL_S`, `_RAMP_*`, `_CYCLING_*`, `_OUTSIDE_FILTER_S` | preset | controller tuning (`GET api/v1/config/schema`) |
 | `OVENBIRD_CONTROL_QUIET_WINDOWS` / `_TIMEZONE` | `[]` / `UTC` | up to four daily quiet-mode windows `{"start": "22:00", "end": "06:00", "level": 1}` |
+| `OVENBIRD_CONTROL_QUIET_START_ENABLED` / `_MINUTES` / `_LEVEL` | `false` / `10` / `3` | quiet mode around a compressor start: on, minutes after the start, level 1 to 3 |
+| `OVENBIRD_CONTROL_QUIET_START_ARM` / `_MIN_OUTSIDE_C` | `true` / `-5` | request the start level while the compressor is off, so the next run starts quiet; not below this filtered outside temperature |
 | `OVENBIRD_CONTROL_ENVELOPE_CURVE` / `_BELOW_K` / `_ABOVE_K` | preset curve / 6 / 5 | safety envelope (expert) |
 | `OVENBIRD_WEATHER_ENABLED` / `_LATITUDE` / `_LONGITUDE` / `_LOCATION_SOURCE` | `false` / unset / unset / `ha_zone_home` | forecast (opt-in; Open-Meteo, no key; location rounded to 0.01°, else HA's `zone.home`); see Weather |
 | `OVENBIRD_WEATHER_SIM_FILE` | unset | simulation only: the simulator's Open-Meteo cache the simulated forecast derives from (synthetic winter when unset) |

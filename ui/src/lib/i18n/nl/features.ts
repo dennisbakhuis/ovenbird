@@ -33,7 +33,7 @@ export const features: Record<keyof typeof en, string> = {
   featureHelp_pump_duty:
     'Stelt het toerental van de waterpomp in: sneller tijdens het verwarmen, trager als het rustig is.',
   featureHelp_quiet:
-    'Laat de warmtepomp stil draaien in vaste tijdvakken en een paar minuten na elke start van de compressor.',
+    'Laat de warmtepomp stil draaien in vaste tijdvakken en rond elke start van de compressor.',
   featureHelp_stove:
     'Zet de verwarming terug zolang een houtkachel de kamer opwarmt en gaat weer verder als de kachel uit is.',
   featureHelp_dayshift:
@@ -150,12 +150,12 @@ export const features: Record<keyof typeof en, string> = {
     'De zonnige dagverschuiving is experimenteel. Vink eerst aan dat je hem wilt proberen voordat je hem aanzet, of gebruik schaduw.',
   houseExcluded_away: 'Afwezig: {n}',
 
-  reason_quiet_start: 'Stil na een start',
+  reason_quiet_start: 'Stil rond een start',
   reason_room_target: 'Boost',
   reason_away: 'Afwezig',
   reason_summer: 'Zomerstand',
   explain_reason_quiet_start:
-    'De compressor is net gestart, dus de pomp draait een paar minuten stil.',
+    'Stille modus rond een start van de compressor: ingesteld vóór de start, zodat de compressor rustig begint, en een paar minuten daarna aangehouden.',
   explain_reason_room_target: 'Je hebt tijdelijk een ander kamerdoel gevraagd (boost).',
   explain_reason_away: 'Je bent weg, dus het kamerdoel staat lager tot kort voor je terugkomt.',
   explain_reason_summer:
@@ -245,14 +245,20 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.control_quiet_enabled.label': 'Stille tijdvakken gebruiken',
   'cfg.control_quiet_enabled.help':
     'Uit negeert de tijdvakken van de stille modus. Stil na een start heeft een eigen schakelaar.',
-  'cfg.control_quiet_start_enabled.label': 'Stil na een start',
+  'cfg.control_quiet_start_enabled.label': 'Stil rond een start',
   'cfg.control_quiet_start_enabled.help':
-    'Laat de warmtepomp de eerste minuten na de start van de compressor, het luidste moment, stil draaien.',
+    'Remt de compressor af in de eerste minuten van een run, als veel warmtepompen even hoog toeren maken, wat de setpoint ook is. Stiller, en de run komt sneller tot rust.',
   'cfg.control_quiet_start_minutes.label': 'Stille minuten na een start',
   'cfg.control_quiet_start_minutes.help': 'Hoe lang de warmtepomp na een start stil blijft.',
   'cfg.control_quiet_start_level.label': 'Stilteniveau na een start',
   'cfg.control_quiet_start_level.help':
-    'Van 1 tot 3. Een hoger niveau is stiller. Tijdens ontdooien blijft het ook stil.',
+    'Van 1 tot 3. Een hoger niveau is stiller en remt de compressor meer af. Tijdens ontdooien blijft het niveau zoals het was.',
+  'cfg.control_quiet_start_arm.label': 'Instellen vóór de start',
+  'cfg.control_quiet_start_arm.help':
+    'Zet de stille modus aan zodra een run stopt, zodat de volgende start al stil is. Zonder dit volgt de stille modus de start een minuut of meer later en mist hij een deel van het eerste piekje.',
+  'cfg.control_quiet_start_min_outside_c.label': 'Niet onder buitentemperatuur',
+  'cfg.control_quiet_start_min_outside_c.help':
+    'Onder deze buitentemperatuur gebruikt ovenbird geen stille modus rond een start, zodat een start in een koude nacht vol vermogen krijgt.',
   'cfg.control_cycling_max_raise_k.label': 'Grootste verhoging tegen pendelen',
   'cfg.control_cycling_max_raise_k.help':
     'Hoeveel K boven de stooklijn de watertemperatuur mag komen om te voorkomen dat de compressor te vroeg stopt.',

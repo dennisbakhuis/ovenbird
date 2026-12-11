@@ -226,6 +226,8 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_quiet_start_enabled": FieldMeta("quiet", B),
     "control_quiet_start_minutes": FieldMeta("quiet", A, "min", step=1.0),
     "control_quiet_start_level": FieldMeta("quiet", A, step=1.0),
+    "control_quiet_start_arm": FieldMeta("quiet", A),
+    "control_quiet_start_min_outside_c": FieldMeta("quiet", A, step=1.0),
     "control_summer_enabled": FieldMeta("summer", B),
     "control_summer_off_c": FieldMeta("summer", B, step=0.5, soft_min=14.0, soft_max=22.0),
     "control_summer_hysteresis_k": FieldMeta("summer", A, step=0.5),

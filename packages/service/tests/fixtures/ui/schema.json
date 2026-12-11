@@ -1502,6 +1502,26 @@
       "type": "boolean",
       "unit": null
     },
+    "control_quiet_start_arm": {
+      "display": null,
+      "editable": true,
+      "env": "OVENBIRD_CONTROL_QUIET_START_ARM",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": "quiet",
+      "group": "quiet",
+      "max": null,
+      "min": null,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": false,
+      "soft_max": null,
+      "soft_min": null,
+      "step": null,
+      "tier": "advanced",
+      "type": "boolean",
+      "unit": null
+    },
     "control_quiet_start_enabled": {
       "display": null,
       "editable": true,
@@ -1541,6 +1561,26 @@
       "tier": "advanced",
       "type": "integer",
       "unit": null
+    },
+    "control_quiet_start_min_outside_c": {
+      "display": "°C",
+      "editable": true,
+      "env": "OVENBIRD_CONTROL_QUIET_START_MIN_OUTSIDE_C",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": "quiet",
+      "group": "quiet",
+      "max": 15.0,
+      "min": -25.0,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": false,
+      "soft_max": null,
+      "soft_min": null,
+      "step": 1.0,
+      "tier": "advanced",
+      "type": "number",
+      "unit": "°C"
     },
     "control_quiet_start_minutes": {
       "display": "min",
@@ -3988,6 +4028,8 @@
         "control_quiet_start_enabled",
         "control_quiet_start_minutes",
         "control_quiet_start_level",
+        "control_quiet_start_arm",
+        "control_quiet_start_min_outside_c",
         "control_timezone"
       ],
       "id": "quiet"

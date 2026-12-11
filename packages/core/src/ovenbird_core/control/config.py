@@ -585,11 +585,21 @@ class QuietModeConfig:
 
 @dataclass(frozen=True, slots=True)
 class QuietStartConfig:
-    """Quiet mode for the first minutes after a compressor start (off unless configured).
+    """Quiet mode around a compressor start (off unless configured).
 
-    Inside the window the requested quiet level is the quieter (higher) of this level and
-    the scheduled one; afterwards the schedule (level 0 outside its windows) applies again.
-    During a defrost the level is not changed. The settings are described on the fields.
+    Many units run the compressor at a high frequency for the first minutes of a run,
+    whatever the setpoint, and only then settle. Quiet mode caps that frequency. Inside the
+    window after a detected start the requested quiet level is the quieter (higher) of this
+    level and the scheduled one; afterwards the schedule (level 0 outside its windows)
+    applies again.
+
+    With ``arm_before_start`` the level is also requested while the compressor is off, so
+    the next run already starts quiet: a command sent after the start arrives a minute or
+    more into the burst it is meant to cap. Arming applies only while the filtered outside
+    temperature is at or above ``min_outside_c``, so a start on a cold night keeps full
+    power; a start below the limit gets no quiet window either. A hot-water run releases
+    the start level; during a defrost the level is not changed. The settings are described
+    on the fields.
     """
 
     duration_s: float = setting(
@@ -599,7 +609,18 @@ class QuietStartConfig:
         unit="s",
         doc="How long after a compressor start quiet mode is requested.",
     )
-    level: int = setting(2, ge=1, le=3, doc="Quiet level requested after a compressor start.")
+    level: int = setting(3, ge=1, le=3, doc="Quiet level requested around a compressor start.")
+    arm_before_start: bool = setting(
+        True,
+        doc="Request the level while the compressor is off, so the next start is already quiet.",
+    )
+    min_outside_c: float = setting(
+        -5.0,
+        ge=-25.0,
+        le=15.0,
+        unit="°C",
+        doc="Below this filtered outside temperature no quiet mode is requested around a start.",
+    )
 
     def __post_init__(self) -> None:
         """Validate the window and the level."""

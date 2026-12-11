@@ -32,10 +32,21 @@ export const topic: HelpTopic = {
       body: '[[quiet-mode|Stille modus]] begrenst de buitenunit zodat die minder geluid maakt. Op een koude nacht levert de pomp dan misschien minder warmte dan de stooklijn vraagt, en kan het huis iets afkoelen. Kies het laagste niveau dat stil genoeg is.',
     },
     {
+      id: 'start',
+      kind: 'know',
+      title: 'Stil rond een start',
+      body: 'Veel warmtepompen laten de compressor de eerste minuten van een run hard draaien, wat de watertemperatuur ook vraagt, en komen pas daarna tot rust. **Stil rond een start** (bij Instellingen → Functies, onder Stille modus) remt dat piekje af met de stille modus.\n\nMet **Instellen vóór de start** aan zet ovenbird het niveau zodra een run stopt, zodat de volgende start al stil is; na de **Stille minuten na een start** gaat hij terug naar je normale niveau (dat van een tijdvak, of uit). Zonder dit volgt de stille modus de start een minuut of meer later.\n\nOnder **Niet onder buitentemperatuur** (standaard −5 °C) wordt hij niet gebruikt, zodat een start in een koude nacht vol vermogen krijgt. Tijdens warm water staat hij uit, en bij ontdooien blijft het niveau zoals het was. Vergelijk de compressorfrequentie in de eerste tien minuten van een run met en zonder op [Signalen](#/system/signals).',
+      without: {
+        hotWater: {
+          body: 'Veel warmtepompen laten de compressor de eerste minuten van een run hard draaien, wat de watertemperatuur ook vraagt, en komen pas daarna tot rust. **Stil rond een start** (bij Instellingen → Functies, onder Stille modus) remt dat piekje af met de stille modus.\n\nMet **Instellen vóór de start** aan zet ovenbird het niveau zodra een run stopt, zodat de volgende start al stil is; na de **Stille minuten na een start** gaat hij terug naar je normale niveau (dat van een tijdvak, of uit). Zonder dit volgt de stille modus de start een minuut of meer later.\n\nOnder **Niet onder buitentemperatuur** (standaard −5 °C) wordt hij niet gebruikt, zodat een start in een koude nacht vol vermogen krijgt. Bij ontdooien blijft het niveau zoals het was. Vergelijk de compressorfrequentie in de eerste tien minuten van een run met en zonder op [Signalen](#/system/signals).',
+        },
+      },
+    },
+    {
       id: 'who',
       kind: 'know',
       title: 'Wie de stille modus instelt',
-      body: 'Met minstens één tijdvak stelt ovenbird de stille modus op de pomp in: het niveau van het tijdvak binnen een tijdvak, uit daarbuiten. Verander je hem dan op de afstandsbediening van Panasonic, dan kan dat tellen als [[foreign-writer|vreemde schrijver]] en een blokkade starten.\n\nZonder tijdvakken komt ovenbird niet aan de stille modus.',
+      body: 'Met minstens één tijdvak, of met stil rond een start aan, stelt ovenbird de stille modus op de pomp in: het niveau van het tijdvak binnen een tijdvak, het startniveau rond een start, anders uit. Verander je hem dan op de afstandsbediening van Panasonic, dan kan dat tellen als [[foreign-writer|vreemde schrijver]] en een blokkade starten.\n\nZonder tijdvakken en met stil rond een start uit komt ovenbird niet aan de stille modus.',
     },
   ],
   questions: [

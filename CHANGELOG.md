@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Quiet around a start** (Settings → Features, Quiet mode; still off by default) now
+  sets quiet mode *before* the start: as soon as a run ends the start level is requested,
+  so the next run starts quiet instead of being capped a minute or more into the burst
+  of high compressor speed many units run at first. New settings
+  `control_quiet_start_arm` (on) to switch that off, and
+  `control_quiet_start_min_outside_c` (−5 °C): below it quiet mode is not used around a
+  start, so a restart on a cold night keeps full power. The start level now defaults to
+  3 (was 2). A hot-water run releases the start level. The decision record carries
+  `controller_state.quiet_start_armed`.
+
 ## [0.6.4] - 2026-12-09
 
 ### Added

@@ -27,7 +27,7 @@ data.
 - Explains every decision in plain language, and can replay decisions on recorded data.
 - Offers a safety net rule for the HeishaMon, shown on the System page with a copy button.
 - Has features with their own switches: a wood-stove mode, a slow start, a minimum run time,
-  quiet mode (also after a compressor start), a summer switch, boost and away for a
+  quiet mode (also around a compressor start), a summer switch, boost and away for a
   temporary room target, and a sun day shift (experimental: it records only, unless you
   accept that it did not pass its simulator evaluation and switch it on).
 - Sends alarm notifications through ntfy, Telegram or a Home Assistant notify service.

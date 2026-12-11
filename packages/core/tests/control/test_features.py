@@ -336,12 +336,17 @@ class TestSummer:
         assert carried.summer_active is False
 
 
-def quiet_controller(windows: tuple[QuietWindow, ...] = ()) -> OvenbirdController:
-    """Return a controller with quiet mode after a start (and the given schedule)."""
+def quiet_controller(windows: tuple[QuietWindow, ...] = (), **start: object) -> OvenbirdController:
+    """Return a controller with quiet mode around a start (and the given schedule).
+
+    ``start`` overrides fields of the quiet-start config (level 2 for ten minutes, not
+    armed, unless given).
+    """
     quiet = QuietModeConfig(windows, "UTC") if windows else None
-    return OvenbirdController(
-        replace(MIXED, quiet=quiet, quiet_start=QuietStartConfig(duration_s=600.0, level=2))
-    )
+    fields: dict[str, object] = {"duration_s": 600.0, "level": 2, "arm_before_start": False}
+    fields.update(start)
+    config = QuietStartConfig(**fields)  # type: ignore[arg-type]
+    return OvenbirdController(replace(MIXED, quiet=quiet, quiet_start=config))
 
 
 def quiet_levels(results: list[StepResult[OvenbirdState]]) -> list[int | None]:
@@ -354,7 +359,13 @@ def quiet_levels(results: list[StepResult[OvenbirdState]]) -> list[int | None]:
 
 
 class TestQuietStart:
-    """Quiet mode for a fixed time after a compressor start, alone and with a schedule."""
+    """Quiet mode around a compressor start: the window, arming, the outside limit."""
+
+    def test_the_defaults_arm_level_three_down_to_minus_five(self) -> None:
+        """By default the start level is 3, armed before the start, down to -5 °C outside."""
+        config = QuietStartConfig()
+        assert (config.level, config.arm_before_start, config.min_outside_c) == (3, True, -5.0)
+        assert config.duration_s == 600.0
 
     def test_quiet_for_the_window_after_a_start(self) -> None:
         """Quiet level 2 is requested for ten ticks after the start and then released."""
@@ -384,6 +395,60 @@ class TestQuietStart:
         plants = every(IDLE, 1) + every(RUNNING, 2, start=60.0) + every(defrost, 12, start=180.0)
         levels = quiet_levels(run(plants, ctrl))
         assert levels[1:] == [2] * 14
+
+    def test_armed_before_the_start_and_again_after_the_stop(self) -> None:
+        """Armed: quiet while off, through the window, normal after it, armed after the stop."""
+        ctrl = quiet_controller(level=3, arm_before_start=True)
+        plants = every(IDLE, 2) + every(RUNNING, 14, start=120.0) + every(IDLE, 2, start=960.0)
+        results = run(plants, ctrl)
+        levels = quiet_levels(results)
+        assert levels[:2] == [3, 3]
+        assert levels[2:12] == [3] * 10
+        assert levels[12:16] == [0] * 4
+        assert levels[16:] == [3, 3]
+        armed = results[0]
+        intent = armed.intent(IntentKind.QUIET_MODE)
+        assert intent is not None
+        assert intent.reason is ReasonCode.QUIET_START
+        assert armed.decision.controller_state["quiet_start_armed"] is True
+        assert armed.decision.controller_state["quiet_start"] is False
+        assert results[2].decision.controller_state["quiet_start_armed"] is False
+        assert results[2].decision.controller_state["quiet_start"] is True
+
+    def test_not_armed_while_the_compressor_state_is_unknown(self) -> None:
+        """Without a compressor reading the start level is never requested."""
+        ctrl = quiet_controller(level=3, arm_before_start=True)
+        unknown = replace(IDLE, compressor_hz=None)
+        assert 3 not in quiet_levels(run(every(unknown, 2), ctrl))
+
+    @pytest.mark.parametrize("arm", [True, False])
+    def test_nothing_below_the_outside_limit(self, arm: bool) -> None:
+        """Below the outside limit neither arming nor the window applies: full power."""
+        ctrl = quiet_controller(level=3, arm_before_start=arm, min_outside_c=-5.0)
+        cold_idle = replace(IDLE, outside=-8.0)
+        cold_run = replace(RUNNING, outside=-8.0)
+        plants = every(cold_idle, 2) + every(cold_run, 4, start=120.0)
+        results = run(plants, ctrl)
+        assert quiet_levels(results) == [0] * 6
+        assert results[3].decision.controller_state["quiet_start"] is False
+
+    def test_the_limit_is_inclusive(self) -> None:
+        """At exactly the limit the start level applies."""
+        ctrl = quiet_controller(level=3, arm_before_start=True, min_outside_c=5.0)
+        assert quiet_levels(run(every(IDLE, 2), ctrl)) == [3, 3]
+
+    def test_a_hot_water_run_releases_the_start_level(self) -> None:
+        """While the three-way valve is on hot water the start level is not requested."""
+        ctrl = quiet_controller(level=3, arm_before_start=True)
+        dhw = replace(RUNNING, valve=1)
+        plants = every(IDLE, 1) + every(dhw, 3, start=60.0) + every(IDLE, 1, start=240.0)
+        assert quiet_levels(run(plants, ctrl)) == [3, 0, 0, 0, 3]
+
+    def test_armed_with_a_schedule_takes_the_quieter(self) -> None:
+        """Armed and inside a schedule window, the quieter of the two levels is requested."""
+        window = (QuietWindow(time(0, 0), time(23, 59), 1),)
+        ctrl = quiet_controller(window, level=3, arm_before_start=True)
+        assert quiet_levels(run(every(IDLE, 2), ctrl)) == [3, 3]
 
     def test_without_the_feature_no_quiet_intent(self) -> None:
         """Without the feature no quiet-mode intent is produced."""

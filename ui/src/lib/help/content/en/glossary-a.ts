@@ -90,7 +90,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'quiet-mode',
     term: 'Quiet mode',
     short: 'A pump mode that limits compressor and fan speed so the outdoor unit makes less noise.',
-    body: 'It comes in levels 1 to 3; a higher level is quieter but also gives less heat. ovenbird can switch it on at set times, for example at night (see [Settings → Quiet mode](#/settings/quiet)). It is about noise, not a night setback such as Node-RED’s NightReduction: ovenbird has none yet.',
+    body: 'It comes in levels 1 to 3; a higher level is quieter but also gives less heat. ovenbird can switch it on at set times, for example at night, and around a compressor start to cap the first minutes of a run (see [Settings → Quiet mode](#/settings/quiet)). It is about noise, not a night setback such as Node-RED’s NightReduction: ovenbird has none yet.',
     related: ['compressor'],
     aliases: ['NightReduction', 'night reduction', 'night setback', 'whisper mode'],
   },
