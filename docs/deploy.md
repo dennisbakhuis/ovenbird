@@ -34,6 +34,33 @@ Nothing calls in except the browser and your reverse proxy.
 
 Never use `latest` for a controller: an upgrade must be a deliberate step.
 
+## HeishaMon settings
+
+ovenbird reads the HeishaMon topics under `<base>/main/` and needs a few of them that newer
+firmware does not publish by default. HeishaMon sorts its topics into groups; every group
+except the basic one can be switched off in its Settings under **Topic groups**, and the
+**Installer settings** group is **off** by default. That group carries topics ovenbird
+uses:
+
+| Topic | Used for |
+| --- | --- |
+| `Max_Pump_Duty` (TOP95) | confirming its pump-duty commands, the pump snapshot and the release plan |
+| `Pump_Flowrate_Mode` (TOP106) | the pump settings shown and changed on the Pump page |
+
+Without them ovenbird keeps running, but it never sends a pump-duty command (it cannot
+confirm the value), the go-live checklist shows the pump snapshot as incomplete and the
+release plan as unable to plan `max_pump_duty`.
+
+1. Open the HeishaMon web page, **Settings**, **Topic groups**.
+2. Tick **Installer settings** and save. HeishaMon may restart.
+3. Check that the topic arrives:
+   `mosquitto_sub -h <broker> -u ovenbird -P <password> -t 'panasonic_heat_pump/main/Max_Pump_Duty' -v -C 1 -W 330`
+   (HeishaMon sends unchanged values again every few minutes).
+
+This only changes what HeishaMon reports; nothing is sent to the pump. A firmware update
+can bring the default back, so check this after updating HeishaMon. Older firmware without
+topic groups publishes every topic and needs nothing.
+
 ## Shadow first
 
 A new installation computes and journals every decision but **publishes nothing**.
@@ -239,6 +266,8 @@ Read-only, in this order:
 
 1. The broker answers with ovenbird's user and HeishaMon publishes:
    `mosquitto_sub -h <broker> -u ovenbird -P <password> -t 'panasonic_heat_pump/main/#' -v -C 5 -W 30`.
+   With newer firmware, switch on HeishaMon's **Installer settings** topic group first
+   ([HeishaMon settings](#heishamon-settings)) so `Max_Pump_Duty` is among them.
 2. The token reads the room entity:
    `curl -fsS -H "Authorization: Bearer <token>" <ha_url>/api/states/<room entity>`.
 3. After start: `curl -fsS <url>/api/v1/health` shows `live` and `ready` true with

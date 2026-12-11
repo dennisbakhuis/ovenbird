@@ -10,6 +10,14 @@ Home Assistant entities), decides every minute and shows what it would send, but
 nothing to the heat pump or the broker. Sending stays off unless the deployment enables
 commands.
 
+## HeishaMon
+
+With newer HeishaMon firmware, open HeishaMon's Settings, Topic groups, and tick
+**Installer settings**, then save. The group is off by default and carries
+`Max_Pump_Duty` and `Pump_Flowrate_Mode`; without them ovenbird cannot confirm its
+pump-duty commands and the go-live checklist stays incomplete. This only changes what
+HeishaMon reports.
+
 ## Features
 
 Settings → Features has one switch per feature: weather compensation, room correction,

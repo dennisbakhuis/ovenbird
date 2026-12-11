@@ -62,7 +62,10 @@ nothing. It has not controlled a real pump yet; trials against a real pump come 
 ## Getting started
 
 To run it, see [docs/deploy.md](docs/deploy.md): the container, its settings, and how to
-keep it in shadow until you are ready.
+keep it in shadow until you are ready. With newer HeishaMon firmware, switch on the
+**Installer settings** topic group in HeishaMon's settings: it is off by default and
+carries `Max_Pump_Duty`, which ovenbird needs (see
+[HeishaMon settings](docs/deploy.md#heishamon-settings)).
 
 To develop on it, the quickstart below starts a simulated stack. It requires
 [uv](https://docs.astral.sh/uv/) and Docker.
