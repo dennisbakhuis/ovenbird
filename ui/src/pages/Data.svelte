@@ -11,11 +11,12 @@
   import ExportCard from '$components/system/ExportCard.svelte';
   import StorageCard from '$components/system/StorageCard.svelte';
   import { fetchArchive, fetchHistorySignals, fetchStorage } from '$lib/core/api';
+  import type { ControlStore } from '$lib/core/control.svelte';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { t } from '$lib/core/settings.svelte';
   import type { ArchiveStatus, HistorySignals, HistoryStorage } from '$lib/core/types';
 
-  let { live }: { live: LiveStore } = $props();
+  let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
   type Phase = 'loading' | 'failed' | 'ok';
 
@@ -98,6 +99,7 @@
       now={live.clock}
       onchange={(next) => (archive = next)}
       onrefresh={() => void loadArchive()}
+      onapplied={(config) => (ctl.config = config)}
     />
   </div>
 </div>

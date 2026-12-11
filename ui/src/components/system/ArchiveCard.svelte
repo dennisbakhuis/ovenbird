@@ -5,7 +5,8 @@
   confirmation (admin). The occupancy notice stays in view above the downloads.
 
   Props: archive (GET archive, null for an older service), phase, now (service clock, ms),
-  onchange (a newer archive status after a delete), onrefresh (reload after the switch).
+  onchange (a newer archive status after a delete), onrefresh (reload after the switch),
+  onapplied (the configuration the switch produced, so other pages show it at once).
 -->
 <script lang="ts">
   import ActionRow from '$ui/ActionRow.svelte';
@@ -23,7 +24,7 @@
   import { DOWNLOAD_PREFIX } from '$lib/core/brand';
   import { formatDateTime } from '$lib/core/format';
   import { settings, t } from '$lib/core/settings.svelte';
-  import type { ArchiveGroup, ArchiveMonth, ArchiveStatus } from '$lib/core/types';
+  import type { ArchiveGroup, ArchiveMonth, ArchiveStatus, ConfigDoc } from '$lib/core/types';
   import {
     frozenOfYear,
     groupPath,
@@ -41,10 +42,11 @@
     now: number;
     onchange: (next: ArchiveStatus) => void;
     onrefresh: () => void;
+    onapplied?: (config: ConfigDoc) => void;
     showMonths?: boolean;
   }
 
-  let { archive, phase, now, onchange, onrefresh, showMonths = false }: Props = $props();
+  let { archive, phase, now, onchange, onrefresh, onapplied, showMonths = false }: Props = $props();
 
   interface Pending {
     period: string;
@@ -90,13 +92,14 @@
     message = null;
     try {
       const doc = await fetchConfig();
-      await applyConfig({
+      const done = await applyConfig({
         base_version: doc.version,
         changes: { history_archive_enabled: next },
         comment: '',
         acknowledge: [],
       });
       enabled = next;
+      onapplied?.(done.config);
       onrefresh();
     } catch (error) {
       enabled = !next;

@@ -39,7 +39,7 @@
 {:else if active === 'replay'}
   {#await loadReplay() then page}<page.default {live} {ctl} />{/await}
 {:else if active === 'data'}
-  {#await loadData() then page}<page.default {live} />{/await}
+  {#await loadData() then page}<page.default {live} {ctl} />{/await}
 {:else if active === 'trial'}
   {#await loadTrial() then page}<page.default {live} {ctl} />{/await}
 {:else}

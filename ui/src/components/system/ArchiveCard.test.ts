@@ -101,6 +101,30 @@ describe('ArchiveCard', () => {
     expect(toggle.checked).toBe(true);
   });
 
+  it('hands the configuration the switch produced up, before the reload', async () => {
+    const applied = { ...doc, version: doc.version + 1 };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_path: string, init?: RequestInit) =>
+        init?.method === 'PUT' ? json({ version: applied.version, config: applied }) : json(doc),
+      ),
+    );
+    const order: string[] = [];
+    const onapplied = vi.fn((config: ConfigDoc) => order.push(`applied ${config.version}`));
+    render(ArchiveCard, {
+      archive: archive(),
+      phase: 'ok',
+      now: NOW,
+      onchange: () => undefined,
+      onrefresh: () => order.push('refresh'),
+      onapplied,
+      showMonths: true,
+    });
+    await fireEvent.click(screen.getByTestId('archive-switch'));
+    await waitFor(() => expect(onapplied).toHaveBeenCalledOnce());
+    expect(order).toEqual([`applied ${applied.version}`, 'refresh']);
+  });
+
   it('says so for an older service and for an empty archive', () => {
     render(ArchiveCard, {
       archive: null,
