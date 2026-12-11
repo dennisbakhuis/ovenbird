@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pinCycleMinute } from './clock';
 import { settled } from './settle';
 import { sheetVersion } from './sheet';
 
@@ -6,6 +7,12 @@ test.skip(Boolean(process.env['BASE_URL']), 'state-changing flows run against th
 
 test.use({ viewport: { width: 1400, height: 1000 } });
 test.describe.configure({ mode: 'serial' });
+
+const NORMAL_MINUTE = 50;
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await pinCycleMinute(context, baseURL, NORMAL_MINUTE);
+});
 
 test('pause and resume switch between Auto and Paused', async ({ page }) => {
   await page.goto('./#/home');

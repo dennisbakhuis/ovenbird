@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { pinCycleMinute } from './clock';
 
 test.skip(Boolean(process.env['BASE_URL']), 'mock scenarios');
 
@@ -19,6 +20,7 @@ test.describe('who controls the pump', () => {
     baseURL,
   }) => {
     await scenario(context, 'mode:shadow', baseURL);
+    await pinCycleMinute(context, baseURL, 50);
     await english(page);
     await page.goto('./#/home');
     const chip = page.getByTestId('mode-chip');
@@ -73,6 +75,7 @@ test.describe('who controls the pump', () => {
     baseURL,
   }) => {
     await scenario(context, 'mode:paused', baseURL);
+    await pinCycleMinute(context, baseURL, 50);
     await english(page);
     await page.goto('./#/home');
     await expect(page.getByTestId('mode-chip')).toHaveAttribute('data-control', 'paused');
