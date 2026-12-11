@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- The deployment guide, README and app documentation say to switch on HeishaMon's
+  **Installer settings** topic group: newer firmware leaves it off by default, and it
+  carries `Max_Pump_Duty` and `Pump_Flowrate_Mode`. Without `Max_Pump_Duty` ovenbird never
+  sends a pump-duty command and the pump snapshot stays incomplete.
+
 ## [0.6.4] - 2026-12-09
 
 ### Added
