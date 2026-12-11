@@ -191,8 +191,14 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   stove's "to minimum"; no new command, never `SetHeatpump 0`. Below 16 °C (2 K
   hysteresis) heating resumes. The pump's own `Heating_Off_Outdoor_Temp` stays reported
   only.
-- Quiet after a start (opt-in): quiet mode for the first minutes of a compressor run, the
-  quieter of it and a window, through the same quiet-mode intent; held through a defrost.
+- Quiet around a start (opt-in): many units run the compressor fast for the first minutes
+  of a run whatever the setpoint, and only settle later; quiet mode caps that. The start level (3 by
+  default) applies for the first minutes after a detected start, the quieter of it and a
+  window, through the same quiet-mode intent. Armed by default: the level is already
+  requested while the compressor is off, so the next run starts quiet instead of being
+  capped a tick or more into its burst. Not used below a filtered outside temperature (−5 °C by default), so a cold
+  restart keeps full power, nor during hot water; held through a defrost. It costs two
+  quiet-mode commands per run.
 - Compressor starts are counted from `Compressor_Freq` (a restart around a defrost is no
   start) and warn (`compressor_starts`) above 4 per hour in two consecutive hours or 30
   per day.

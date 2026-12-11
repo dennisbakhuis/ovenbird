@@ -31,7 +31,7 @@ export const features = {
   featureHelp_pump_duty:
     'Sets the speed of the water pump: faster while heating, slower when idle.',
   featureHelp_quiet:
-    'Runs the heat pump quietly in set time windows and for a few minutes after every compressor start.',
+    'Runs the heat pump quietly in set time windows and around every compressor start.',
   featureHelp_stove:
     'Backs the heating off while a wood stove warms the room, and picks up again when it is out.',
   featureHelp_dayshift:
@@ -145,12 +145,12 @@ export const features = {
     'The sun day shift is experimental. Tick that you want to try it before you switch it on, or use Shadow.',
   houseExcluded_away: 'Away: {n}',
 
-  reason_quiet_start: 'Quiet after a start',
+  reason_quiet_start: 'Quiet around a start',
   reason_room_target: 'Boost',
   reason_away: 'Away',
   reason_summer: 'Summer switch',
   explain_reason_quiet_start:
-    'The compressor just started, so the pump runs quietly for a few minutes.',
+    'Quiet mode around a compressor start: set before the start so the compressor starts gently, and kept for a few minutes after it.',
   explain_reason_room_target: 'You asked for a different room temperature for a while (boost).',
   explain_reason_away:
     'You are away, so the room target is lowered until shortly before you return.',
@@ -240,14 +240,20 @@ export const features = {
   'cfg.control_quiet_enabled.label': 'Use quiet windows',
   'cfg.control_quiet_enabled.help':
     'Off ignores the time windows of the quiet mode. Quiet after a start keeps its own switch.',
-  'cfg.control_quiet_start_enabled.label': 'Quiet after a start',
+  'cfg.control_quiet_start_enabled.label': 'Quiet around a start',
   'cfg.control_quiet_start_enabled.help':
-    'Runs the heat pump quietly for the first minutes after the compressor starts, the loudest moment.',
+    'Caps the compressor in the first minutes of a run, when many heat pumps briefly run at high speed whatever the setpoint. Quieter, and the run settles sooner.',
   'cfg.control_quiet_start_minutes.label': 'Quiet minutes after a start',
   'cfg.control_quiet_start_minutes.help': 'How long the heat pump stays quiet after a start.',
   'cfg.control_quiet_start_level.label': 'Quiet level after a start',
   'cfg.control_quiet_start_level.help':
-    'From 1 to 3. A higher level is quieter. A defrost keeps it quiet too.',
+    'From 1 to 3. A higher level is quieter and caps the compressor more. A defrost keeps the level it had.',
+  'cfg.control_quiet_start_arm.label': 'Set before the start',
+  'cfg.control_quiet_start_arm.help':
+    'Sets quiet mode as soon as a run ends, so the next start is already quiet. Without it, quiet mode follows the start by a minute or more and misses part of the first burst.',
+  'cfg.control_quiet_start_min_outside_c.label': 'Not below outside temperature',
+  'cfg.control_quiet_start_min_outside_c.help':
+    'Below this outside temperature quiet mode is not used around a start, so a start on a cold night gets full power.',
   'cfg.control_cycling_max_raise_k.label': 'Largest raise against stopping',
   'cfg.control_cycling_max_raise_k.help':
     'How many K above the curve the water temperature may be raised to stop the compressor switching off early.',

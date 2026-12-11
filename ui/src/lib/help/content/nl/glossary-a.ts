@@ -91,7 +91,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Stille modus',
     short:
       'Een stand van de pomp die compressor en ventilator afremt, zodat de buitenunit minder geluid maakt.',
-    body: "Ook wel fluistermodus genoemd. Er zijn niveaus 1 tot 3; een hoger niveau is stiller maar geeft ook minder warmte. ovenbird kan hem op vaste tijden aanzetten, bijvoorbeeld 's nachts (zie [Instellingen → Stille modus](#/settings/quiet)). Het gaat om geluid, niet om nachtverlaging zoals NightReduction in Node-RED: die heeft ovenbird nog niet.",
+    body: "Ook wel fluistermodus genoemd. Er zijn niveaus 1 tot 3; een hoger niveau is stiller maar geeft ook minder warmte. ovenbird kan hem op vaste tijden aanzetten, bijvoorbeeld 's nachts, en rond een start van de compressor om de eerste minuten van een run af te remmen (zie [Instellingen → Stille modus](#/settings/quiet)). Het gaat om geluid, niet om nachtverlaging zoals NightReduction in Node-RED: die heeft ovenbird nog niet.",
     related: ['compressor'],
     aliases: ['NightReduction', 'nachtverlaging', 'fluistermodus'],
   },

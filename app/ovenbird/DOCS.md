@@ -13,7 +13,7 @@ commands.
 ## Features
 
 Settings → Features has one switch per feature: weather compensation, room correction,
-slow start, minimum run, pump duty, quiet mode (also after a compressor start), wood-stove
+slow start, minimum run, pump duty, quiet mode (also around a compressor start), wood-stove
 mode, sun day shift (experimental; records only unless you accept that and switch it on),
 summer switch, boost, away, house basics and the compressor-starts alarm. The House page
 shows the heat loss of the house and the heat from the heat pump, from the daily figures;

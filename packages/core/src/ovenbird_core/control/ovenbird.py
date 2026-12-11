@@ -124,11 +124,15 @@ never switches the pump off), the room PI is paused with its integrator held and
 plan and a manual room target are paused. The cycling floor and the safety envelope
 still apply, so a running compressor is not cut inside its minimum-run window.
 
-**Quiet mode after a start**
+**Quiet mode around a start**
 With :class:`~ovenbird_core.control.config.QuietStartConfig` the quiet-mode intent is,
 for ``duration_s`` after a detected compressor start, the quieter (higher) of the start
 level and the scheduled level; outside that window the schedule applies (level 0
-outside its windows). During a defrost the quiet level is not changed.
+outside its windows). With ``arm_before_start`` the start level is also requested while
+the compressor is known to be off, so the next run starts quiet instead of being capped a
+tick or more into its first minutes. Neither applies while the filtered outside
+temperature is below ``min_outside_c`` or a hot-water run is active. During a defrost the
+quiet level is not changed.
 
 Because deadband and dwell keep the issued setpoint below or above ``pre_round``
 for a while, the integrator keeps integrating through them; this is intended (it
@@ -1436,7 +1440,8 @@ class OvenbirdController:
         extra |= self._manual_extra(tick)
         extra |= self._summer_extra(tick)
         if cfg.quiet_start is not None:
-            extra["quiet_start"] = self._quiet_window(state, inputs)
+            extra["quiet_start"] = self._quiet_window(state, inputs, observed)
+            extra["quiet_start_armed"] = self._quiet_armed(state, observed)
         if not cfg.weather_compensation:
             extra["base"] = "fixed"
         if cfg.outside is not None:
@@ -1537,21 +1542,40 @@ class OvenbirdController:
             f"room PI paused with the integrator held at {signed(state.integral_k)} K"
         )
 
-    def _quiet_window(self, state: OvenbirdState, inputs: ControlInputs) -> bool:
+    def _quiet_allowed(self, state: OvenbirdState, observed: _Observed) -> bool:
+        """Whether quiet mode around a start may apply: warm enough and no hot-water run."""
+        qs = self.config.quiet_start
+        if qs is None or observed.dhw is True:
+            return False
+        outside = state.outside_filtered
+        return outside is not None and outside >= qs.min_outside_c
+
+    def _quiet_window(
+        self, state: OvenbirdState, inputs: ControlInputs, observed: _Observed
+    ) -> bool:
         """Whether the tick lies in the quiet window after a compressor start."""
         qs = self.config.quiet_start
         started = state.run_started_at
         if qs is None or state.running is not True or started is None:
             return False
-        return inputs.now.monotonic - started < qs.duration_s
+        in_window = inputs.now.monotonic - started < qs.duration_s
+        return in_window and self._quiet_allowed(state, observed)
+
+    def _quiet_armed(self, state: OvenbirdState, observed: _Observed) -> bool:
+        """Whether the start level is requested ahead of the next start (compressor off)."""
+        qs = self.config.quiet_start
+        if qs is None or not qs.arm_before_start or state.running is not False:
+            return False
+        return self._quiet_allowed(state, observed)
 
     def _quiet(
         self, state: OvenbirdState, inputs: ControlInputs, observed: _Observed
     ) -> tuple[int | None, ReasonCode]:
         """Return the desired quiet level and its reason (``None``: no quiet intent).
 
-        The schedule's level, or within the window after a compressor start the quieter
-        of it and the start level; during a defrost the previous level is kept.
+        The schedule's level, or within the window after a compressor start (and, when
+        armed, while the compressor is off) the quieter of it and the start level; during
+        a defrost the previous level is kept.
         """
         cfg = self.config
         scheduled = cfg.quiet.level_at(inputs.now.wall) if cfg.quiet is not None else None
@@ -1559,7 +1583,10 @@ class OvenbirdController:
         if qs is None:
             return scheduled, ReasonCode.QUIET_SCHEDULE
         base = scheduled or 0
-        level = max(base, qs.level) if self._quiet_window(state, inputs) else base
+        around_start = self._quiet_window(state, inputs, observed) or self._quiet_armed(
+            state, observed
+        )
+        level = max(base, qs.level) if around_start else base
         if observed.defrost is True and state.quiet_level is not None:
             level = state.quiet_level
         return level, ReasonCode.QUIET_START if level > base else ReasonCode.QUIET_SCHEDULE

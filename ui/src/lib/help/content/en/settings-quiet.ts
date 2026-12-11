@@ -32,10 +32,21 @@ export const topic: HelpTopic = {
       body: '[[quiet-mode]] limits the outdoor unit to lower its sound. On a cold night the pump may then deliver less heat than the curve asks for, and the house can cool a little. Choose the lowest level that is quiet enough.',
     },
     {
+      id: 'start',
+      kind: 'know',
+      title: 'Quiet around a start',
+      body: 'Many heat pumps run the compressor fast for the first minutes of a run, whatever the water temperature asks for, and only then settle. **Quiet around a start** (in Settings → Features, under Quiet mode) caps that burst with quiet mode.\n\nWith **Set before the start** on, ovenbird sets the level as soon as a run ends, so the next start is already quiet; after the **Quiet minutes after a start** it goes back to your normal level (a window’s level, or off). Without it, quiet mode follows the start by a minute or more.\n\nBelow **Not below outside temperature** (−5 °C by default) it is not used, so a start on a cold night gets full power. During hot water it is off, and a defrost keeps the level it had. Compare the compressor frequency in the first ten minutes of a run with and without it on [Signals](#/system/signals).',
+      without: {
+        hotWater: {
+          body: 'Many heat pumps run the compressor fast for the first minutes of a run, whatever the water temperature asks for, and only then settle. **Quiet around a start** (in Settings → Features, under Quiet mode) caps that burst with quiet mode.\n\nWith **Set before the start** on, ovenbird sets the level as soon as a run ends, so the next start is already quiet; after the **Quiet minutes after a start** it goes back to your normal level (a window’s level, or off). Without it, quiet mode follows the start by a minute or more.\n\nBelow **Not below outside temperature** (−5 °C by default) it is not used, so a start on a cold night gets full power. A defrost keeps the level it had. Compare the compressor frequency in the first ten minutes of a run with and without it on [Signals](#/system/signals).',
+        },
+      },
+    },
+    {
       id: 'who',
       kind: 'know',
       title: 'Who sets quiet mode',
-      body: 'With at least one window, ovenbird sets quiet mode on the pump: the window’s level inside a window, off outside all windows. Changing it on the Panasonic remote then can count as a [[foreign-writer]] and start a hold.\n\nWithout windows, ovenbird never touches quiet mode.',
+      body: 'With at least one window, or with quiet around a start on, ovenbird sets quiet mode on the pump: the window’s level inside a window, the start level around a start, off otherwise. Changing it on the Panasonic remote then can count as a [[foreign-writer]] and start a hold.\n\nWithout windows and with quiet around a start off, ovenbird never touches quiet mode.',
     },
   ],
   questions: [

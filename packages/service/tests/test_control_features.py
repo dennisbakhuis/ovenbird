@@ -220,7 +220,9 @@ class TestSettings:
         assert settings.control_quiet_enabled is True
         assert settings.control_quiet_start_enabled is False
         assert settings.control_quiet_start_minutes == 10
-        assert settings.control_quiet_start_level == 2
+        assert settings.control_quiet_start_level == 3
+        assert settings.control_quiet_start_arm is True
+        assert settings.control_quiet_start_min_outside_c == -5.0
         assert settings.safety_starts_alarm_enabled is True
         assert settings.safety_starts_per_hour_max == 4
         assert settings.safety_starts_per_day_max == 30
@@ -236,7 +238,9 @@ class TestSettings:
             control_summer_off_c=17.0,
             control_quiet_start_enabled=True,
             control_quiet_start_minutes=15,
-            control_quiet_start_level=3,
+            control_quiet_start_level=2,
+            control_quiet_start_arm=False,
+            control_quiet_start_min_outside_c=-10.0,
             control_quiet_windows=[window],
         )
         config = settings.controller_config()
@@ -245,7 +249,9 @@ class TestSettings:
         assert config.summer.on_c == 15.0
         assert config.quiet_start is not None
         assert config.quiet_start.duration_s == 900.0
-        assert config.quiet_start.level == 3
+        assert config.quiet_start.level == 2
+        assert config.quiet_start.arm_before_start is False
+        assert config.quiet_start.min_outside_c == -10.0
         assert config.quiet is not None
         ignored = make_settings(control_quiet_windows=[window], control_quiet_enabled=False)
         assert ignored.controller_config().quiet is None
@@ -255,6 +261,8 @@ class TestSettings:
         [
             ("control_quiet_start_minutes", 31),
             ("control_quiet_start_level", 4),
+            ("control_quiet_start_min_outside_c", -30.0),
+            ("control_quiet_start_min_outside_c", 20.0),
             ("control_away_target_c", 21.0),
             ("control_boost_default_k", 2.5),
             ("control_boost_default_s", 600.0),
@@ -687,11 +695,30 @@ class TestQuietStart:
     def test_quiet_after_a_start_reaches_the_intents(
         self, make_settings: Callable[..., Settings]
     ) -> None:
-        """A compressor start activates quiet start at the configured level."""
+        """Armed while off, then the window after the start, at the configured level."""
         rig = Rig(make_settings(**HA, control_quiet_start_enabled=True))
         rig.tick(Compressor_Freq="0")
+        assert rig.state["quiet_start_armed"] is True
+        assert rig.loop.state.quiet_level == 3
         rig.tick(Compressor_Freq="30")
         assert rig.state["quiet_start"] is True
+        assert rig.loop.state.quiet_level == 3
+
+    def test_without_arming_only_after_the_start(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """With arming off the level is requested only once the start is seen."""
+        settings = make_settings(
+            **HA,
+            control_quiet_start_enabled=True,
+            control_quiet_start_arm=False,
+            control_quiet_start_level=2,
+        )
+        rig = Rig(settings)
+        rig.tick(Compressor_Freq="0")
+        assert rig.state["quiet_start_armed"] is False
+        assert rig.loop.state.quiet_level == 0
+        rig.tick(Compressor_Freq="30")
         assert rig.loop.state.quiet_level == 2
 
 

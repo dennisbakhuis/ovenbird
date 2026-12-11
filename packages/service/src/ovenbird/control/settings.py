@@ -283,8 +283,14 @@ class TuningSettings(FeatureSettings):
     control_quiet_enabled
         Quiet windows in use (on by default); off ignores them.
     control_quiet_start_enabled, control_quiet_start_minutes, control_quiet_start_level
-        Quiet mode for the first minutes after a compressor start (off by default; 1 to
-        30 min, 10 min; level 1 to 3, 2), the quieter of it and a window.
+        Quiet mode around a compressor start (off by default; 1 to 30 min after the
+        start, 10 min; level 1 to 3, 3), the quieter of it and a window.
+    control_quiet_start_arm
+        Also request the start level while the compressor is off, so the next run starts
+        quiet (on by default).
+    control_quiet_start_min_outside_c
+        No quiet mode around a start below this filtered outside temperature (-25 to
+        15 °C, -5 °C), so a start on a cold night keeps full power.
     """
 
     control_curve: CurvePairs | None = None
@@ -322,6 +328,8 @@ class TuningSettings(FeatureSettings):
     control_quiet_start_enabled: bool = False
     control_quiet_start_minutes: int = Field(default=10, ge=1, le=30)
     control_quiet_start_level: int = core_field(QuietStartConfig, "level")
+    control_quiet_start_arm: bool = core_field(QuietStartConfig, "arm_before_start")
+    control_quiet_start_min_outside_c: float = core_field(QuietStartConfig, "min_outside_c")
     control_timezone: str = core_field(QuietModeConfig, "timezone")
     control_envelope_curve: CurvePairs | None = None
     control_envelope_below_k: float | None = core_field(
@@ -559,6 +567,8 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
             QuietStartConfig(
                 duration_s=settings.control_quiet_start_minutes * 60.0,
                 level=settings.control_quiet_start_level,
+                arm_before_start=settings.control_quiet_start_arm,
+                min_outside_c=settings.control_quiet_start_min_outside_c,
             )
             if settings.control_quiet_start_enabled
             else None
