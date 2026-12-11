@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
+- The README describes the project anew: why it exists, how a decision is made, what it
+  writes and never writes, how it holds when something is wrong, Shadow and the checked
+  hand-over, and a table of the features. New screenshots of the Compare, Trial, Pump,
+  House and Weather pages (mock data).
 - The deployment guide, README and app documentation say to switch on HeishaMon's
   **Installer settings** topic group: newer firmware leaves it off by default, and it
   carries `Max_Pump_Duty` and `Pump_Flowrate_Mode`. Without `Max_Pump_Duty` ovenbird never
