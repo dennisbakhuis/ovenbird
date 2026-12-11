@@ -8,6 +8,8 @@
   (−5 °C). The start level now defaults to 3.
 - Documentation: switch on HeishaMon's "Installer settings" topic group; newer firmware
   leaves it off, and ovenbird needs its `Max_Pump_Duty`.
+- Fixed: after switching the yearly archive in System → Data, Settings → Data showed the
+  old value for up to 15 seconds.
 
 ## 0.6.4 - 2026-12-09
 

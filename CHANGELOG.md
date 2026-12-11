@@ -31,6 +31,11 @@ All notable changes to this project are documented here. The format follows
   carries `Max_Pump_Duty` and `Pump_Flowrate_Mode`. Without `Max_Pump_Duty` ovenbird never
   sends a pump-duty command and the pump snapshot stays incomplete.
 
+### Fixed
+
+- After switching the yearly archive on or off in System → Data, Settings → Data showed
+  the old value until the next refresh (up to 15 s). It now shows the new one at once.
+
 ## [0.6.4] - 2026-12-09
 
 ### Added
