@@ -7,57 +7,111 @@
 
 # ovenbird
 
-An open-source, standalone smart controller for air-to-water heat pumps. The first target is
-Panasonic units behind a HeishaMon board, over MQTT. It runs next to Home Assistant rather than
-inside it, and keeps running when Home Assistant restarts.
+**A standalone smart controller for air-to-water heat pumps, in plain language.**
 
-It sets the water target of the heat pump from a heating curve and a room-temperature
-feedback term, inside safety limits that follow the outside temperature. It shows the
-weather forecast and daily figures for energy, COP, compressor starts and comfort. Every
-decision carries a plain-language explanation, and every decision can be replayed on recorded
-data.
+ovenbird decides, once a minute, which water temperature the heat pump should run on, and
+tells you why. It starts from a heating curve, corrects it with the room temperature, and
+keeps the result inside safety limits that follow the outside temperature. The first target
+is Panasonic Aquarea units behind a [HeishaMon](https://github.com/heishamon/HeishaMon)
+board, over MQTT.
+
+It runs as its own container next to Home Assistant, not inside it, so it keeps heating the
+house when Home Assistant restarts. A Home Assistant integration adds entities, actions and
+a dashboard card.
 
 ![The ovenbird Home page: room temperature, heat pump status and the last 24 hours](docs/images/home.png)
 
-## What it does
+## Why
 
-- Sets the water target from a heating curve plus room feedback, inside limits that follow
-  the outside temperature.
-- Starts in shadow mode: it reads and decides but sends nothing, until you switch it on.
-- Explains every decision in plain language, and can replay decisions on recorded data.
-- Offers a safety net rule for the HeishaMon, shown on the System page with a copy button.
-- Has features with their own switches: a wood-stove mode, a slow start, a minimum run time,
-  quiet mode (also around a compressor start), a summer switch, boost and away for a
-  temporary room target, and a sun day shift (experimental: it records only, unless you
-  accept that it did not pass its simulator evaluation and switch it on).
-- Sends alarm notifications through ntfy, Telegram or a Home Assistant notify service.
-- Shows the heat loss of the house and the heat the pump puts in, estimated from the daily
-  figures (the House page).
-- Speaks English and Dutch.
+A heat pump on its own curve heats by the outside temperature only: too warm on a sunny
+day, too cold when the wind picks up, and often with more compressor starts than needed.
+Tuning it from outside the unit works, but the usual tools are flows that are hard to read
+and harder to trust. ovenbird aims to be the controller you can follow: every decision is
+recorded with its inputs and a sentence that explains it, every decision can be replayed,
+and nothing is sent to the pump until you have watched it decide for a while.
 
-Everything new is off or acts only on request; see the [changelog](CHANGELOG.md).
+## How it works
 
-## Screenshots
+- **Setpoint.** Heating curve + room feedback (a slow PI correction on the difference
+  between room and target), rounded, with a dead band and a wait time so the pump is not
+  pushed around by every tenth of a degree. The Setpoint page shows each step as a bar.
+- **Safety limits.** The setpoint always stays inside an envelope around the curve that
+  follows the outside temperature, and inside hard minimum and maximum water temperatures.
+- **What it writes.** Only the water setpoint, and with their features on, the maximum
+  pump duty and the quiet-mode level. Pump settings on the Pump page are written only when
+  you ask. ovenbird never switches the pump off and never changes the heating mode or hot
+  water.
+- **What it reads.** HeishaMon's MQTT topics, a room temperature (Home Assistant or MQTT),
+  and a weather forecast.
+- **When something is wrong** it holds instead of guessing: inputs missing → keep the last
+  values; no HeishaMon heartbeat → send nothing; someone else changes the pump → wait,
+  until a time or until an administrator releases it. A fallback rule on the HeishaMon
+  itself takes over if ovenbird stops altogether. Alarms go to ntfy, Telegram or a Home
+  Assistant notify service.
+
+## Shadow first, then a checked hand-over
+
+A new installation starts in **Shadow**: ovenbird reads and decides, but sends nothing,
+while your current controller (the pump's own curve, Node-RED, an automation) keeps
+running. The **Compare** page shows what ovenbird would send against what the pump runs on,
+minute by minute, and lists the longer differences for you to review and explain.
+
+The **Trial** page holds the go-live checklist: days in Shadow, the differences reviewed,
+the HeishaMon fallback rule installed and seen acting, notifications tested, the pump state
+recorded and a hand-back rehearsed. **Release control** hands the pump back to the other
+controller in one step and writes back what the pump had before.
+
+| Compare: would send against pump has | Trial: the go-live checklist and the hand-back |
+| --- | --- |
+| ![The Compare page with the agreement figures and the would-send and pump-has lines](docs/images/shadow.png) | ![The Trial page with the go-live checklist and the release-control card](docs/images/trial.png) |
+
+## Features
+
+Each feature has one switch under Settings → Features, and everything new arrives off or
+acts only on request (see the [changelog](CHANGELOG.md)).
+
+| Feature | What it does |
+| --- | --- |
+| Weather compensation | Water temperature from the outside temperature along your heating curve, edited as a picture and reviewed before it applies |
+| Room feedback | Nudges the water temperature until the room reaches its target; a stale or doubtful sensor counts for less |
+| Slow start | Holds the water a little below the curve after a start and lets it rise slowly, so it does not overshoot |
+| Minimum run | Keeps the compressor from stopping early after a start: fewer, longer, steadier runs |
+| Pump duty | Sets the speed of the water pump: faster while heating, slower when idle |
+| Quiet mode | Quiet windows by time of day, and quiet around a compressor start |
+| Wood stove | Backs the heating off while a wood stove warms the room, and picks up again when it is out |
+| Warmer for a while, Away | A temporary room target for a few hours, or a lower one while you are away, from the Home page |
+| Summer switch | Space heating off when it has been warm outside for a while, back on when it cools down |
+| Sun day shift | Experimental: a little warmer on sunny days, a little cooler the night after; records only unless you accept that it has not passed its simulator evaluation |
+| Starts alarm | An alarm when the compressor starts too often; it only watches |
+| House basics | Heat loss of the house and heat from the heat pump, estimated from the daily figures; it only watches |
+
+![Settings, Features, with a switch per feature](docs/images/features.png)
+
+## A tour
 
 All screenshots come from the built-in mock server with invented data, not from a real house.
 
-| Setpoint: the curve, the room feedback and the explanation | System: health, notifications and the safety net |
+| Setpoint: how the water temperature is built, and what would change it | Pump: the water loop, the last 24 hours and today's figures |
 | --- | --- |
-| ![The Setpoint page with the heating curve and the explanation of the decision](docs/images/setpoint.png) | ![The System page with health, notifications and the safety net](docs/images/system.png) |
+| ![The Setpoint page with the setpoint built step by step and the explanation](docs/images/setpoint.png) | ![The Pump page with the water loop, the timeline and today's starts, runs and COP](docs/images/pump.png) |
 
-| Settings → Features: every feature has its own switch |
-| --- |
-| ![Settings, Features, with a switch per feature](docs/images/features.png) |
+| House: heat loss now, and which water temperature balances it | Weather: outside temperature, forecast and the curve water ahead |
+| --- | --- |
+| ![The House page with the heat loss and the heat from the heat pump](docs/images/house.png) | ![The Weather page with measured and forecast temperature, sun and cloud](docs/images/weather.png) |
 
-| Home in the dark theme | Home on a phone |
+| Dark theme | On a phone |
 | --- | --- |
 | ![The Home page in the dark theme](docs/images/home-dark.png) | ![The Home page at phone width](docs/images/home-phone.png) |
 
+The interface speaks English and Dutch, works on a phone, and has a help drawer on every
+page that explains the terms it uses.
+
 ## Status
 
-Pre-alpha. The whole system runs fully simulated, on a plant model fitted to recorded heat
-pump traffic, and a new installation starts in shadow: it reads and decides but sends
-nothing. It has not controlled a real pump yet; trials against a real pump come next.
+Pre-alpha. The whole system runs closed loop on a simulated plant fitted to recorded heat
+pump traffic, and since the end of November 2026 it runs in Shadow next to an existing
+controller on a real installation. It has not controlled a real pump yet; that is the next
+step, through the go-live checklist above.
 
 ## Getting started
 
