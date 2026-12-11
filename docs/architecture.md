@@ -110,5 +110,8 @@ shared `ui/`, `help/`, `brand/` and `art/`.
 | Mock drift tests | The mock server diverging from the API shapes. `mockDrift.test.ts`, `mockShapes.test.ts`, `mockFidelity.test.ts`. | `make ui-check` |
 | Playwright | Routes and user flows in the browser. | `make ui-e2e` |
 
-Slow tests carry the `slow` marker. `make test-fast` skips them; `make test` runs all.
-CI runs the full set.
+Slow tests carry the `slow` marker. `make test-fast` skips them; `make test` runs all, in
+parallel (pytest-xdist). The full simulator evaluation gates carry the `gate` marker; CI
+runs them in their own job next to the other tests, so the test job does not wait for
+them. CI runs on pull requests and on pushes to `main`, once per change; a newer push to a
+pull request cancels the run before it.

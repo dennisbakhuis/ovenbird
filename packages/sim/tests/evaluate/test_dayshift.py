@@ -258,6 +258,7 @@ class TestRecommend:
 
 
 @pytest.mark.slow
+@pytest.mark.gate
 def test_the_full_gate_is_calibrated_and_keeps_the_defaults_locked() -> None:
     """At the gate's minimum size the calibration holds and the defaults do not pass.
 

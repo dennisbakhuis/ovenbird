@@ -202,7 +202,7 @@ image-check: image
 	docker run --rm ovenbird:dev --check
 
 test:
-	uv run pytest
+	uv run pytest -n auto
 
 coverage:
 	uv run pytest --cov=packages --cov=capture/src --cov-report=term --cov-report=json:coverage.json
@@ -214,7 +214,7 @@ bump:
 	npm --prefix ui install --package-lock-only --offline
 
 test-fast:
-	uv run pytest -m "not slow"
+	uv run pytest -n auto -m "not slow"
 
 typecheck:
 	uv run mypy packages capture/src
