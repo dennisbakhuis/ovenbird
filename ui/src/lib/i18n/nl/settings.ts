@@ -189,7 +189,7 @@ export const settings: Record<keyof typeof en, string> = {
   previewRateLimited: 'Te veel wijzigingen kort na elkaar. Wacht een minuut en probeer opnieuw.',
   appliedPending: 'Versie {version} is opgeslagen. Ze gaat in bij de volgende beslissing.',
   appliedActive: 'Versie {version} is nu actief.',
-  appliedBut_paused: 'Maar ovenbird stuurt niets naar de pomp zolang hij gepauzeerd is.',
+  appliedBut_paused: 'Maar ovenbird stuurt niets naar de pomp zolang hij uitgezet is.',
   appliedBut_held: 'Maar ovenbird stuurt niets naar de pomp tot {time}.',
   appliedBut_heldLatched: 'Maar ovenbird stuurt niets naar de pomp tot de blokkade is opgeheven.',
   appliedBut_watching: 'Maar ovenbird kijkt alleen mee: er gaat niets naar de pomp.',

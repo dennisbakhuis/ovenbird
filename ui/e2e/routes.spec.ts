@@ -179,7 +179,7 @@ for (const viewport of VIEWPORTS) {
 
           await expect(page.getByTestId('status-strip')).toBeVisible();
           await expect(page.getByTestId('mode-chip')).toContainText(
-            /Auto|Shadow|Paused|Off|Manual/,
+            /Auto|Shadow|Switched off|Off|Manual/,
           );
           for (const landmark of route.landmarks) {
             const target = page.getByTestId(landmark);

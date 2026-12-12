@@ -100,7 +100,7 @@ export const home: Record<keyof typeof en, string> = {
   verdict_stove_idle_watching:
     'Houtkachel brandt; ovenbird kijkt alleen mee, dus er wordt niets teruggeschakeld',
   verdict_stove_idle_paused:
-    'Houtkachel brandt; ovenbird is gepauzeerd, dus er wordt niets teruggeschakeld',
+    'Houtkachel brandt; ovenbird staat uitgezet, dus er wordt niets teruggeschakeld',
   verdict_attention: 'Aandacht nodig: {what}',
   verdictHeld: 'ovenbird wacht tot {time}',
   verdictHeldLatched: 'ovenbird wacht op vrijgave',

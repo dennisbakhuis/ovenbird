@@ -242,7 +242,7 @@ describe('control sentences', () => {
       controlSentence({ ...held, holdLatched: true }, { say: en, until: null, value }),
     ).toContain('until an administrator releases it');
     expect(controlSentence({ ...held, kind: 'paused' }, { say: en, until: null, value })).toBe(
-      'Paused: ovenbird sends nothing; the pump keeps its last setpoint',
+      'Switched off: ovenbird sends nothing; the pump keeps its last setpoint',
     );
     expect(controlSentence({ ...held, kind: 'watching' }, { say: en, until: null, value })).toBe(
       'ovenbird only watches; another controller writes',
@@ -261,7 +261,7 @@ describe('control sentences', () => {
     );
     expect(
       controlSentence({ ...held, kind: 'paused' }, { say: en, until: null, value, brief: true }),
-    ).toBe('Paused: ovenbird sends nothing');
+    ).toBe('Switched off: ovenbird sends nothing');
   });
 
   it('leaves out the reason of a hold where the verdict names it', () => {
@@ -276,7 +276,7 @@ describe('control sentences', () => {
   it('maps service refusals to the UI vocabulary', () => {
     expect(refusalText('control mode is shadow, not auto', en)).toBe('the mode is Shadow');
     expect(refusalText('mode is shadow', nl)).toBe('de modus is Schaduw');
-    expect(refusalText('control is paused', en)).toBe('paused by hand');
+    expect(refusalText('control is paused', en)).toBe('switched off by hand');
     expect(refusalText('something new', en)).toBe('something new');
   });
 });

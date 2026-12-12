@@ -31,7 +31,7 @@ export const topic: HelpTopic = {
       id: 'release',
       kind: 'do',
       title: 'Regeling teruggeven',
-      body: '[[release-control|Regeling teruggeven]] geeft de pomp terug: ovenbird pauzeert en zet de watertemperatuur, pompsnelheid en het fluisterniveau terug die hij bij de overstap aantrof, controleert ze en blijft gepauzeerd. Verder wordt niets aangeraakt.',
+      body: '[[release-control|Regeling teruggeven]] geeft de pomp terug: ovenbird zet zichzelf uit en zet de watertemperatuur, pompsnelheid en het fluisterniveau terug die hij bij de overstap aantrof, controleert ze en blijft uitgezet. Verder wordt niets aangeraakt.',
       steps: [
         'Kies **Oefenen** voor een oefening, of **Regeling nu teruggeven** om echt over te dragen.',
         'Typ bij echt teruggeven het getoonde woord om te bevestigen.',
@@ -44,7 +44,7 @@ export const topic: HelpTopic = {
       id: 'safe',
       kind: 'know',
       title: 'Er gebeurt niets vanzelf',
-      body: 'De pagina start nooit zelf een teruggave, en alleen een beheerder kan er een starten. Een oefening is een echte teruggave die als oefening wordt vastgelegd: daarna blijft ovenbird gepauzeerd tot je **Hervatten** kiest in het standmenu.',
+      body: 'De pagina start nooit zelf een teruggave, en alleen een beheerder kan er een starten. Een oefening is een echte teruggave die als oefening wordt vastgelegd: daarna blijft ovenbird uitgezet tot je **Aanzetten** kiest.',
     },
   ],
   questions: [
@@ -56,7 +56,7 @@ export const topic: HelpTopic = {
     {
       id: 'no-snapshot',
       q: 'Er staat dat er geen pompstand is vastgelegd. Wat nu?',
-      a: 'ovenbird legt hem vast op het moment dat hij voor het eerst live gaat in Automatisch, voordat hij iets stuurt. In Schaduw kan een beheerder **Pompstand nu vastleggen** en dan **Oefenen zonder versturen**: een plan van wat teruggeven zou versturen, zonder iets te versturen of te pauzeren. Dat is het checklistpunt Teruggeven gepland.',
+      a: 'ovenbird legt hem vast op het moment dat hij voor het eerst live gaat in Automatisch, voordat hij iets stuurt. In Schaduw kan een beheerder **Pompstand nu vastleggen** en dan **Oefenen zonder versturen**: een plan van wat teruggeven zou versturen, zonder iets te versturen of uit te zetten. Dat is het checklistpunt Teruggeven gepland.',
     },
     {
       id: 'after-release',

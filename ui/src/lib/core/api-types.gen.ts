@@ -641,7 +641,7 @@ export interface paths {
     put?: never;
     /**
      * Resume
-     * @description ``POST control/resume``: resume control.
+     * @description ``POST control/resume``: switch control on again (ends the pause).
      */
     post: operations['resume_api_v1_control_resume_post'];
     delete?: never;

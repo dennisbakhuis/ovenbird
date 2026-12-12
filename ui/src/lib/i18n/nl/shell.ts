@@ -28,7 +28,7 @@ export const shell: Record<keyof typeof en, string> = {
   whyLabel: 'Uitleg',
   modeShort_auto: 'Automatisch',
   modeShort_shadow: 'Schaduw',
-  modeShort_paused: 'Gepauzeerd',
+  modeShort_paused: 'Uitgezet',
   modeShort_off: 'Uit',
   modeShort_manual: 'Handmatig',
   modeShort_unknown: 'Onbekend',
@@ -36,7 +36,7 @@ export const shell: Record<keyof typeof en, string> = {
     'ovenbird leest de warmtepomp, beslist elke minuut en stuurt de aanvoertemperatuur.',
   modeExplain_shadow: 'ovenbird leest de warmtepomp en beslist elke minuut, maar stuurt niets.',
   modeExplain_paused:
-    'Met de hand gepauzeerd. ovenbird blijft lezen en beslissen, maar stuurt niets tot je hervat.',
+    'Met de hand uitgezet. ovenbird blijft lezen en beslissen, maar stuurt niets tot je hem aanzet.',
   modeExplain_off: 'ovenbird beslist en stuurt niets.',
   modeExplain_manual: 'Handmatige regeling: alleen de waarden die jij instelt worden gestuurd.',
   modeExplain_unknown: 'De service heeft zijn modus nog niet gemeld.',
@@ -76,17 +76,16 @@ export const shell: Record<keyof typeof en, string> = {
   statusLabel: 'Status van de regelaar',
   mode_auto: 'Automatisch',
   mode_shadow: 'Schaduw (leest en beslist, stuurt nooit)',
-  mode_paused: 'Gepauzeerd: ovenbird stuurt niets tot je hervat',
+  mode_paused: 'Uitgezet: ovenbird beslist maar stuurt niets tot je hem aanzet',
   mode_off: 'Uit',
   mode_manual: 'Handmatig',
   mode_unknown: 'Modus onbekend',
   stripNoAlarms: 'Geen alarmen',
   stripAlarms: '{n} alarmen',
   stripHold: 'ovenbird wacht: {reason}',
-  pause: 'Pauzeren',
-  resume: 'Hervatten',
-  resumeConfirm:
-    'Automatische regeling hervatten? Er worden weer opdrachten naar de warmtepomp gestuurd.',
+  pause: 'Uitzetten',
+  resume: 'Aanzetten',
+  resumeConfirm: 'ovenbird aanzetten? Er worden weer opdrachten naar de warmtepomp gestuurd.',
   resumeFirst: 'Eerst zet ovenbird {list}.',
   resumeNothing:
     'De pomp heeft de waarden van ovenbird al, dus er gaat pas iets weg als die veranderen.',
@@ -105,8 +104,8 @@ export const shell: Record<keyof typeof en, string> = {
   control_held: 'ovenbird wacht tot {time}: {reason}; de pomp houdt {value}',
   control_heldLatched:
     'ovenbird wacht tot een beheerder vrijgeeft: {reason}; de pomp houdt {value}',
-  control_paused: 'Gepauzeerd: ovenbird stuurt niets; de pomp houdt haar laatste instelling',
-  control_pausedBrief: 'Gepauzeerd: ovenbird stuurt niets',
+  control_paused: 'Uitgezet: ovenbird stuurt niets; de pomp houdt haar laatste instelling',
+  control_pausedBrief: 'Uitgezet: ovenbird stuurt niets',
   control_heldBrief: 'ovenbird wacht tot {time}: {reason}',
   control_heldLatchedBrief: 'ovenbird wacht tot een beheerder vrijgeeft: {reason}',
   control_heldTerse: 'ovenbird wacht tot {time}',
@@ -119,7 +118,7 @@ export const shell: Record<keyof typeof en, string> = {
   'holdWhy_verification failed': 'de pomp bevestigde een instelling niet',
   holdWhy_unknown: 'een blokkade van opdrachten',
   refusalMode: 'de modus is {mode}',
-  refusalPaused: 'met de hand gepauzeerd',
+  refusalPaused: 'met de hand uitgezet',
   refusalReset: 'de instellingen zijn gereset en wachten op een beheerder',
   refusalAllow: 'de installatie staat geen opdrachten toe (OVENBIRD_ALLOW_COMMANDS)',
   refusalBroker:
@@ -167,7 +166,7 @@ export const shell: Record<keyof typeof en, string> = {
   stoveBannerIdle_watching:
     'Houtkachel: ovenbird zou de verwarming {k} K terugschakelen, maar kijkt alleen mee; er gaat niets naar de pomp',
   stoveBannerIdle_paused:
-    'Houtkachel: ovenbird zou de verwarming {k} K terugschakelen, maar is gepauzeerd; er gaat niets naar de pomp',
+    'Houtkachel: ovenbird zou de verwarming {k} K terugschakelen, maar staat uitgezet; er gaat niets naar de pomp',
   stoveBannerIdle_held:
     'Houtkachel: ovenbird zou de verwarming {k} K terugschakelen, maar wacht; er gaat niets naar de pomp',
   stoveBannerIdle_refused:

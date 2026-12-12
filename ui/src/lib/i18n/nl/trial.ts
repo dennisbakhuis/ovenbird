@@ -136,7 +136,7 @@ export const trial: Record<keyof typeof en, string> = {
   trialRunsDay: 'Dag',
   trialReleaseTitle: 'Regeling teruggeven',
   trialReleaseLead:
-    'Geef de pomp terug aan de andere regeling: ovenbird pauzeert en zet terug wat de pomp bij de overstap had.',
+    'Geef de pomp terug aan de andere regeling: ovenbird zet zichzelf uit en zet terug wat de pomp bij de overstap had.',
   trialReleaseMissing: 'Deze service biedt het teruggeven van de regeling nog niet.',
   trialSnapshotTitle: 'Pompstand bij de overstap',
   trialSnapshotNone:
@@ -150,14 +150,14 @@ export const trial: Record<keyof typeof en, string> = {
   trialSnapshotIncomplete: 'Sommige waarden waren bij de overstap niet bekend.',
   trialSnapshotFacts: 'Overige pompgegevens (nooit geschreven)',
   trialWhatHappens: 'Wat er gebeurt',
-  trialStep1: 'De pauze wordt meteen opgeslagen: na een herstart blijft ovenbird gepauzeerd.',
+  trialStep1: 'Het uitzetten wordt meteen opgeslagen: na een herstart blijft ovenbird uitgezet.',
   trialStep2:
     'Elke vastgelegde waarde die afwijkt van wat de pomp nu meldt, wordt teruggeschreven en gecontroleerd, met de gewone grenzen.',
-  trialStep3: 'Als elke waarde terug is (of na {timeout}), gaat de pauze in.',
+  trialStep3: 'Als elke waarde terug is (of na {timeout}), zet ovenbird zichzelf uit.',
   trialStep4:
     'Verder wordt niets aangeraakt. Instellingen die ovenbird niet regelt, blijven zoals ze zijn.',
   trialRehearsalNote:
-    'Een oefening doet dit allemaal echt en legt het vast als oefening voor de checklist. Hervat daarna om hem af te sluiten.',
+    'Een oefening doet dit allemaal echt en legt het vast als oefening voor de checklist. Zet ovenbird daarna weer aan om hem af te sluiten.',
   trialRehearse: 'Oefenen',
   trialRelease: 'Regeling nu teruggeven',
   trialAdminOnly: 'Alleen een beheerder kan het teruggeven oefenen of uitvoeren.',
@@ -165,14 +165,14 @@ export const trial: Record<keyof typeof en, string> = {
     'ovenbird stuurt nu niets ({mode}); echt teruggeven kan pas als hij de pomp regelt.',
   trialConfirmRehearseTitle: 'Teruggeven oefenen',
   trialConfirmRehearseText:
-    'ovenbird pauzeert nu en zet de pompstand van de overstap terug. De tijd wordt vastgelegd voor de checklist.',
+    'ovenbird zet zichzelf nu uit en zet de pompstand van de overstap terug. De tijd wordt vastgelegd voor de checklist.',
   trialConfirmAfterRehearse:
-    'Daarna staat bovenin Gepauzeerd en stuurt ovenbird niets. Kies Hervatten in het modusmenu om de oefening te beëindigen.',
+    'Daarna staat bovenin Uitgezet en stuurt ovenbird niets. Kies Aanzetten om de oefening te beëindigen.',
   trialConfirmAfterRelease:
-    'Daarna staat bovenin Gepauzeerd en stuurt ovenbird niets, tot je Hervatten kiest in het modusmenu.',
+    'Daarna staat bovenin Uitgezet en stuurt ovenbird niets, tot je Aanzetten kiest.',
   trialConfirmReleaseTitle: 'Regeling teruggeven',
   trialConfirmReleaseText:
-    'ovenbird stopt met het regelen van de pomp en blijft gepauzeerd. Gebruik dit om terug te gaan naar je vorige regeling.',
+    'ovenbird stopt met het regelen van de pomp en blijft uitgezet. Gebruik dit om terug te gaan naar je vorige regeling.',
   trialConfirmWord: 'TERUGGEVEN',
   trialConfirmType: 'Typ {word} om te bevestigen',
   trialReason: 'Reden (mag leeg)',
@@ -202,10 +202,10 @@ export const trial: Record<keyof typeof en, string> = {
   trialNext2:
     'Controleer de eerste schrijfactie: de watertemperatuur verandert in Vergelijken, en Activiteit toont geen alarm voor een vreemde schrijver van ovenbird.',
   trialNext3:
-    'Laat ovenbird gepauzeerd: hij kijkt mee zonder te sturen en legt het verschil met je vorige regeling vast.',
-  trialNext4: 'Wil je later weer overstappen, gebruik dan Hervatten in het standmenu.',
+    'Laat ovenbird uitgezet: hij kijkt mee zonder te sturen en legt het verschil met je vorige regeling vast.',
+  trialNext4: 'Wil je later weer overstappen, gebruik dan Aanzetten.',
   trialNextRehearsal:
-    'Dit was een oefening: wil je dat ovenbird weer regelt, kies dan nu Hervatten in het standmenu.',
+    'Dit was een oefening: wil je dat ovenbird weer regelt, kies dan nu Aanzetten.',
   trialCompareLink: 'Vergelijken openen',
   trialActivityLink: 'Activiteit openen',
   trialErrorForbidden: 'Alleen een beheerder kan dit doen.',
@@ -232,7 +232,7 @@ export const trial: Record<keyof typeof en, string> = {
   releaseRefusal_no_snapshot:
     'Er is geen pompstand van de overstap vastgelegd (die komt er als ovenbird live gaat).',
   releaseRefusal_storage_failed:
-    'De pauze kon niet worden opgeslagen, dus er is niets gestart. Probeer het opnieuw; gebeurt het weer, kijk dan in het servicelogboek.',
+    'Het uitzetten kon niet worden opgeslagen, dus er is niets gestart. Probeer het opnieuw; gebeurt het weer, kijk dan in het servicelogboek.',
   trialMsg_pump_snapshot_manual: 'Vastgelegd in Schaduw, {time}',
   trialMsg_pump_snapshot_stale: '{days} dagen geleden vastgelegd; leg een nieuwe vast',
   trialMsg_divergence_explained: 'Lange verschillen: alle {n} verklaard',
@@ -244,11 +244,11 @@ export const trial: Record<keyof typeof en, string> = {
   trialCapture: 'Pompstand nu vastleggen',
   trialCaptureAgain: 'Opnieuw vastleggen',
   trialDryRehearse: 'Oefenen zonder versturen',
-  trialDryDone: 'Plan klaar: dit zou teruggeven versturen. Er is niets verstuurd of gepauzeerd.',
+  trialDryDone: 'Plan klaar: dit zou teruggeven versturen. Er is niets verstuurd of uitgezet.',
   trialItemClamped: 'binnen de veiligheidsregel van de HeishaMon gehouden',
   trialLastDry: 'Laatste plan: {time}, {outcome}.',
   captureRefusal_controlling:
-    'ovenbird regelt de pomp nu, dus de waarden kunnen van ovenbird zelf zijn. Leg vast in Schaduw of tijdens een pauze.',
+    'ovenbird regelt de pomp nu, dus de waarden kunnen van ovenbird zelf zijn. Leg vast in Schaduw of als ovenbird uitgezet is.',
   captureRefusal_in_use:
     'De pompstand van de overstap is nog niet teruggegeven; die blijft tot teruggeven hem gebruikt.',
   captureRefusal_in_progress: 'Er loopt een teruggave.',

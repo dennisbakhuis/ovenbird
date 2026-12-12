@@ -103,7 +103,7 @@ export const advice = {
   alarmYou_notify_failing:
     'Check the ntfy server, the topic and the internet connection, then use Send test on System.',
   alarmNow_release_interrupted:
-    'Stays paused and sends nothing; the pump keeps the values it has now.',
+    'Stays switched off and sends nothing; the pump keeps the values it has now.',
   alarmYou_release_interrupted:
     'Open Trial, check which values are back, and use Release control now again, or set the rest by hand.',
   alarmNow_stove_reference_missing:

@@ -184,7 +184,7 @@ export const settings = {
   previewRateLimited: 'Too many changes in a short time. Wait a minute and try again.',
   appliedPending: 'Version {version} saved. It takes effect at the next decision.',
   appliedActive: 'Version {version} is now active.',
-  appliedBut_paused: 'But ovenbird sends nothing to the pump while paused.',
+  appliedBut_paused: 'But ovenbird sends nothing to the pump while it is switched off.',
   appliedBut_held: 'But ovenbird sends nothing to the pump until {time}.',
   appliedBut_heldLatched: 'But ovenbird sends nothing to the pump until the hold is released.',
   appliedBut_watching: 'But ovenbird only watches: nothing is sent to the pump.',

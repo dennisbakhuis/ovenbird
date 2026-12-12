@@ -63,14 +63,14 @@ export const glossary: GlossaryEntry[] = [
     term: 'Automatisch',
     short:
       'De modus waarin ovenbird de pomp uitleest, elke minuut beslist en de aanvoertemperatuur stuurt.',
-    body: 'Alleen mogelijk als de installatie het toestaat. **Pauzeren** op [Systeem](#/system) stopt het sturen tot je hervat.',
+    body: 'Alleen mogelijk als de installatie het toestaat. **Uitzetten** op [Systeem](#/system) stopt het sturen tot je hem weer aanzet.',
     related: ['shadow', 'decision'],
   },
   {
     id: 'shadow',
     term: 'Schaduw',
     short: 'ovenbird leest en beslist elke minuut, maar stuurt nooit iets naar de pomp.',
-    body: 'Gebruikt om ovenbird te volgen voordat hij het overneemt, als hij gepauzeerd is, en nadat de opgeslagen instellingen kwijtraakten. De pomp verwarmt verder op zijn eigen instellingen.',
+    body: 'Gebruikt om ovenbird te volgen voordat hij het overneemt, als hij uitgezet is, en nadat de opgeslagen instellingen kwijtraakten. De pomp verwarmt verder op zijn eigen instellingen.',
     related: ['auto-mode', 'decision'],
     aliases: ['shadow', 'schaduwmodus', 'meekijken'],
   },
@@ -109,7 +109,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'control-state',
     term: 'Wie stuurt de pomp',
     short:
-      'Eén zin in de statusbalk: ovenbird stuurt de pomp aan, kijkt alleen mee, wacht, is gepauzeerd, mag niet sturen of staat uit.',
+      'Eén zin in de statusbalk: ovenbird stuurt de pomp aan, kijkt alleen mee, wacht, is uitgezet, mag niet sturen of staat uit.',
     body: 'De zin volgt wat ovenbird echt doet, niet alleen de modus: op Automatisch tijdens een [[hold|blokkade]] staat er "ovenbird wacht". Zolang ovenbird niet stuurt, toont een regel onder de statusbalk **zou sturen** (de waarde van ovenbird) naast **pomp heeft** (waar de pomp op draait). De modusknop is alleen groen als ovenbird stuurt.',
     related: ['auto-mode', 'shadow', 'hold'],
   },
@@ -148,7 +148,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'audit',
     term: 'Logboek',
     short:
-      'Het overzicht van wie wat deed: instellingen toegepast, pauzes, opgeheven blokkades, pompinstellingen en geweigerde verzoeken.',
+      'Het overzicht van wie wat deed: instellingen toegepast, uit- en aanzetten, opgeheven blokkades, pompinstellingen en geweigerde verzoeken.',
     body: 'Er komen alleen regels bij; ze veranderen nooit. Zie [Logboek](#/activity/audit).',
     related: ['config-version'],
   },
@@ -211,8 +211,8 @@ export const glossary: GlossaryEntry[] = [
     id: 'release-control',
     term: 'Regeling teruggeven',
     short:
-      'De pomp teruggeven: ovenbird stopt, zet de pompinstellingen terug die hij bij de overstap aantrof en pauzeert.',
-    body: 'Bij de overstap legt ovenbird de watertemperatuur, de pompsnelheid en het fluisterniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna gepauzeerd, zodat een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Proef](#/system/trial).',
+      'De pomp teruggeven: ovenbird stopt, zet de pompinstellingen terug die hij bij de overstap aantrof en blijft uitgezet.',
+    body: 'Bij de overstap legt ovenbird de watertemperatuur, de pompsnelheid en het fluisterniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna uitgezet, zodat een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Proef](#/system/trial).',
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['release control', 'terugzetten', 'rollback', 'teruggeven', 'fallback'],
   },

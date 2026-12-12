@@ -131,7 +131,7 @@ export const trial = {
   trialRunsDay: 'Day',
   trialReleaseTitle: 'Release control',
   trialReleaseLead:
-    'Hand the pump back to the other controller: ovenbird pauses and writes back what the pump had at go-live.',
+    'Hand the pump back to the other controller: ovenbird switches off and writes back what the pump had at go-live.',
   trialReleaseMissing: 'This service does not offer release control yet.',
   trialSnapshotTitle: 'Pump state at go-live',
   trialSnapshotNone:
@@ -144,13 +144,13 @@ export const trial = {
   trialSnapshotIncomplete: 'Some values were not known at go-live.',
   trialSnapshotFacts: 'Other pump facts (never written)',
   trialWhatHappens: 'What happens',
-  trialStep1: 'The pause is stored at once: after a restart ovenbird stays paused.',
+  trialStep1: 'Switching off is stored at once: after a restart ovenbird stays switched off.',
   trialStep2:
     'Every recorded value that differs from what the pump reports now is written back and checked, with the usual limits.',
-  trialStep3: 'When every value is back (or after {timeout}), the pause takes effect.',
+  trialStep3: 'When every value is back (or after {timeout}), ovenbird switches off.',
   trialStep4: 'Nothing else is touched. Settings ovenbird does not control stay as they are.',
   trialRehearsalNote:
-    'A rehearsal does all of this for real and records it as a drill for the checklist. Resume afterwards to end it.',
+    'A rehearsal does all of this for real and records it as a drill for the checklist. Switch ovenbird on afterwards to end it.',
   trialRehearse: 'Rehearse',
   trialRelease: 'Release control now',
   trialAdminOnly: 'Only an administrator can rehearse or release control.',
@@ -158,14 +158,14 @@ export const trial = {
     'ovenbird sends nothing now ({mode}); a real hand-back works once it controls the pump.',
   trialConfirmRehearseTitle: 'Rehearse the hand-back',
   trialConfirmRehearseText:
-    'ovenbird pauses now and writes back the pump state of go-live. The time is recorded for the checklist.',
+    'ovenbird switches off now and writes back the pump state of go-live. The time is recorded for the checklist.',
   trialConfirmAfterRehearse:
-    'Afterwards the bar at the top says Paused and ovenbird sends nothing. Choose Resume in the mode menu to end the rehearsal.',
+    'Afterwards the bar at the top says Switched off and ovenbird sends nothing. Choose Switch on to end the rehearsal.',
   trialConfirmAfterRelease:
-    'Afterwards the bar at the top says Paused and ovenbird sends nothing until you choose Resume in the mode menu.',
+    'Afterwards the bar at the top says Switched off and ovenbird sends nothing until you choose Switch on.',
   trialConfirmReleaseTitle: 'Release control',
   trialConfirmReleaseText:
-    'ovenbird stops controlling the pump and stays paused. Use this to hand back to your previous controller.',
+    'ovenbird stops controlling the pump and stays switched off. Use this to hand back to your previous controller.',
   trialConfirmWord: 'RELEASE',
   trialConfirmType: 'Type {word} to confirm',
   trialReason: 'Reason (optional)',
@@ -194,10 +194,10 @@ export const trial = {
   trialNext2:
     'Check its first write: the water target changes in Compare, and Activity shows no foreign-writer alarm from ovenbird.',
   trialNext3:
-    'Leave ovenbird paused: it keeps watching without sending and records the difference with your previous controller.',
-  trialNext4: 'To take over again later, use Resume in the mode menu.',
+    'Leave ovenbird switched off: it keeps watching without sending and records the difference with your previous controller.',
+  trialNext4: 'To take over again later, use Switch on.',
   trialNextRehearsal:
-    'This was a rehearsal: if you want ovenbird to control again, Resume in the mode menu now.',
+    'This was a rehearsal: if you want ovenbird to control again, choose Switch on now.',
   trialCompareLink: 'Open Compare',
   trialActivityLink: 'Open Activity',
   trialErrorForbidden: 'Only an administrator can do this.',
@@ -224,7 +224,7 @@ export const trial = {
   releaseRefusal_no_snapshot:
     'No pump state from go-live is recorded (it is taken when ovenbird goes live).',
   releaseRefusal_storage_failed:
-    'The pause could not be stored, so nothing was started. Try again; if it repeats, check the service log.',
+    'Switching off could not be stored, so nothing was started. Try again; if it repeats, check the service log.',
   trialMsg_pump_snapshot_manual: 'Captured in Shadow, {time}',
   trialMsg_pump_snapshot_stale: 'Taken {days} days ago; capture a new one',
   trialMsg_divergence_explained: 'Long differences: all {n} explained',
@@ -236,11 +236,12 @@ export const trial = {
   trialCapture: 'Capture pump state now',
   trialCaptureAgain: 'Capture again',
   trialDryRehearse: 'Rehearse without sending',
-  trialDryDone: 'Plan ready: this is what a hand-back would send. Nothing was sent or paused.',
+  trialDryDone:
+    'Plan ready: this is what a hand-back would send. Nothing was sent or switched off.',
   trialItemClamped: 'kept inside the HeishaMon safety rule',
   trialLastDry: 'Last plan: {time}, {outcome}.',
   captureRefusal_controlling:
-    'ovenbird controls the pump now, so its values may be ovenbird’s own. Capture in Shadow or while paused.',
+    'ovenbird controls the pump now, so its values may be ovenbird’s own. Capture in Shadow or while switched off.',
   captureRefusal_in_use:
     'The pump state from go-live has not been handed back yet; it stays until a release uses it.',
   captureRefusal_in_progress: 'A release is running.',

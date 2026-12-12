@@ -70,7 +70,7 @@ export const topic: HelpTopic = {
     {
       id: 'reports-differ',
       q: 'Waarom heeft "Pomp heeft" een ander getal dan de waarde van ovenbird?',
-      a: 'ovenbird stuurt een hele graad en controleert daarna wat de pomp terugmeldt. Een minuut of twee na een wijziging kunnen die verschillen, terwijl de opdracht via [[heishamon|HeishaMon]] onderweg is. Zolang ovenbird niet stuurt (Schaduw, een pauze of een blokkade) kan het langer verschillen: de pomp houdt haar eigen waarde.',
+      a: 'ovenbird stuurt een hele graad en controleert daarna wat de pomp terugmeldt. Een minuut of twee na een wijziging kunnen die verschillen, terwijl de opdracht via [[heishamon|HeishaMon]] onderweg is. Zolang ovenbird niet stuurt (Schaduw, uitgezet of een blokkade) kan het langer verschillen: de pomp houdt haar eigen waarde.',
     },
     {
       id: 'idle-cold',
@@ -90,7 +90,7 @@ export const topic: HelpTopic = {
     {
       id: 'stove-banner',
       q: 'Wat betekent "Houtkachel: verwarming 3 K teruggeschakeld"?',
-      a: 'De [[wood-stove|houtkachelmodus]] staat aan: een kachel verwarmt de kamer met de sensor, dus verlaagt ovenbird de stooklijn met 3 K in plaats van elke kamer af te koelen. De tweede regel zegt of een referentieruimte de rest van het huis bewaakt. Kijkt ovenbird alleen mee, is hij gepauzeerd of wacht hij, dan zegt de balk wat hij zou doen en dat er niets naar de pomp gaat. **Stoppen** beëindigt hem; de automatische herkenning wacht dan tot de kamer is afgekoeld. Zie [Houtkachel](#/settings/stove).',
+      a: 'De [[wood-stove|houtkachelmodus]] staat aan: een kachel verwarmt de kamer met de sensor, dus verlaagt ovenbird de stooklijn met 3 K in plaats van elke kamer af te koelen. De tweede regel zegt of een referentieruimte de rest van het huis bewaakt. Kijkt ovenbird alleen mee, is hij uitgezet of wacht hij, dan zegt de balk wat hij zou doen en dat er niets naar de pomp gaat. **Stoppen** beëindigt hem; de automatische herkenning wacht dan tot de kamer is afgekoeld. Zie [Houtkachel](#/settings/stove).',
     },
   ],
   related: ['setpoint', 'pump', 'weather', 'activity'],

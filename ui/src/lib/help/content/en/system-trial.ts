@@ -31,7 +31,7 @@ export const topic: HelpTopic = {
       id: 'release',
       kind: 'do',
       title: 'Release control',
-      body: '[[release-control|Release control]] hands the pump back: ovenbird pauses and writes back the water temperature, pump duty and quiet level it found at go-live, checks each one and stays paused. Nothing else is touched.',
+      body: '[[release-control|Release control]] hands the pump back: ovenbird switches off and writes back the water temperature, pump duty and quiet level it found at go-live, checks each one and stays switched off. Nothing else is touched.',
       steps: [
         'Choose **Rehearse** for a drill, or **Release control now** to hand over for real.',
         'For a real release, type the word shown to confirm.',
@@ -44,7 +44,7 @@ export const topic: HelpTopic = {
       id: 'safe',
       kind: 'know',
       title: 'Nothing happens by itself',
-      body: 'The page never starts a release on its own, and only an administrator can start one. A rehearsal is a real hand-back recorded as a drill: afterwards ovenbird is paused until you choose **Resume** in the mode menu.',
+      body: 'The page never starts a release on its own, and only an administrator can start one. A rehearsal is a real hand-back recorded as a drill: afterwards ovenbird is switched off until you choose **Switch on**.',
     },
   ],
   questions: [
@@ -56,7 +56,7 @@ export const topic: HelpTopic = {
     {
       id: 'no-snapshot',
       q: 'It says no pump state is recorded. What now?',
-      a: 'ovenbird records it the moment it first goes live in Auto, before it sends anything. In Shadow an administrator can **Capture pump state now** and then **Rehearse without sending**: a plan of what a hand-back would send, with nothing sent or paused. That is the checklist item Hand-back planned.',
+      a: 'ovenbird records it the moment it first goes live in Auto, before it sends anything. In Shadow an administrator can **Capture pump state now** and then **Rehearse without sending**: a plan of what a hand-back would send, with nothing sent or switched off. That is the checklist item Hand-back planned.',
     },
     {
       id: 'after-release',

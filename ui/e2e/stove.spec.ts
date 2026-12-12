@@ -110,7 +110,7 @@ test('in Shadow the stove banner and the verdict say nothing is backed off', asy
 
   await scenario(context, `${tag()}.mode:paused.stove:active`, baseURL);
   await page.reload();
-  await expect(page.getByTestId('stove-banner-headline')).toContainText('but it is paused');
+  await expect(page.getByTestId('stove-banner-headline')).toContainText('but it is switched off');
   await expect(page.getByTestId('home-verdict')).toHaveAttribute('data-verdict', 'stove_idle');
 });
 

@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-12
+
+### Added
+
+- **An on/off switch for ovenbird**, like the on/off switch of another controller. The
+  pause and resume of an `auto` installation are now shown as one switch (System → Mode),
+  and switching on needs the operate role instead of admin, so the Home Assistant
+  integration can offer it as a switch entity. Off keeps ovenbird reading and deciding
+  and sends nothing; the pump keeps its values.
+- **The first start in auto comes up switched off**: a new installation, one changed
+  from Shadow to Auto, and one already in Auto when it is upgraded from an earlier version
+  (switch it on once afterwards). So the go-live change can be deployed ahead of the
+  switch day and nothing is sent until someone switches ovenbird on. Later starts keep
+  the switch where it was. A simulated pump starts on.
+
 ## [0.6.5] - 2026-12-11
 
 ### Changed

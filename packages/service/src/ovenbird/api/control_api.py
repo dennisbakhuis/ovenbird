@@ -1,8 +1,8 @@
 """Control endpoints: pause/resume, wood-stove mode, boost, away, features, holds, audit.
 
-``POST control/pause``, ``control/stove``, ``POST``/``DELETE control/boost`` and
-``PUT``/``DELETE control/away`` need ``operate``, ``control/resume`` and
-``release-hold`` need ``admin``; all follow the request rules of
+``POST control/pause``, ``control/resume``, ``control/stove``, ``POST``/``DELETE
+control/boost`` and ``PUT``/``DELETE control/away`` need ``operate``, ``release-hold``
+needs ``admin``; all follow the request rules of
 :mod:`ovenbird.api.deps`. ``GET audit`` (also ``?format=csv``) is admin-only;
 ``GET decisions/series``, ``control/dayshift``, ``control/boost``, ``control/away`` and
 ``control/features`` are open to every role.
@@ -101,8 +101,8 @@ async def pause(deps: ControlDeps, request: Request) -> Json | JSONResponse:
 
 
 async def resume(deps: ControlDeps, request: Request) -> Json | JSONResponse:
-    """``POST control/resume``: resume control."""
-    who = require_role(request, deps.settings, Role.ADMIN, deps.audit)
+    """``POST control/resume``: switch control on again (ends the pause)."""
+    who = require_role(request, deps.settings, Role.OPERATE, deps.audit)
     await read_json(request)
     if deps.config is None:
         raise HTTPException(409, "this service has no configuration store")

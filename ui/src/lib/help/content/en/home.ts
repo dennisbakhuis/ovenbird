@@ -70,7 +70,7 @@ export const topic: HelpTopic = {
     {
       id: 'reports-differ',
       q: 'Why does "Pump has" show a different number than ovenbird’s value?',
-      a: 'ovenbird sends a whole degree and then checks what the pump reports back. For a minute or two after a change the two can differ while the command travels through [[heishamon|HeishaMon]]. While ovenbird does not send (Shadow, a pause or a hold) they can differ for longer: the pump keeps its own value.',
+      a: 'ovenbird sends a whole degree and then checks what the pump reports back. For a minute or two after a change the two can differ while the command travels through [[heishamon|HeishaMon]]. While ovenbird does not send (Shadow, switched off or a hold) they can differ for longer: the pump keeps its own value.',
     },
     {
       id: 'idle-cold',
@@ -90,7 +90,7 @@ export const topic: HelpTopic = {
     {
       id: 'stove-banner',
       q: 'What does "Wood stove: heating backed off by 3 K" mean?',
-      a: '[[wood-stove|Wood-stove mode]] is on: a stove warms the room with the sensor, so ovenbird lowers the heating curve by 3 K instead of cooling every room. The second line says whether a reference room watches the rest of the house. While ovenbird only watches, is paused or waits, the banner says what it would do and that nothing is sent. **Stop** ends it; automatic detection then waits until the room has cooled. See [Wood stove](#/settings/stove).',
+      a: '[[wood-stove|Wood-stove mode]] is on: a stove warms the room with the sensor, so ovenbird lowers the heating curve by 3 K instead of cooling every room. The second line says whether a reference room watches the rest of the house. While ovenbird only watches, is switched off or waits, the banner says what it would do and that nothing is sent. **Stop** ends it; automatic detection then waits until the room has cooled. See [Wood stove](#/settings/stove).',
     },
   ],
   related: ['setpoint', 'pump', 'weather', 'activity'],

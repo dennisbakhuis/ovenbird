@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'system',
   title: 'Systeem',
-  lead: 'Of ovenbird de regie heeft en of zijn verbindingen gezond zijn. Hier pauzeer en hervat je de automatische regeling.',
+  lead: 'Of ovenbird de regie heeft en of zijn verbindingen gezond zijn. Hier zet je ovenbird uit en aan.',
   art: 'system',
   sections: [
     {
@@ -16,8 +16,9 @@ export const topic: HelpTopic = {
     {
       id: 'pause',
       kind: 'do',
-      title: 'Pauzeren en hervatten',
-      body: '**Pauzeren** stopt meteen met sturen, bijvoorbeeld als je aan de installatie werkt. Ook na een herstart blijft hij gepauzeerd. **Hervatten** gaat na een bevestiging terug naar Automatisch; alleen een beheerder kan hervatten.',
+      title: 'Uit- en aanzetten',
+      body: 'De schakelaar werkt als de aan/uit-schakelaar van een andere regeling. **Uit** stopt meteen met sturen, bijvoorbeeld als je aan de installatie werkt of een andere regeling het overneemt; ovenbird blijft beslissen en de pomp houdt de waarden die ze heeft. Ook na een herstart blijft hij uit. **Aan** gaat na een bevestiging terug naar Automatisch. De eerste start in Automatisch begint uitgezet, dus er gaat niets weg tot je hem aanzet. De Home Assistant-integratie heeft dezelfde schakelaar.',
+      target: 'system.switch',
     },
     {
       id: 'health',
