@@ -66,7 +66,7 @@ export const activity = {
   cmdDetailHold: 'not sent: hold ({reason})',
   cmdDetailNotApplied: 'not applied, the pump reports {value}',
   cmdDetailFailedAfter: 'not applied after {n} attempts, the pump reports {value}',
-  cmdDetailPaused: 'not sent: control is paused',
+  cmdDetailPaused: 'not sent: ovenbird is switched off',
   cmdDetailDefrostDuty: 'not sent: the pump sets its own duty during a defrost',
   cmdAttempt: 'attempt {n}',
   cmdOpen: 'Not finished yet.',

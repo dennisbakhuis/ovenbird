@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'system',
   title: 'System',
-  lead: 'Whether ovenbird is in control and whether its connections are healthy. Pause and resume automatic control here.',
+  lead: 'Whether ovenbird is in control and whether its connections are healthy. Switch ovenbird off and on here.',
   art: 'system',
   sections: [
     {
@@ -16,8 +16,9 @@ export const topic: HelpTopic = {
     {
       id: 'pause',
       kind: 'do',
-      title: 'Pause and resume',
-      body: '**Pause** stops sending at once, for example while you work on the installation. It stays paused after a restart. **Resume** goes back to Auto after you confirm; only an administrator can resume.',
+      title: 'Switch off and on',
+      body: 'The switch works like the on/off switch of another controller. **Off** stops sending at once, for example while you work on the installation or let another controller take over; ovenbird keeps deciding, and the pump keeps the values it has. It stays off after a restart. **On** goes back to Auto after you confirm. The first start in Auto comes up switched off, so nothing is sent until you switch it on. The Home Assistant integration has the same switch.',
+      target: 'system.switch',
     },
     {
       id: 'health',

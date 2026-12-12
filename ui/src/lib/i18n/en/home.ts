@@ -95,7 +95,8 @@ export const home = {
   verdict_stove_idle: 'Wood stove burning; ovenbird sends nothing, so nothing is backed off',
   verdict_stove_idle_watching:
     'Wood stove burning; ovenbird only watches, so nothing is backed off',
-  verdict_stove_idle_paused: 'Wood stove burning; ovenbird is paused, so nothing is backed off',
+  verdict_stove_idle_paused:
+    'Wood stove burning; ovenbird is switched off, so nothing is backed off',
   verdict_attention: 'Needs attention: {what}',
   verdictHeld: 'ovenbird waits until {time}',
   verdictHeldLatched: 'ovenbird waits for a release',

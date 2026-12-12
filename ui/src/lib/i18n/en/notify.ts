@@ -22,7 +22,7 @@ export const notify = {
   'cfg.notify_min_severity.opt.critical': 'Critical only',
   'cfg.notify_events.label': 'Also send events',
   'cfg.notify_events.help':
-    'Events are short notes that need no action: a hold, the wood stove starting or stopping, control paused, resumed or released. Off sends alarms only.',
+    'Events are short notes that need no action: a hold, the wood stove starting or stopping, control switched off, switched on or released. Off sends alarms only.',
   'cfg.notify_language.label': 'Language of the messages',
   'cfg.notify_language.help':
     'The language of the messages on your phone. It does not change the language of this app.',

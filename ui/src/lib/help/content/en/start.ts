@@ -16,7 +16,7 @@ export const topic: HelpTopic = {
       id: 'modes',
       kind: 'know',
       title: 'The modes',
-      body: '- **Auto**: ovenbird reads the pump, decides and sends ([[auto-mode]]).\n- **Shadow**: it reads and decides every minute but never sends ([[shadow]]). The pump runs on its own settings or on another controller.\n- **Paused**: ovenbird sends nothing until you resume; it keeps reading and deciding.\n- **Off**: it neither decides nor sends.\n\nThe mode chip in the top bar opens the mode sheet with the details.',
+      body: '- **Auto**: ovenbird reads the pump, decides and sends ([[auto-mode]]).\n- **Shadow**: it reads and decides every minute but never sends ([[shadow]]). The pump runs on its own settings or on another controller.\n- **Switched off**: ovenbird sends nothing until you switch it on; it keeps reading and deciding.\n- **Off**: it neither decides nor sends.\n\nThe mode chip in the top bar opens the mode sheet with the details.',
     },
     {
       id: 'who',

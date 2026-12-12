@@ -11742,7 +11742,7 @@
     },
     "/api/v1/control/resume": {
       "post": {
-        "description": "``POST control/resume``: resume control.",
+        "description": "``POST control/resume``: switch control on again (ends the pause).",
         "operationId": "resume_api_v1_control_resume_post",
         "responses": {
           "200": {

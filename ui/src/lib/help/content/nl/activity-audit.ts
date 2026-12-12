@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'activity/audit',
   title: 'Activiteit: logboek',
-  lead: 'Het logboek houdt bij wie wat deed: instellingen toegepast of teruggedraaid, pauzeren en hervatten, opgeheven blokkades en geschreven pompinstellingen.',
+  lead: 'Het logboek houdt bij wie wat deed: instellingen toegepast of teruggedraaid, uit- en aanzetten, opgeheven blokkades en geschreven pompinstellingen.',
   art: 'activity',
   sections: [
     {
@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'actions',
       kind: 'know',
       title: 'Wat wordt vastgelegd',
-      body: 'Instellingen toegepast, teruggedraaid of gereset, en een bevestigde reset; **Gepauzeerd** en **Hervat (Automatisch)**; **Blokkade opgeheven**; **Pompinstelling geschreven**; en **Verzoek geweigerd**, bijvoorbeeld na een verkeerd wachtwoord. Alleen pagina’s bekijken wordt niet vastgelegd.',
+      body: 'Instellingen toegepast, teruggedraaid of gereset, en een bevestigde reset; **Uitgezet** en **Aangezet (Automatisch)**; **Blokkade opgeheven**; **Pompinstelling geschreven**; en **Verzoek geweigerd**, bijvoorbeeld na een verkeerd wachtwoord. Alleen pagina’s bekijken wordt niet vastgelegd.',
     },
     {
       id: 'kept',

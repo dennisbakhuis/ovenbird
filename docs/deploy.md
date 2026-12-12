@@ -81,8 +81,8 @@ OVENBIRD_COMMAND_BROKERS=
 OVENBIRD_SIMULATION=false
 ```
 
-`OVENBIRD_CONTROL_MODE` is the ceiling: the UI and the API can pause an `auto`
-installation but never raise `shadow`. The mode, `allow_commands`, `command_brokers` and
+`OVENBIRD_CONTROL_MODE` is the ceiling: the UI, the API and the Home Assistant switch can
+switch an `auto` installation off and on but never raise `shadow`. The mode, `allow_commands`, `command_brokers` and
 `simulation` are never stored in `config.db` and an options file cannot set the last three,
 so neither a configuration seed, an import nor the UI can switch publishing on. Without the
 four conditions the publishing connection is never created; the ingest connection has no
@@ -420,7 +420,16 @@ live), a rehearsed release, no open critical alarm and a
 trusted room value. Going live is a local change of all three gates
 (`OVENBIRD_CONTROL_MODE=auto`, `OVENBIRD_ALLOW_COMMANDS=true`,
 `OVENBIRD_COMMAND_BROKERS=<broker>`) plus the broker ACL's write line, and a restart. A
-`COMMANDS ENABLED` warning is logged at start. "Release control" hands the pump back.
+`COMMANDS ENABLED` warning is logged at start.
+
+After that restart ovenbird runs in `auto` but **starts switched off**: it reads and decides,
+sends nothing, and the pump keeps the values of the previous controller. The change can
+therefore go in ahead of the switch day. On the day, switch the previous controller off and
+then ovenbird on (System → Mode, or the Home Assistant integration's Control switch);
+the first write is shown before you confirm. Switching off again stops sending at once and
+leaves the pump at its current values; "Release control" also writes back the values the
+pump had at go-live, to hand back to the previous controller. Never leave both
+controllers on: ovenbird holds when it sees another writer, but that is a safety net.
 
 ## Upgrade
 
@@ -434,6 +443,13 @@ trusted room value. Going live is a local change of all three gates
 
 Rollback: pin the previous image. If the newer one migrated a database, restore the copy
 from step 2 (decisions recorded meanwhile are lost; the pump is unaffected in shadow).
+
+### Upgrading an installation in Auto to 0.6.6 or later
+
+The first start in `auto` without a recorded mode comes up switched off, and that
+includes the first start after upgrading from 0.6.5 or earlier. ovenbird then sends
+nothing and the pump keeps its values; switch it on once (System → Mode, or the Home
+Assistant Control switch). Later starts keep the switch where it was.
 
 ### Upgrading from 0.5.0
 

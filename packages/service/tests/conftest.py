@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from ovenbird.config import Settings, load_settings
+from ovenbird.configstore import apply as configstore_apply
 
 
 @pytest.fixture(autouse=True)
@@ -21,6 +22,13 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         if name.startswith("OVENBIRD_"):
             monkeypatch.delenv(name)
     monkeypatch.setenv("OVENBIRD_OPTIONS_FILE", str(tmp_path / "no-options.json"))
+
+
+@pytest.fixture(autouse=True)
+def control_starts_on(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let auto installations start switched on, except in tests marked ``start_off``."""
+    if request.node.get_closest_marker("start_off") is None:
+        monkeypatch.setattr(configstore_apply, "_start_off", lambda store, mode, now: None)
 
 
 @pytest.fixture

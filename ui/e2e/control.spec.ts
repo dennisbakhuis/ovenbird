@@ -69,7 +69,7 @@ test.describe('who controls the pump', () => {
     await expect(page.getByTestId('control-line')).toHaveAttribute('data-control', 'held');
   });
 
-  test('paused: the line names the pause and the resume names the first write', async ({
+  test('switched off: the line names it and the switch-on names the first write', async ({
     page,
     context,
     baseURL,
@@ -80,7 +80,7 @@ test.describe('who controls the pump', () => {
     await page.goto('./#/home');
     await expect(page.getByTestId('mode-chip')).toHaveAttribute('data-control', 'paused');
     await expect(page.getByTestId('strip-sentence')).toHaveText(
-      'Paused: ovenbird sends nothing; the pump keeps its last setpoint',
+      'Switched off: ovenbird sends nothing; the pump keeps its last setpoint',
     );
     await page.getByTestId('mode-chip').click();
     await page.getByTestId('resume').click();

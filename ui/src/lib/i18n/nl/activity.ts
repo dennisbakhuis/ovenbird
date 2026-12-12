@@ -69,7 +69,7 @@ export const activity: Record<keyof typeof en, string> = {
   cmdDetailHold: 'niet verstuurd: blokkade ({reason})',
   cmdDetailNotApplied: 'niet doorgevoerd, de pomp meldt {value}',
   cmdDetailFailedAfter: 'niet doorgevoerd na {n} pogingen, de pomp meldt {value}',
-  cmdDetailPaused: 'niet verstuurd: regeling gepauzeerd',
+  cmdDetailPaused: 'niet verstuurd: ovenbird is uitgezet',
   cmdDetailDefrostDuty: 'niet verstuurd: tijdens het ontdooien regelt de pomp zelf de pompsnelheid',
   cmdAttempt: 'poging {n}',
   cmdOpen: 'Nog niet afgerond.',

@@ -511,6 +511,72 @@ def test_pause_needs_an_auto_installation(make_settings: Callable[..., Settings]
     assert not open_manager(auto).hold.paused
 
 
+@pytest.mark.start_off
+class TestStartOff:
+    """The first start in auto comes up switched off."""
+
+    def test_raised_from_shadow_starts_off(self, make_settings: Callable[..., Settings]) -> None:
+        """A start in auto after a start in shadow is paused, with the reason audited."""
+        open_manager(make_settings()).close()
+        raised = open_manager(make_settings(control_mode="auto"))
+        assert raised.hold.paused
+        assert raised.mode_payload()["effective"] == "shadow"
+        events = raised.store.audit_events(0, math.inf, 5)
+        assert [(e.action, e.actor) for e in events] == [("mode_pause", "ovenbird")]
+        assert events[0].detail == {"reason": "first start in auto: off until switched on"}
+        raised.close()
+
+    def test_switched_on_stays_on_across_restarts(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """Once switched on, later starts in auto keep control on."""
+        auto = make_settings(control_mode="auto")
+        open_manager(make_settings()).close()
+        raised = open_manager(auto)
+        raised.resume(ADMIN)
+        raised.close()
+        assert not open_manager(auto).hold.paused
+
+    def test_a_new_installation_starts_off(self, make_settings: Callable[..., Settings]) -> None:
+        """A store without a recorded mode (new, or last started before the rule) starts off."""
+        manager = open_manager(make_settings(control_mode="auto"))
+        assert manager.hold.paused
+        assert manager.mode_payload()["effective"] == "shadow"
+        manager.close()
+
+    def test_a_simulated_pump_starts_on(self, make_settings: Callable[..., Settings]) -> None:
+        """With a simulated pump the first start in auto stays on."""
+        manager = open_manager(
+            make_settings(control_mode="auto", simulation=True, mqtt_host="127.0.0.1")
+        )
+        assert not manager.hold.paused
+        manager.close()
+
+    def test_lowered_and_raised_again_starts_off(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """Going back to shadow and up to auto again switches control off again."""
+        auto = make_settings(control_mode="auto")
+        first = open_manager(auto)
+        first.resume(ADMIN)
+        first.close()
+        open_manager(make_settings()).close()
+        assert open_manager(auto).hold.paused
+
+    def test_a_stored_pause_keeps_its_reason(self, make_settings: Callable[..., Settings]) -> None:
+        """A pause stored before the raise is kept as it was, without a second audit row."""
+        auto = make_settings(control_mode="auto")
+        manager = open_manager(auto)
+        manager.resume(ADMIN)
+        manager.pause(ADMIN, "holiday")
+        manager.close()
+        open_manager(make_settings()).close()
+        raised = open_manager(auto)
+        assert raised.store.runtime_get("paused") == "holiday"
+        actions = [e.action for e in raised.store.audit_events(0, math.inf, 5)]
+        assert actions == ["mode_pause", "mode_resume", "mode_pause"]
+
+
 def test_store_schema_is_versioned(base: Settings) -> None:
     """The config store uses schema version 2 in WAL mode."""
     store, loss = ConfigStore.open(base.data_dir)

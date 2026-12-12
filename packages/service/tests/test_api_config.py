@@ -153,11 +153,11 @@ ENDPOINTS: list[tuple[str, str, str]] = [
     ("POST", "/api/v1/config/validate", "operate"),
     ("POST", "/api/v1/control/pause", "operate"),
     ("POST", "/api/v1/control/stove", "operate"),
+    ("POST", "/api/v1/control/resume", "operate"),
     ("PUT", "/api/v1/config", "admin"),
     ("POST", "/api/v1/config/rollback", "admin"),
     ("GET", "/api/v1/config/export", "admin"),
     ("POST", "/api/v1/config/reset-ack", "admin"),
-    ("POST", "/api/v1/control/resume", "admin"),
     ("POST", "/api/v1/control/release-hold", "admin"),
     ("POST", "/api/v1/config/ha/test", "admin"),
     ("GET", "/api/v1/config/mqtt", "read"),
@@ -445,7 +445,7 @@ def test_get_config_shape(open_settings: Settings) -> None:
 
 
 def test_pause_resume_through_the_api(open_settings: Settings, secured: Settings) -> None:
-    """Operate role can pause control, only admin can resume, and each step is audited."""
+    """Operate role switches control off and on again, and each step is audited."""
     rig = stack(secured)
     with rig.client() as client:
         paused = client.post(
@@ -458,16 +458,14 @@ def test_pause_resume_through_the_api(open_settings: Settings, secured: Settings
         assert body["control"]["paused"] is True
         assert body["control"]["publishing"] is False
         assert "control is paused" in body["control"]["refusals"]
-        refused = client.post("/api/v1/control/resume", json={}, headers={**BEARER, **MARK})
-        assert refused.status_code == 403
-        resumed = client.post("/api/v1/control/resume", json={}, headers={**basic(), **MARK})
+        resumed = client.post("/api/v1/control/resume", json={}, headers={**BEARER, **MARK})
         assert resumed.status_code == 200
         assert resumed.json()["mode"]["effective"] == "auto"
         actions = [
             e["action"]
             for e in client.get("/api/v1/audit", params=ALL_TIME, headers=basic()).json()["events"]
         ]
-    assert actions == ["mode_pause", "auth_refused", "mode_resume"]
+    assert actions == ["mode_pause", "mode_resume"]
 
 
 def test_pause_conflicts_without_an_auto_installation(

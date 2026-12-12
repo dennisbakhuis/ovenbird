@@ -109,7 +109,7 @@ test('a small comfort change is applied without preview and rolled back as a rol
   await expect(page.getByTestId('audit-table')).toContainText(`back to version ${before.version}`);
 });
 
-test('pause and resume go through the service', async ({ page, request }) => {
+test('switching off and on goes through the service', async ({ page, request }) => {
   await page.goto('./#/home');
   await page.getByTestId('mode-chip').click();
   await page.getByTestId('pause').click();

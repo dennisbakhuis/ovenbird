@@ -14,7 +14,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await pinCycleMinute(context, baseURL, NORMAL_MINUTE);
 });
 
-test('pause and resume switch between Auto and Paused', async ({ page }) => {
+test('switching off and on moves between Auto and Switched off', async ({ page }) => {
   await page.goto('./#/home');
   const chip = page.getByTestId('mode-chip');
   await expect(chip).toHaveAttribute('data-mode', 'auto');
@@ -22,9 +22,11 @@ test('pause and resume switch between Auto and Paused', async ({ page }) => {
   await page.getByTestId('pause').click();
   await expect(chip).toHaveAttribute('data-mode', 'paused');
   await expect(chip).toHaveAttribute('data-control', 'paused');
-  await expect(chip).toContainText('Paused: ovenbird sends nothing until you resume');
+  await expect(chip).toContainText(
+    'Switched off: ovenbird decides but sends nothing until you switch it on',
+  );
   await expect(page.getByTestId('sheet-control')).toHaveText(
-    'Paused: ovenbird sends nothing; the pump keeps its last setpoint.',
+    'Switched off: ovenbird sends nothing; the pump keeps its last setpoint.',
   );
   await expect(page.getByTestId('control-line')).toHaveAttribute('data-control', 'paused');
   await expect(page.getByTestId('line-pair-would')).toContainText(/would send \d+ °C/);
@@ -47,7 +49,24 @@ test('an admin can release the hold', async ({ page }) => {
   await expect(page.getByTestId('strip-hold')).toBeHidden();
 });
 
-test('Dutch shows its own wording while paused', async ({ page }) => {
+test('the System mode card switches ovenbird off and on', async ({ page }) => {
+  await page.goto('./#/system');
+  const card = page.getByTestId('mode-card');
+  const toggle = page.getByTestId('mode-switch');
+  const toggleLabel = toggle.locator('xpath=..');
+  await expect(card).toHaveAttribute('data-mode', 'auto');
+  await expect(toggle).toBeChecked();
+  await toggleLabel.click();
+  await expect(card).toHaveAttribute('data-mode', 'paused');
+  await expect(toggle).not.toBeChecked();
+  await toggleLabel.click();
+  await expect(page.getByTestId('mode-resume-first')).toBeVisible();
+  await page.getByTestId('mode-resume-confirm').click();
+  await expect(card).toHaveAttribute('data-mode', 'auto');
+  await expect(toggle).toBeChecked();
+});
+
+test('Dutch shows its own wording while switched off', async ({ page }) => {
   await page.goto('./#/home');
   await page.getByTestId('settings-menu-button').click();
   await page.getByTestId('language-nl').check();
@@ -55,7 +74,7 @@ test('Dutch shows its own wording while paused', async ({ page }) => {
   await page.getByTestId('mode-chip').click();
   await page.getByTestId('pause').click();
   await expect(page.getByTestId('mode-chip')).toContainText(
-    'Gepauzeerd: ovenbird stuurt niets tot je hervat',
+    'Uitgezet: ovenbird beslist maar stuurt niets tot je hem aanzet',
   );
   await page.getByTestId('resume').click();
   await page.getByTestId('resume-confirm').click();
@@ -371,7 +390,7 @@ test('a validation error from the server blocks applying and is explained', asyn
   await expect(page.getByTestId('preview-apply')).toBeDisabled();
 });
 
-test('a change applied while paused says that nothing is sent', async ({
+test('a change applied while switched off says that nothing is sent', async ({
   page,
   context,
   baseURL,
@@ -386,6 +405,6 @@ test('a change applied while paused says that nothing is sent', async ({
   await page.getByTestId('draft-review').click();
   await page.getByTestId('preview-apply').click();
   await expect(page.getByTestId('apply-notice')).toContainText(
-    'But ovenbird sends nothing to the pump while paused.',
+    'But ovenbird sends nothing to the pump while it is switched off.',
   );
 });

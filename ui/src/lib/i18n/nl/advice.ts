@@ -103,7 +103,7 @@ export const advice = {
   alarmYou_notify_failing:
     'Controleer de ntfy-server, het topic en de internetverbinding en gebruik daarna Test sturen bij Systeem.',
   alarmNow_release_interrupted:
-    'Blijft gepauzeerd en stuurt niets; de pomp houdt de waarden die ze nu heeft.',
+    'Blijft uitgezet en stuurt niets; de pomp houdt de waarden die ze nu heeft.',
   alarmYou_release_interrupted:
     'Open Proef, kijk welke waarden terug zijn en gebruik Regeling nu teruggeven opnieuw, of zet de rest met de hand.',
   alarmNow_stove_reference_missing:

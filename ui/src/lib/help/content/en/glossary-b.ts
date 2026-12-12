@@ -62,14 +62,14 @@ export const glossary: GlossaryEntry[] = [
     term: 'Auto',
     short:
       'The mode in which ovenbird reads the pump, decides every minute and sends the water setpoint.',
-    body: 'Only possible when the installation allows it. **Pause** on [System](#/system) stops sending until you resume.',
+    body: 'Only possible when the installation allows it. **Switch off** on [System](#/system) stops sending until you switch it on.',
     related: ['shadow', 'decision'],
   },
   {
     id: 'shadow',
     term: 'Shadow',
     short: 'ovenbird reads and decides every minute, but never sends anything to the pump.',
-    body: 'Used to watch ovenbird before it takes over, while it is paused, and after the settings store was lost. The pump keeps heating on its own settings.',
+    body: 'Used to watch ovenbird before it takes over, while it is switched off, and after the settings store was lost. The pump keeps heating on its own settings.',
     related: ['auto-mode', 'decision'],
     aliases: ['shadow mode', 'watch only', 'reads and decides'],
   },
@@ -107,7 +107,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'control-state',
     term: 'Who controls the pump',
     short:
-      'One sentence in the status bar: ovenbird controls the pump, only watches, waits, is paused, may not send, or is off.',
+      'One sentence in the status bar: ovenbird controls the pump, only watches, waits, is switched off, may not send, or is off.',
     body: 'It follows what ovenbird actually does, not only the mode: in Auto during a [[hold]] it says "ovenbird is waiting". Whenever ovenbird does not send, a line under the status bar shows **would send** (ovenbird’s value) next to **pump has** (what the pump runs on). The mode chip is green only while ovenbird sends.',
     related: ['auto-mode', 'shadow', 'hold'],
   },
@@ -146,7 +146,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'audit',
     term: 'Audit trail',
     short:
-      'The record of who did what: settings applied, pauses, released holds, pump settings and refused requests.',
+      'The record of who did what: settings applied, switching off and on, released holds, pump settings and refused requests.',
     body: 'Rows are only added, never changed. See [Audit](#/activity/audit).',
     related: ['config-version'],
   },
@@ -209,8 +209,8 @@ export const glossary: GlossaryEntry[] = [
     id: 'release-control',
     term: 'Release control',
     short:
-      'Handing the pump back: ovenbird stops, restores the pump settings it found at go-live and pauses.',
-    body: "At go-live ovenbird records the pump's water temperature, pump duty and quiet level. Release control writes back every value that differs, checks each one and then stays paused, so another controller can take over. A **rehearsal** does the same as a drill. The target is under 5 minutes. See [Trial](#/system/trial).",
+      'Handing the pump back: ovenbird stops, restores the pump settings it found at go-live and stays switched off.',
+    body: "At go-live ovenbird records the pump's water temperature, pump duty and quiet level. Release control writes back every value that differs, checks each one and then stays switched off, so another controller can take over. A **rehearsal** does the same as a drill. The target is under 5 minutes. See [Trial](#/system/trial).",
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['hand back', 'rollback', 'release', 'teruggeven', 'fallback'],
   },

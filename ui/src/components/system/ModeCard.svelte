@@ -1,6 +1,6 @@
 <!--
   ModeCard: the control mode as a three-step ladder (Off, Shadow, Auto) with the configured
-  ceiling marked by a lock, Pause/Resume, and the explanation behind a Why popover.
+  ceiling marked by a lock, the on/off switch (on asks for a confirmation first), and the explanation behind a Why popover.
 
   Props: ctl (ControlStore), live (LiveStore, optional: the service clock and the pump's target).
 -->
@@ -18,6 +18,7 @@
   import type { Mode } from '$lib/core/types';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
+  import Switch from '$ui/Switch.svelte';
   import Why from '$ui/Why.svelte';
 
   let { ctl, live = null }: { ctl: ControlStore; live?: LiveStore | null } = $props();
@@ -40,6 +41,8 @@
         : view.key,
   );
 
+  let switchOn = $derived(view.canPause);
+
   let confirmingResume = $state(false);
   let busy = $state(false);
   let failure = $state<string | null>(null);
@@ -51,6 +54,14 @@
     busy = false;
     confirmingResume = false;
     if (error !== null) failure = t(actionKey(error));
+  }
+
+  function toggle(input: HTMLInputElement): void {
+    const wanted = input.checked;
+    switchOn = view.canPause;
+    input.checked = view.canPause;
+    if (wanted) confirmingResume = true;
+    else void act('pause');
   }
 </script>
 
@@ -79,13 +90,21 @@
     {/each}
   </ol>
 
-  <ActionRow center>
-    {#if view.canPause}
-      <Button data-testid="mode-pause" disabled={busy} onclick={() => act('pause')}>
-        <Icon name="pause" size={16} />
-        {t('modePause')}
-      </Button>
-    {:else if view.canResume}
+  {#if view.canPause || view.canResume}
+    <div class="switch-row" data-help="system.switch">
+      <span class="switch-label" id="mode-switch-label">{t('modeSwitch')}</span>
+      <Switch
+        bind:checked={switchOn}
+        state={view.canPause ? t('modeSwitchOn') : t('modeSwitchOff')}
+        disabled={busy || confirmingResume}
+        aria-labelledby="mode-switch-label"
+        onchange={(event) => toggle(event.currentTarget)}
+        data-testid="mode-switch"
+      />
+    </div>
+  {/if}
+  {#if confirmingResume || refusals.length > 0}
+    <ActionRow center>
       {#if confirmingResume}
         <span class="first" data-testid="mode-resume-first"
           >{firstWriteText(ctl.decision, settings.language)}</span
@@ -100,17 +119,12 @@
           {t('modeResumeConfirm')}
         </Button>
         <Button onclick={() => (confirmingResume = false)}>{t('cancel')}</Button>
-      {:else}
-        <Button data-testid="mode-resume" onclick={() => (confirmingResume = true)}>
-          <Icon name="play" size={16} />
-          {t('modeResume')}
-        </Button>
       {/if}
-    {/if}
-    {#if refusals.length > 0}
-      <span class="caption">{t('modeRefusals', { list: refusals.join('; ') })}</span>
-    {/if}
-  </ActionRow>
+      {#if refusals.length > 0}
+        <span class="caption">{t('modeRefusals', { list: refusals.join('; ') })}</span>
+      {/if}
+    </ActionRow>
+  {/if}
   {#if failure}<InlineMessage tone="error" size="md">{failure}</InlineMessage>{/if}
   {#if config?.reset_pending || ctl.control?.reset_pending}
     <p class="muted" data-testid="mode-reset-pending">{t('resetPending')}</p>
@@ -176,6 +190,15 @@
   }
   .first {
     flex-basis: 100%;
+  }
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .switch-label {
+    font-weight: var(--fw-semibold);
   }
   .tone-good {
     color: var(--status-ok);

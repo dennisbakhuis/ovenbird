@@ -16,7 +16,7 @@ export const topic: HelpTopic = {
       id: 'modes',
       kind: 'know',
       title: 'De standen',
-      body: '- **Automatisch**: ovenbird leest de pomp, beslist en stuurt ([[auto-mode|automatisch]]).\n- **Schaduw**: hij leest en beslist elke minuut maar stuurt nooit ([[shadow|Schaduw]]). De pomp draait dan op haar eigen instellingen of op een andere regelaar.\n- **Gepauzeerd**: ovenbird stuurt niets tot je hervat; hij blijft lezen en beslissen.\n- **Uit**: hij beslist en stuurt niets.\n\nDe modusknop in de bovenbalk opent het venster met de details.',
+      body: '- **Automatisch**: ovenbird leest de pomp, beslist en stuurt ([[auto-mode|automatisch]]).\n- **Schaduw**: hij leest en beslist elke minuut maar stuurt nooit ([[shadow|Schaduw]]). De pomp draait dan op haar eigen instellingen of op een andere regelaar.\n- **Uitgezet**: ovenbird stuurt niets tot je hem aanzet; hij blijft lezen en beslissen.\n- **Uit**: hij beslist en stuurt niets.\n\nDe modusknop in de bovenbalk opent het venster met de details.',
     },
     {
       id: 'who',

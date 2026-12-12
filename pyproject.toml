@@ -123,4 +123,5 @@ addopts = "-ra --strict-markers --import-mode=importlib"
 markers = [
     "slow: takes more than about five seconds; deselect with -m \"not slow\"",
     "gate: a full simulator evaluation gate; runs in its own CI job (-m gate)",
+    "start_off: keeps the rule that a first start in auto comes up switched off (other service tests start switched on)",
 ]

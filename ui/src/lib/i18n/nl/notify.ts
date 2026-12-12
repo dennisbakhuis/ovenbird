@@ -20,7 +20,7 @@ export const notify: Record<keyof typeof en, string> = {
   'cfg.notify_min_severity.opt.critical': 'Alleen kritiek',
   'cfg.notify_events.label': 'Ook gebeurtenissen sturen',
   'cfg.notify_events.help':
-    'Gebeurtenissen zijn korte berichten waar je niets mee hoeft te doen: een blokkade, de houtkachel die start of stopt, de regeling die pauzeert, hervat of wordt vrijgegeven. Uit stuurt alleen alarmen.',
+    'Gebeurtenissen zijn korte berichten waar je niets mee hoeft te doen: een blokkade, de houtkachel die start of stopt, de regeling die wordt uit- of aangezet of wordt vrijgegeven. Uit stuurt alleen alarmen.',
   'cfg.notify_language.label': 'Taal van de berichten',
   'cfg.notify_language.help':
     'De taal van de berichten op je telefoon. De taal van deze app verandert niet.',

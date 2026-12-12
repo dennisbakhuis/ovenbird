@@ -79,6 +79,8 @@ LOGGER = logging.getLogger("ovenbird.configstore")
 EXPORT_FORMAT: Final = 1
 MAX_ARCHIVED_VERSIONS: Final = 100_000
 PAUSED_KEY: Final = "paused"
+MODE_KEY: Final = "configured_mode"
+START_OFF_REASON: Final = "first start in auto: off until switched on"
 RESET_KEY: Final = "reset_pending"
 APPLY_SPACING_S: Final = 60.0
 APPLY_DAY_LIMIT: Final = 30
@@ -301,6 +303,8 @@ class ConfigManager:
             store.audit(now, SYSTEM_ACTOR, "config_reset", {"loss": loss.value})
         if version is not None:
             store.snapshot()
+        if not base.simulation:
+            _start_off(store, Mode(base.control_mode), now)
         hold = ModeHold(paused=store.runtime_get(PAUSED_KEY) is not None, reset_pending=reset)
         if hold.reset_pending:
             LOGGER.warning("configuration reset pending: shadow until an admin acknowledges it")
@@ -1040,6 +1044,34 @@ class ConfigManager:
             self.audit(actor, "mode_resume", {})
             LOGGER.warning("control resumed by %s", actor.name)
         return {"mode": self.mode_payload()}
+
+
+def _start_off(store: ConfigStore, mode: Mode, now: float) -> None:
+    """Switch control off at the first start in ``auto``.
+
+    The mode of every start is kept in the store. A start in ``auto`` after a start in
+    another mode, or without a recorded mode (a new installation, or one last started
+    by a version before this rule), stores a pause, so raising the ceiling sends
+    nothing until someone switches control on. A pause stored before keeps its reason.
+    Not called for a simulated pump.
+
+    Parameters
+    ----------
+    store
+        The opened configuration store.
+    mode
+        The environment's mode of this start.
+    now
+        Wall-clock time of the start (audit), in seconds.
+    """
+    previous = store.runtime_get(MODE_KEY)
+    raised = mode is Mode.AUTO and previous != Mode.AUTO.value
+    if raised and store.runtime_get(PAUSED_KEY) is None:
+        store.runtime_set(PAUSED_KEY, START_OFF_REASON)
+        store.audit(now, SYSTEM_ACTOR, "mode_pause", {"reason": START_OFF_REASON})
+        LOGGER.warning("first start in auto (last start: %s): control is switched off", previous)
+    if previous != mode.value:
+        store.runtime_set(MODE_KEY, mode.value)
 
 
 def _checked(

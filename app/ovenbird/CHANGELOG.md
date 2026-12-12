@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.6 - 2026-12-12
+
+- Added: an on/off switch for ovenbird (System → Mode, and the Home Assistant integration's
+  Control switch). Switching on no longer needs an administrator.
+- Added: the first start in Auto comes up switched off and sends nothing until you switch
+  it on (also after upgrading an installation that already runs in Auto).
+
 ## 0.6.5 - 2026-12-11
 
 - Changed: quiet mode around a compressor start (still off by default) now sets the quiet

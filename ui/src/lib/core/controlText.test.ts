@@ -39,7 +39,7 @@ describe('notSendingNote', () => {
     expect(notSendingNote(fact, 'en', at)).toBeNull();
   });
 
-  it('says until when nothing is sent during a hold, and while paused', () => {
+  it('says until when nothing is sent during a hold, and while switched off', () => {
     const held = controlFact({
       control: makeControl(at, initialState()),
       decision: null,
@@ -54,7 +54,7 @@ describe('notSendingNote', () => {
       config: null,
     });
     expect(notSendingNote(paused, 'nl', at)).toBe(
-      'Maar ovenbird stuurt niets naar de pomp zolang hij gepauzeerd is.',
+      'Maar ovenbird stuurt niets naar de pomp zolang hij uitgezet is.',
     );
   });
 

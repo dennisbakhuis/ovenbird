@@ -336,8 +336,9 @@ publish by accident. `GET api/v1/decisions/latest` reports `publishing` and the 
 conditions; a `COMMANDS ENABLED` warning is logged at start when publishing is possible.
 
 On top of the four installation conditions a runtime **shadow hold** can stop an `auto`
-installation: an operator's pause (`POST api/v1/control/pause`, kept across restarts,
-ended by `POST api/v1/control/resume`) or a lost configuration store (below). While it
+installation: an operator's pause, the on/off switch (`POST api/v1/control/pause`, kept across
+restarts, ended by `POST api/v1/control/resume`, both operate; stored by itself at the
+first start in `auto`, unless the pump is simulated) or a lost configuration store (below). While it
 holds the loop runs as `shadow` (decisions record `mode: shadow`), the guard refuses
 ("control is paused"), the adapter drops its queue, forgets its verified
 values (whoever writes meanwhile is not a foreign writer) and releases nothing, not
@@ -463,7 +464,7 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_CONTROL_ENVELOPE_CURVE` / `_BELOW_K` / `_ABOVE_K` | preset curve / 6 / 5 | safety envelope (expert) |
 | `OVENBIRD_WEATHER_ENABLED` / `_LATITUDE` / `_LONGITUDE` / `_LOCATION_SOURCE` | `false` / unset / unset / `ha_zone_home` | forecast (opt-in; Open-Meteo, no key; location rounded to 0.01°, else HA's `zone.home`); see Weather |
 | `OVENBIRD_WEATHER_SIM_FILE` | unset | simulation only: the simulator's Open-Meteo cache the simulated forecast derives from (synthetic winter when unset) |
-| `OVENBIRD_OPERATE_TOKEN` | unset | environment only: bearer token (≥ 32 characters) of the operate role (validate, pause) |
+| `OVENBIRD_OPERATE_TOKEN` | unset | environment only: bearer token (≥ 32 characters) of the operate role (validate, switch off and on) |
 | `OVENBIRD_CONFIG_SEED` | unset | export file that becomes version 1 of an empty configuration store |
 | `OVENBIRD_ALLOW_COMMANDS` | `false` | publish guard, environment only |
 | `OVENBIRD_COMMAND_BROKERS` | empty | publish guard, environment only (`host` or `host:port`, comma-separated) |

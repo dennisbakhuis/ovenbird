@@ -21,7 +21,7 @@ stack runs a scaled clock) and are `[from, to)`.
 | Role | How | May |
 |---|---|---|
 | read | any authenticated request; without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except `config/export`, `config/signals`, `audit` and `diagnostics` |
-| operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
+| operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
 | admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only) | everything |
 
 Wrong credentials or a wrong token get `401` (`429` while locked out, see the service
@@ -74,7 +74,7 @@ A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.6.5", "api_version": 1,
+{"live": true, "ready": true, "version": "0.6.6", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -700,14 +700,23 @@ Recorded while not `off`: `derived/dayshift_offset_k` (the offset the controller
 in `shadow` and without a slice) and `derived/dayshift_shadow_k` (the offset the rule
 computed, handed over or not), both at every tick, in K. `409` without a control loop.
 
-## `POST api/v1/control/pause` (operate) and `POST api/v1/control/resume` (admin)
+## `POST api/v1/control/pause` and `POST api/v1/control/resume` (operate)
 
-Paused ↔ auto with the environment's mode as the ceiling. Pause: body `{}` or
+The on/off switch: switched off (paused) ↔ auto, with the environment's mode as the
+ceiling. Pause: body `{}` or
 `{"reason": "<at most 200 characters>"}`; resume: `{}`. While paused the loop decides as
 `shadow` (reads and decides, never sends): nothing is queued or published, not
 even a safety correction; the pause is stored and survives restarts. Resume returns to
 `auto` (a pending configuration reset still holds shadow). Idempotent; audited as
 `mode_pause` / `mode_resume` when the state changes.
+
+**The first start in auto comes up switched off.** The mode of every start is kept in
+`config.db`; a start in `auto` after a start in another mode, or without a recorded mode
+(a new installation, or one last started by a version before 0.6.6), stores a pause first
+(reason `first start in auto: off until switched on`, audited as `mode_pause` by
+`ovenbird`), so setting `OVENBIRD_CONTROL_MODE=auto` sends nothing until someone resumes.
+Later starts in `auto` keep the switch where it was; a pause stored before keeps its
+reason. With a simulated pump (`OVENBIRD_SIMULATION=true`) the rule does not apply.
 
 `200`:
 
@@ -716,7 +725,8 @@ even a safety correction; the pause is stored and survives restarts. Resume retu
  "control": <control status as in decisions/latest>}
 ```
 
-`409` (with `mode`) when `OVENBIRD_CONTROL_MODE` is not `auto`.
+`409` (with `mode`) when `OVENBIRD_CONTROL_MODE` is not `auto`; resume also `409` while
+release control is still restoring the go-live snapshot.
 
 ## `GET api/v1/decisions/series?from=<iso>&to=<iso>&step=<seconds>`
 
@@ -1314,7 +1324,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.6.5", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.6.6", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -2357,7 +2367,7 @@ malformed period. Audited as `archive_delete`.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.6.5", "api_version": 1, "service_time": "...",
+{"version": "0.6.6", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",

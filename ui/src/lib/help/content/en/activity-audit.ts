@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'activity/audit',
   title: 'Activity: audit',
-  lead: 'The audit trail records who did what: settings applied or rolled back, pauses and resumes, released holds and pump settings written.',
+  lead: 'The audit trail records who did what: settings applied or rolled back, switching off and on, released holds and pump settings written.',
   art: 'activity',
   sections: [
     {
@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'actions',
       kind: 'know',
       title: 'What is recorded',
-      body: 'Settings applied, rolled back or reset, and a reset acknowledged; **Paused** and **Resumed (Auto)**; **Hold released**; **Pump setting written**; and **Request refused**, for example after a wrong password. Simply looking at pages is not recorded.',
+      body: 'Settings applied, rolled back or reset, and a reset acknowledged; **Switched off** and **Switched on (Auto)**; **Hold released**; **Pump setting written**; and **Request refused**, for example after a wrong password. Simply looking at pages is not recorded.',
     },
     {
       id: 'kept',
