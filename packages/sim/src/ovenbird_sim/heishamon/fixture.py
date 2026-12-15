@@ -35,7 +35,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-from climate_manager_capture.capture import Record
+from ovenbird_capture.capture import Record
 from ovenbird_core.capture import capture_input
 from ovenbird_core.control import (
     EmitterType,

@@ -11,4 +11,4 @@ ENV CAPTURE_DIR=/captures \
     PYTHONUNBUFFERED=1
 
 VOLUME ["/captures"]
-ENTRYPOINT ["climate-manager-record"]
+ENTRYPOINT ["ovenbird-record"]

@@ -14,14 +14,14 @@ dependencies = [
 
 [project.optional-dependencies]
 tools = [
-    "climate-manager-capture",
+    "ovenbird-capture",
     "pyarrow>=22",
     "aiomqtt>=2.5.1",
 ]
 
 [tool.uv.sources]
 ovenbird-core = { workspace = true }
-climate-manager-capture = { workspace = true }
+ovenbird-capture = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

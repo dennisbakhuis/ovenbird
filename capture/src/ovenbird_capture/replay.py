@@ -43,7 +43,7 @@ from .capture import (
 )
 from .heishamon import QUERY_INTERVAL_S, CommandSemantics, command_name
 
-_LOGGER = logging.getLogger("climate_manager.capture.replay")
+_LOGGER = logging.getLogger("ovenbird.capture.replay")
 
 LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1", "mosquitto"})
 DEFAULT_DROP: Final = ("stats", "log")
@@ -387,7 +387,7 @@ def run(config: ReplayConfig) -> int:
     reader = CaptureReader(config.capture)
     client = mqtt_client.Client(
         callback_api_version=mqtt_client.CallbackAPIVersion.VERSION2,  # type: ignore[attr-defined]
-        client_id="climate-manager-replay",
+        client_id="ovenbird-replay",
     )
     client.will_set(f"{config.base}/LWT", payload="Offline", qos=0, retain=True)
 

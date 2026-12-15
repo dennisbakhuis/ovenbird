@@ -11,7 +11,7 @@ firmware would publish then:
 3. register topics show the new values at once; the water target topics
    (``Z1_Water_Target_Temp``, ``Main_Target_Temp``) and the plant follow
    ``target_lag_cycles`` cycles later, as observed on a recorded pump;
-4. :class:`~climate_manager_capture.heishamon.Cadence` decides what goes out:
+4. :class:`~ovenbird_capture.heishamon.Cadence` decides what goes out:
    changed ``main/*`` topics, a full dump every 300 s (and on the first cycle),
    ``stats`` and a non-retained ``LWT`` ``Online``.
 
@@ -64,7 +64,7 @@ from typing import Final
 
 import numpy as np
 
-from climate_manager_capture.heishamon import (
+from ovenbird_capture.heishamon import (
     COMMAND_QUEUE_MAX,
     DUMP_INTERVAL_S,
     QUERY_INTERVAL_S,

@@ -24,7 +24,7 @@ import paho.mqtt.client as mqtt_client
 
 from .capture import CaptureWriter, Record, format_duration
 
-_LOGGER = logging.getLogger("climate_manager.capture.record")
+_LOGGER = logging.getLogger("ovenbird.capture.record")
 
 DEFAULT_TOPICS: Final = ("panasonic_heat_pump/#", "climate_manager_capture/#")
 HEARTBEAT_FILE: Final = ".heartbeat"
@@ -164,7 +164,7 @@ def run(config: RecorderConfig) -> int:
 
     client = mqtt_client.Client(
         callback_api_version=mqtt_client.CallbackAPIVersion.VERSION2,  # type: ignore[attr-defined]
-        client_id=f"climate-manager-recorder-{socket.gethostname()}",
+        client_id=f"ovenbird-recorder-{socket.gethostname()}",
         clean_session=True,
     )
     if config.username:

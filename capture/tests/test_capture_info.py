@@ -5,22 +5,22 @@ from pathlib import Path
 
 import pytest
 
-from climate_manager_capture.capture import CaptureReader, CaptureWriter, Record
-from climate_manager_capture.capture_info import (
+from ovenbird_capture.capture import CaptureReader, CaptureWriter, Record
+from ovenbird_capture.capture_info import (
     analyse,
     main,
     render_catalogue,
     render_text,
     to_json,
 )
-from climate_manager_capture.synthetic import (
+from ovenbird_capture.synthetic import (
     BASE,
     GAP_AT_S,
     GAP_LENGTH_S,
     NODE_RED_SETPOINT,
     START,
 )
-from climate_manager_capture.testing import FakeClock
+from ovenbird_capture.testing import FakeClock
 
 
 def test_analyse_synthetic(synthetic_reader: CaptureReader) -> None:

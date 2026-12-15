@@ -12,7 +12,7 @@ package = false
 members = ["capture", "packages/*"]
 
 [tool.uv.sources]
-climate-manager-capture = { workspace = true }
+ovenbird-capture = { workspace = true }
 ovenbird-core = { workspace = true }
 ovenbird = { workspace = true }
 ovenbird-sim = { workspace = true }
@@ -78,7 +78,7 @@ known-first-party = [
     "ovenbird_core",
     "ovenbird_sim",
     "ovenbird_harness",
-    "climate_manager_capture",
+    "ovenbird_capture",
 ]
 
 [tool.ruff.lint.pydocstyle]

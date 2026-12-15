@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from climate_manager_capture.capture import (
+from ovenbird_capture.capture import (
     CaptureReader,
     CaptureWriter,
     Record,
@@ -16,7 +16,7 @@ from climate_manager_capture.capture import (
     parse_when,
     topic_suffix,
 )
-from climate_manager_capture.testing import FakeClock
+from ovenbird_capture.testing import FakeClock
 
 DAY1 = datetime(2026, 3, 1, 23, 59, 50, tzinfo=UTC).timestamp()
 DAY2 = datetime(2026, 3, 2, 0, 0, 5, tzinfo=UTC).timestamp()

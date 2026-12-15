@@ -116,12 +116,12 @@ install-hooks: sync
 	uv run pre-commit install --hook-type pre-commit --hook-type pre-push
 
 recorder-build:
-	docker build -t climate-manager-recorder:latest $(CAPTURE_DIR)
+	docker build -t ovenbird-recorder:latest $(CAPTURE_DIR)
 
 recorder-save: recorder-build
 	mkdir -p $(CAPTURE_DIR)/dist
-	docker save climate-manager-recorder:latest | gzip > $(CAPTURE_DIR)/dist/climate-manager-recorder.tar.gz
-	@echo "copy $(CAPTURE_DIR)/dist/climate-manager-recorder.tar.gz to the NAS and: docker load < climate-manager-recorder.tar.gz"
+	docker save ovenbird-recorder:latest | gzip > $(CAPTURE_DIR)/dist/ovenbird-recorder.tar.gz
+	@echo "copy $(CAPTURE_DIR)/dist/ovenbird-recorder.tar.gz to the NAS and: docker load < ovenbird-recorder.tar.gz"
 
 record:
 	@test -f $(CAPTURE_DIR)/$(ENV) || { echo "$(CAPTURE_DIR)/$(ENV) missing; copy one of the .env.*.example files"; exit 1; }
@@ -167,23 +167,23 @@ capture-overview:
 
 capture-info:
 	@test -n "$(CAPTURE)" || { echo "usage: make capture-info CAPTURE=capture/captures/<name> [ARGS=--catalogue]"; exit 1; }
-	uv run climate-manager-capture-info $(CAPTURE) $(ARGS)
+	uv run ovenbird-capture-info $(CAPTURE) $(ARGS)
 
 capture-synthetic:
-	uv run climate-manager-capture-synthetic --out $(CAPTURE_DIR)/captures --name synthetic
+	uv run ovenbird-capture-synthetic --out $(CAPTURE_DIR)/captures --name synthetic
 
 replay:
 	@test -n "$(CAPTURE)" || { echo "usage: make replay CAPTURE=capture/captures/<name> [SPEED=10 FROM=+6h TO=+8h]"; exit 1; }
-	uv run climate-manager-replay --capture $(CAPTURE) $(REPLAY_ARGS)
+	uv run ovenbird-replay --capture $(CAPTURE) $(REPLAY_ARGS)
 
 replay-ignore:
 	@test -n "$(CAPTURE)" || { echo "usage: make replay-ignore CAPTURE=capture/captures/<name>"; exit 1; }
-	uv run climate-manager-replay --capture $(CAPTURE) --commands ignore $(REPLAY_ARGS)
+	uv run ovenbird-replay --capture $(CAPTURE) --commands ignore $(REPLAY_ARGS)
 
 FIXTURE_CAPTURE := packages/core/tests/fixtures/synthetic
 
 replay-fixture:
-	uv run climate-manager-replay --capture $(FIXTURE_CAPTURE) --host localhost --port $(MQTT_PORT) \
+	uv run ovenbird-replay --capture $(FIXTURE_CAPTURE) --host localhost --port $(MQTT_PORT) \
 	    --speed $(if $(filter command line environment,$(origin SPEED)),$(SPEED),60) --drop log $(ARGS)
 
 dev-up:

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from climate_manager_capture.capture import CaptureReader, CaptureWriter, Record
-from climate_manager_capture.replay import (
+from ovenbird_capture.capture import CaptureReader, CaptureWriter, Record
+from ovenbird_capture.replay import (
     CommandMode,
     ReplayConfig,
     Replayer,
@@ -15,7 +15,7 @@ from climate_manager_capture.replay import (
     check_broker,
     config_from_args,
 )
-from climate_manager_capture.testing import FakeClock
+from ovenbird_capture.testing import FakeClock
 
 BASE = "panasonic_heat_pump"
 

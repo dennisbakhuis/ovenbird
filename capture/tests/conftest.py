@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from climate_manager_capture.capture import CaptureReader, Record
-from climate_manager_capture.synthetic import build_records, write_capture
-from climate_manager_capture.testing import FakeClock
+from ovenbird_capture.capture import CaptureReader, Record
+from ovenbird_capture.synthetic import build_records, write_capture
+from ovenbird_capture.testing import FakeClock
 
 
 @pytest.fixture(scope="session")

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from climate_manager_capture.heishamon import DUMP_INTERVAL_S
+from ovenbird_capture.heishamon import DUMP_INTERVAL_S
 from ovenbird_core.store import HEISHAMON_MAX_AGE_S
 
 if TYPE_CHECKING:

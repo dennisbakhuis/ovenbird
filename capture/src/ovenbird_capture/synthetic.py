@@ -2,7 +2,7 @@
 
 Used by the test suites and as a stand-in until a real capture exists::
 
-    uv run climate-manager-capture-synthetic --out captures --name synthetic
+    uv run ovenbird-capture-synthetic --out captures --name synthetic
 """
 
 from __future__ import annotations

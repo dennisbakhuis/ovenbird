@@ -265,7 +265,7 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   not recorded (PV/P1 cost claims for this period).
 - **Attribution**: setpoint waterfall per decision; outcome attribution by term ablation
   (16 on/off combinations) in counterfactual replay.
-- Open-loop CLI: `climate-manager open-loop --capture … --config my.toml [--from --to]` →
+- Open-loop CLI: `ovenbird open-loop --capture … --config my.toml [--from --to]` →
   result DB (same schema as live) + HTML report; reproducible (config hash, version, range).
 
 ### Shadow mode and the supervised trial (service)

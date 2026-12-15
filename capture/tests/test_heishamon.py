@@ -4,14 +4,14 @@ import json
 
 import pytest
 
-from climate_manager_capture.heishamon import (
+from ovenbird_capture.heishamon import (
     COMMAND_QUEUE_MAX,
     Cadence,
     CommandSemantics,
     command_name,
     to_int,
 )
-from climate_manager_capture.testing import FakeClock
+from ovenbird_capture.testing import FakeClock
 
 
 @pytest.mark.parametrize(

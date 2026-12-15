@@ -13,10 +13,10 @@ capture/
 ├── src/climate_manager_capture/
 │   ├── capture.py        capture format: JSONL per UTC day, gzip on rotation
 │   ├── heishamon.py      pure model of the firmware's MQTT behaviour
-│   ├── record.py         climate-manager-record        (read-only subscriber)
-│   ├── replay.py         climate-manager-replay        (capture → dev broker)
-│   ├── capture_info.py   climate-manager-capture-info  (stats + validation)
-│   └── synthetic.py      climate-manager-capture-synthetic (test fixture)
+│   ├── record.py         ovenbird-record        (read-only subscriber)
+│   ├── replay.py         ovenbird-replay        (capture → dev broker)
+│   ├── capture_info.py   ovenbird-capture-info  (stats + validation)
+│   └── synthetic.py      ovenbird-capture-synthetic (test fixture)
 ├── Dockerfile, docker-compose.yml, .env.*.example
 ├── captures/             recordings (gitignored)
 └── tests/
@@ -135,7 +135,7 @@ Copy this folder (or just `docker-compose.yml`, `.env`, and the image tarball
 from `make recorder-save`) to the NAS, then:
 
 ```
-PUID=$(id -u) PGID=$(id -g) docker compose up -d --build   # or: docker load < climate-manager-recorder.tar.gz
+PUID=$(id -u) PGID=$(id -g) docker compose up -d --build   # or: docker load < ovenbird-recorder.tar.gz
 docker compose logs -f
 ```
 
@@ -260,7 +260,7 @@ source contains no publish call) and should run under a read-only broker account
 
 ## Synthetic capture
 
-`uv run climate-manager-capture-synthetic --out capture/captures --name synthetic`
+`uv run ovenbird-capture-synthetic --out capture/captures --name synthetic`
 writes a deterministic 30-minute capture built on the same protocol model:
 retained flush, on-change traffic, a 300 s dump, the LWT quirk, a 90 s gap,
 one setpoint command with its side-effect, and two HA-side records.

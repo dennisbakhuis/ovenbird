@@ -5,8 +5,8 @@ import re
 
 import pytest
 
-from climate_manager_capture import record
-from climate_manager_capture.record import DEFAULT_TOPICS, _build_argparser, config_from_args
+from ovenbird_capture import record
+from ovenbird_capture.record import DEFAULT_TOPICS, _build_argparser, config_from_args
 
 
 def test_recorder_never_sends_anything() -> None:

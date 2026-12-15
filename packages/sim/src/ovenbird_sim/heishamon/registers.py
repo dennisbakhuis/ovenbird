@@ -33,7 +33,7 @@ from dataclasses import asdict, dataclass, fields, replace
 from enum import StrEnum
 from typing import Any, Final
 
-from climate_manager_capture.heishamon import to_int
+from ovenbird_capture.heishamon import to_int
 
 BYTE: Final = 0xFF
 DIRECT_MODE: Final = 1

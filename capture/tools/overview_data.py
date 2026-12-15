@@ -13,8 +13,8 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from climate_manager_capture.capture import CaptureReader
-from climate_manager_capture.capture_info import analyse
+from ovenbird_capture.capture import CaptureReader
+from ovenbird_capture.capture_info import analyse
 
 TZ = timezone(timedelta(hours=2))
 BASE = "panasonic_heat_pump/main/"

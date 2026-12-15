@@ -8,8 +8,8 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "climate-manager-capture",
     "ovenbird",
+    "ovenbird-capture",
     "ovenbird-core",
     "ovenbird-harness",
     "ovenbird-sim",
@@ -116,17 +116,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/45/37/edbf1b0707709013c
 wheels = [
     { url = "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl", hash = "sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37", size = 126163, upload-time = "2026-11-06T17:36:59.287Z" },
 ]
-
-[[package]]
-name = "climate-manager-capture"
-version = "0.1.0"
-source = { editable = "capture" }
-dependencies = [
-    { name = "paho-mqtt" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "paho-mqtt", specifier = ">=2.1" }]
 
 [[package]]
 name = "colorama"
@@ -591,6 +580,17 @@ requires-dist = [
 ]
 
 [[package]]
+name = "ovenbird-capture"
+version = "0.1.0"
+source = { editable = "capture" }
+dependencies = [
+    { name = "paho-mqtt" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "paho-mqtt", specifier = ">=2.1" }]
+
+[[package]]
 name = "ovenbird-core"
 version = "0.6.6"
 source = { editable = "packages/core" }
@@ -629,7 +629,7 @@ dependencies = [
 [package.optional-dependencies]
 tools = [
     { name = "aiomqtt" },
-    { name = "climate-manager-capture" },
+    { name = "ovenbird-capture" },
     { name = "pyarrow" },
 ]
 
@@ -642,8 +642,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiomqtt", marker = "extra == 'tools'", specifier = ">=2.5.1" },
-    { name = "climate-manager-capture", marker = "extra == 'tools'", editable = "capture" },
     { name = "numpy", specifier = ">=2.3" },
+    { name = "ovenbird-capture", marker = "extra == 'tools'", editable = "capture" },
     { name = "ovenbird-core", editable = "packages/core" },
     { name = "pyarrow", marker = "extra == 'tools'", specifier = ">=22" },
     { name = "scipy", specifier = ">=1.16" },

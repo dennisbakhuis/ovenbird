@@ -6,9 +6,9 @@
 #   docker compose run --rm -e TOPICS='#' -e CAPTURE_NAME=discovery -e MAX_HOURS=2 recorder
 services:
   recorder:
-    image: climate-manager-recorder:latest
+    image: ovenbird-recorder:latest
     build: .
-    container_name: climate-manager-recorder
+    container_name: ovenbird-recorder
     env_file: ${ENV_FILE:-.env}
     user: "${PUID:-1000}:${PGID:-1000}"
     volumes:
