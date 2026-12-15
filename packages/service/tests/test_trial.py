@@ -18,7 +18,15 @@ from ovenbird.api.app import create_app
 from ovenbird.api.export import cell, csv_text
 from ovenbird.config import Settings
 from ovenbird.configstore import Actor, ConfigManager
-from ovenbird.control.alarms import AlarmBoard, AlarmCode
+from ovenbird.control.alarms import (
+    ENVELOPE_JOURNAL_CODE,
+    AlarmBoard,
+    AlarmCode,
+    AlarmEvent,
+    AlarmEventKind,
+    Severity,
+)
+from ovenbird.control.loop import ControlLoop
 from ovenbird.history import HistoryDatabase, Sample, SampleKind, open_history
 from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow, write_journal
 from ovenbird.mqtt import MqttIngest
@@ -29,7 +37,7 @@ from ovenbird.system.about import record_start
 from ovenbird.system.diagnostics import REDACTED, bundle, redact
 from ovenbird.system.facts import Facts
 from ovenbird.testing import FakeClock, pump_messages
-from ovenbird.trial.checklist import room_item, shadow_seconds
+from ovenbird.trial.checklist import envelope_item, envelope_proof_item, room_item, shadow_seconds
 from ovenbird.trial.divergence import divergence_payload, episodes, minutes
 from ovenbird.trial.explained import annotate
 from ovenbird.trial.release import PumpSnapshot
@@ -38,6 +46,7 @@ from ovenbird.trial.summary import setpoint_changes
 from ovenbird.trial.supervision import Supervision
 
 ADMIN = "pw-123"
+OPERATE_TOKEN = "operate-token-for-the-envelope-proof-test"
 SETPOINT = "main/Z1_Water_Target_Temp"
 COMPRESSOR = "main/Compressor_Freq"
 ROOM = "room_temperature"
@@ -564,6 +573,116 @@ def test_explaining_an_episode_through_the_api(service: dict[str, Any]) -> None:
         service["clock"].advance(1)
         audit = client.get("/api/v1/audit", headers=basic("admin", ADMIN)).json()["events"]
         assert [e["action"] for e in audit].count("divergence_explain") == 2
+
+
+def rule_correction(loop: ControlLoop) -> None:
+    """Journal one recognised envelope rule correction (38 °C to 29 °C at 10 °C outside)."""
+    detail = {
+        "ovenbird_value": 38,
+        "seen_value": 29,
+        "outside_c": 10.0,
+        "low_c": 23.0,
+        "high_c": 34.0,
+    }
+    loop.alarms.record(
+        AlarmEvent(
+            loop.runtime.clock(),
+            ENVELOPE_JOURNAL_CODE,
+            Severity.INFO,
+            AlarmEventKind.RECOGNISED,
+            "rule correction",
+            detail,
+        )
+    )
+
+
+def test_the_envelope_proof_needs_an_admin_confirmation(service: dict[str, Any]) -> None:
+    """Recorded corrections leave the proof at warn until an admin confirmed them."""
+    supervision: Supervision = service["supervision"]
+    loop = supervision.control
+    assert loop is not None
+    assert loop.envelope is not None
+    now = supervision.now()
+    assert envelope_proof_item(loop, now)["evidence"]["state"] == "declared"
+    rule_correction(loop)
+    recorded = envelope_proof_item(loop, now)
+    assert recorded["status"] == "warn"
+    assert recorded["evidence"]["state"] == "recorded"
+    assert recorded["evidence"]["count"] == 1
+    assert recorded["evidence"]["first"]["to_c"] == 29.0
+    assert recorded["evidence"]["confirmed"] is None
+    assert "confirm" in recorded["message"]
+    assert "Trial page" in recorded["message"]
+    assert envelope_item(loop, now)["status"] == "ok"
+    loop.envelope.confirm("admin from 10.0.0.2", now)
+    proven = envelope_proof_item(loop, now)
+    assert proven["status"] == "ok"
+    assert proven["evidence"]["state"] == "proven"
+    assert proven["evidence"]["confirmed"]["by"] == "admin"
+
+
+def test_the_envelope_proof_endpoint_needs_admin_and_is_audited(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """Only an admin confirms or clears the envelope evidence, under the request rules."""
+    settings = make_settings(
+        http_host="0.0.0.0",
+        admin_password=ADMIN,
+        operate_token=OPERATE_TOKEN,
+        envelope_rule_installed=True,
+    )
+    clock = FakeClock(T0)
+    runtime = Runtime(clock=clock)
+    manager = ConfigManager.open(settings, clock)
+    facts = Facts(manager.store)
+    loop, _ = build_control(manager.settings, runtime, None, sleep=_no_sleep, facts=facts)
+    supervision = Supervision(
+        runtime, lambda: manager.settings, loop, manager, None, facts, clock()
+    )
+    app = create_app(
+        runtime, manager.settings, control=loop, config=manager, supervision=supervision
+    )
+    url = "/api/v1/trial/envelope-proof"
+    mark = {"X-Ovenbird-Request": "1"}
+    bearer = {"Authorization": f"Bearer {OPERATE_TOKEN}", **mark}
+    admin = {**basic("admin", ADMIN), **mark}
+    confirm = {"action": "confirm"}
+    with TestClient(app) as client:
+        anonymous = client.post(url, json=confirm, headers=mark)
+        operator = client.post(url, json=confirm, headers=bearer)
+        unmarked = client.post(url, json=confirm, headers=basic("admin", ADMIN))
+        nothing = client.post(url, json=confirm, headers=admin)
+        bad = client.post(url, json={"action": "prove"}, headers=admin)
+        assert anonymous.status_code == 401
+        assert operator.status_code == 403
+        assert unmarked.status_code == 403
+        assert nothing.status_code == 409
+        assert bad.status_code == 400
+        rule_correction(loop)
+        about = client.get("/api/v1/system/about", headers=basic("admin", ADMIN)).json()
+        assert about["safety_net"]["envelope_rule"]["state"] == "recorded"
+        confirmed = client.post(url, json=confirm, headers=admin)
+        assert confirmed.status_code == 200
+        rule = confirmed.json()["envelope_rule"]
+        assert rule["state"] == "proven"
+        assert rule["confirmed"]["by"] == "admin"
+        assert rule["confirmed"]["count"] == 1
+        about = client.get("/api/v1/system/about", headers=basic("admin", ADMIN)).json()
+        assert about["safety_net"]["envelope_rule"]["confirmed"]["by"] == "admin"
+        status = client.get("/api/v1/trial/status", headers=basic("admin", ADMIN)).json()
+        items = {entry["id"]: entry for entry in status["checklist"]}
+        assert items["envelope_proof"]["status"] == "ok"
+        assert items["envelope_proof"]["evidence"]["confirmed"]["by"] == "admin"
+        cleared = client.post(url, json={"action": "clear"}, headers=admin)
+        assert cleared.status_code == 200
+        assert cleared.json()["envelope_rule"]["state"] == "declared"
+        assert cleared.json()["envelope_rule"]["count"] == 0
+        clock.advance(1)
+        audit = client.get("/api/v1/audit", headers=basic("admin", ADMIN)).json()["events"]
+    actions = [event["action"] for event in audit]
+    assert actions.count("envelope_proof_confirm") == 1
+    assert actions.count("envelope_proof_clear") == 1
+    assert "auth_refused" in actions
 
 
 class UnhealthyWriter:

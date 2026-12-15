@@ -38,7 +38,7 @@ export const topic: HelpTopic = {
       id: 'safety',
       kind: 'know',
       title: 'Safety net',
-      body: "If ovenbird stops, a small [[envelope|envelope]] rule on the HeishaMon keeps the water temperature inside a safe band. ovenbird cannot see that rule, so it shows what it knows: **Not declared**, **Declared** (the installer says it is there) or **Proven** (the pump was seen being pulled back into the band without ovenbird). Below: the band now and ovenbird's own limits. **Rule for the HeishaMon** holds the rule text to paste on the board; it follows these limits, so replace it on the board after you change them.",
+      body: "If ovenbird stops, a small [[envelope|envelope]] rule on the HeishaMon keeps the water temperature inside a safe band. ovenbird cannot see that rule, so it shows what it knows: **Not declared**, **Declared** (the installer says it is there), **Recorded** (the pump was seen being pulled back into the band without ovenbird, waiting for an administrator to confirm it on the Trial page) or **Proven** (an administrator confirmed it). Below: the band now and ovenbird's own limits. **Rule for the HeishaMon** holds the rule text to paste on the board; it follows these limits, so replace it on the board after you change them.",
       target: 'system.safety',
     },
     {

@@ -769,7 +769,9 @@ Default window the last 24 h, `limit` 1..5000 (default 500, newest kept, oldest 
 `phase: finished` with the run as in `control/release`; the release also writes a
 `mode_pause` with reason `release control`; a dry rehearsal writes one `phase: planned`
 with the plan), `snapshot_capture` (detail `items`, `outside_c`), `divergence_explain`
-(detail `start`, `note`; `note` null removes the mark), `notify_test` (detail `ok`, `error`,
+(detail `start`, `note`; `note` null removes the mark), `envelope_proof_confirm` and
+`envelope_proof_clear` (detail `count`: the recorded corrections confirmed or removed),
+`notify_test` (detail `ok`, `error`,
 `channels`: per configured channel `true`/`false`),
 `auth_refused` (detail `status`, `reason`, `path`), `ha_connection` (detail `changed`,
 `url`, `token` `set`/`unset`; never the token), `notify_connection` (detail `changed`: the
@@ -1675,6 +1677,19 @@ no longer counts it); `{"start": "...", "explained": false}` removes the mark. K
 `{"explained": {"start", "start_ts", "note", "by", "at"} | null}`; `400` without a
 `start` or (when not removing) a `note`.
 
+### `POST api/v1/trial/envelope-proof` (admin)
+
+Body `{"action": "confirm"}` or `{"action": "clear"}`. The envelope rule's corrections
+are recognised from readings that come over the MQTT broker, which any client of the
+broker can publish to, so recorded corrections only count as proof once an admin
+reviewed them. `confirm` stores who confirmed, when and the number of corrections it
+covers (`state: proven`; corrections recorded later keep it proven); `409` when no
+correction is recorded. `clear` removes the recorded corrections and the confirmation
+(`state: declared`; the next correction is `recorded` again). Kept in `config.db`,
+audited `envelope_proof_confirm` / `envelope_proof_clear`. `200`
+`{"envelope_rule": {...}}` as in `system/about`'s `safety_net`; `400` for another
+action; `409` without a control loop.
+
 ### `GET api/v1/trial/status?from&to&baseline_from&baseline_to` (read)
 
 The go-live checklist and the trial summary, computed from live facts on every call.
@@ -1714,13 +1729,13 @@ can only be shown once ovenbird controls (`ready_for_cutover` when every item is
 |---|---|---|
 | `shadow_days` | go_live | at least 14 days in shadow in the decision journal (ticks, gaps not counted) |
 | `divergence` | go_live | the last 14 days compared with at least 80 % coverage and no episode of 120 min or longer that is not marked as explained (`shadow/episodes/explain`; unexplained ones are `warn`); `fail` without data |
-| `envelope_rule` | go_live | declared installed (`OVENBIRD_ENVELOPE_RULE_INSTALLED`) |
+| `envelope_rule` | go_live | declared installed (`OVENBIRD_ENVELOPE_RULE_INSTALLED`); evidence `installed`, `state`, `count`, `last` |
 | `notifications` | go_live | the notifier's `health.state` is `ok` (the same verdict as `notifications/status`; `fail` when `failing` or no channel is configured, `warn` when `untested`; any channel counts: ntfy, Telegram or a Home Assistant notify service; evidence `channels` lists the configured ones). The dead-man ping is optional (recommended): without one the item is `ok` and its message says none is set; a configured one that has not succeeded yet, fails or is held back makes it `warn`. Evidence also `deadman_configured`, `deadman_last_ok` |
 | `release_plan` | go_live | a dry rehearsal (or a real one) planned or restored every setting (`outcome: ok`) |
 | `alarms` | go_live | no active alarm (`warn` with warnings, `fail` with a critical one) |
 | `room` | go_live | the room value is fresh, plausible and at full authority |
 | `pump_snapshot` | go_live | an armed, complete snapshot that is not stale (captured in shadow, or the go-live one) |
-| `envelope_proof` | trial | the envelope rule seen correcting the pump while ovenbird is the only controller (`state: proven`) |
+| `envelope_proof` | trial | the envelope rule seen correcting the pump while ovenbird is the only controller and an admin confirmed it (`state: proven`, `trial/envelope-proof`); recorded but unconfirmed corrections (`state: recorded`) are `warn`. Evidence `state`, `count`, `first`, `last`, `confirmed` as in `system/about` |
 | `rollback_rehearsal` | trial | the last real rehearsed release restored everything within 300 s |
 
 Trial summary: the trial period defaults to the go-live snapshot (origin `go_live`;
@@ -2381,8 +2396,11 @@ malformed period. Audited as `archive_delete`.
  "simulation": false, "clock_speed": 1.0,
  "safety_net": {"envelope_rule": {"installed": true, "state": "proven", "count": 1,
                                   "first_at": "...",
+                                  "first": {"at": "...", "from_c": 55.0, "to_c": 36.0,
+                                            "outside_c": 5.0, "low_c": 33.5, "high_c": 38.5},
                                   "last": {"at": "...", "from_c": 55.0, "to_c": 36.0,
                                            "outside_c": 5.0, "low_c": 33.5, "high_c": 38.5},
+                                  "confirmed": {"by": "admin", "at": "...", "count": 1},
                                   "adopted": 0},
                 "envelope_now": {"outside_c": 5.0, "low_c": 33.5, "high_c": 38.5},
                 "max_supply_c": 45.0, "min_setpoint_c": 24.0,
@@ -2392,7 +2410,13 @@ malformed period. Audited as `archive_delete`.
 ```
 
 The envelope rule runs on the HeishaMon board; the service cannot see it. `state`:
-`not_declared`, `declared` (`OVENBIRD_ENVELOPE_RULE_INSTALLED=true`) or `proven`: a
+`not_declared`, `declared` (`OVENBIRD_ENVELOPE_RULE_INSTALLED=true`), `recorded` or
+`proven`. `recorded`: corrections were recorded but an admin has not confirmed them yet
+(the readings come over the broker, so a recorded correction alone proves nothing);
+`proven`: an admin confirmed them (`POST api/v1/trial/envelope-proof`; `confirmed`
+holds who, without the client address, when and how many corrections it covered; `null`
+before). `first` and `last` are the first and last recorded corrections (`first` is
+`null` for evidence recorded before this field existed). A correction is a
 change of the pump's water target from outside the envelope band (by more than 0.5 K)
 to exactly the value the rule writes there that no known writer explains was seen
 (ovenbird did not send it in the last 10 min and ovenbird was the only controller:

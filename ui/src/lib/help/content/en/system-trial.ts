@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'checklist',
       kind: 'see',
       title: 'Go-live checklist',
-      body: 'Each item is worked out from live facts every time you open the page: days in [[shadow|Shadow]], the [[divergence]] with the other controller, the fallback rule on the HeishaMon, notifications, a rehearsed hand-back, open alarms, the room value and the pump state recorded at go-live. **Done**, **Check** or **Missing** says where it stands; the arrow opens the page with the facts. A newer service splits the list: **Before go-live** is what ready means; **In the first trial week** (the fallback rule seen acting, a real rehearsal) can only be done once ovenbird controls.',
+      body: 'Each item is worked out from live facts every time you open the page: days in [[shadow|Shadow]], the [[divergence]] with the other controller, the fallback rule on the HeishaMon, notifications, a rehearsed hand-back, open alarms, the room value and the pump state recorded at go-live. **Done**, **Check** or **Missing** says where it stands; the arrow opens the page with the facts. A newer service splits the list: **Before go-live** is what ready means; **In the first trial week** (the fallback rule seen acting, a real rehearsal) can only be done once ovenbird controls. Corrections of the fallback rule are recognised from readings over MQTT, which any device on the broker can send, so an administrator reviews them under that item and confirms them as proof (or clears them).',
       target: 'system/trial.checklist',
     },
     {

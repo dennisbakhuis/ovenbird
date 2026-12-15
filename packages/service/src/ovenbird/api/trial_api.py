@@ -1,8 +1,10 @@
 """Trial endpoints: the go-live checklist and summary, compressor runs and the release.
 
 Read (every role): ``trial/status``, ``insight/runs``, ``control/snapshot`` and
-``control/release``. ``POST control/release`` and ``POST control/snapshot`` need
-``admin``, follow the request rules of :mod:`ovenbird.api.deps` and are audited. The
+``control/release``. ``POST control/release``, ``POST control/snapshot`` and
+``POST trial/envelope-proof`` (an admin confirms or clears the recorded envelope rule
+corrections) need ``admin``, follow the request rules of :mod:`ovenbird.api.deps` and
+are audited. The
 shadow, notification and system endpoints are in :mod:`ovenbird.api.shadow_api`,
 :mod:`ovenbird.api.notify_api` and :mod:`ovenbird.api.system_api`.
 """
@@ -19,7 +21,14 @@ from ovenbird.api.auth import Role
 from ovenbird.api.deps import SupervisionDeps, Window, bound, optional_text, read_json, require_role
 from ovenbird.api.models.base import returns
 from ovenbird.api.models.insight import InsightRuns
-from ovenbird.api.models.supervision import ReleaseStarted, ReleaseState, SnapshotState, TrialStatus
+from ovenbird.api.models.supervision import (
+    EnvelopeProofResult,
+    ReleaseStarted,
+    ReleaseState,
+    SnapshotState,
+    TrialStatus,
+)
+from ovenbird.control.envelope import PROOF_ACTIONS, EnvelopeProofError
 from ovenbird.payloads import Json
 from ovenbird.trial.release import MAX_REASON, ReleaseRefusedError
 from ovenbird.trial.runs import MAX_DAYS, runs_payload
@@ -158,10 +167,41 @@ async def release(deps: SupervisionDeps, request: Request) -> JSONResponse:
     return JSONResponse(payload, status_code=200 if run.done else 202)
 
 
+async def envelope_proof(deps: SupervisionDeps, request: Request) -> Json:
+    """``POST trial/envelope-proof``: confirm or clear the recorded envelope rule corrections.
+
+    Parameters
+    ----------
+    deps
+        Supervision dependencies (settings, audit trail, envelope watch).
+    request
+        Incoming request; it needs the admin role and a JSON body ``{"action": "confirm"}``
+        or ``{"action": "clear"}``.
+
+    Raises
+    ------
+    HTTPException
+        ``400`` for another action, ``409`` without a control loop or, for ``confirm``,
+        without a recorded correction.
+    """
+    who = require_role(request, deps.settings, Role.ADMIN, deps.audit)
+    body = await read_json(request)
+    action = body.get("action")
+    if action not in PROOF_ACTIONS:
+        raise HTTPException(400, "action must be confirm or clear")
+    try:
+        return deps.supervision.envelope_proof(who.actor, str(action))
+    except EnvelopeProofError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
 def build_trial_router(deps: SupervisionDeps) -> APIRouter:
     """Return the trial, runs, snapshot and release routes (the caller adds ``/api/v1``)."""
     router = APIRouter()
     router.get("/trial/status", **returns(TrialStatus))(bound(trial_status, deps))
+    router.post("/trial/envelope-proof", **returns(EnvelopeProofResult))(
+        bound(envelope_proof, deps)
+    )
     router.get("/insight/runs", **returns(InsightRuns))(bound(runs, deps))
     router.get("/control/snapshot", **returns(SnapshotState))(bound(snapshot, deps))
     router.post("/control/snapshot", **returns(SnapshotState, encoder=True))(bound(capture, deps))

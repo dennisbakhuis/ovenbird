@@ -263,6 +263,8 @@ export const codes = {
     'The working copy of an archive month was damaged and has been rebuilt from the history.',
   audit_snapshot_capture: 'Pump state captured',
   audit_divergence_explain: 'Difference marked as explained',
+  audit_envelope_proof_confirm: 'Fallback rule evidence confirmed',
+  audit_envelope_proof_clear: 'Fallback rule evidence cleared',
   alarm_room_unit_refused: 'Room value without unit',
   alarmText_room_unit_refused:
     'The room sensor reports no temperature unit and Home Assistant does not use °C, so its value is not used.',

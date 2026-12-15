@@ -11,6 +11,7 @@ import {
   criterionDelta,
   criterionValue,
   elapsedSeconds,
+  envelopeProofFacts,
   itemPhase,
   releaseCounts,
   targetShare,
@@ -372,6 +373,78 @@ describe('the checks added for the two groups', () => {
     for (const id of ['release_plan', 'envelope_proof'])
       for (const status of ['ok', 'warn', 'fail'] as const)
         expect(translateOptional('en', line(id, status)), `${id} ${status}`).toBeDefined();
+  });
+
+  it('asks an admin to confirm recorded corrections and names who confirmed them', () => {
+    expect(line('envelope_proof', 'warn', { state: 'recorded', count: 2 })).toBe(
+      'trialMsg_envelope_proof_recorded',
+    );
+    expect(line('envelope_proof', 'warn', { state: 'declared', count: 0 })).toBe(
+      'trialMsg_envelope_proof_warn',
+    );
+    expect(line('envelope_proof', 'ok', { state: 'proven', count: 2 })).toBe(
+      'trialMsg_envelope_proof_ok',
+    );
+    expect(line('envelope_rule', 'ok', { state: 'recorded', count: 2, last: { at: 'x' } })).toBe(
+      'trialMsg_envelope_rule_recorded',
+    );
+    expect(translateOptional('en', 'trialMsg_envelope_proof_recorded', { n: 2 })).toContain(
+      'confirm',
+    );
+    const confirmed = check('envelope_proof', 'ok', {
+      state: 'proven',
+      confirmed: { by: 'admin', at: '2026-11-16T10:00:00Z', count: 2 },
+    });
+    expect(checkEvidence(confirmed, fmt)).toEqual({
+      key: 'trialEv_envelope_proof_confirmed',
+      params: { by: 'admin', time: '@2026-11-16' },
+    });
+    expect(checkEvidence(check('envelope_proof', 'warn', { state: 'recorded' }), fmt)).toBeNull();
+  });
+
+  it('formats the first and last recorded correction for review', () => {
+    const entry = (at: string, from: number) => ({
+      at,
+      from_c: from,
+      to_c: 33,
+      outside_c: 3.1,
+      low_c: 30.5,
+      high_c: 38,
+    });
+    const facts = envelopeProofFacts(
+      check('envelope_proof', 'warn', {
+        state: 'recorded',
+        count: 2,
+        first: entry('2026-11-14T02:00:00Z', 46),
+        last: entry('2026-11-15T03:00:00Z', 45),
+        confirmed: null,
+      }),
+      fmt,
+    );
+    expect(facts).toEqual({
+      state: 'recorded',
+      count: 2,
+      first: {
+        time: '@2026-11-14',
+        from: '46.0 °C',
+        to: '33.0 °C',
+        outside: '3.1 °C',
+        band: '30.5 °C – 38.0 °C',
+      },
+      last: {
+        time: '@2026-11-15',
+        from: '45.0 °C',
+        to: '33.0 °C',
+        outside: '3.1 °C',
+        band: '30.5 °C – 38.0 °C',
+      },
+      confirmed: null,
+    });
+    expect(envelopeProofFacts(check('envelope_proof', 'warn', {}), fmt)).toMatchObject({
+      count: 0,
+      first: null,
+      last: null,
+    });
   });
 
   it('says declared, not seen, for a rule that is only declared', () => {

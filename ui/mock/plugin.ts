@@ -92,6 +92,7 @@ import {
   type ReplayContext,
 } from './replay.ts';
 import {
+  envelopeProof,
   makeAbout,
   makeDiagnostics,
   forgetNotifyTest,
@@ -136,6 +137,7 @@ const WAVE3_PATHS = [
   '/notifications/status',
   '/notifications/test',
   '/shadow/episodes/explain',
+  '/trial/envelope-proof',
   '/system/about',
   '/diagnostics',
   '/history/signals',
@@ -825,7 +827,7 @@ export function mockApi(): Plugin {
         const pumpWater = () => pumpWaterOf(decisionAt, now);
         const envelopeFacts = () =>
           (
-            makeAbout(now, scenario, doc(), paused()) as {
+            makeAbout(now, scenario, doc(), paused(), false, key) as {
               safety_net: { envelope_rule: EnvelopeFacts };
             }
           ).safety_net.envelope_rule;
@@ -954,6 +956,10 @@ export function mockApi(): Plugin {
             }
             if (path.endsWith('/api/v1/control/snapshot')) {
               const result = captureSnapshot(key, now, scenario, publishing);
+              return send(result.body, result.status);
+            }
+            if (path.endsWith('/api/v1/trial/envelope-proof')) {
+              const result = envelopeProof(key, body, now, scenario, doc(), paused());
               return send(result.body, result.status);
             }
             if (path.endsWith('/api/v1/shadow/episodes/explain')) {
@@ -1307,7 +1313,7 @@ export function mockApi(): Plugin {
         if (path.endsWith('/api/v1/notifications/status'))
           return send(makeNotifications(now, scenario, key, notifyInputs(configState, scenario)));
         if (path.endsWith('/api/v1/system/about'))
-          return send(makeAbout(now, scenario, doc(), paused(), release() === 'releasing'));
+          return send(makeAbout(now, scenario, doc(), paused(), release() === 'releasing', key));
         if (path.endsWith('/api/v1/diagnostics')) {
           const format = param('format') ?? 'json';
           if (format !== 'json') return send({ detail: 'the mock serves format=json only' }, 422);

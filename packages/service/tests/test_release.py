@@ -365,7 +365,7 @@ def test_the_envelope_rule_is_recognised_when_it_corrects_the_pump(
     assert evidence["count"] == 1
     assert evidence["last"]["to_c"] == inside
     status = watch.status()
-    assert status["envelope_rule"]["state"] == "proven"
+    assert status["envelope_rule"]["state"] == "recorded"
     assert status["envelope_now"]["outside_c"] == 5.0
     assert facts.get("envelope_rule")["count"] == 1
     rig.clock.advance(60)
@@ -421,7 +421,7 @@ def test_node_red_writing_the_rule_value_in_shadow_is_not_evidence(
 def test_the_adapters_recognised_rule_correction_proves_the_rule_once(
     make_settings: Callable[..., Settings],
 ) -> None:
-    """A recognised rule correction proves the envelope rule; repeats count once."""
+    """A recognised rule correction is recorded as evidence of the rule; repeats count once."""
     rig = Rig(make_settings(**PUBLISH, envelope_rule_installed=True))
     watch = rig.loop.envelope
     assert watch is not None
@@ -449,7 +449,7 @@ def test_the_adapters_recognised_rule_correction_proves_the_rule_once(
     assert evidence["count"] == 1
     assert evidence["last"]["from_c"] == 38.0
     assert evidence["last"]["to_c"] == 29.0
-    assert watch.status()["envelope_rule"]["state"] == "proven"
+    assert watch.status()["envelope_rule"]["state"] == "recorded"
 
 
 def test_a_command_in_flight_at_release_is_waited_for_and_then_restored(

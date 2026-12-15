@@ -639,13 +639,15 @@ function notificationsCheck(
 
 /**
  * The envelope rule as `GET system/about` reports it: whether it is declared installed, how often
- * it was seen acting and the last proof.
+ * it was recorded acting, the first and last correction and the admin's confirmation.
  */
 export interface EnvelopeFacts {
   installed: boolean;
   state: string;
   count: number;
+  first?: unknown;
   last: unknown;
+  confirmed?: unknown;
 }
 
 /**
@@ -680,8 +682,16 @@ export function makeTrialStatus(
   const plan = [state.lastDry, rehearsal].find((run) => run !== null && run['outcome'] === 'ok');
   const envelopeEvidence = {
     installed: envelope.installed,
+    state: envelope.state,
     count: envelope.count,
     last: envelope.last,
+  };
+  const proofEvidence = {
+    state: envelope.state,
+    count: envelope.count,
+    first: envelope.first ?? null,
+    last: envelope.last,
+    confirmed: envelope.confirmed ?? null,
   };
   const notifyFailing = scenario.notify === 'failing';
   const entries: CheckEntry[] = [
@@ -715,19 +725,26 @@ export function makeTrialStatus(
     },
     envelope.state === 'proven'
       ? check('envelope_rule', 'ok', 'installed and seen acting', envelopeEvidence)
-      : envelope.installed
+      : envelope.state === 'recorded'
         ? check(
             'envelope_rule',
             'ok',
-            'declared installed; prove it in the first trial by stopping the service',
+            'declared installed; corrections recorded, waiting for an admin to confirm them',
             envelopeEvidence,
           )
-        : check(
-            'envelope_rule',
-            'fail',
-            'not declared installed (OVENBIRD_ENVELOPE_RULE_INSTALLED)',
-            envelopeEvidence,
-          ),
+        : envelope.installed
+          ? check(
+              'envelope_rule',
+              'ok',
+              'declared installed; prove it in the first trial by stopping the service',
+              envelopeEvidence,
+            )
+          : check(
+              'envelope_rule',
+              'fail',
+              'not declared installed (OVENBIRD_ENVELOPE_RULE_INSTALLED)',
+              envelopeEvidence,
+            ),
     notificationsCheck(now, scenario, key, notify),
     plan !== undefined && plan !== null
       ? check(
@@ -835,16 +852,25 @@ export function makeTrialStatus(
               evidence: { snapshot },
             },
     envelope.state === 'proven'
-      ? check('envelope_proof', 'ok', 'seen correcting the pump', {
-          count: envelope.count,
-          last: envelope.last,
-        })
-      : check(
+      ? check(
           'envelope_proof',
-          'warn',
-          'not seen acting yet: while ovenbird controls, stop the service at night-time load and let the rule correct the setpoint',
-          { count: envelope.count, last: envelope.last },
-        ),
+          'ok',
+          'seen correcting the pump, confirmed by an admin',
+          proofEvidence,
+        )
+      : envelope.state === 'recorded'
+        ? check(
+            'envelope_proof',
+            'warn',
+            `${envelope.count} correction(s) recorded from broker readings: an admin must review and confirm them on the Trial page`,
+            proofEvidence,
+          )
+        : check(
+            'envelope_proof',
+            'warn',
+            'not seen acting yet: while ovenbird controls, stop the service at night-time load and let the rule correct the setpoint',
+            proofEvidence,
+          ),
     rehearsal === null
       ? check(
           'rollback_rehearsal',

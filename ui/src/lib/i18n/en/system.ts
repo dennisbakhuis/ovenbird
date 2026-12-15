@@ -200,16 +200,20 @@ export const system = {
   safetyNetMissing: 'This service does not report the safety net yet. Update ovenbird to see it.',
   envelopeRule_not_declared: 'Not declared',
   envelopeRule_declared: 'Declared',
+  envelopeRule_recorded: 'Recorded',
   envelopeRule_proven: 'Proven',
   envelopeRuleText_not_declared:
     'No envelope rule on the HeishaMon is declared. If ovenbird stops, nothing keeps the water temperature within safe bounds.',
   envelopeRuleText_declared:
     'The envelope rule on the HeishaMon is declared installed, but has not been seen acting yet.',
+  envelopeRuleText_recorded:
+    'The envelope rule has been recorded correcting the water temperature. An administrator still has to confirm this on the Trial page.',
   envelopeRuleText_proven:
     'The envelope rule on the HeishaMon has been seen pulling the water temperature back into its band.',
   envelopeEvidence:
     'Last seen {when}: the pump went from {from} to {to} without ovenbird (outside {outside}, band {low} to {high}).',
   envelopeEvidenceCount: 'seen {n} times',
+  envelopeConfirmed: 'Confirmed by {by}, {when}.',
   envelopeBandNow: 'Band now',
   envelopeBandValue: '{low} to {high} at {outside} outside',
   envelopeAdopted: 'Corrections adopted',

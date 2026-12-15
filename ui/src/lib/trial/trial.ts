@@ -25,6 +25,8 @@ export type ReleaseRun = Schemas['ReleaseRun'];
 export type ReleaseState = Schemas['ReleaseState'];
 export type ReleaseStarted = Schemas['ReleaseStarted'];
 export type EpisodeExplanation = Schemas['EpisodeMark'];
+export type EnvelopeProofAction = 'confirm' | 'clear';
+export type EnvelopeProofResult = Schemas['EnvelopeProofResult'];
 
 export interface TrialVerdict {
   state: TrialState;
@@ -151,6 +153,14 @@ export function explainEpisode(
 }
 
 /**
+ * Confirm the recorded envelope rule corrections as proof (admin), or clear them and the
+ * confirmation.
+ */
+export function sendEnvelopeProof(action: EnvelopeProofAction): Promise<EnvelopeProofResult> {
+  return postJson<EnvelopeProofResult>('api/v1/trial/envelope-proof', { action });
+}
+
+/**
  * Formatters the pure helpers below use, so they stay independent of the UI language.
  */
 export interface TrialFormat {
@@ -210,10 +220,14 @@ export function checkLine(check: TrialCheck, fmt: TrialFormat): TextRef {
       });
     }
     case 'envelope_rule':
+      if (check.status === 'ok' && e['state'] === 'recorded') return ref('recorded');
       if (check.status === 'ok' && e['last'] === null) return ref('declared');
       return ref(check.status);
-    case 'release_plan':
     case 'envelope_proof':
+      if (check.status === 'warn' && e['state'] === 'recorded')
+        return ref('recorded', { n: num(e['count']) ?? 1 });
+      return ref(check.status);
+    case 'release_plan':
       return ref(check.status);
     case 'notifications': {
       if (check.status === 'ok') return ref('ok');
@@ -308,6 +322,13 @@ export function checkEvidence(check: TrialCheck, fmt: TrialFormat): TextRef | nu
       const at = text(last?.['at']);
       return at ? ref('seen', { n: num(e['count']) ?? 1, time: fmt.date(at) }) : null;
     }
+    case 'envelope_proof': {
+      const confirmed = record(e['confirmed']);
+      const at = text(confirmed?.['at']);
+      if (confirmed && at)
+        return ref('confirmed', { by: text(confirmed['by']) ?? '–', time: fmt.date(at) });
+      return null;
+    }
     case 'notifications': {
       const test = record(e['last_test']);
       const at = text(test?.['at']);
@@ -345,6 +366,62 @@ export function checkLink(id: string): string | null {
     envelope_proof: '#/system',
   };
   return links[id] ?? null;
+}
+
+export interface EnvelopeCorrection {
+  time: string;
+  from: string;
+  to: string;
+  outside: string;
+  band: string;
+}
+
+export interface EnvelopeProofFacts {
+  state: string | null;
+  count: number;
+  first: EnvelopeCorrection | null;
+  last: EnvelopeCorrection | null;
+  confirmed: { by: string; time: string; count: number } | null;
+}
+
+const correction = (value: unknown, fmt: TrialFormat): EnvelopeCorrection | null => {
+  const entry = record(value);
+  if (!entry) return null;
+  const c = (key: string) => {
+    const n = num(entry[key]);
+    return n === null ? '–' : `${fmt.num(n, 1)} °C`;
+  };
+  const at = text(entry['at']);
+  return {
+    time: at ? fmt.date(at) : '–',
+    from: c('from_c'),
+    to: c('to_c'),
+    outside: c('outside_c'),
+    band: `${c('low_c')} – ${c('high_c')}`,
+  };
+};
+
+/**
+ * The recorded envelope rule corrections of the `envelope_proof` item, formatted for review: the
+ * count, the first and the last with their values, and the admin's confirmation, if any.
+ */
+export function envelopeProofFacts(check: TrialCheck, fmt: TrialFormat): EnvelopeProofFacts {
+  const e = check.evidence ?? {};
+  const confirmed = record(e['confirmed']);
+  const at = text(confirmed?.['at']);
+  return {
+    state: text(e['state']),
+    count: num(e['count']) ?? 0,
+    first: correction(e['first'], fmt),
+    last: correction(e['last'], fmt),
+    confirmed: confirmed
+      ? {
+          by: text(confirmed['by']) ?? '–',
+          time: at ? fmt.date(at) : '–',
+          count: num(confirmed['count']) ?? 0,
+        }
+      : null,
+  };
 }
 
 export type ItemPhase = 'running' | 'good' | 'bad';

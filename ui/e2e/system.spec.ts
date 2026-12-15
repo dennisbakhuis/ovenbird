@@ -106,6 +106,13 @@ test.describe('System overview tiles', () => {
     await page.reload();
     await expect(net.getByTestId('envelope-rule')).toHaveAttribute('data-state', 'proven');
     await expect(net.getByTestId('envelope-evidence')).toContainText('without ovenbird');
+    await expect(net.getByTestId('envelope-confirmed')).toContainText('Confirmed by admin');
+
+    await scenario(context, 'envelope:recorded', baseURL);
+    await page.reload();
+    await expect(net.getByTestId('envelope-rule')).toHaveAttribute('data-state', 'recorded');
+    await expect(net.getByTestId('envelope-rule')).toContainText('Trial page');
+    await expect(net.getByTestId('envelope-confirmed')).toHaveCount(0);
 
     await scenario(context, 'envelope:none', baseURL);
     await page.reload();

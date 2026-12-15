@@ -320,8 +320,13 @@ the rule's, not as a foreign writer.
 
 **Prove.** The service cannot see the rule. The proof is part of the trial: with ovenbird
 in control, stop the service and let the outside temperature or a deliberate setpoint put
-the value outside the band; after the restart the Safety net card says "Proven" with the
-correction it saw (`envelope_proof` on the checklist).
+the value outside the band; after the restart the Safety net card says "Recorded" with the
+correction it saw. The correction is recognised from readings that come over the MQTT
+broker, which any device on it can publish to, so it only counts once an admin checked it:
+on the Trial page, the `envelope_proof` item shows the recorded corrections (first and
+last, with their values) and **Confirm as proof** (audited `envelope_proof_confirm`) turns
+it ok and the card "Proven"; **Clear evidence** forgets the corrections and the
+confirmation.
 
 **Keep in step.** The text follows the envelope curve, the band, the minimum setpoint and
 the maximum supply temperature. After a change of one of these, copy the new text to the

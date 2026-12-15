@@ -1,7 +1,9 @@
 <!--
   SafetyNetCard: what holds the pump safe when ovenbird stops. The envelope rule on the HeishaMon
-  board (not declared / declared / proven, with the last evidence: a change of the pump's water
-  target into the band that ovenbird did not send), the band at the current outside temperature,
+  board (not declared / declared / recorded / proven, with the last evidence: a change of the
+  pump's water target into the band that ovenbird did not send; recorded evidence is proven only
+  once an admin confirmed it on the Trial page, and then who confirmed it and when is shown), the
+  band at the current outside temperature,
   and ovenbird's own limits (maximum supply, minimum setpoint, band width, safety corrections).
   A folded block holds the rule text for the board's Rules page, rendered by the service from the
   current limits, with a copy button.
@@ -33,9 +35,14 @@
 
   const rule = $derived(net?.envelope_rule ?? null);
   const tone = $derived(
-    rule?.state === 'proven' ? 'good' : rule?.state === 'declared' ? 'warn' : 'bad',
+    rule?.state === 'proven'
+      ? 'good'
+      : rule?.state === 'declared' || rule?.state === 'recorded'
+        ? 'warn'
+        : 'bad',
   );
   const evidence = $derived(rule?.last ?? null);
+  const confirmed = $derived(rule?.confirmed ?? null);
   const corrections = $derived(
     typeof net?.ovenbird_corrections?.total === 'number' ? net.ovenbird_corrections.total : null,
   );
@@ -79,6 +86,14 @@
         {#if rule.count > 1}<span class="muted">
             · {t('envelopeEvidenceCount', { n: rule.count })}</span
           >{/if}
+      </p>
+    {/if}
+    {#if confirmed}
+      <p class="evidence" data-testid="envelope-confirmed">
+        {t('envelopeConfirmed', {
+          by: confirmed.by ?? '–',
+          when: confirmed.at ? formatDateTime(confirmed.at, lang) : '–',
+        })}
       </p>
     {/if}
     <dl class="facts">
