@@ -1256,6 +1256,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/trial/envelope-proof': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Envelope Proof
+     * @description ``POST trial/envelope-proof``: confirm or clear the recorded envelope rule corrections.
+     */
+    post: operations['envelope_proof_api_v1_trial_envelope_proof_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/trial/status': {
     parameters: {
       query?: never;
@@ -2054,6 +2074,12 @@ export interface components {
       low_c: number;
       outside_c: number;
     };
+    /** @description An admin's confirmation of the recorded corrections (who, when, how many it covered). */
+    EnvelopeConfirmation: {
+      at: string | null;
+      by: string | null;
+      count: number;
+    };
     /** @description Ovenbird's corrective writes against their limit, and in total. */
     EnvelopeCorrections: {
       limit: number;
@@ -2070,17 +2096,28 @@ export interface components {
       outside_c: number | null;
       to_c: number;
     };
-    /** @description Whether the pump's own envelope rule is declared and seen acting. */
+    /** @description ``POST trial/envelope-proof``: the envelope rule after the confirmation or clearing. */
+    EnvelopeProofResult: {
+      envelope_rule: components['schemas']['EnvelopeRule'];
+    };
+    /**
+     * @description Whether the pump's own envelope rule is declared, recorded acting and confirmed.
+     *
+     *     ``recorded``: corrections recorded from broker readings, not yet confirmed by an admin;
+     *     ``proven``: an admin confirmed them (``confirmed``).
+     */
     EnvelopeRule: {
       adopted: number | null;
+      confirmed: components['schemas']['EnvelopeConfirmation'] | null;
       count: number;
+      first: components['schemas']['EnvelopeEvidence'] | null;
       first_at: string | null;
       installed: boolean;
       last: components['schemas']['EnvelopeEvidence'] | null;
       state: components['schemas']['EnvelopeStateName'];
     };
     /** @enum {string} */
-    EnvelopeStateName: 'not_declared' | 'declared' | 'proven';
+    EnvelopeStateName: 'not_declared' | 'declared' | 'recorded' | 'proven';
     /** @description A run of minutes with a divergence above the threshold. */
     Episode: {
       end: string;
@@ -3309,6 +3346,7 @@ export interface components {
     };
     /** @description ``GET system/about``: version, uptime, connections and the control state. */
     SystemAbout: {
+      admin_password_short: boolean;
       api_version: number;
       clock_speed: number;
       connections: components['schemas']['Connections'];
@@ -5148,6 +5186,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SystemAbout'];
+        };
+      };
+    };
+  };
+  envelope_proof_api_v1_trial_envelope_proof_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EnvelopeProofResult'];
         };
       };
     };

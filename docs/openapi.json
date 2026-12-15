@@ -3614,6 +3614,40 @@
         ],
         "type": "object"
       },
+      "EnvelopeConfirmation": {
+        "description": "An admin's confirmation of the recorded corrections (who, when, how many it covered).",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by",
+          "at",
+          "count"
+        ],
+        "type": "object"
+      },
       "EnvelopeCorrections": {
         "description": "Ovenbird's corrective writes against their limit, and in total.",
         "properties": {
@@ -3684,8 +3718,20 @@
         ],
         "type": "object"
       },
+      "EnvelopeProofResult": {
+        "description": "``POST trial/envelope-proof``: the envelope rule after the confirmation or clearing.",
+        "properties": {
+          "envelope_rule": {
+            "$ref": "#/components/schemas/EnvelopeRule"
+          }
+        },
+        "required": [
+          "envelope_rule"
+        ],
+        "type": "object"
+      },
       "EnvelopeRule": {
-        "description": "Whether the pump's own envelope rule is declared and seen acting.",
+        "description": "Whether the pump's own envelope rule is declared, recorded acting and confirmed.\n\n``recorded``: corrections recorded from broker readings, not yet confirmed by an admin;\n``proven``: an admin confirmed them (``confirmed``).",
         "properties": {
           "adopted": {
             "anyOf": [
@@ -3697,8 +3743,28 @@
               }
             ]
           },
+          "confirmed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnvelopeConfirmation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "count": {
             "type": "integer"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnvelopeEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "first_at": {
             "anyOf": [
@@ -3732,7 +3798,9 @@
           "state",
           "count",
           "first_at",
+          "first",
           "last",
+          "confirmed",
           "adopted"
         ],
         "type": "object"
@@ -3741,6 +3809,7 @@
         "enum": [
           "not_declared",
           "declared",
+          "recorded",
           "proven"
         ],
         "type": "string"
@@ -9827,6 +9896,9 @@
       "SystemAbout": {
         "description": "``GET system/about``: version, uptime, connections and the control state.",
         "properties": {
+          "admin_password_short": {
+            "type": "boolean"
+          },
           "api_version": {
             "type": "integer"
           },
@@ -9930,6 +10002,7 @@
           "control_interval_s",
           "control",
           "connections",
+          "admin_password_short",
           "simulation",
           "clock_speed",
           "safety_net"
@@ -12924,6 +12997,25 @@
           }
         },
         "summary": "About"
+      }
+    },
+    "/api/v1/trial/envelope-proof": {
+      "post": {
+        "description": "``POST trial/envelope-proof``: confirm or clear the recorded envelope rule corrections.",
+        "operationId": "envelope_proof_api_v1_trial_envelope_proof_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeProofResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Envelope Proof"
       }
     },
     "/api/v1/trial/status": {
