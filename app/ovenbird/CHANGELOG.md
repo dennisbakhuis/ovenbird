@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 - 2026-12-15
 
 - Security: a hardening release after a security audit. Failed-login lockout cannot be
   evicted by a flood of usernames; a service without an admin password checks the Host
