@@ -39,6 +39,7 @@ from ovenbird.clock import iso_z
 from ovenbird.config import SECRET_FIELDS, Settings
 from ovenbird.configstore.fields import effective_value
 from ovenbird.history.journal import query_alarms, query_commands, query_decisions
+from ovenbird.history.writer import HistoryWriter
 from ovenbird.system.privacy import scrub_addresses
 
 if TYPE_CHECKING:
@@ -213,6 +214,7 @@ def bundle(
         },
         "trial": supervision.status(now, history=history),
         "signals": supervision.runtime.snapshot(now),
+        "history_writer": history_writer_stats(supervision.runtime.history),
     }
     secrets = secret_values(settings)
     if supervision.notifier is not None:
@@ -224,6 +226,22 @@ def bundle(
     }
     redacted: dict[str, Any] = scrub(redact(body, secrets), None, paths)
     return redacted
+
+
+def history_writer_stats(history: object) -> dict[str, int] | None:
+    """Return the history writer's drop counters, ``None`` when there is no writer.
+
+    Parameters
+    ----------
+    history
+        The runtime's history sink.
+    """
+    if not isinstance(history, HistoryWriter):
+        return None
+    return {
+        "dropped_overflow": history.dropped_overflow,
+        "dropped_journal": history.dropped_journal,
+    }
 
 
 def to_zip(body: dict[str, Any]) -> bytes:

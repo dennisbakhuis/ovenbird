@@ -83,6 +83,7 @@ from ovenbird.notify.text import Language, alarm_text, word
 from ovenbird.notify.transport import (
     SEND_DEADLINE_S,
     NotifyError,
+    RequestRunner,
     Transport,
     urllib_transport,
 )
@@ -277,6 +278,7 @@ class Notifier:
         self.clock = clock
         self.facts = facts
         self.transport = transport or urllib_transport
+        self._runner = RequestRunner()
         self.healthy = healthy
         self._sleep: Callable[[float], Awaitable[None]] = sleep or asyncio.sleep
         self._monotonic = monotonic
@@ -677,11 +679,9 @@ class Notifier:
         channel = self.channels[name]
         state = self.states[name]
         try:
-            try:
-                async with asyncio.timeout(SEND_DEADLINE_S):
-                    status = await asyncio.to_thread(dispatch, channel, self.transport, message)
-            except TimeoutError:
-                raise NotifyError(f"no answer within {SEND_DEADLINE_S:g} s") from None
+            status = await self._runner.run(
+                name, lambda: dispatch(channel, self.transport, message), SEND_DEADLINE_S
+            )
             if not 200 <= status < 300:
                 raise NotifyError(f"HTTP {status}")
         except Exception as exc:
@@ -969,8 +969,12 @@ class Notifier:
     async def ping_once(self) -> bool:
         """Ping the dead-man URL if the service is healthy; ``True`` when a ping succeeded."""
         return await self.deadman.ping(
-            self.transport, self.healthy, self._now_iso, self._error_text
+            self.transport, self._runner, self.healthy, self._now_iso, self._error_text
         )
+
+    def close(self) -> None:
+        """Stop the notification thread pool (requests still running are abandoned)."""
+        self._runner.close()
 
     async def run_deadman(self) -> None:
         """Ping every interval forever (a supervised component)."""

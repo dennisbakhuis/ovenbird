@@ -9,7 +9,6 @@ the logs (only its host).
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Callable
 from typing import Any
@@ -18,6 +17,7 @@ from ovenbird.notify.transport import (
     SEND_DEADLINE_S,
     HttpRequest,
     NotifyError,
+    RequestRunner,
     Transport,
     host_of,
 )
@@ -64,6 +64,7 @@ class DeadmanPing:
     async def ping(
         self,
         transport: Transport,
+        runner: RequestRunner,
         healthy: Callable[[], str | None] | None,
         now_iso: Callable[[], str],
         error_text: Callable[[BaseException], str],
@@ -74,6 +75,8 @@ class DeadmanPing:
         ----------
         transport
             HTTP transport.
+        runner
+        Runs the blocking request on the notification thread pool.
         healthy
             Returns ``None`` while the service is healthy, else why not.
         now_iso
@@ -90,11 +93,8 @@ class DeadmanPing:
             return False
         self.last_skip = None
         try:
-            try:
-                async with asyncio.timeout(SEND_DEADLINE_S):
-                    status = await asyncio.to_thread(transport, HttpRequest("GET", self.url))
-            except TimeoutError:
-                raise NotifyError(f"no answer within {SEND_DEADLINE_S:g} s") from None
+            request = HttpRequest("GET", self.url)
+            status = await runner.run("deadman", lambda: transport(request), SEND_DEADLINE_S)
             if not 200 <= status < 300:
                 raise NotifyError(f"HTTP {status}")
         except Exception as exc:

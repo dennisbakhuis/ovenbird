@@ -30,6 +30,7 @@ from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow
 from ovenbird.history.schema import Migration, bundled_migrations, migrate, user_version
 from ovenbird.history.snapshot import restore_snapshot, write_snapshot
 from ovenbird.history.writer import HistoryQueue
+from ovenbird.system.diagnostics import history_writer_stats
 from ovenbird.testing import FakeClock
 from ovenbird_core import ParseError, ParseErrorKind, Reading, SourceKind, StalenessPolicy
 
@@ -705,3 +706,12 @@ def test_writer_health_is_starting_until_open(db_path: Path) -> None:
     assert writer.stats.open
     writer.stop()
     assert not writer.starting()
+
+
+def test_writer_drop_counters_are_reported_for_diagnostics(db_path: Path) -> None:
+    """The writer's drop counters are reported next to each other, ``None`` without history."""
+    writer = HistoryWriter(db_path, Retention(), queue_size=100)
+    for i in range(250):
+        writer.offer(number(T0 + i, float(i)))
+    assert history_writer_stats(writer) == {"dropped_overflow": 150, "dropped_journal": 0}
+    assert history_writer_stats(None) is None

@@ -296,6 +296,8 @@ class Service:
         Command worker; ``None`` unless publishing is permitted.
     config
         Configuration manager (store, effective settings, modes).
+    notifier
+        Notifier; its thread pool is stopped when the service stops.
     """
 
     settings: Settings
@@ -307,6 +309,7 @@ class Service:
     control: ControlLoop
     worker: CommandWorker | None = None
     config: ConfigManager | None = None
+    notifier: Notifier | None = None
     _group: asyncio.TaskGroup | None = field(default=None, repr=False)
     _tasks: list[asyncio.Task[None]] = field(default_factory=list, repr=False)
 
@@ -364,6 +367,8 @@ class Service:
         finally:
             self._group = None
             self.writer.stop()
+            if self.notifier is not None:
+                self.notifier.close()
             if self.config is not None:
                 self.config.close()
             self.lock.release()
@@ -709,6 +714,7 @@ def build_service(
         control,
         worker,
         manager,
+        notifier,
     )
     notifier.runner = functools.partial(service.start_component, Component("notify", notifier.run))
     return service

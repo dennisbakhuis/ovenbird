@@ -13,16 +13,19 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response
 
 from ovenbird.api.auth import Role
-from ovenbird.api.deps import SupervisionDeps, bound, require_role
+from ovenbird.api.deps import SupervisionDeps, bound, principal, require_role
 from ovenbird.api.models.base import returns
 from ovenbird.api.models.supervision import SystemAbout
 from ovenbird.payloads import Json
 from ovenbird.system.diagnostics import DEFAULT_ITEMS, MAX_ITEMS, bundle, to_zip
 
 
-async def about(deps: SupervisionDeps) -> Json:
+async def about(deps: SupervisionDeps, request: Request) -> Json:
     """``GET system/about``: version, uptime, connections and the control state."""
-    return deps.supervision.about()
+    body = deps.supervision.about()
+    if principal(request, deps.settings).role is not Role.ADMIN:
+        body["admin_password_short"] = False
+    return body
 
 
 async def diagnostics(

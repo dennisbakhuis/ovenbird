@@ -399,6 +399,7 @@ def test_diagnostics_never_contain_secrets(service: dict[str, Any]) -> None:
     assert body["decisions"][0]["reason"] == REDACTED
     assert body["alarms"]["events"][0]["message"] == REDACTED
     assert "audit" not in body
+    assert "history_writer" in body
     with zipfile.ZipFile(io.BytesIO(archive.content)) as bundle_zip:
         names = bundle_zip.namelist()
         about = json.loads(bundle_zip.read("about.json"))
