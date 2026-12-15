@@ -654,7 +654,9 @@ async def test_ninth_operate_connection_from_one_source_is_refused(runtime: Runt
     await _stop_all(tasks)
 
 
-async def test_a_failing_first_snapshot_releases_the_source_slot(runtime: Runtime) -> None:
+async def test_a_failing_first_snapshot_releases_the_source_slot(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A snapshot that raises leaves no per-source count behind."""
     broadcaster = Broadcaster(runtime)
 
@@ -662,7 +664,7 @@ async def test_a_failing_first_snapshot_releases_the_source_slot(runtime: Runtim
         """Raise like a failing runtime."""
         raise RuntimeError("snapshot failed")
 
-    runtime.snapshot = broken
+    monkeypatch.setattr(runtime, "snapshot", broken)
     with pytest.raises(RuntimeError):
         await broadcaster.serve(cast(WebSocket, _stuck("10.0.0.9", Role.OPERATE)))
     assert broadcaster._per_source == {}
