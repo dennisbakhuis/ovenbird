@@ -50,6 +50,7 @@ export const replay = {
   replayProblem_invalid: 'The service refused this replay: {detail}',
   replayProblem_missing: 'This service does not offer the replay yet. Update ovenbird to use it.',
   replayProblem_expired: 'The result of this replay has expired. Run it again.',
+  replayProblem_busy: 'Another replay is still running. Wait until it ends, then run again.',
   replayProblem_failed: 'The replay could not be started. Try again shortly.',
   replayMissingTitle: 'Not available on this service yet',
   replayMissingText:
