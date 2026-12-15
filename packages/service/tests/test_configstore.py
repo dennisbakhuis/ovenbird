@@ -678,7 +678,11 @@ def test_prune_removes_old_refusals_only(base: Settings) -> None:
         store.close()
 
 
-@pytest.mark.parametrize(("action", "ts"), [("config_apply", OLD), ("auth_refused", RECENT)])
+@pytest.mark.parametrize(
+    ("action", "ts"),
+    [("config_apply", OLD), ("auth_refused", RECENT)],
+    ids=["old-admin-action", "recent-refusal"],
+)
 def test_direct_delete_of_other_audit_rows_aborts(base: Settings, action: str, ts: float) -> None:
     """Admin actions and recent refusals stay append-only."""
     store, _ = ConfigStore.open(base.data_dir)
