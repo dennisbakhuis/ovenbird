@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Security: a hardening release after a security audit. Failed-login lockout cannot be
+  evicted by a flood of usernames; a service without an admin password checks the Host
+  header; request bodies, history, trial and decision-series queries, WebSocket connections,
+  notification sends and replays are bounded; the Supervisor token never goes to another
+  host; malformed peer input no longer stops the service.
+- Changed: recorded envelope rule corrections need an admin's confirmation before the
+  go-live checklist turns ok. A new replay is refused while one still runs.
+- Changed: an admin password shorter than 12 characters is reported on the System page.
+- Changed: the config store moves to schema 3; to go back to 0.6.x restore the backup taken
+  before the upgrade.
+
 ## 0.6.6 - 2026-12-12
 
 - Added: an on/off switch for ovenbird (System → Mode, and the Home Assistant integration's

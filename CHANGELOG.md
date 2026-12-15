@@ -6,6 +6,59 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **Failed-login lockout**: a locked entry is never evicted, a source holds at most 32
+  username keys (further usernames share one overflow key), and the configured admin user
+  and the operate token are always counted on their own, so a flood of usernames can no
+  longer reset or hide a lockout.
+- **A short admin password is reported**: below 12 characters the service still starts, but
+  it logs a warning and `GET api/v1/system/about` has `admin_password_short`, shown on the
+  System page.
+- **The 64 kB body limit is enforced while the body streams in**, also for chunked bodies
+  without `Content-Length` (`413`).
+- **Host check without an admin password**: a loopback-only service answers `400 invalid
+  host` (WebSocket: close 1008) when the Host is not localhost, a loopback address or the
+  host of an `OVENBIRD_HTTP_ALLOWED_ORIGINS` entry, which closes DNS rebinding. Credentials,
+  ingress and the health path are unaffected.
+- **The Supervisor token stays with the Supervisor**: in app mode a Home Assistant URL
+  change without its own token is refused (`token_required`), and a stored URL to another
+  host without a token is ignored.
+- **Bounded queries** (`400`): a trial or baseline period of at most 30 days, a history
+  request of at most 200,000 points over all signals (raw mode shares the budget), and a
+  decision series of at most 1,500 buckets of the step.
+- **Peer input no longer stops the service**: a huge integer in HeishaMon `stats` and a
+  malformed Home Assistant message are dropped (and logged) instead of ending the ingest.
+- **WebSocket limits**: at most 8 live connections per source, and 4 of the 32 slots are
+  kept for the admin role.
+- **Notifications and the dead-man ping have a total deadline** (transport timeout plus
+  5 s); a timeout counts as a failed send.
+- **One replay at a time**: a new replay is refused (`409`) while one, also a cancelled
+  one, still runs.
+- **Journal rows survive a sample flood**: decisions, commands, alarms, state and forecasts
+  have their own history queue lane and are never evicted by samples; `dropped_overflow`
+  counts samples only.
+- **Envelope rule proof needs an admin**: corrections recorded from broker readings stay
+  `recorded` until an admin confirms them (`POST api/v1/trial/envelope-proof`); the go-live
+  checklist item is ok only when confirmed.
+- **Bounded refusal audit**: refused-request rows keep at most 200 characters of path and
+  reason, and `auth_refused` rows older than 90 days are pruned daily; every other audit
+  row stays append-only.
+- **Safe import path in the container**: the image runs from a root-owned working directory
+  with `PYTHONSAFEPATH=1`, and the launcher starts the service with `python -P`, so files in
+  `/data` are never imported.
+
+### Changed
+
+- A new replay answers `409` while another still runs.
+- Out-of-range queries answer `400`: a trial or baseline period over 30 days, a history
+  request over 200,000 points, and a decision-series window of more than 1,500 buckets of
+  the step (a window over about 62 days, even without a `step`).
+- Recorded envelope rule corrections need an admin's confirmation (Trial page, or
+  `POST api/v1/trial/envelope-proof`) before the go-live item turns ok.
+- The config store moves to schema 3. A downgrade to 0.6.x needs the backup taken before
+  the upgrade; 0.6.x refuses the migrated `config.db`.
+
 ## [0.6.6] - 2026-12-12
 
 ### Added
