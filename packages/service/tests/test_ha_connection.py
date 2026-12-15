@@ -305,6 +305,49 @@ def test_app_mode_ignores_a_stored_url_without_a_token(
     assert reopened.settings.ha_token.get_secret_value() == SUPERVISOR
 
 
+def test_app_mode_orphan_url_keeps_the_rest_of_the_stored_connection(
+    monkeypatch: pytest.MonkeyPatch,
+    make_settings: Callable[..., Settings],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """As an app, a stored URL of another host without a token drops only the HA pair at start."""
+    manager, _, _ = open_app_mode(monkeypatch, make_settings)
+    bot = "123456789:" + "AbC-dEf_" * 5
+    manager.store.set_connection(
+        {
+            "ha_url": ATTACKER,
+            "mqtt_host": "broker.local",
+            "mqtt_username": "heat",
+            "mqtt_password": PASSWORD,
+            "notify_telegram_token": bot,
+            "notify_telegram_chat_id": "1",
+            "notify_ha_service": "notify.mobile_app_phone",
+        },
+        0.0,
+    )
+    manager.close()
+    with caplog.at_level("WARNING", logger="ovenbird.configstore"):
+        reopened = ConfigManager.open(make_settings(), FakeClock(), locked=provided_sources())
+    settings = reopened.settings
+    assert settings.ha_url == SUPERVISOR_HA_URL
+    assert settings.ha_token is not None
+    assert settings.ha_token.get_secret_value() == SUPERVISOR
+    assert settings.mqtt_host == "broker.local"
+    assert settings.mqtt_username == "heat"
+    assert settings.mqtt_password is not None
+    assert settings.mqtt_password.get_secret_value() == PASSWORD
+    assert settings.notify_telegram_token is not None
+    assert settings.notify_telegram_token.get_secret_value() == bot
+    assert settings.notify_telegram_chat_id == "1"
+    assert settings.notify_ha_service == "notify.mobile_app_phone"
+    assert "ha_url" not in reopened.connection
+    assert reopened.connection["mqtt_password"] == PASSWORD
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert any("Home Assistant URL" in r.getMessage() for r in warnings)
+    assert not [r for r in caplog.records if r.levelname == "CRITICAL"]
+    assert SUPERVISOR not in caplog.text
+
+
 def test_environment_locks_the_connection(make_settings: Callable[..., Settings]) -> None:
     """Connection fields set from the environment are locked and cannot be changed."""
     locked = {"ha_url": Source.ENV, "ha_token": Source.ENV}
