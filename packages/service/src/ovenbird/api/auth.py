@@ -4,11 +4,13 @@ Requests from trusted source addresses (the Home Assistant ingress proxy) skip t
 credential check and act as admin. Every other source presents either the admin's
 HTTP Basic credentials (role ``admin``) or ``Authorization: Bearer
 <OVENBIRD_OPERATE_TOKEN>`` (role ``operate``); without a configured admin password a
-loopback-only service also serves requests without credentials (role ``read``). The
-role is stamped into the ASGI scope for the endpoints (:func:`scope_role`). A source
-that keeps sending wrong credentials for a username (or a wrong token) is locked out
-for that key with an exponential backoff; correct credentials are never blocked by
-failures under another username.
+loopback-only service also serves requests without credentials (role ``read``), but
+only when their ``Host`` is a loopback name or the host of an allowed origin (DNS
+rebinding). The role is stamped into the ASGI scope for the endpoints
+(:func:`scope_role`). A source that keeps sending wrong credentials for a username (or
+a wrong token) is locked out for that key with an exponential backoff; correct
+credentials are never blocked by failures under another username, and a flood of
+usernames shares one overflow key per source.
 WebSocket handshakes from browsers must come from the service's own origin or a
 configured one, so a foreign web page cannot open the live feed with the user's
 credentials (cross-site WebSocket hijacking). Safari never sends the login on a WebSocket,
@@ -31,6 +33,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from ovenbird.config.network import is_loopback
+
 REALM: Final = "ovenbird"
 POLICY_VIOLATION: Final = 1008
 FREE_ATTEMPTS: Final = 5
@@ -39,6 +43,8 @@ MAX_LOCKOUT_S: Final = 300.0
 FORGET_AFTER_S: Final = 900.0
 MAX_TRACKED_SOURCES: Final = 4096
 MAX_USERNAME_KEY: Final = 128
+MAX_KEYS_PER_SOURCE: Final = 32
+OVERFLOW_KEY: Final = "\x00overflow"
 DEFAULT_PORTS: Final = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 ROLE_SCOPE_KEY: Final = "ovenbird.role"
 BEARER_KEY: Final = "\x00bearer"
@@ -86,13 +92,19 @@ class FailedAuthLimiter:
     The first ``free_attempts`` failures are free; every further failure locks the
     key out for ``base_lockout * 2**(n - free_attempts)`` seconds, capped at
     ``max_lockout``. A success, or ``forget_after`` seconds without failures,
-    resets the key. At most ``max_sources`` keys are tracked (the least
-    recently failing one is forgotten first).
+    resets the key. A source keeps at most ``max_keys_per_source`` keys of its
+    own; failures under further new usernames share its one overflow key
+    ``(source, OVERFLOW_KEY)``, unless the key is pinned (the configured username
+    and the bearer key), which is always counted under its own name. At most
+    ``max_sources`` keys are tracked: the least recently failing key that is not
+    locked out is forgotten first, a locked one only when every key is locked.
 
     Parameters
     ----------
     free_attempts, base_lockout, max_lockout, forget_after, max_sources
         Policy, see above.
+    max_keys_per_source
+        Keys a source holds before new usernames fall into its overflow key.
     clock
         Monotonic time source.
     """
@@ -105,6 +117,7 @@ class FailedAuthLimiter:
         max_lockout: float = MAX_LOCKOUT_S,
         forget_after: float = FORGET_AFTER_S,
         max_sources: int = MAX_TRACKED_SOURCES,
+        max_keys_per_source: int = MAX_KEYS_PER_SOURCE,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.free_attempts = free_attempts
@@ -112,41 +125,121 @@ class FailedAuthLimiter:
         self.max_lockout = max_lockout
         self.forget_after = forget_after
         self.max_sources = max_sources
+        self.max_keys_per_source = max_keys_per_source
         self._clock = clock
         self._sources: OrderedDict[Hashable, _Failures] = OrderedDict()
+        self._by_source: dict[Hashable, set[Hashable]] = {}
 
-    def _current(self, source: Hashable, now: float) -> _Failures | None:
-        """Return the live entry of ``source`` at ``now``, or ``None`` once it has lapsed."""
-        entry = self._sources.get(source)
+    def __len__(self) -> int:
+        """Return the number of tracked keys."""
+        return len(self._sources)
+
+    def _forget(self, key: Hashable) -> None:
+        """Stop tracking ``key``."""
+        if self._sources.pop(key, None) is None:
+            return
+        group = _group(key)
+        keys = self._by_source.get(group) if group is not None else None
+        if keys is not None:
+            keys.discard(key)
+            if not keys:
+                del self._by_source[group]
+
+    def _current(self, key: Hashable, now: float) -> _Failures | None:
+        """Return the live entry of ``key`` at ``now``, or ``None`` once it has lapsed."""
+        entry = self._sources.get(key)
         if entry is not None and now - entry.last > self.forget_after and now >= entry.locked_until:
-            del self._sources[source]
+            self._forget(key)
             return None
         return entry
 
-    def retry_after(self, source: Hashable) -> float:
-        """Seconds ``source`` is still locked out (0 when it may try)."""
+    def _resolve(self, key: Hashable, now: float, pinned: bool) -> Hashable:
+        """Return the key a failure of ``key`` counts under: its own or its source's overflow.
+
+        Parameters
+        ----------
+        key
+            The requested key.
+        now
+            Current monotonic time.
+        pinned
+            Whether ``key`` is always counted under its own name.
+
+        Returns
+        -------
+        Hashable
+            ``key`` when it is pinned, already tracked, not a ``(source, username)``
+            pair or its source has room; otherwise ``(source, OVERFLOW_KEY)``.
+        """
+        group = _group(key)
+        if pinned or group is None or self._current(key, now) is not None:
+            return key
+        for known in tuple(self._by_source.get(group, ())):
+            self._current(known, now)
+        if len(self._by_source.get(group, ())) < self.max_keys_per_source:
+            return key
+        return (group, OVERFLOW_KEY)
+
+    def _evict(self, now: float) -> None:
+        """Forget keys beyond ``max_sources``, unlocked ones (oldest first) before locked ones."""
+        while len(self._sources) > self.max_sources:
+            victim = next(
+                (key for key, entry in self._sources.items() if entry.locked_until <= now),
+                next(iter(self._sources)),
+            )
+            self._forget(victim)
+
+    def retry_after(self, key: Hashable, *, pinned: bool = False) -> float:
+        """Seconds ``key`` is still locked out (0 when it may try).
+
+        Parameters
+        ----------
+        key
+            The key, typically ``(source, username)``.
+        pinned
+            Whether ``key`` is counted under its own name even past the source's cap.
+        """
         now = self._clock()
-        entry = self._current(source, now)
+        entry = self._current(self._resolve(key, now, pinned), now)
         return 0.0 if entry is None else max(0.0, entry.locked_until - now)
 
-    def failure(self, source: Hashable) -> None:
-        """Count a failed login from ``source``."""
+    def failure(self, key: Hashable, *, pinned: bool = False) -> None:
+        """Count a failed login under ``key``.
+
+        Parameters
+        ----------
+        key
+            The key, typically ``(source, username)``.
+        pinned
+            Whether ``key`` is counted under its own name even past the source's cap.
+        """
         now = self._clock()
-        entry = self._current(source, now) or _Failures(0, now, now)
+        key = self._resolve(key, now, pinned)
+        entry = self._current(key, now) or _Failures(0, now, now)
         entry.count += 1
         entry.last = now
         excess = entry.count - self.free_attempts
         if excess >= 0:
             delay = min(self.max_lockout, self.base_lockout * 2.0 ** min(excess, 32))
             entry.locked_until = now + delay
-        self._sources[source] = entry
-        self._sources.move_to_end(source)
-        while len(self._sources) > self.max_sources:
-            self._sources.popitem(last=False)
+        self._sources[key] = entry
+        self._sources.move_to_end(key)
+        group = _group(key)
+        if group is not None:
+            self._by_source.setdefault(group, set()).add(key)
+        self._evict(now)
 
-    def success(self, source: Hashable) -> None:
-        """Reset ``source`` after a successful login."""
-        self._sources.pop(source, None)
+    def success(self, key: Hashable) -> None:
+        """Reset ``key`` after a successful login."""
+        self._forget(key)
+
+
+def _group(key: Hashable) -> Hashable | None:
+    """Return the source of a ``(source, username)`` key, ``None`` for any other key."""
+    if isinstance(key, tuple) and len(key) == 2:
+        source: Hashable = key[0]
+        return source
+    return None
 
 
 class LiveTickets:
@@ -339,7 +432,10 @@ class BasicAuthMiddleware:
     without it they are served as ``read`` (a Basic header is then ignored, a wrong
     bearer token still refused). A WebSocket handshake with a valid ``?ticket=`` pass
     (:class:`LiveTickets`) is served with the pass's role; an invalid pass falls back to
-    the checks above.
+    the checks above. A request served as ``read`` without credentials must name the
+    service by a loopback ``Host`` (``localhost``, a loopback address) or the host of
+    an allowed origin, otherwise it gets ``400`` (WebSocket: close ``1008``), so a
+    page that rebinds its own name to the loopback address cannot read the service.
 
     Parameters
     ----------
@@ -359,6 +455,8 @@ class BasicAuthMiddleware:
         Whether every other request must authenticate.
     tickets
         Live-connection passes accepted on WebSocket handshakes; ``None`` accepts none.
+    allowed_hosts
+        Host names, besides loopback ones, that requests without credentials may name.
     """
 
     def __init__(
@@ -373,10 +471,13 @@ class BasicAuthMiddleware:
         operate_token: str | None = None,
         required: bool = True,
         tickets: LiveTickets | None = None,
+        allowed_hosts: Collection[str] = (),
     ) -> None:
         self.app = app
         self._tickets = tickets
         self._username = username
+        self._pinned = frozenset({username[:MAX_USERNAME_KEY], BEARER_KEY})
+        self._hosts = frozenset(host.lower() for host in allowed_hosts)
         self._password = password
         self._token = operate_token
         self._required = required
@@ -400,6 +501,14 @@ class BasicAuthMiddleware:
         """
         scope[ROLE_SCOPE_KEY] = role
         await self.app(scope, receive, send)
+
+    def _host_allowed(self, scope: Scope) -> bool:
+        """Whether the ``Host`` of a request names a loopback host or an allowed one."""
+        host = _header(scope, b"host")
+        if host is None:
+            return False
+        key = host_key(host.decode("latin-1"), str(scope.get("scheme", "http")))
+        return key is not None and (is_loopback(key[0]) or key[0] in self._hosts)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Reject unauthenticated requests before they reach the application.
@@ -428,7 +537,8 @@ class BasicAuthMiddleware:
         header = _header(scope, b"authorization")
         if header is not None and (self._required or is_bearer(header)):
             key = limiter_key(source, header)
-            wait = self.limiter.retry_after(key)
+            pinned = key[1] in self._pinned
+            wait = self.limiter.retry_after(key, pinned=pinned)
             if wait > 0:
                 retry = str(math.ceil(wait)).encode()
                 await _reject(send, scope, 429, "too many failed logins", [(b"retry-after", retry)])
@@ -443,8 +553,11 @@ class BasicAuthMiddleware:
                 self.limiter.success(key)
                 await self._serve(scope, receive, send, Role.OPERATE)
                 return
-            self.limiter.failure(key)
+            self.limiter.failure(key, pinned=pinned)
         elif not self._required:
+            if not self._host_allowed(scope):
+                await _reject(send, scope, 400, "invalid host", [])
+                return
             await self._serve(scope, receive, send, Role.READ)
             return
         challenge = f'Basic realm="{REALM}", charset="UTF-8"'.encode()
@@ -479,6 +592,13 @@ def origin_key(origin: str) -> tuple[str, str, int] | None:
     except ValueError:
         return None
     return scheme, parts.hostname.lower(), port
+
+
+def origin_hosts(origins: Collection[str]) -> frozenset[str]:
+    """Return the host names of the valid entries of ``origins``."""
+    return frozenset(
+        key[1] for key in (origin_key(origin) for origin in origins) if key is not None
+    )
 
 
 def host_key(host: str, scheme: str) -> tuple[str, int] | None:

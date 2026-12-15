@@ -233,14 +233,22 @@ def require_role(
 async def read_json(request: Request) -> dict[str, Any]:
     """Return the JSON object body of a request (an empty body is ``{}``).
 
+    The body is read chunk by chunk and refused as soon as it passes 64 kB, so a body
+    without ``Content-Length`` (chunked) is never buffered beyond the limit.
+
     Raises
     ------
     HTTPException
         ``413`` over 64 kB, ``400`` when it is not a JSON object.
     """
-    raw = await request.body()
-    if len(raw) > MAX_BODY:
-        raise HTTPException(413, f"the body must be at most {MAX_BODY} bytes")
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_BODY:
+            raise HTTPException(413, f"the body must be at most {MAX_BODY} bytes")
+        chunks.append(chunk)
+    raw = b"".join(chunks)
     if not raw.strip():
         return {}
     try:

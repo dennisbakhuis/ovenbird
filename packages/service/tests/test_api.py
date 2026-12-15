@@ -601,14 +601,14 @@ def test_websocket_origin_check(
         ui_dir=settings.ui_dir, http_allowed_origins="https://ha.example:8123"
     )
     with TestClient(create_app(runtime, configured)) as test_client:
-        for origin in ("http://testserver", "http://TESTSERVER:80", "https://ha.example:8123"):
+        for origin in ("http://127.0.0.1", "http://127.0.0.1:80", "https://ha.example:8123"):
             with test_client.websocket_connect("/api/v1/ws", headers={"Origin": origin}) as ws:
                 assert ws.receive_json()["type"] == "snapshot", origin
         with test_client.websocket_connect("/api/v1/ws") as ws:
             assert ws.receive_json()["type"] == "snapshot"
         for origin in (
             "https://evil.example",
-            "http://testserver:8099",
+            "http://127.0.0.1:8099",
             "null",
             "https://ha.example",
         ):
@@ -679,7 +679,7 @@ def test_websocket_origin_check_refuses_https_origin_on_plain_request(
         with (
             pytest.raises(WebSocketDisconnect) as excinfo,
             test_client.websocket_connect(
-                "/api/v1/ws", headers={"Origin": "https://testserver"}
+                "/api/v1/ws", headers={"Origin": "https://127.0.0.1"}
             ) as ws,
         ):
             ws.receive_json()

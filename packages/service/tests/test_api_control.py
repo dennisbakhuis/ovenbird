@@ -96,9 +96,7 @@ def test_release_hold_needs_admin_json_and_a_hold(secured: Settings) -> None:
         assert body["safety_hold"] == []
         assert body["control"]["adapter"]["hold_latched"] is False
         assert not loop.alarms.is_active(AlarmCode.HOLD_LATCHED)
-        same_origin = client.post(
-            RELEASE, json={}, headers={**admin, "Origin": "http://testserver"}
-        )
+        same_origin = client.post(RELEASE, json={}, headers={**admin, "Origin": "http://127.0.0.1"})
         assert same_origin.status_code == 409
 
 

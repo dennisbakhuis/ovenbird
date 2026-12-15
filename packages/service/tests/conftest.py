@@ -8,8 +8,10 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 import pytest
+from starlette.testclient import TestClient, WebSocketTestSession
 
 from ovenbird.config import Settings, load_settings
 from ovenbird.configstore import apply as configstore_apply
@@ -29,6 +31,38 @@ def control_starts_on(request: pytest.FixtureRequest, monkeypatch: pytest.Monkey
     """Let auto installations start switched on, except in tests marked ``start_off``."""
     if request.node.get_closest_marker("start_off") is None:
         monkeypatch.setattr(configstore_apply, "_start_off", lambda store, mode, now: None)
+
+
+LOOPBACK_URL = "http://127.0.0.1"
+
+
+@pytest.fixture(autouse=True)
+def loopback_test_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let the test client name a loopback ``Host``, as a browser on the service's address does.
+
+    Without an admin password the service serves only loopback hosts and the hosts of
+    allowed origins (DNS rebinding), and Starlette's test client names ``testserver``.
+    A client built with an explicit ``base_url`` keeps it, and its WebSocket handshakes
+    name the same host.
+    """
+    init = TestClient.__init__
+    connect = TestClient.websocket_connect
+
+    def loopback_init(
+        self: TestClient, app: Any, base_url: str = LOOPBACK_URL, **kwargs: Any
+    ) -> None:
+        """Build the client with a loopback base URL unless one is given."""
+        init(self, app, base_url, **kwargs)
+
+    def same_host_connect(
+        self: TestClient, url: str, *args: Any, **kwargs: Any
+    ) -> WebSocketTestSession:
+        """Open a WebSocket on the client's own host for a relative URL."""
+        base = str(self.base_url).replace("http", "ws", 1)
+        return connect(self, urljoin(base, url), *args, **kwargs)
+
+    monkeypatch.setattr(TestClient, "__init__", loopback_init)
+    monkeypatch.setattr(TestClient, "websocket_connect", same_host_connect)
 
 
 @pytest.fixture
