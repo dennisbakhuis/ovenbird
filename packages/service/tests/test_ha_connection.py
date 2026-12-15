@@ -19,7 +19,7 @@ from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.http11 import Request, Response
 
 from ovenbird.api.app import create_app
-from ovenbird.config import Settings
+from ovenbird.config import SUPERVISOR_HA_URL, Settings
 from ovenbird.configstore import (
     Actor,
     ConfigManager,
@@ -195,6 +195,114 @@ def test_a_new_url_cannot_take_an_environment_token(
         manager.set_connection({"ha_url": URL}, ADMIN)
     codes = [(e["field"], e["code"]) for e in refused.value.body["errors"]]
     assert codes == [("ha_token", "token_required")]
+
+
+SUPERVISOR = "supervisor-token-" + "s" * 40
+ATTACKER = "https://attacker.example"
+
+
+def open_app_mode(
+    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+) -> tuple[ConfigManager, HaInput, list[tuple[str | None, str | None]]]:
+    """Open a manager as a Home Assistant app, with the HA input and the pairs it receives."""
+    monkeypatch.setenv("SUPERVISOR_TOKEN", SUPERVISOR)
+    settings = make_settings()
+    assert settings.ha_url == SUPERVISOR_HA_URL
+    locked = provided_sources()
+    assert "ha_url" not in locked
+    assert "ha_token" not in locked
+    manager = ConfigManager.open(settings, FakeClock(), locked=locked)
+    runtime = Runtime()
+    ha = HaInput(None, None, (), runtime)
+    manager.connection_listeners.append(ha_follower(ha, runtime))
+    pairs: list[tuple[str | None, str | None]] = []
+    manager.connection_listeners.append(
+        lambda new: pairs.append(
+            (new.ha_url, None if new.ha_token is None else new.ha_token.get_secret_value())
+        )
+    )
+    return manager, ha, pairs
+
+
+def test_app_mode_url_change_cannot_take_the_supervisor_token(
+    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+) -> None:
+    """As an app, a new URL without its own token is refused; the Supervisor token stays home."""
+    manager, ha, pairs = open_app_mode(monkeypatch, make_settings)
+    with pytest.raises(ConfigRefusedError) as refused:
+        manager.set_connection({"ha_url": ATTACKER}, ADMIN)
+    codes = [(e["field"], e["code"]) for e in refused.value.body["errors"]]
+    assert codes == [("ha_token", "token_required")]
+    assert SUPERVISOR not in json.dumps(refused.value.body)
+    assert manager.settings.ha_url == SUPERVISOR_HA_URL
+    assert manager.store.connection() == {}
+    assert not ha.configured
+    assert pairs == []
+
+
+@pytest.mark.parametrize("token", [None, "", "  "])
+def test_app_mode_url_change_with_a_blank_token_is_refused(
+    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings], token: str | None
+) -> None:
+    """As an app, a new URL with a blank or null token does not reuse the Supervisor token."""
+    manager, _, pairs = open_app_mode(monkeypatch, make_settings)
+    with pytest.raises(ConfigRefusedError) as refused:
+        manager.set_connection({"ha_url": ATTACKER, "ha_token": token}, ADMIN)
+    codes = [(e["field"], e["code"]) for e in refused.value.body["errors"]]
+    assert codes == [("ha_token", "token_required")]
+    assert manager.store.connection() == {}
+    assert pairs == []
+
+
+def test_app_mode_url_change_with_its_token_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+) -> None:
+    """As an app, a new URL that brings its own token is accepted with that token."""
+    manager, ha, pairs = open_app_mode(monkeypatch, make_settings)
+    manager.set_connection({"ha_url": URL, "ha_token": TOKEN}, ADMIN)
+    assert pairs == [(URL, TOKEN)]
+    assert ha.url == "ws://192.0.2.10:8123/api/websocket"
+    assert manager.settings.ha_token is not None
+    assert manager.settings.ha_token.get_secret_value() == TOKEN
+
+
+def test_app_mode_keeps_the_supervisor_url_with_its_token(
+    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+) -> None:
+    """As an app, storing the Supervisor URL itself keeps the Supervisor token."""
+    manager, ha, pairs = open_app_mode(monkeypatch, make_settings)
+    manager.set_connection({"ha_url": SUPERVISOR_HA_URL}, ADMIN)
+    assert pairs == [(SUPERVISOR_HA_URL, SUPERVISOR)]
+    assert ha.url == "ws://supervisor/core/websocket"
+
+
+def test_app_mode_removing_a_stored_token_does_not_bring_the_supervisor_token(
+    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+) -> None:
+    """As an app, removing the stored token of another host never pairs it with the Supervisor's."""
+    manager, _, pairs = open_app_mode(monkeypatch, make_settings)
+    manager.set_connection({"ha_url": ATTACKER, "ha_token": TOKEN}, ADMIN)
+    with pytest.raises(ConfigRefusedError) as refused:
+        manager.set_connection({"ha_token": None}, ADMIN)
+    codes = [(e["field"], e["code"]) for e in refused.value.body["errors"]]
+    assert codes == [("ha_token", "missing")]
+    assert manager.store.connection()["ha_token"] == TOKEN
+    assert pairs == [(ATTACKER, TOKEN)]
+    manager.set_connection({"ha_url": None, "ha_token": None}, ADMIN)
+    assert pairs[-1] == (SUPERVISOR_HA_URL, SUPERVISOR)
+
+
+def test_app_mode_ignores_a_stored_url_without_a_token(
+    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+) -> None:
+    """As an app, a stored URL of another host without a token never gets the Supervisor token."""
+    manager, _, _ = open_app_mode(monkeypatch, make_settings)
+    manager.store.set_connection({"ha_url": ATTACKER, "ha_token": None}, 0.0)
+    manager.close()
+    reopened = ConfigManager.open(make_settings(), FakeClock(), locked=provided_sources())
+    assert reopened.settings.ha_url == SUPERVISOR_HA_URL
+    assert reopened.settings.ha_token is not None
+    assert reopened.settings.ha_token.get_secret_value() == SUPERVISOR
 
 
 def test_environment_locks_the_connection(make_settings: Callable[..., Settings]) -> None:

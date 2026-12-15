@@ -262,7 +262,9 @@ def merge(
     -------
     Settings
         The validated, merged settings. The environment and the options file are not
-        read again: ``base`` already holds every value they provide.
+        read again: ``base`` already holds every value they provide. An unlocked base
+        token (the Supervisor token of the Home Assistant app) is never paired with a
+        stored URL of another host: without a stored token that connection is invalid.
 
     Raises
     ------
@@ -271,7 +273,34 @@ def merge(
     """
     explicit = {name: getattr(base, name) for name in base.model_fields_set}
     active = {name: value for name, value in storable(doc).items() if name not in locked}
-    return MergedSettings(**{**explicit, **active, **connection_values(locked, connection)})
+    stored = connection_values(locked, connection)
+    if _base_token_elsewhere(base, locked, stored):
+        explicit.pop("ha_token", None)
+    return MergedSettings(**{**explicit, **active, **stored})
+
+
+def _base_token_elsewhere(
+    base: Settings, locked: Mapping[str, Source], stored: Mapping[str, Any]
+) -> bool:
+    """Return whether the stored connection would hand the unlocked base token to another host.
+
+    Parameters
+    ----------
+    base
+        Installation settings.
+    locked
+        Fields provided by the environment or the options file.
+    stored
+        Stored connection values that apply.
+    """
+    url = stored.get("ha_url")
+    return (
+        url is not None
+        and url != base.ha_url
+        and stored.get("ha_token") is None
+        and "ha_token" not in locked
+        and base.ha_token is not None
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -625,6 +654,7 @@ def validate_doc(
 
 
 def _token_follows_url(
+    base: Settings,
     connection: Mapping[str, Any],
     candidate: Mapping[str, Any],
     changes: Mapping[str, Any],
@@ -632,8 +662,14 @@ def _token_follows_url(
 ) -> bool:
     """Return whether a URL change would hand a token the request did not bring to the new host.
 
+    The token can be stored, locked by the environment or the options file, or set in
+    the base settings without a lock (the Supervisor token the Home Assistant app
+    injects); the base token may stay with the base URL only.
+
     Parameters
     ----------
+    base
+        Installation settings.
     connection
         Stored connection values in force.
     candidate
@@ -646,10 +682,12 @@ def _token_follows_url(
     url = candidate.get("ha_url")
     if url is None or url == connection.get("ha_url"):
         return False
-    if "ha_token" not in locked and candidate.get("ha_token") is None:
-        return False
     token = changes.get("ha_token")
-    return not (isinstance(token, str) and token.strip())
+    if isinstance(token, str) and token.strip():
+        return False
+    if "ha_token" in locked or candidate.get("ha_token") is not None:
+        return True
+    return "ha_token" in base.model_fields_set and base.ha_token is not None and url != base.ha_url
 
 
 def _connection_change(
@@ -732,7 +770,7 @@ def validate_connection(
             candidate.pop(name, None)
         else:
             candidate[name] = cleaned
-    if not errors and _token_follows_url(connection, candidate, changes, locked):
+    if not errors and _token_follows_url(base, connection, candidate, changes, locked):
         errors.append(
             Issue(
                 "ha_token",
