@@ -144,7 +144,8 @@ class Settings(
     history_min_free_mb
         History writes pause while the data directory has less free space.
     history_queue_size
-        Bound of the history write queue (oldest samples are dropped on overflow).
+        Bound of the history sample queue (oldest samples are dropped on overflow;
+        journal rows have a queue of their own and are never evicted by samples).
     history_snapshot_hours
         Interval of the consistent ``history.snapshot.db`` copy that backups pick up
         (the live database is excluded from Home Assistant backups); ``None``

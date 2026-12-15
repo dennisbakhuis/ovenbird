@@ -26,9 +26,10 @@ from ovenbird.history import (
     schema,
 )
 from ovenbird.history.database import gap_sample
+from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow
 from ovenbird.history.schema import Migration, bundled_migrations, migrate, user_version
 from ovenbird.history.snapshot import restore_snapshot, write_snapshot
-from ovenbird.history.writer import DropOldestQueue
+from ovenbird.history.writer import HistoryQueue
 from ovenbird.testing import FakeClock
 from ovenbird_core import ParseError, ParseErrorKind, Reading, SourceKind, StalenessPolicy
 
@@ -342,14 +343,55 @@ def test_sample_from_reading_kinds() -> None:
     assert sample_from_reading(retained, policy) is None
 
 
-def test_drop_oldest_queue_counts_overflow() -> None:
-    """A full queue drops its oldest items and counts them."""
-    queue: DropOldestQueue[int] = DropOldestQueue(3)
+def test_history_queue_counts_overflow_per_lane() -> None:
+    """Each lane drops its own oldest items and counts them; journal rows drain first."""
+    queue: HistoryQueue[int, str] = HistoryQueue(3, 2)
     for item in range(5):
-        queue.put(item)
-    assert queue.dropped == 2
-    assert queue.drain(0.0, 10) == [2, 3, 4]
+        queue.put_sample(item)
+    for row in ("a", "b", "c"):
+        queue.put_journal(row)
+    assert queue.dropped_samples == 2
+    assert queue.dropped_journal == 1
+    assert len(queue) == 5
+    assert queue.drain(0.0, 3) == ["b", "c", 2]
+    assert queue.drain(0.0, 10) == [3, 4]
     assert queue.drain(0.01, 10) == []
+
+
+def journal_decision(ts: float, index: int) -> DecisionRow:
+    """Build a minimal decision row numbered ``index``."""
+    return DecisionRow(
+        ts, "ovenbird", "shadow", "curve_only", "curve", 30, f'{{"n": {index}}}', "[]", "[]"
+    )
+
+
+def journal_command(ts: float, index: int) -> CommandRow:
+    """Build a minimal command row numbered ``index``."""
+    return CommandRow(ts, "water_setpoint", 30 + index % 10, "sent", 1, "t", "30", str(index))
+
+
+def test_sample_flood_never_evicts_journal_rows(db_path: Path) -> None:
+    """A flood of samples with the writer stalled drops samples, never journal rows."""
+    writer = HistoryWriter(db_path, Retention(), min_free_bytes=0)
+    flood = 50_000
+    rounds = 10
+    for index in range(rounds):
+        ts = T0 + index * 60
+        writer.offer_decision(journal_decision(ts, index))
+        writer.offer_command(journal_command(ts, index))
+        writer.offer_alarm(AlarmRow(ts, f"code_{index}", "warning", "raised", "m", "{}"))
+        for i in range(flood // rounds):
+            writer.offer(number(ts + i * 0.001, float(i % 7)))
+    assert writer.dropped_overflow == flood - 20_000
+    assert writer.dropped_journal == 0
+    writer.start()
+    writer.stop()
+    with sqlite3.connect(db_path) as conn:
+        decisions = int(conn.execute("SELECT count(*) FROM decision").fetchone()[0])
+        commands = int(conn.execute("SELECT count(*) FROM command").fetchone()[0])
+        alarms = int(conn.execute("SELECT count(*) FROM alarm").fetchone()[0])
+    assert (decisions, commands, alarms) == (rounds, rounds, rounds)
+    assert raw_count(db_path) == 20_000
 
 
 def wait_for(condition: object, timeout: float = 5.0) -> None:
