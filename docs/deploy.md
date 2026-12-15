@@ -124,7 +124,7 @@ Two kinds of settings:
 | `OVENBIRD_HA_URL` / `_TOKEN` | optional: Home Assistant base URL and a long-lived token (secret) of a non-admin user. Usually set in the app instead (below); when set here they are locked in the UI and win |
 | `OVENBIRD_HA_ENTITIES` | optional: extra HA entities to read besides the ones the control settings use (the subscription follows the settings by itself) |
 | `OVENBIRD_HTTP_HOST` | `0.0.0.0` inside the container |
-| `OVENBIRD_ADMIN_PASSWORD` | required for a non-loopback bind (secret) |
+| `OVENBIRD_ADMIN_PASSWORD` | required for a non-loopback bind (secret); use at least 12 characters, a shorter one still starts but logs a warning and shows on the System page |
 | `OVENBIRD_HTTP_ALLOWED_ORIGINS` | the public origin behind a reverse proxy, e.g. `https://ovenbird.example` (the service does not trust `X-Forwarded-*`, so the browser's WebSocket and state-changing requests are checked against this list) |
 | `OVENBIRD_CONFIG_SEED` | path of the seed file (below) |
 | `OVENBIRD_CONTROL_MODE`, `_ALLOW_COMMANDS`, `_COMMAND_BROKERS`, `_SIMULATION` | the shadow values above |
@@ -139,6 +139,20 @@ the broker password and the Telegram bot token can be stored, and only when they
 entered in the app (below); the others are never stored. Keep them in an env file of mode `0600`
 outside the data directory. Leave `OVENBIRD_OPERATE_TOKEN` unset until the HA
 integration needs it.
+
+### Host check and the admin password
+
+A service without an admin password listens on loopback only and serves requests without
+credentials as read. To stop a foreign web page from reaching it through DNS rebinding it
+then accepts only requests whose `Host` is `localhost`, a loopback address, or the host of
+an entry in `OVENBIRD_HTTP_ALLOWED_ORIGINS`; anything else gets `400 invalid host`. Set
+`OVENBIRD_HTTP_ALLOWED_ORIGINS` when you reach a loopback-only service through a reverse
+proxy or a name of your own, for example `https://ovenbird.example`. A service with an
+admin password, ingress requests and `/api/v1/health` are not affected.
+
+Choose an admin password of at least 12 characters. A shorter one is accepted and the
+service starts, but it logs a warning and the System page shows it (`admin_password_short`
+in `GET api/v1/system/about`).
 
 ### Home Assistant
 
@@ -446,6 +460,9 @@ controllers on: ovenbird holds when it sees another writer, but that is a safety
 3. Pin the new tag and digest, pull, recreate the container. Database migrations run on
    start and are forward-only: an older image refuses a newer `history.db` or `config.db`.
 
+The config store moves to schema 3 (the audit prune trigger). A 0.6.x image refuses a
+`config.db` of schema 3, so a downgrade needs the copy from step 2 as well.
+
 Rollback: pin the previous image. If the newer one migrated a database, restore the copy
 from step 2 (decisions recorded meanwhile are lost; the pump is unaffected in shadow).
 
@@ -495,6 +512,10 @@ After upgrading, check that `GET api/v1/health` shows `live` and `ready` true an
 decisions keep their one-minute cadence on the Setpoint page.
 
 ## Backup and restore
+
+The audit trail is append-only, with one exception: `auth_refused` rows (refused requests)
+keep at most 200 characters of path and reason and are removed after 90 days, once a day.
+Every other audit row stays.
 
 Back up the data directory. The two `*.snapshot.db` files are consistent copies made by
 the service, so a crash-consistent file-system snapshot or a plain file copy of a running

@@ -93,12 +93,14 @@ Deployment facts:
   `X-Remote-User-Name`), JSON bodies, WebSocket handshakes and `?ticket=`.
 - invariants:
   - I1 Every route that changes state calls `require_role` with its role before it acts, and
-    every non-GET request passes the request rules: body at most 64 kB, `Sec-Fetch-Site`
-    same-origin when sent, an allowed `Origin`, `Content-Type: application/json` and
-    `X-Ovenbird-Request: 1`. Enforced: `api/deps.py` `require_role`, `check_request_rules`.
-  - I2 Credentials are compared in constant time, and failed logins lock out the
-    `(source, username)` key without blocking the configured user. Enforced: `api/auth.py`
-    `credentials_match`, `bearer_matches`, `FailedAuthLimiter`.
+    every non-GET request passes the request rules: body at most 64 kB (also while it streams
+    in), `Sec-Fetch-Site` same-origin when sent, an allowed `Origin`, `Content-Type:
+    application/json` and `X-Ovenbird-Request: 1`. Enforced: `api/deps.py` `require_role`,
+    `check_request_rules`, `read_json`.
+  - I2 Credentials are compared in constant time, and failed logins lock out the `(source,
+    username)` key without blocking the configured user; a locked entry is never evicted, a
+    source holds at most 32 username keys, the admin and bearer keys are pinned. Enforced:
+    `api/auth.py` `credentials_match`, `bearer_matches`, `FailedAuthLimiter`.
   - I3 Only `172.30.32.2`, and only in app mode, is served as admin without credentials;
     `X-Remote-User-Name` is read only from that source. Enforced: `config/settings.py`
     `Settings.trusted_sources`, `api/auth.py` `BasicAuthMiddleware`, `api/deps.py` `principal`.
@@ -107,6 +109,10 @@ Deployment facts:
   - I5 A WebSocket handshake comes from an allowed origin or redeems a single-use pass that
     lives 30 s. Enforced: `api/auth.py` `OriginCheckMiddleware`, `LiveTickets`.
   - I6 A UI path resolves inside the UI directory. Enforced: `api/app.py` `static_file`.
+  - I28 Without an admin password only localhost, loopback and allowed-origin hosts are served
+    (`400`): no DNS rebinding. Enforced: `api/auth.py` `BasicAuthMiddleware._host_allowed`.
+  - I29 At most 8 WebSockets per source, 4 of 32 slots kept for admin. Enforced: `api/ws.py`
+    `MAX_CLIENTS_PER_SOURCE`, `ADMIN_RESERVED_SLOTS`.
 - sinks: config store writes, control mode and holds, pump settings writes, archive delete,
   file responses.
 
@@ -125,6 +131,10 @@ Deployment facts:
     is replaced by `[redacted]`. Enforced: `system/diagnostics.py`.
   - I10 The operate token has a minimum length. Enforced: `config/validation/access.py`
     `check_operate_token`.
+  - I30 A token never follows a Home Assistant URL change (`token_required`). Enforced:
+    `configstore/effective.py` `_token_follows_url`, `_base_token_elsewhere`.
+  - I31 Refused-request audit rows hold at most 200 characters; only they are pruned (90 days).
+    Enforced: `api/deps.py` `AUDIT_FIELD_CHARS`, `configstore/store.py` `prune_refusals`.
 - sinks: `config.db`, settings that set clamps, safety limits and command timing.
 
 ### S3 Command path to the heat pump
@@ -145,6 +155,8 @@ Deployment facts:
     `AdapterConfig`.
   - I14 Commands respect the minimum spacing, the daily budget and the hold escalation.
     Enforced: `control/adapter/publish.py` `AdapterConfig`, `control/adapter/holds.py`.
+  - I32 Recorded envelope corrections prove nothing until an admin confirms. Enforced:
+    `control/envelope.py` `EnvelopeWatch.confirm`, `api/trial_api.py` `envelope_proof`.
 - sinks: MQTT publish on the broker.
 
 ### S4 MQTT ingest
@@ -172,6 +184,7 @@ Deployment facts:
     `subscribe_entities`, `get_states`). Enforced: `ha.py`.
   - I20 A temperature without a known unit is used only when HA's unit system is metric.
     Enforced: `ha.py`, `ovenbird_core` `ha_reading`.
+  - I33 A malformed HA message is dropped. Enforced: `ha.py` `_handle_safely`.
 - sinks: readings that feed the decision; the HA token sent at `auth`.
 
 ### S6 Outbound integrations
@@ -181,6 +194,8 @@ Deployment facts:
 - invariants:
   - I21 Notification HTTP uses only `http` and `https` and never follows a redirect.
     Enforced: `notify/transport.py` `urllib_transport`, `_NoRedirect`.
+  - I34 A notification or dead-man send has a total deadline. Enforced: `notify/transport.py`
+    `SEND_DEADLINE_S`.
 - sinks: outbound requests carrying tokens, forecast values that feed the decision.
 
 ### S7 History, export and archive
@@ -193,6 +208,7 @@ Deployment facts:
     `download_month`, `download_year`, `download_season`, `delete_archive`.
   - I23 A file name in `Content-Disposition` has only letters, digits, `-` and `_` from the
     request. Enforced: `api/export.py`.
+  - I35 Journal rows have their own queue lane. Enforced: `history/writer.py` `HistoryQueue`.
 - sinks: SQLite files in `/data`, zip files, CSV streams.
 
 ### S8 Container and launcher
@@ -203,6 +219,7 @@ Deployment facts:
   - I24 The service never runs as root: the launcher fixes ownership, drops to
     `OVENBIRD_UID`/`OVENBIRD_GID` without supplementary groups and checks that root cannot
     be regained. Enforced: `launcher.py`.
+  - I36 `/data` is never imported (root-owned workdir, `-P`). Enforced: `Dockerfile`, `launcher.py`.
   - I25 The ownership walk uses directory descriptors and never follows a link. Enforced:
     `launcher.py`.
 - sinks: `chown` as root.

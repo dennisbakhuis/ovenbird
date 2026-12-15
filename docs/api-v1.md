@@ -24,6 +24,17 @@ stack runs a scaled clock) and are `[from, to)`.
 | operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
 | admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only) | everything |
 
+A service without an admin password (loopback only) also checks the `Host` header: only
+`localhost`, a loopback address and the host of an `OVENBIRD_HTTP_ALLOWED_ORIGINS` entry
+are served; any other `Host` gets `400` `invalid host` (a WebSocket is closed with `1008`).
+That stops a foreign web page from reaching the service through DNS rebinding. Requests
+with credentials, ingress requests and `health` are not checked.
+
+The lockout (`429`) counts failures per source and username: a source holds at most 32
+username keys, further usernames share one overflow key, and a locked entry is never
+evicted. The configured admin username and the operate token are always counted on their
+own.
+
 Wrong credentials or a wrong token get `401` (`429` while locked out, see the service
 README); a role that is too low gets `403` (for admin actions without a configured admin
 password outside ingress: `403` "this action requires OVENBIRD_ADMIN_PASSWORD").
@@ -39,11 +50,14 @@ pass: `POST api/v1/live/ticket` (any role, the request rules below apply, body `
 returns `{"ticket": "<random>", "expires_in": 30}` with `Cache-Control: no-store`, and
 `WS api/v1/ws?ticket=<ticket>` is then served with the role of the request that got the
 pass. A pass works for one handshake within 30 s; an unknown, used or expired pass falls
-back to the normal login check. The Origin check applies as well.
+back to the normal login check. The Origin check applies as well. At most 8 live
+connections per source are served and 32 in all, of which 4 slots are kept for the admin
+role; a handshake over a limit is closed with `1008`.
 
 Every non-`GET` request must pass, in this order (also behind ingress):
 
-1. a body of at most 64 kB (`413`);
+1. a body of at most 64 kB (`413`), enforced while the body streams in, so a chunked body
+   without `Content-Length` is refused as soon as it passes the limit;
 2. `Sec-Fetch-Site`, when sent, is `same-origin` (`403`);
 3. `Origin`, when sent, is the service's own origin or one in
    `OVENBIRD_HTTP_ALLOWED_ORIGINS` (`403`). Behind ingress the own origin is Home
@@ -163,7 +177,9 @@ compressor is off, null (with a reason) during domestic hot water runs, negative
 ## `GET api/v1/history?signals=<id>,<id>&from=<iso>&to=<iso>&step=<seconds>`
 
 Returns aligned series; `step` is one of 0 (raw), 60, 900, 3600. Default window: last 24 h,
-step chosen so a series has at most ~1,500 points.
+step chosen so a series has at most ~1,500 points. `400` when the request would return more
+than 200,000 points over all signals together (raw series share that budget) or the window
+is too long for the step; a signal that does not exist gets an empty series.
 
 ```json
 {"from": "...", "to": "...", "step": 60,
@@ -732,7 +748,9 @@ release control is still restoring the go-live snapshot.
 
 Columnar decision terms for the history chart. `step` is 0 (every tick, at most the
 newest 5,000) or 300, 900, 3600 (the last tick of each bucket); default: the finest
-step with at most 1,500 points.
+step with at most 1,500 points. `400` `window too long for this step: at most 1500 buckets` when the window has more
+than 1,500 buckets of the step, so a window over about 62 days is refused even without a
+`step`.
 
 ```json
 {"from": "...", "to": "...", "step": 0,
@@ -1114,7 +1132,8 @@ reverse proxy (`https://ha.example.org`, a path prefix allowed); `http`, `https`
 `http` is fine on the LAN; certificates are always verified for `https`. The token is
 a long-lived access token (no whitespace, at most 4096 characters). URL and token go
 together, and a new URL needs its token in the same request (`token_required`
-otherwise), so a stored token is never sent to another host. Both live in `config.db` (table `connection`, outside the configuration
+otherwise), so a stored token is never sent to another host (in app mode this includes the Supervisor
+token; a stored URL to another host without a token is ignored). Both live in `config.db` (table `connection`, outside the configuration
 versions, so a rollback never changes them; in the store snapshot like the rest), and
 are **write-only**: `GET config`, exports, versions, diagnostics and the audit show the
 token only as `"set"`/`"unset"`. A field set by `OVENBIRD_HA_URL`/`OVENBIRD_HA_TOKEN` or
@@ -1693,6 +1712,7 @@ action; `409` without a control loop.
 ### `GET api/v1/trial/status?from&to&baseline_from&baseline_to` (read)
 
 The go-live checklist and the trial summary, computed from live facts on every call.
+`400` when the trial or the baseline period is longer than 30 days.
 
 ```json
 {"at": "...", "mode": "shadow", "configured_mode": "shadow", "ready": false,
@@ -2390,6 +2410,7 @@ malformed period. Audited as `archive_delete`.
  "control": {"mode": "shadow", "configured_mode": "auto", "interval_s": 60.0, "ticks": 1440,
              "last_tick_at": "...", "publishing": true, "paused": true, "releasing": false,
              "restored_state": true},
+ "admin_password_short": false,
  "connections": {"mqtt": {"connected": true, "tls": false, "heishamon_base": "panasonic_heat_pump",
                           "heishamon_alive": true},
                  "ha": {"configured": true, "connected": true}, "integration_token": true},
@@ -2428,7 +2449,9 @@ without a publishing adapter). `rule_text` is the envelope rule in HeishaMon's r
 language, rendered from the current safety limits and setpoint register: the text to
 paste on the board's Rules page (see [deploy.md](deploy.md#envelope-rule)); it changes
 when the envelope curve, the band, the minimum setpoint or the maximum supply changes.
-`service_starts` counts starts of this data directory.
+`service_starts` counts starts of this data directory. `admin_password_short` is `true`
+when the admin password is shorter than 12 characters; the service still starts, logs a
+warning, and the System page shows it.
 
 ### `GET api/v1/diagnostics?format=json|zip&items=100` (admin)
 
