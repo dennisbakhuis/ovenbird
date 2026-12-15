@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -634,7 +635,7 @@ def test_the_normal_silence_of_the_room_sensor_is_editable(base: Settings) -> No
     assert not reversed_order.valid
 
 
-NOW = 1_800_000_000.0
+NOW = time.time()
 OLD = NOW - REFUSAL_RETENTION_S - 60
 RECENT = NOW - REFUSAL_RETENTION_S + 3600
 
