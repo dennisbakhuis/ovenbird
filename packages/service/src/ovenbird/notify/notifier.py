@@ -81,6 +81,7 @@ from ovenbird.notify.channels import CHANNELS, LABELS, NTFY, Channel, build_chan
 from ovenbird.notify.deadman import DeadmanPing
 from ovenbird.notify.text import Language, alarm_text, word
 from ovenbird.notify.transport import (
+    SEND_DEADLINE_S,
     NotifyError,
     Transport,
     urllib_transport,
@@ -676,7 +677,11 @@ class Notifier:
         channel = self.channels[name]
         state = self.states[name]
         try:
-            status = await asyncio.to_thread(dispatch, channel, self.transport, message)
+            try:
+                async with asyncio.timeout(SEND_DEADLINE_S):
+                    status = await asyncio.to_thread(dispatch, channel, self.transport, message)
+            except TimeoutError:
+                raise NotifyError(f"no answer within {SEND_DEADLINE_S:g} s") from None
             if not 200 <= status < 300:
                 raise NotifyError(f"HTTP {status}")
         except Exception as exc:

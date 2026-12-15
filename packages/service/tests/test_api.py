@@ -6,6 +6,7 @@ import json
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -15,6 +16,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from ovenbird import __version__
 from ovenbird.api.app import create_app
 from ovenbird.api.auth import (
+    ROLE_SCOPE_KEY,
     FailedAuthLimiter,
     LiveTickets,
     Role,
@@ -536,6 +538,8 @@ class StuckWebSocket:
         """Create a socket with no close code and no sent messages."""
         self.closed_with: int | None = None
         self.sent: list[str] = []
+        self.client: Any = SimpleNamespace(host="10.0.0.1", port=1)
+        self.scope: dict[str, Any] = {}
 
     async def accept(self) -> None:
         """Accept the connection."""
@@ -574,6 +578,61 @@ async def test_too_many_clients_are_refused(runtime: Runtime) -> None:
     await asyncio.wait_for(broadcaster.serve(cast(WebSocket, socket)), 2)
     assert socket.closed_with == 1013
     assert socket.sent == []
+
+
+def _stuck(host: str, role: Role | None = None) -> StuckWebSocket:
+    """Return a stuck socket from ``host`` carrying the role the middleware would stamp."""
+    socket = StuckWebSocket()
+    socket.client = SimpleNamespace(host=host, port=1)
+    if role is not None:
+        socket.scope[ROLE_SCOPE_KEY] = role
+    return socket
+
+
+async def _serve_all(
+    broadcaster: Broadcaster, sockets: list[StuckWebSocket]
+) -> list[asyncio.Task[None]]:
+    """Start serving every socket and let the tasks reach their first wait."""
+    tasks = [asyncio.create_task(broadcaster.serve(cast(WebSocket, s))) for s in sockets]
+    await asyncio.sleep(0.05)
+    return tasks
+
+
+async def _stop_all(tasks: list[asyncio.Task[None]]) -> None:
+    """Cancel serving tasks and wait for them to finish."""
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def test_ninth_connection_from_one_source_is_refused(runtime: Runtime) -> None:
+    """One source may hold at most eight connections."""
+    broadcaster = Broadcaster(runtime)
+    held = [_stuck("10.0.0.9") for _ in range(8)]
+    tasks = await _serve_all(broadcaster, held)
+    ninth = _stuck("10.0.0.9")
+    await asyncio.wait_for(broadcaster.serve(cast(WebSocket, ninth)), 2)
+    assert ninth.closed_with == 1013
+    other = _stuck("10.0.0.10")
+    tasks += await _serve_all(broadcaster, [other])
+    assert other.closed_with is None
+    await _stop_all(tasks)
+
+
+async def test_admin_keeps_reserved_slots(runtime: Runtime) -> None:
+    """Non-admin clients leave four slots free for admins."""
+    broadcaster = Broadcaster(runtime)
+    held = [_stuck(f"10.0.1.{i}", Role.OPERATE) for i in range(28)]
+    tasks = await _serve_all(broadcaster, held)
+    assert all(s.closed_with is None for s in held)
+    extra = _stuck("10.0.2.1", Role.OPERATE)
+    await asyncio.wait_for(broadcaster.serve(cast(WebSocket, extra)), 2)
+    assert extra.closed_with == 1013
+    admin = _stuck("10.0.2.2", Role.ADMIN)
+    tasks += await _serve_all(broadcaster, [admin])
+    assert admin.closed_with is None
+    assert len(broadcaster.channels) == 29
+    await _stop_all(tasks)
 
 
 class VanishingWebSocket(StuckWebSocket):

@@ -25,7 +25,7 @@ from ovenbird.config import Settings
 from ovenbird.configstore import ConfigManager
 from ovenbird.payloads import Json
 from ovenbird.replay.engine import ReplayRequest, coverage_payload, max_days
-from ovenbird.replay.jobs import ReplayJobs
+from ovenbird.replay.jobs import ReplayBusyError, ReplayJobs
 from ovenbird.runtime import Runtime
 from ovenbird.trial.divergence import DEFAULT_THRESHOLD_K, STEPS
 
@@ -200,23 +200,23 @@ async def start_replay(deps: ReplayDeps, request: Request) -> Json:
     candidate, described = _chosen(deps, body)
     active = deps.current()
     config = deps.config
-    job = deps.jobs.start(
-        ReplayRequest(
-            start=since,
-            end=until,
-            candidate=candidate,
-            reference=active,
-            settings_of=config.settings_of if config is not None else lambda _: active,
-            config_of=config.config_of
-            if config is not None
-            else lambda _: active.controller_config(),
-            config=described,
-            timezone=active.control_timezone,
-            interval_s=active.control_interval_s,
-            threshold_k=_threshold(body),
-            step=_step(body),
-        )
+    replay = ReplayRequest(
+        start=since,
+        end=until,
+        candidate=candidate,
+        reference=active,
+        settings_of=config.settings_of if config is not None else lambda _: active,
+        config_of=config.config_of if config is not None else lambda _: active.controller_config(),
+        config=described,
+        timezone=active.control_timezone,
+        interval_s=active.control_interval_s,
+        threshold_k=_threshold(body),
+        step=_step(body),
     )
+    try:
+        job = deps.jobs.start(replay)
+    except ReplayBusyError as exc:
+        raise HTTPException(409, str(exc)) from None
     return job.to_json()
 
 

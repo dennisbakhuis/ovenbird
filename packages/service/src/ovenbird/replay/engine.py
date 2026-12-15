@@ -442,6 +442,8 @@ def run_replay(
         raise ReplayCancelledError
     report("compare", 1.0)
     measured = minutes(path, start, end, interval_s=request.interval_s)
+    if stop():
+        raise ReplayCancelledError
     grid = [row.ts for row in measured]
     mine = per_minute(grid, replayed, carry_s(request.interval_s))
     rows_min = [
@@ -457,7 +459,11 @@ def run_replay(
     ]
     recorded = [row.ovenbird for row in measured]
     found = episodes(rows_min, request.threshold_k)
+    if stop():
+        raise ReplayCancelledError
     sent = _sent(path, start, end)
+    if stop():
+        raise ReplayCancelledError
     days = _days(request, replayed, recorded_ticks, sent)
     recorded_at = dict(zip(grid, recorded, strict=True))
     return {

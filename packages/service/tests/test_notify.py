@@ -3,7 +3,8 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-from collections.abc import Callable
+import time
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,8 @@ from ovenbird.config import ConfigError, Settings
 from ovenbird.configstore import Actor, ConfigManager
 from ovenbird.configstore.store import MARKER_NAME
 from ovenbird.control.alarms import AlarmBoard, AlarmCode
+from ovenbird.notify import deadman as deadman_module
+from ovenbird.notify import notifier as notifier_module
 from ovenbird.notify.notifier import (
     CLEAR_HOLD_S,
     FAILING_AFTER,
@@ -486,3 +489,61 @@ def test_test_endpoint_refuses_without_ntfy(make_settings: Callable[..., Setting
         assert client.post("/api/v1/notifications/test", json={}, headers=mark).status_code == 409
         body = client.get("/api/v1/notifications/status", headers=basic("admin", ADMIN)).json()
         assert body["ntfy"]["configured"] is False
+
+
+class TricklingTransport(FakeTransport):
+    """Transport whose ntfy requests take far longer than the deadline."""
+
+    def __call__(self, request: HttpRequest) -> int:
+        """Sleep on ntfy requests, answer the others at once."""
+        if "ntfy.example.test" in request.url or request.url == DEADMAN:
+            time.sleep(1.0)
+        return super().__call__(request)
+
+
+async def _elapsed(awaitable: Awaitable[object]) -> float:
+    """Await ``awaitable`` and return the seconds it took, before any thread cleanup."""
+    started = time.monotonic()
+    await awaitable
+    return time.monotonic() - started
+
+
+def test_a_hung_channel_fails_within_the_deadline_and_the_next_is_tried(
+    make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A send outlasting the deadline counts as failed and the next channel is still tried."""
+    monkeypatch.setattr(notifier_module, "SEND_DEADLINE_S", 0.1)
+    transport = TricklingTransport()
+    clock = FakeClock()
+    notifier = Notifier(
+        make_settings(
+            **NTFY, notify_telegram_token="123456789:" + "AbC-dEf_" * 5, notify_telegram_chat_id="1"
+        ),
+        clock,
+        Facts(),
+        transport=transport,
+        monotonic=Ticker(),
+    )
+    board = AlarmBoard()
+    notifier.attach(board)
+    board.raise_alarm(AlarmCode.PUMP_ERROR, "H23", clock())
+    assert asyncio.run(_elapsed(notifier.flush())) < 0.9
+    assert notifier.states["ntfy"].failures_in_row == 1
+    assert "no answer" in (notifier.states["ntfy"].last_error or {}).get("error", "")
+    assert notifier.states["telegram"].sent == 1
+    assert notifier.states["telegram"].failures_in_row == 0
+
+
+def test_a_hung_deadman_ping_fails_within_the_deadline(
+    make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dead-man ping that outlasts the deadline is recorded as failed."""
+    monkeypatch.setattr(deadman_module, "SEND_DEADLINE_S", 0.1)
+    notifier = Notifier(
+        make_settings(notify_deadman_url=DEADMAN),
+        FakeClock(),
+        Facts(),
+        transport=TricklingTransport(),
+    )
+    assert asyncio.run(_elapsed(notifier.ping_once())) < 0.9
+    assert "no answer" in notifier.status()["deadman"]["last_error"]["error"]
