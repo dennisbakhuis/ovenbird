@@ -239,8 +239,10 @@ class EntityState:
                 self.attributes.update(additions["a"])
         removals = diff.get("-")
         if isinstance(removals, dict):
-            for key in removals.get("a") or ():
-                self.attributes.pop(key, None)
+            names = removals.get("a")
+            for key in names if isinstance(names, list) else ():
+                if isinstance(key, str):
+                    self.attributes.pop(key, None)
 
     @property
     def unit(self) -> str | None:
@@ -542,7 +544,7 @@ class HaInput:
                 first_event = True
                 async for raw in ws:
                     for message in await _decode(raw):
-                        if self.handle(message) and first_event:
+                        if self._handle_safely(message) and first_event:
                             first_event = False
                             self._report_missing()
             return "closed by server"
@@ -555,6 +557,32 @@ class HaInput:
             if refresher is not None:
                 refresher.cancel()
             self.close_session()
+
+    def _handle_safely(self, message: dict[str, Any]) -> bool:
+        """Handle one message, dropping it when it raises anything but a protocol error.
+
+        Parameters
+        ----------
+        message
+            Decoded HA message.
+
+        Returns
+        -------
+        bool
+            Whether it was a subscription event.
+
+        Raises
+        ------
+        HaProtocolError
+            When the subscription was refused.
+        """
+        try:
+            return self.handle(message)
+        except HaProtocolError:
+            raise
+        except Exception as exc:
+            LOGGER.warning("HA message dropped after %s", type(exc).__name__)
+            return False
 
     def open_session(self) -> None:
         """Start a session: forget the previous states and reads; the link is up.
@@ -631,6 +659,8 @@ class HaInput:
             When the subscription was refused.
         """
         message_id = message.get("id")
+        if not isinstance(message_id, int) or isinstance(message_id, bool):
+            return False
         if message_id in self._pending_reads:
             self._pending_reads.discard(message_id)
             self._apply_full_states(message)
@@ -664,8 +694,9 @@ class HaInput:
                     continue
                 current.apply_diff(diff)
                 self._emit(entity_id)
-        for entity_id in event.get("r") or ():
-            if self._states.pop(entity_id, None) is not None:
+        removed = event.get("r")
+        for entity_id in removed if isinstance(removed, list) else ():
+            if isinstance(entity_id, str) and self._states.pop(entity_id, None) is not None:
                 LOGGER.warning("HA entity %s was removed", entity_id)
         return True
 
@@ -698,7 +729,7 @@ class HaInput:
             entries = result.get("entities")
             self._entity_registry = {
                 str(item["ei"]): (_text(item.get("di")), _text(item.get("ai")))
-                for item in entries or ()
+                for item in (entries if isinstance(entries, list) else ())
                 if isinstance(item, dict) and isinstance(item.get("ei"), str)
             }
         elif message_id == DEVICE_REGISTRY_ID and isinstance(result, list):
