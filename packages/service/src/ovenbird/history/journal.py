@@ -586,10 +586,13 @@ def query_decision_series(path: Path, start: float, end: float, step: int) -> di
     Raises
     ------
     ValueError
-        For a step that is not one of 0, 300, 900 and 3600.
+        For a step that is not one of 0, 300, 900 and 3600, or a window with more than
+        :data:`MAX_SERIES_POINTS` buckets of that step.
     """
     if step not in SERIES_STEPS:
         raise ValueError(f"step must be one of {', '.join(map(str, SERIES_STEPS))}")
+    if step and (end - start) / step > MAX_SERIES_POINTS:
+        raise ValueError(f"window too long for this step: at most {MAX_SERIES_POINTS} buckets")
     columns: dict[str, list[Any]] = {name: [] for name in SERIES_COLUMNS}
     conn = _open(path, "decision")
     if conn is None:
@@ -611,10 +614,10 @@ def query_decision_series(path: Path, start: float, end: float, step: int) -> di
                 sql(
                     "SELECT {columns} FROM decision WHERE id IN ("
                     "SELECT MAX(id) FROM decision WHERE ts >= ? AND ts < ? "
-                    "GROUP BY CAST(ts / ? AS INTEGER)) ORDER BY ts, id",
+                    "GROUP BY CAST(ts / ? AS INTEGER)) ORDER BY ts, id LIMIT ?",
                     columns=select,
                 ),
-                (start, end, step),
+                (start, end, step, MAX_SERIES_POINTS),
             ).fetchall()
         decisions = decision_rows(conn, rows)
     finally:

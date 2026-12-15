@@ -23,6 +23,7 @@ from ovenbird.api.models.supervision import ReleaseStarted, ReleaseState, Snapsh
 from ovenbird.payloads import Json
 from ovenbird.trial.release import MAX_REASON, ReleaseRefusedError
 from ovenbird.trial.runs import MAX_DAYS, runs_payload
+from ovenbird.trial.summary import TrialWindowError
 
 
 def span(window: Window, start: str | None, end: str | None) -> tuple[float, float] | None:
@@ -59,8 +60,11 @@ async def trial_status(
     trial = span(deps.window, start, end)
     baseline = span(deps.window, baseline_start, baseline_end)
     now = supervision.now()
-    facts = await asyncio.to_thread(supervision.history_facts, now, trial, baseline)
-    return supervision.status(now, trial, baseline, facts)
+    try:
+        facts = await asyncio.to_thread(supervision.history_facts, now, trial, baseline)
+        return supervision.status(now, trial, baseline, facts)
+    except TrialWindowError as exc:
+        raise HTTPException(400, str(exc)) from None
 
 
 async def runs(deps: SupervisionDeps, days: Annotated[int, Query(ge=1, le=MAX_DAYS)] = 7) -> Json:

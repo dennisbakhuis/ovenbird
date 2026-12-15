@@ -352,3 +352,32 @@ def test_compaction_through_the_api(settings: Settings) -> None:
 def test_accepts_gzip(header: str | None, expected: bool) -> None:
     """Accept-Encoding parsing honours gzip, wildcards and zero quality values."""
     assert accepts_gzip(header) is expected
+
+
+def test_history_refuses_more_points_than_the_total_budget(client: TestClient) -> None:
+    """Many signals over a long window at a fine step are a 400; a normal request is a 200."""
+    ids = ",".join(f"main/Signal_{index}" for index in range(50))
+    over = client.get(
+        "/api/v1/history",
+        params={
+            "signals": ids,
+            "step": 60,
+            "from": "2027-01-01T00:00:00Z",
+            "to": "2027-01-04T00:00:00Z",
+        },
+        headers=basic(),
+    )
+    assert over.status_code == 400
+    assert "too many points" in over.json()["detail"]
+    ok = client.get(
+        "/api/v1/history",
+        params={
+            "signals": ids,
+            "step": 60,
+            "from": "2027-01-01T00:00:00Z",
+            "to": "2027-01-01T01:00:00Z",
+        },
+        headers=basic(),
+    )
+    assert ok.status_code == 200
+    assert ok.json()["series"]["main/Signal_0"]["points"] == []

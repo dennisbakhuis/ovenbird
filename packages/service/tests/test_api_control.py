@@ -177,3 +177,24 @@ def test_alarms_endpoint_lists_active_alarms_and_history(
     assert health["checks"]["alarms"] == "starting"
     assert latest["control"]["safety"]["level"] == "starting"
     assert IntentKind.WATER_SETPOINT.value in {"water_setpoint"}
+
+
+def test_decision_series_refuses_a_window_too_long_for_the_step(secured: Settings) -> None:
+    """A step that would give more than 1,500 buckets is a 400; the limit itself is a 200."""
+    runtime, loop = control(secured, FakeClock())
+    admin = basic("admin", "pw-123")
+    url = "/api/v1/decisions/series"
+    with TestClient(create_app(runtime, secured, control=loop)) as client:
+        over = client.get(
+            url,
+            params={"from": "1970-01-02T00:00:00Z", "to": "2026-01-01T00:00:00Z", "step": 300},
+            headers=admin,
+        )
+        at_limit = client.get(
+            url,
+            params={"from": "2027-01-01T00:00:00Z", "to": "2027-01-06T05:00:00Z", "step": 300},
+            headers=admin,
+        )
+    assert over.status_code == 400
+    assert "too long" in over.json()["detail"]
+    assert at_limit.status_code == 200

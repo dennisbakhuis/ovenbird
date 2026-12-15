@@ -324,6 +324,31 @@ def test_trial_status_accepts_explicit_periods(service: dict[str, Any]) -> None:
     assert summary["met"] is False
 
 
+def test_trial_status_refuses_a_period_over_thirty_days(service: dict[str, Any]) -> None:
+    """A queried trial or baseline period over 30 days is a 400; exactly 30 days is a 200."""
+    admin = basic("admin", ADMIN)
+    with TestClient(service["app"]) as client:
+        huge = client.get(
+            "/api/v1/trial/status",
+            params={"from": "0001-01-01T00:00:00Z", "to": "9999-12-31T00:00:00Z"},
+            headers=admin,
+        )
+        huge_baseline = client.get(
+            "/api/v1/trial/status",
+            params={"baseline_from": "2020-01-01T00:00:00Z", "baseline_to": "2026-11-01T00:00:00Z"},
+            headers=admin,
+        )
+        at_limit = client.get(
+            "/api/v1/trial/status",
+            params={"from": "2026-10-03T00:00:00Z", "to": "2026-11-02T00:00:00Z"},
+            headers=admin,
+        )
+    assert huge.status_code == 400
+    assert "30 days" in huge.json()["detail"]
+    assert huge_baseline.status_code == 400
+    assert at_limit.status_code == 200
+
+
 def test_about_reports_the_installation(service: dict[str, Any]) -> None:
     """The about endpoint reports uptime, starts, register, connections and safety net."""
     clock: FakeClock = service["clock"]

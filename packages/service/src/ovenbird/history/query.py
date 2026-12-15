@@ -17,6 +17,7 @@ STEPS: Final = (0, *ROLLUP_STEPS)
 TARGET_POINTS: Final = 1500
 MAX_GRID_POINTS: Final = 100_000
 MAX_RAW_POINTS: Final = 100_000
+MAX_TOTAL_POINTS: Final = 200_000
 DECIMALS: Final = 4
 
 type Point = tuple[float, float | None]
@@ -105,13 +106,20 @@ def query_series(
     Raises
     ------
     HistoryQueryError
-        When the step is unknown or the grid would be too large.
+        When the step is unknown or the grid would be too large, for one signal or for
+        all signals together (at most :data:`MAX_TOTAL_POINTS` points; raw series share
+        that budget and the later ones are cut short).
     """
     if step not in STEPS:
         raise HistoryQueryError(f"step must be one of {', '.join(map(str, STEPS))}")
     first_bucket = math.floor(start / step) * step if step else 0
     if step and (end - first_bucket) / step > MAX_GRID_POINTS:
         raise HistoryQueryError("window too long for this step")
+    if step and signals and len(signals) * ((end - first_bucket) / step) > MAX_TOTAL_POINTS:
+        raise HistoryQueryError(
+            f"too many points: {len(signals)} signals over this window at this step "
+            f"exceed {MAX_TOTAL_POINTS}"
+        )
     blank = _grid({}, first_bucket, end, step) if step else ()
     empty = {signal: Series(None, blank) for signal in signals}
     if not path.exists():
@@ -124,16 +132,25 @@ def query_series(
             return empty
         policy = staleness or StalenessPolicy()
         result: dict[str, Series] = {}
+        budget = MAX_TOTAL_POINTS
         for signal in signals:
             row = conn.execute(
                 "SELECT id, unit, kind FROM signal WHERE name = ?", (signal,)
             ).fetchone()
             if row is None:
-                result[signal] = Series(None, blank)
+                result[signal] = Series(None, ())
                 continue
             signal_id, unit, kind = int(row[0]), row[1], SampleKind(row[2])
             if step == 0:
-                points = _raw(conn, signal_id, start, end, staleness_limit(signal, policy))
+                points = _raw(
+                    conn,
+                    signal_id,
+                    start,
+                    end,
+                    staleness_limit(signal, policy),
+                    min(MAX_RAW_POINTS, budget),
+                )
+                budget -= len(points)
             else:
                 points = _rollup(conn, signal_id, kind, first_bucket, end, step)
             result[signal] = Series(unit, points)
@@ -143,7 +160,12 @@ def query_series(
 
 
 def _raw(
-    conn: sqlite3.Connection, signal_id: int, start: float, end: float, max_age: float
+    conn: sqlite3.Connection,
+    signal_id: int,
+    start: float,
+    end: float,
+    max_age: float,
+    limit: int = MAX_RAW_POINTS,
 ) -> tuple[Point, ...]:
     """Return the raw samples of a signal in the window, with a carried value at the start.
 
@@ -159,11 +181,15 @@ def _raw(
         End of the window, Unix time.
     max_age
         Longest age, in seconds, a value before the window may be carried in.
+    limit
+        Most points to return.
     """
+    if limit <= 0:
+        return ()
     rows = conn.execute(
         "SELECT ts, value FROM sample WHERE signal_id = ? AND ts >= ? AND ts < ? "
         "ORDER BY ts LIMIT ?",
-        (signal_id, start, end, MAX_RAW_POINTS),
+        (signal_id, start, end, limit),
     ).fetchall()
     points = [(float(ts), _round(float(value))) for ts, value in rows]
     if not points or points[0][0] > start:
@@ -174,7 +200,7 @@ def _raw(
         ).fetchone()
         if seed is not None:
             points.insert(0, (start, _round(float(seed[0]))))
-    return tuple(points[:MAX_RAW_POINTS])
+    return tuple(points[:limit])
 
 
 def _rollup(
