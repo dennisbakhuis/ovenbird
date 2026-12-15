@@ -36,6 +36,7 @@ TELEGRAM_TOKEN_RE: Final = re.compile(r"[0-9]{1,20}:[A-Za-z0-9_-]{20,128}")
 TELEGRAM_CHAT_RE: Final = re.compile(r"-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31}")
 HA_NOTIFY_RE: Final = re.compile(r"notify\.[a-z0-9_]{1,128}")
 MIN_OPERATE_TOKEN: Final = 32
+MIN_ADMIN_PASSWORD: Final = 12
 MIN_CURVE_POINTS: Final = 2
 MAX_CURVE_POINTS: Final = 6
 CURVE_OUTSIDE_MIN_C: Final = -30.0

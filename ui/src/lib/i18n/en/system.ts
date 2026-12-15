@@ -225,6 +225,8 @@ export const system = {
   envelopeRuleCopied: 'Copied.',
   envelopeRuleCopyFailed: 'Could not copy. Select the text and copy it by hand.',
   aboutTitle: 'About this installation',
+  adminPasswordShort:
+    'The admin password is shorter than 12 characters. Choose a longer one in OVENBIRD_ADMIN_PASSWORD (or the app options) and restart ovenbird.',
   aboutMissing: 'This service does not report these facts yet. Update ovenbird to see them.',
   aboutVersion: 'Version',
   aboutServiceTime: 'Service time',

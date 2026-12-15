@@ -17,6 +17,14 @@ export function fetchAbout(signal?: AbortSignal): Promise<SystemAbout | null> {
 }
 
 /**
+ * Whether the service reports an admin password shorter than it recommends; false for an
+ * older service that does not report it.
+ */
+export function adminPasswordShort(about: SystemAbout | null | undefined): boolean {
+  return about != null && 'admin_password_short' in about && about.admin_password_short === true;
+}
+
+/**
  * The notification channels; null when the backend does not have the endpoint.
  */
 export function fetchNotifications(signal?: AbortSignal): Promise<NotificationStatus | null> {

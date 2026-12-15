@@ -148,6 +148,7 @@ export function makeAbout(
       ha: { configured: true, connected: true },
       integration_token: false,
     },
+    admin_password_short: false,
     simulation: scenario.simulation === 'on',
     clock_speed: scenario.simulation === 'on' ? 60 : 1,
     safety_net: {

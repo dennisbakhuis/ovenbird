@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
 import secrets
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -12,6 +13,7 @@ from fastapi.testclient import TestClient
 from starlette.types import Message
 from starlette.websockets import WebSocketDisconnect
 
+from ovenbird.__main__ import main
 from ovenbird.api.app import create_app
 from ovenbird.api.auth import FailedAuthLimiter
 from ovenbird.api.deps import MAX_BODY
@@ -141,6 +143,43 @@ def test_a_username_flood_never_blocks_the_admin(
             refused = client.get("/api/v1/snapshot", headers=basic("admin", "guess"))
             assert refused.status_code == 401
         assert client.get("/api/v1/snapshot", headers=basic("admin", "guess")).status_code == 429
+
+
+def test_short_admin_password_is_reported(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """A password under 12 characters is flagged; a long one or none is not."""
+    assert make_settings(admin_password="short-pw").admin_password_short is True
+    assert make_settings(admin_password="a-long-enough-pw").admin_password_short is False
+    assert make_settings().admin_password_short is False
+
+
+def test_short_admin_password_is_in_about(
+    runtime: Runtime, make_settings: Callable[..., Settings], ui_dir: Path
+) -> None:
+    """``GET system/about`` says whether the admin password is too short."""
+    for password, short in ((PASSWORD, True), ("a-long-enough-pw", False)):
+        secured = make_settings(http_host="0.0.0.0", admin_password=password, ui_dir=ui_dir)
+        with TestClient(create_app(runtime, secured)) as client:
+            body = client.get("/api/v1/system/about", headers=basic("admin", password)).json()
+        assert body["admin_password_short"] is short
+
+
+def test_short_admin_password_is_logged_at_start(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, tmp_path: Path
+) -> None:
+    """The service warns about a short admin password at start and still runs."""
+    monkeypatch.setenv("OVENBIRD_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("OVENBIRD_ADMIN_PASSWORD", PASSWORD)
+
+    async def stop_at_once(settings: Settings) -> None:
+        """Return at once instead of running the service."""
+        return
+
+    monkeypatch.setattr("ovenbird.__main__.run_until_terminated", stop_at_once)
+    with caplog.at_level(logging.WARNING):
+        assert main([]) == 0
+    assert any("admin password" in record.getMessage() for record in caplog.records)
 
 
 def test_a_chunked_body_over_the_limit_is_refused(

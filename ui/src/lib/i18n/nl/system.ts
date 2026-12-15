@@ -231,6 +231,8 @@ export const system: Record<keyof typeof en, string> = {
   envelopeRuleCopied: 'Gekopieerd.',
   envelopeRuleCopyFailed: 'Kopiëren lukte niet. Selecteer de tekst en kopieer hem met de hand.',
   aboutTitle: 'Over deze installatie',
+  adminPasswordShort:
+    'Het beheerderswachtwoord is korter dan 12 tekens. Kies een langer wachtwoord in OVENBIRD_ADMIN_PASSWORD (of de app-opties) en start ovenbird opnieuw.',
   aboutMissing: 'Deze service geeft deze gegevens nog niet door. Werk ovenbird bij om ze te zien.',
   aboutVersion: 'Versie',
   aboutServiceTime: 'Tijd van de service',
