@@ -61,5 +61,6 @@
   "boost_while_away": 409,
   "features": 200,
   "away_delete": 200,
-  "boost_delete": 200
+  "boost_delete": 200,
+  "envelope_proof_refused": 409
 }

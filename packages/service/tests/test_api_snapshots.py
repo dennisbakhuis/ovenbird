@@ -175,6 +175,7 @@ CASES = (
     Case("features", "GET", "/control/features"),
     Case("away_delete", "DELETE", "/control/away", body={}),
     Case("boost_delete", "DELETE", "/control/boost", body={}),
+    Case("envelope_proof_refused", "POST", "/trial/envelope-proof", body={"action": "confirm"}),
 )
 
 

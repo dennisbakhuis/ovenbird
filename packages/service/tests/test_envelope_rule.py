@@ -1,13 +1,21 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from ovenbird.config import Settings
+from ovenbird.control.alarms import ENVELOPE_JOURNAL_CODE, AlarmEvent, AlarmEventKind, Severity
+from ovenbird.control.envelope import CONFIRM_KEY, EVIDENCE_KEY, EnvelopeProofError, EnvelopeWatch
 from ovenbird.control.envelope_rule import READ_TOPICS, RULE_STRIKES, STRIKES, rule_text
+from ovenbird.control.loop import ControlLoop
+from ovenbird.runtime import Runtime
+from ovenbird.service import build_control
+from ovenbird.system.facts import Facts
+from ovenbird.testing import FakeClock
 from ovenbird_core.control import HeatingCurve, SafetyLimits
 
 LIMITS = (
@@ -185,3 +193,101 @@ def test_the_documented_example_is_what_the_service_renders() -> None:
     """The example in the deployment guide is the rule of the floor-heating preset."""
     guide = Path(__file__).parents[3] / "docs" / "deploy.md"
     assert rule_text(LIMITS[0], "setcurves_target_high") in guide.read_text(encoding="utf-8")
+
+
+async def no_sleep(_: float) -> None:
+    """Skip sleeping so the control loop never waits."""
+    return
+
+
+def watched(
+    make_settings: Callable[..., Settings],
+) -> tuple[ControlLoop, EnvelopeWatch, Facts, FakeClock]:
+    """Build a control loop with the envelope rule declared installed and in-memory facts."""
+    clock = FakeClock()
+    facts = Facts()
+    settings = make_settings(envelope_rule_installed=True)
+    loop, _ = build_control(settings, Runtime(clock=clock), None, sleep=no_sleep, facts=facts)
+    assert loop.envelope is not None
+    return loop, loop.envelope, facts, clock
+
+
+def correction(loop: ControlLoop, before: int, after: int) -> None:
+    """Journal a recognised rule correction from ``before`` to ``after`` °C."""
+    detail = {
+        "ovenbird_value": before,
+        "seen_value": after,
+        "outside_c": 10.0,
+        "low_c": 23.0,
+        "high_c": 34.0,
+    }
+    event = AlarmEvent(
+        loop.runtime.clock(),
+        ENVELOPE_JOURNAL_CODE,
+        Severity.INFO,
+        AlarmEventKind.RECOGNISED,
+        "rule correction",
+        detail,
+    )
+    loop.alarms.record(event)
+
+
+def test_recorded_corrections_are_proven_only_after_an_admin_confirmed_them(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """A recorded correction is ``recorded``; an admin's confirmation makes it ``proven``."""
+    loop, watch, facts, clock = watched(make_settings)
+    assert watch.status()["envelope_rule"]["state"] == "declared"
+    correction(loop, 38, 29)
+    rule = watch.status()["envelope_rule"]
+    assert rule["state"] == "recorded"
+    assert rule["count"] == 1
+    assert rule["confirmed"] is None
+    assert rule["first"]["from_c"] == 38.0
+    assert rule["first"]["to_c"] == 29.0
+    assert rule["last"]["to_c"] == 29.0
+    watch.confirm("admin from 10.0.0.2", clock())
+    rule = watch.status()["envelope_rule"]
+    assert rule["state"] == "proven"
+    assert rule["confirmed"]["by"] == "admin"
+    assert rule["confirmed"]["count"] == 1
+    assert rule["confirmed"]["at"] is not None
+    assert facts.get(CONFIRM_KEY)["by"] == "admin from 10.0.0.2"
+    clock.advance(3600)
+    correction(loop, 39, 30)
+    rule = watch.status()["envelope_rule"]
+    assert rule["state"] == "proven"
+    assert rule["count"] == 2
+    assert rule["first"]["from_c"] == 38.0
+    assert rule["last"]["from_c"] == 39.0
+    assert rule["confirmed"]["count"] == 1
+
+
+def test_clearing_removes_the_evidence_and_the_confirmation(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """Clearing forgets the recorded corrections and the confirmation."""
+    loop, watch, facts, clock = watched(make_settings)
+    correction(loop, 38, 29)
+    watch.confirm("admin", clock())
+    assert watch.clear() == 1
+    rule = watch.status()["envelope_rule"]
+    assert rule["state"] == "declared"
+    assert rule["count"] == 0
+    assert rule["first"] is None
+    assert rule["confirmed"] is None
+    assert facts.get(EVIDENCE_KEY) is None
+    assert facts.get(CONFIRM_KEY) is None
+    correction(loop, 38, 29)
+    assert watch.status()["envelope_rule"]["state"] == "recorded"
+
+
+def test_confirming_without_recorded_evidence_is_refused(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """There is nothing to confirm before a correction was recorded."""
+    _loop, watch, facts, clock = watched(make_settings)
+    with pytest.raises(EnvelopeProofError):
+        watch.confirm("admin", clock())
+    assert facts.get(CONFIRM_KEY) is None
+    assert watch.status()["envelope_rule"]["state"] == "declared"

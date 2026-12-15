@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from ovenbird.control.envelope import CLEAR_AUDIT, CONFIRM_AUDIT, EnvelopeProofError
 from ovenbird.system.about import about_body
 from ovenbird.trial import checklist as checks
 from ovenbird.trial import explained
@@ -144,6 +145,45 @@ class Supervision:
         """
         moment = now or self.now()
         return explained.explain(self.facts, self.config, actor, start, note, moment)
+
+    def envelope_proof(
+        self, actor: Actor, action: str, now: Instant | None = None
+    ) -> dict[str, Any]:
+        """Confirm or clear the recorded envelope rule corrections (audited).
+
+        Parameters
+        ----------
+        actor
+            The admin, for the confirmation and the audit trail.
+        action
+            ``confirm`` (the recorded corrections prove the rule) or ``clear`` (forget
+            the corrections and the confirmation).
+        now
+            Time of the request; the service clock when omitted.
+
+        Returns
+        -------
+        dict
+            The ``envelope_rule`` block of the safety net after the action.
+
+        Raises
+        ------
+        EnvelopeProofError
+            Without a control loop, or when ``confirm`` finds no recorded correction.
+        """
+        moment = now or self.now()
+        watch = self.control.envelope if self.control is not None else None
+        if watch is None:
+            raise EnvelopeProofError("this service has no control loop")
+        if action == "confirm":
+            count = watch.confirm(actor.name, moment)["count"]
+            audit = CONFIRM_AUDIT
+        else:
+            count = watch.clear()
+            audit = CLEAR_AUDIT
+        if self.config is not None:
+            self.config.audit(actor, audit, {"count": count})
+        return {"envelope_rule": watch.status(moment)["envelope_rule"]}
 
     def checklist(
         self, now: Instant | None = None, history: dict[str, Any] | None = None

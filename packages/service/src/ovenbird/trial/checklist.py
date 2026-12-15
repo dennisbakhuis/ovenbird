@@ -24,7 +24,11 @@ possible in shadow:
 In the first trial (``phase: trial``; everything ``ok`` = ``ready_for_cutover``):
 
 - ``envelope_proof``: the envelope rule seen correcting the pump while ovenbird is
-  the only controller (the stop-the-service test);
+  the only controller (the stop-the-service test), and an admin confirmed it. The
+  corrections are recognised from broker readings that any client of the broker could
+  publish, so recorded corrections alone are ``warn`` (review and confirm them on the
+  Trial page, ``POST api/v1/trial/envelope-proof``); only a confirmed proof is ``ok``
+  (see :mod:`ovenbird.control.envelope`);
 - ``rollback_rehearsal``: a rehearsed release that restored everything within 5 min.
 """
 
@@ -207,12 +211,20 @@ def envelope_item(loop: ControlLoop | None, now: Instant) -> dict[str, Any]:
     status = watch.status(now)["envelope_rule"]
     evidence = {
         "installed": status["installed"],
+        "state": status["state"],
         "count": status["count"],
         "last": status["last"],
     }
     match status["state"]:
         case "proven":
             return item("envelope_rule", OK, "installed and seen acting", **evidence)
+        case "recorded":
+            return item(
+                "envelope_rule",
+                OK,
+                "declared installed; corrections recorded, waiting for an admin to confirm them",
+                **evidence,
+            )
         case "declared":
             return item(
                 "envelope_rule",
@@ -230,21 +242,43 @@ def envelope_item(loop: ControlLoop | None, now: Instant) -> dict[str, Any]:
 
 
 def envelope_proof_item(loop: ControlLoop | None, now: Instant) -> dict[str, Any]:
-    """Return the ``envelope_proof`` item: the envelope rule seen correcting the pump."""
+    """Return the ``envelope_proof`` item: the rule seen correcting the pump, confirmed by an admin.
+
+    The evidence carries the state, the count, the first and last recorded corrections and
+    the confirmation (who, when, how many corrections it covered).
+    """
     watch = loop.envelope if loop is not None else None
     if watch is None:
         return item("envelope_proof", FAIL, "no control loop")
     status = watch.status(now)["envelope_rule"]
-    evidence = {"count": status["count"], "last": status["last"]}
-    if status["state"] == "proven":
-        return item("envelope_proof", OK, "seen correcting the pump", **evidence)
-    return item(
-        "envelope_proof",
-        WARN,
-        "not seen acting yet: while ovenbird controls, stop the service at night-time load "
-        "and let the rule correct the setpoint",
-        **evidence,
-    )
+    evidence = {
+        "state": status["state"],
+        "count": status["count"],
+        "first": status["first"],
+        "last": status["last"],
+        "confirmed": status["confirmed"],
+    }
+    match status["state"]:
+        case "proven":
+            return item(
+                "envelope_proof", OK, "seen correcting the pump, confirmed by an admin", **evidence
+            )
+        case "recorded":
+            return item(
+                "envelope_proof",
+                WARN,
+                f"{status['count']} correction(s) recorded from broker readings: an admin must "
+                "review and confirm them on the Trial page",
+                **evidence,
+            )
+        case _:
+            return item(
+                "envelope_proof",
+                WARN,
+                "not seen acting yet: while ovenbird controls, stop the service at night-time "
+                "load and let the rule correct the setpoint",
+                **evidence,
+            )
 
 
 def notifications_item(notifier: Notifier | None) -> dict[str, Any]:

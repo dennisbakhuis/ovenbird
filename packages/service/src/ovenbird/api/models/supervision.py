@@ -19,7 +19,8 @@ type CheckStatusName = Literal["ok", "warn", "fail"]
 type CheckPhaseName = Literal["go_live", "trial"]
 type CriterionStatusName = Literal["ok", "fail", "info", "unknown"]
 type TrialStateName = Literal["no_trial", "running", "ended_early", "complete", "not_a_trial"]
-type EnvelopeStateName = Literal["not_declared", "declared", "proven"]
+type EnvelopeStateName = Literal["not_declared", "declared", "recorded", "proven"]
+type EnvelopeProofActionName = Literal["confirm", "clear"]
 type NotifyStateName = Literal["not_configured", "untested", "ok", "failing"]
 type NotifyChannelName = Literal["ntfy", "telegram", "home_assistant"]
 type CaptureRefusalName = Literal["controlling", "in_use", "in_progress"]
@@ -524,15 +525,35 @@ class EnvelopeEvidence(ApiModel):
     high_c: Number
 
 
+class EnvelopeConfirmation(ApiModel):
+    """An admin's confirmation of the recorded corrections (who, when, how many it covered)."""
+
+    by: str | None
+    at: str | None
+    count: int
+
+
 class EnvelopeRule(ApiModel):
-    """Whether the pump's own envelope rule is declared and seen acting."""
+    """Whether the pump's own envelope rule is declared, recorded acting and confirmed.
+
+    ``recorded``: corrections recorded from broker readings, not yet confirmed by an admin;
+    ``proven``: an admin confirmed them (``confirmed``).
+    """
 
     installed: bool
     state: EnvelopeStateName
     count: int
     first_at: str | None
+    first: Annotated[JsonObject | None, kept("EnvelopeEvidence")]
     last: Annotated[JsonObject | None, kept("EnvelopeEvidence")]
+    confirmed: EnvelopeConfirmation | None
     adopted: int | None
+
+
+class EnvelopeProofResult(ApiModel):
+    """``POST trial/envelope-proof``: the envelope rule after the confirmation or clearing."""
+
+    envelope_rule: EnvelopeRule
 
 
 class EnvelopeBand(ApiModel):

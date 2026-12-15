@@ -22,6 +22,22 @@ service cannot see the rule itself; it knows
   :mod:`ovenbird.control.adapter`) counts as evidence too; one correction seen by
   both is counted once.
 
+A recorded correction is only a claim: the readings it is built from come over the MQTT
+broker, which other clients of the home can publish to. So recorded evidence is not a
+proof on its own. The state is
+
+- ``not_declared``: the owner did not declare the rule installed;
+- ``declared``: declared, no correction recorded;
+- ``recorded``: corrections recorded, waiting for an admin to review them on the Trial
+  page (``POST api/v1/trial/envelope-proof`` with ``confirm``);
+- ``proven``: an admin confirmed the recorded corrections.
+
+The confirmation keeps who confirmed, when and the number of corrections it covered, in
+``config.db`` beside the evidence. Corrections recorded after it keep the rule
+``proven``: the admin confirmed that the rule acts, which later readings cannot undo.
+``clear`` removes the evidence and the confirmation, so the next correction is
+``recorded`` again. Both actions are audited by the caller.
+
 The rule acts only when someone else, or nothing, writes outside the envelope, so no
 evidence is normal while ovenbird or another well-behaved controller controls; the proof is
 the deliberate test.
@@ -37,6 +53,7 @@ from ovenbird.clock import iso_from_unix
 from ovenbird.control.adapter import CommandEvent, CommandStatus
 from ovenbird.control.alarms import ENVELOPE_JOURNAL_CODE, AlarmEvent
 from ovenbird.control.envelope_rule import READ_TOPICS, rule_text
+from ovenbird.system.privacy import public_name
 from ovenbird_core import HeishaSignal, Instant
 from ovenbird_core.control import IntentKind, Mode
 from ovenbird_core.control.observe import as_number
@@ -47,9 +64,17 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger("ovenbird.control.envelope")
 EVIDENCE_KEY: Final = "envelope_rule"
+CONFIRM_KEY: Final = "envelope_rule_confirmed"
 OUTSIDE_MARGIN_K: Final = 0.5
 OWN_WINDOW_S: Final = 600.0
-STATES: Final = ("not_declared", "declared", "proven")
+STATES: Final = ("not_declared", "declared", "recorded", "proven")
+PROOF_ACTIONS: Final = ("confirm", "clear")
+CONFIRM_AUDIT: Final = "envelope_proof_confirm"
+CLEAR_AUDIT: Final = "envelope_proof_clear"
+
+
+class EnvelopeProofError(Exception):
+    """The recorded envelope evidence cannot be confirmed (there is none)."""
 
 
 class EnvelopeWatch:
@@ -183,6 +208,7 @@ class EnvelopeWatch:
         stored = self.facts.get(EVIDENCE_KEY)
         count = int(stored.get("count", 0)) if isinstance(stored, dict) else 0
         first = stored.get("first_ts") if isinstance(stored, dict) else None
+        first_entry = stored.get("first") if isinstance(stored, dict) else None
         previous = stored.get("last") if isinstance(stored, dict) else None
         if (
             isinstance(previous, dict)
@@ -199,7 +225,12 @@ class EnvelopeWatch:
             "low_c": round(low, 2),
             "high_c": round(high, 2),
         }
-        self.facts.set(EVIDENCE_KEY, {"count": count + 1, "first_ts": first or stamp, "last": last})
+        evidence: dict[str, Any] = {"count": count + 1, "first_ts": first or stamp, "last": last}
+        if isinstance(first_entry, dict):
+            evidence["first"] = first_entry
+        elif first is None:
+            evidence["first"] = last
+        self.facts.set(EVIDENCE_KEY, evidence)
         LOGGER.warning(
             "envelope rule correction recognised: water setpoint %s -> %s °C at %s °C outside "
             "(band %.1f-%.1f °C)",
@@ -211,18 +242,73 @@ class EnvelopeWatch:
         )
 
     def evidence(self) -> dict[str, Any]:
-        """Return the recognised corrections: count, first and last."""
+        """Return the recorded corrections: count, first and last (with their values)."""
         stored = self.facts.get(EVIDENCE_KEY)
         if not isinstance(stored, dict) or not isinstance(stored.get("last"), dict):
-            return {"count": 0, "first_at": None, "last": None}
-        last = dict(stored["last"])
-        stamp = last.pop("ts", None)
+            return {"count": 0, "first_at": None, "first": None, "last": None}
         first = stored.get("first_ts")
         return {
             "count": int(stored.get("count", 0)),
             "first_at": None if first is None else iso_from_unix(float(first)),
-            "last": {"at": None if stamp is None else iso_from_unix(float(stamp)), **last},
+            "first": _entry(stored.get("first")),
+            "last": _entry(stored["last"]),
         }
+
+    def confirmation(self) -> dict[str, Any] | None:
+        """Return the admin's confirmation (``by`` without address, ``at``, ``count``), if any."""
+        stored = self.facts.get(CONFIRM_KEY)
+        if not isinstance(stored, dict):
+            return None
+        stamp = stored.get("ts")
+        return {
+            "by": public_name(stored.get("by")),
+            "at": None if stamp is None else iso_from_unix(float(stamp)),
+            "count": int(stored.get("count", 0)),
+        }
+
+    def confirm(self, by: str, now: Instant) -> dict[str, Any]:
+        """Confirm the recorded corrections as proof of the rule (an admin reviewed them).
+
+        Parameters
+        ----------
+        by
+            Audit name of the admin.
+        now
+            Time of the confirmation.
+
+        Returns
+        -------
+        dict
+            The stored confirmation: ``by``, ``ts`` and the ``count`` it covers.
+
+        Raises
+        ------
+        EnvelopeProofError
+            When no correction is recorded.
+        """
+        count = self.evidence()["count"]
+        if count <= 0:
+            raise EnvelopeProofError("no envelope rule correction is recorded")
+        confirmation = {"by": by, "ts": now.wall.timestamp(), "count": count}
+        self.facts.set(CONFIRM_KEY, confirmation)
+        LOGGER.warning("envelope rule evidence (%d corrections) confirmed by %s", count, by)
+        return confirmation
+
+    def clear(self) -> int:
+        """Remove the recorded corrections and the confirmation; returns the count removed."""
+        count = int(self.evidence()["count"])
+        self.facts.set(EVIDENCE_KEY, None)
+        self.facts.set(CONFIRM_KEY, None)
+        LOGGER.warning("envelope rule evidence (%d corrections) cleared", count)
+        return count
+
+    def state(self) -> str:
+        """Return ``not_declared``, ``declared``, ``recorded`` or ``proven``."""
+        if not self.installed:
+            return "not_declared"
+        if self.evidence()["count"] <= 0:
+            return "declared"
+        return "recorded" if self.confirmation() is None else "proven"
 
     def status(self, now: Instant | None = None) -> dict[str, Any]:
         """Return the ``safety_net`` block of ``GET api/v1/system/about``.
@@ -234,12 +320,7 @@ class EnvelopeWatch:
         """
         moment = now or self.loop.runtime.clock()
         evidence = self.evidence()
-        if not self.installed:
-            state = "not_declared"
-        elif evidence["count"] > 0:
-            state = "proven"
-        else:
-            state = "declared"
+        state = self.state()
         safety = self.loop.controller.config.safety
         band: dict[str, Any] | None = None
         outside = self.loop.runtime.store.view(HeishaSignal.OUTSIDE_TEMP, moment)
@@ -260,6 +341,7 @@ class EnvelopeWatch:
                 "installed": self.installed,
                 "state": state,
                 **evidence,
+                "confirmed": self.confirmation(),
                 "adopted": adopted,
             },
             "envelope_now": band,
@@ -270,3 +352,12 @@ class EnvelopeWatch:
             "ovenbird_corrections": corrections,
             "rule_text": None if register is None else rule_text(safety, register),
         }
+
+
+def _entry(stored: Any) -> dict[str, Any] | None:
+    """Return a stored correction with its time as ISO text under ``at``, or ``None``."""
+    if not isinstance(stored, dict):
+        return None
+    entry = dict(stored)
+    stamp = entry.pop("ts", None)
+    return {"at": None if stamp is None else iso_from_unix(float(stamp)), **entry}

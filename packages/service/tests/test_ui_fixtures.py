@@ -68,6 +68,8 @@ AUDIT_ACTIONS = (
     "control_release",
     "snapshot_capture",
     "divergence_explain",
+    "envelope_proof_confirm",
+    "envelope_proof_clear",
     "notify_test",
     "auth_refused",
     "ha_connection",
