@@ -357,7 +357,7 @@ def test_a_store_of_the_previous_schema_opens_and_migrates(
     manager = open_manager(settings)
     assert manager.settings.control_comfort_c == 21.5
     assert manager.store.connection() == {}
-    assert manager.store._conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert manager.store._conn.execute("PRAGMA user_version").fetchone()[0] == 3
 
 
 def test_follower_reconnects_the_input(make_settings: Callable[..., Settings]) -> None:

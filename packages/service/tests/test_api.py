@@ -218,10 +218,7 @@ def test_history_endpoint(client: TestClient, settings: Settings) -> None:
         f"2027-01-15T08:0{minute}:00Z" for minute in range(5)
     ]
     assert series["points"][0][1] == pytest.approx(0.5)
-    assert body["series"]["unknown/x"] == {
-        "unit": None,
-        "points": [[point[0], None] for point in series["points"]],
-    }
+    assert body["series"]["unknown/x"] == {"unit": None, "points": []}
     raw = client.get(
         "/api/v1/history",
         params={
