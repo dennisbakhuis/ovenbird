@@ -242,3 +242,10 @@ def test_reserved_signals() -> None:
     assert reserved_signal("ha/sensor.room")
     assert not reserved_signal("garden_temperature")
     assert not reserved_signal("mqtt/garden/temp")
+
+
+@pytest.mark.parametrize("payload", ["9" * 310, "9" * 5000, "1e999", "-" + "9" * 400])
+def test_router_rejects_huge_numbers_in_plain_payloads(payload: str) -> None:
+    """Huge digit strings in a plain payload give an error and never raise."""
+    result = ROUTER.route(message("climate_manager_capture/room_temp", payload))
+    assert isinstance(result, ParseError)

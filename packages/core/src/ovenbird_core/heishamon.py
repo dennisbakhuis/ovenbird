@@ -234,7 +234,10 @@ def _number(raw: Any) -> float | None:
     """Return ``raw`` as a finite float, ``None`` for booleans and non-numbers."""
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    number = float(raw)
+    try:
+        number = float(raw)
+    except OverflowError:
+        return None
     return number if math.isfinite(number) else None
 
 

@@ -55,6 +55,7 @@ class FakeHomeAssistant:
         self.read_answered = asyncio.Event()
         self.temperature_unit = "°C"
         self.registry: dict[str, Any] = {}
+        self.extra_frames: list[Any] = []
 
     async def handler(self, ws: ServerConnection) -> None:
         """Serve one session: authenticate, then answer config, registry and state requests."""
@@ -115,6 +116,8 @@ class FakeHomeAssistant:
         }
         await ws.send(json.dumps([{"id": sub_id, "type": "event", "event": {"c": change}}]))
         await ws.send("not json")
+        for frame in self.extra_frames:
+            await ws.send(json.dumps(frame))
         self.subscribed.set()
 
 
@@ -674,3 +677,68 @@ def test_a_fahrenheit_stove_reference_counts_as_a_celsius_temperature() -> None:
     add(client, "sensor.hall", "64.4", {"unit_of_measurement": "°F"})
     view = runtime.store.view("ha/sensor.hall", runtime.clock())
     assert _fresh_temperature(view) == pytest.approx(18.0)
+
+
+MALFORMED_MESSAGES: list[dict[str, Any]] = [
+    {"id": [1]},
+    {"id": {"a": 1}, "type": "result"},
+    {"id": SUBSCRIBE_ID, "type": "event", "event": {"r": 7}},
+    {"id": SUBSCRIBE_ID, "type": "event", "event": {"r": [[1]]}},
+    {"id": SUBSCRIBE_ID, "type": "event", "event": {"c": {ROOM: {"-": {"a": 3}}}}},
+    {"id": SUBSCRIBE_ID, "type": "event", "event": {"c": {ROOM: {"-": {"a": [[1]]}}}}},
+    result(ENTITY_REGISTRY_ID, {"entities": 5}),
+]
+
+
+@pytest.mark.parametrize("message", MALFORMED_MESSAGES)
+def test_malformed_messages_are_ignored(message: dict[str, Any]) -> None:
+    """Messages with the wrong shapes are dropped without raising."""
+    client = HaInput("http://ha", SecretStr(TOKEN), (ROOM,), Runtime(ha_enabled=True))
+    add(client, ROOM, "21.0", {})
+    client.handle(message)
+    assert ROOM in client._states
+
+
+async def test_malformed_frames_keep_the_session_alive(
+    fake_ha: tuple[FakeHomeAssistant, str],
+) -> None:
+    """Malformed frames from the server neither end the session nor count as a crash."""
+    fake, url = fake_ha
+    fake.close_after_events = False
+    fake.extra_frames = [*MALFORMED_MESSAGES, result(CONFIG_ID, {"version": "y"})]
+    runtime = Runtime(ha_enabled=True)
+    client = HaInput(url, SecretStr(TOKEN), (ROOM, POWER), runtime)
+    task = asyncio.create_task(client.session())
+    await asyncio.wait_for(fake.subscribed.wait(), 5)
+    await until(lambda: client.ha_version == "y")
+    assert not task.done()
+    assert runtime.ha_connected is True
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+async def test_an_unexpected_error_drops_one_message_only(
+    fake_ha: tuple[FakeHomeAssistant, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unexpected exception while handling one message leaves the session running."""
+    fake, url = fake_ha
+    fake.close_after_events = False
+    client = HaInput(url, SecretStr(TOKEN), (ROOM, POWER), Runtime(ha_enabled=True))
+    original = client.handle
+    calls: list[int] = []
+
+    def flaky(message: dict[str, Any]) -> bool:
+        calls.append(1)
+        if len(calls) == 3:
+            raise TypeError("boom")
+        return original(message)
+
+    monkeypatch.setattr(client, "handle", flaky)
+    task = asyncio.create_task(client.session())
+    await asyncio.wait_for(fake.subscribed.wait(), 5)
+    await until(lambda: client.readings >= 4)
+    assert not task.done()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
