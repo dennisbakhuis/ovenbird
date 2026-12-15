@@ -38,7 +38,7 @@ export const topic: HelpTopic = {
       id: 'safety',
       kind: 'know',
       title: 'Vangnet',
-      body: 'Als ovenbird stopt, houdt een kleine [[envelope|veiligheidsregel]] op de HeishaMon de watertemperatuur binnen een veilige band. ovenbird kan die regel niet zien en toont wat hij weet: **Niet opgegeven**, **Opgegeven** (de installateur zegt dat hij er is) of **Bewezen** (de pomp werd zonder ovenbird terug de band in gezet). Daaronder: de band van nu en de eigen grenzen van ovenbird. **Regel voor de HeishaMon** bevat de regeltekst om op de HeishaMon te plakken; die volgt deze grenzen, dus vervang hem daar nadat je ze hebt gewijzigd.',
+      body: 'Als ovenbird stopt, houdt een kleine [[envelope|veiligheidsregel]] op de HeishaMon de watertemperatuur binnen een veilige band. ovenbird kan die regel niet zien en toont wat hij weet: **Niet opgegeven**, **Opgegeven** (de installateur zegt dat hij er is), **Vastgelegd** (de pomp werd zonder ovenbird terug de band in gezet; een beheerder moet dit nog bevestigen op de pagina Proef) of **Bewezen** (een beheerder heeft het bevestigd). Daaronder: de band van nu en de eigen grenzen van ovenbird. **Regel voor de HeishaMon** bevat de regeltekst om op de HeishaMon te plakken; die volgt deze grenzen, dus vervang hem daar nadat je ze hebt gewijzigd.',
       target: 'system.safety',
     },
     {

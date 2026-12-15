@@ -267,6 +267,8 @@ export const codes: Record<keyof typeof en, string> = {
     'De werkkopie van een archiefmaand was beschadigd en is opnieuw opgebouwd uit de historie.',
   audit_snapshot_capture: 'Pompstand vastgelegd',
   audit_divergence_explain: 'Verschil gemarkeerd als verklaard',
+  audit_envelope_proof_confirm: 'Bewijs van de veiligheidsregel bevestigd',
+  audit_envelope_proof_clear: 'Bewijs van de veiligheidsregel gewist',
   alarm_room_unit_refused: 'Kamerwaarde zonder eenheid',
   alarmText_room_unit_refused:
     'De kamersensor meldt geen temperatuureenheid en Home Assistant gebruikt geen °C, dus de waarde wordt niet gebruikt.',

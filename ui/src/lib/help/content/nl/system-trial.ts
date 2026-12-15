@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'checklist',
       kind: 'see',
       title: 'Checklist voor de overstap',
-      body: 'Elk punt wordt uit actuele gegevens berekend als je de pagina opent: dagen in [[shadow|Schaduw]], de [[divergence|afwijking]] met de andere regeling, de vangnetregel op de HeishaMon, meldingen, geoefend teruggeven, open alarmen, de kamerwaarde en de pompstand bij de overstap. **Klaar**, **Nakijken** of **Ontbreekt** zegt hoe het ervoor staat; de pijl opent de pagina met de gegevens. Een nieuwere service splitst de lijst: **Voor de overstap** is wat klaar betekent; **In de eerste proefweek** (de vangnetregel aan het werk gezien, een echte oefening) kan pas als ovenbird regelt.',
+      body: 'Elk punt wordt uit actuele gegevens berekend als je de pagina opent: dagen in [[shadow|Schaduw]], de [[divergence|afwijking]] met de andere regeling, de vangnetregel op de HeishaMon, meldingen, geoefend teruggeven, open alarmen, de kamerwaarde en de pompstand bij de overstap. **Klaar**, **Nakijken** of **Ontbreekt** zegt hoe het ervoor staat; de pijl opent de pagina met de gegevens. Een nieuwere service splitst de lijst: **Voor de overstap** is wat klaar betekent; **In de eerste proefweek** (de vangnetregel aan het werk gezien, een echte oefening) kan pas als ovenbird regelt. Correcties van de vangnetregel worden herkend uit waarden via MQTT, die elk apparaat op de broker kan sturen; daarom kijkt een beheerder ze onder dat punt na en bevestigt ze als bewijs (of wist ze).',
       target: 'system/trial.checklist',
     },
     {

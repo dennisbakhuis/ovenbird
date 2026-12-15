@@ -106,7 +106,13 @@
       {:else if status.data === null}
         <p class="muted" data-testid="trial-missing">{t('trialMissing')}</p>
       {:else}
-        <Checklist status={status.data} {fmt} />
+        <Checklist
+          status={status.data}
+          {fmt}
+          admin={ctl.admin}
+          onadmin={(admin) => (ctl.admin = admin)}
+          onchanged={() => (reloads += 1)}
+        />
       {/if}
     </Card>
 

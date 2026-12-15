@@ -81,9 +81,15 @@ function envelopeNow(doc: ConfigDoc): { outside_c: number; low_c: number; high_c
   };
 }
 
+type ProofAction = { action: 'confirmed'; at: number } | { action: 'cleared' };
+
+const proofs = new Map<string, ProofAction>();
+
 /**
  * `GET system/about`: the installation's facts under the scenario. The envelope rule is declared
- * by default, proven with `envelope:proven` and not declared with `envelope:none`. `releasing`:
+ * by default, recorded acting (not yet confirmed) with `envelope:recorded`, proven (recorded and
+ * confirmed by an admin) with `envelope:proven` and not declared with `envelope:none`; what the
+ * browser `key` confirmed or cleared with `POST trial/envelope-proof` applies on top. `releasing`:
  * a release of control restores the go-live snapshot (the controller is stopped meanwhile).
  */
 export function makeAbout(
@@ -92,28 +98,42 @@ export function makeAbout(
   doc: ConfigDoc,
   paused: boolean,
   releasing = false,
+  key = '',
 ): unknown {
   const shadow = scenario.mode === 'shadow';
   const inShadow = paused || scenario.mode !== undefined;
   const band = envelopeNow(doc);
-  const state =
-    scenario.envelope === 'proven'
-      ? 'proven'
-      : scenario.envelope === 'none'
-        ? 'not_declared'
-        : 'declared';
+  const installed = scenario.envelope !== 'none';
+  const done = proofs.get(key);
+  const seen =
+    (scenario.envelope === 'proven' || scenario.envelope === 'recorded') &&
+    done?.action !== 'cleared';
   const started = now - 3 * DAY - 5 * HOUR - 12 * MINUTE;
-  const proof =
-    state === 'proven'
-      ? {
-          at: iso(now - 2 * DAY - 3 * HOUR),
-          from_c: 45,
-          to_c: Math.round((band.low_c + band.high_c) / 2),
-          outside_c: 3.1,
-          low_c: band.low_c - 0.6,
-          high_c: band.high_c - 0.6,
-        }
-      : null;
+  const correction = (ago: number, from: number) => ({
+    at: iso(now - ago),
+    from_c: from,
+    to_c: Math.round((band.low_c + band.high_c) / 2),
+    outside_c: 3.1,
+    low_c: band.low_c - 0.6,
+    high_c: band.high_c - 0.6,
+  });
+  const first = seen ? correction(2 * DAY + 5 * HOUR, 46) : null;
+  const proof = seen ? correction(2 * DAY + 3 * HOUR, 45) : null;
+  const count = seen ? 2 : 0;
+  const confirmed = !seen
+    ? null
+    : done?.action === 'confirmed'
+      ? { by: 'admin', at: iso(done.at), count }
+      : scenario.envelope === 'proven'
+        ? { by: 'admin', at: iso(now - 2 * DAY), count }
+        : null;
+  const state = !installed
+    ? 'not_declared'
+    : !seen
+      ? 'declared'
+      : confirmed
+        ? 'proven'
+        : 'recorded';
   return {
     version: health.version,
     api_version: health.api_version,
@@ -152,12 +172,14 @@ export function makeAbout(
     clock_speed: scenario.simulation === 'on' ? 60 : 1,
     safety_net: {
       envelope_rule: {
-        installed: state !== 'not_declared',
+        installed,
         state,
-        count: proof ? 1 : 0,
-        first_at: proof?.at ?? null,
+        count,
+        first_at: first?.at ?? null,
+        first,
         last: proof,
-        adopted: inShadow ? null : state === 'proven' ? 1 : 0,
+        confirmed,
+        adopted: inShadow ? null : proof ? 1 : 0,
       },
       envelope_now: band,
       max_supply_c: numberField(doc, 'control_max_supply_c', 40),
@@ -168,6 +190,38 @@ export function makeAbout(
       rule_text: ENVELOPE_RULE_TEXT,
     },
   };
+}
+
+/**
+ * `POST trial/envelope-proof` for a browser's scenario key: `{action: confirm}` confirms the
+ * recorded corrections (409 without any), `{action: clear}` forgets them and the confirmation.
+ * A viewer gets 403. Answers the envelope rule as `system/about` then reports it.
+ */
+export function envelopeProof(
+  key: string,
+  body: Record<string, unknown>,
+  now: number,
+  scenario: Scenario,
+  doc: ConfigDoc,
+  paused: boolean,
+): MockResult {
+  if (scenario.role === 'viewer')
+    return { status: 403, body: { detail: 'this action needs the admin role' } };
+  const action = body['action'];
+  if (action !== 'confirm' && action !== 'clear')
+    return { status: 400, body: { detail: 'action must be confirm or clear' } };
+  const rule = () =>
+    (
+      makeAbout(now, scenario, doc, paused, false, key) as {
+        safety_net: { envelope_rule: unknown };
+      }
+    ).safety_net.envelope_rule as { count: number };
+  if (action === 'confirm') {
+    if (rule().count <= 0)
+      return { status: 409, body: { detail: 'no envelope rule correction is recorded' } };
+    proofs.set(key, { action: 'confirmed', at: now });
+  } else proofs.set(key, { action: 'cleared' });
+  return { status: 200, body: { envelope_rule: rule() } };
 }
 
 const FAILED_SENDS = 3;

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { apply, configDoc, initialConfigState } from '$mock/config';
+import type { EnvelopeFacts } from '$mock/trial';
 import { initialState, makeAlarms, makeControl, makeDecision } from '$mock/decisions';
 import { configAtFor, pumpWaterOf, scenarioDecision, stoveMock, stoveStatus } from '$mock/plugin';
 import { parseScenario } from '$mock/scenario';
 import { makeDivergence } from '$mock/shadow';
-import { makeNotifications } from '$mock/system';
+import { envelopeProof, makeAbout, makeNotifications } from '$mock/system';
 import {
   makeSnapshotState,
   makeTrialStatus,
@@ -88,6 +89,33 @@ describe('mock scenarios agree across endpoints', () => {
     expect(check(status, 'envelope_rule')).toMatchObject({ phase: 'go_live', status: 'ok' });
     expect(check(status, 'envelope_proof')?.status).toBe('ok');
     expect(status.ready).toBe(status.groups['go_live']?.ready);
+  });
+
+  it('needs an admin confirmation before recorded envelope corrections prove the rule', () => {
+    const scenario = parseScenario(cookie('envelope:recorded'));
+    const doc = configDoc(initialConfigState(NOW), false);
+    const rule = (key: string) =>
+      (
+        makeAbout(NOW, scenario, doc, false, false, key) as {
+          safety_net: { envelope_rule: EnvelopeFacts };
+        }
+      ).safety_net.envelope_rule;
+    const proofOf = (key: string) =>
+      check(makeTrialStatus(NOW, scenario, key, false, rule(key)) as Trial, 'envelope_proof');
+    expect(rule('e1')).toMatchObject({ state: 'recorded', count: 2, confirmed: null });
+    expect(proofOf('e1')).toMatchObject({ status: 'warn', evidence: { state: 'recorded' } });
+    const confirmed = envelopeProof('e1', { action: 'confirm' }, NOW, scenario, doc, false);
+    expect(confirmed.status).toBe(200);
+    expect(proofOf('e1')).toMatchObject({
+      status: 'ok',
+      evidence: { state: 'proven', confirmed: { by: 'admin', count: 2 } },
+    });
+    expect(envelopeProof('e1', { action: 'clear' }, NOW, scenario, doc, false).status).toBe(200);
+    expect(rule('e1')).toMatchObject({ state: 'declared', count: 0 });
+    expect(envelopeProof('e1', { action: 'confirm' }, NOW, scenario, doc, false).status).toBe(409);
+    expect(envelopeProof('e1', { action: 'prove' }, NOW, scenario, doc, false).status).toBe(400);
+    const viewer = parseScenario(cookie('envelope:recorded.role:viewer'));
+    expect(envelopeProof('e2', { action: 'confirm' }, NOW, viewer, doc, false).status).toBe(403);
   });
 
   it('pauses only the releasing browser after a rehearsal until it resumes', () => {

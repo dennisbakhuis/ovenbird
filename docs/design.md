@@ -285,8 +285,10 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   else is ever written) and then pauses, so the previous controller takes over. A rehearsal is the same
   release, recorded for the checklist.
 - **Safety net visibility**: the envelope rule cannot be observed directly; it is
-  declared by the owner and proven by recognising its correction (a change from outside
-  the band to inside it that ovenbird did not send), e.g. in the stop-the-service test.
+  declared by the owner, recorded by recognising its correction (a change from outside
+  the band to inside it that ovenbird did not send), e.g. in the stop-the-service test, and
+  proven once an admin confirmed the recorded correction (broker readings alone can be
+  forged by any client of the broker).
 - **Notifications**: ntfy, Telegram or a Home Assistant notify service for alarms
   (rate-limited, de-duplicated) and an optional (recommended) external dead-man ping only
   while the control loop is healthy; secrets only from env/options or, for the channels

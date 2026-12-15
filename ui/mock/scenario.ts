@@ -57,8 +57,9 @@ export type PumpPhase = 'idle' | 'heating' | 'defrost' | 'dhw';
  *   alive. Telegram and the Home Assistant service also follow what the browser saved with
  *   `PUT config/notify`, per scenario cookie
  * - `snapshot`: none (no go-live snapshot recorded yet)
- * - `envelope`: proven (the envelope rule was seen acting) | none (not declared installed); default:
- *   declared, not seen acting yet
+ * - `envelope`: recorded (the envelope rule was seen acting, not yet confirmed by an admin) |
+ *   proven (seen acting and confirmed) | none (not declared installed); default: declared, not
+ *   seen acting yet. `POST trial/envelope-proof` confirms or clears it per scenario cookie
  * - `newapi`: missing (every endpoint added in UI wave 3 answers 404, as an older service does)
  * - `archive`: empty (the yearly archive holds no month yet) | error (its last step failed)
  * - `role`: viewer (the admin-only data actions, `POST history/compact`, `GET export/archive` and
@@ -104,7 +105,7 @@ export interface Scenario {
   dayshift?: 'idle' | 'boost' | 'setback' | 'recovery' | 'blocked' | 'shadow' | 'on';
   notify?: 'off' | 'failing' | 'mixed' | 'legacy' | 'env';
   snapshot?: 'none';
-  envelope?: 'proven' | 'none';
+  envelope?: 'recorded' | 'proven' | 'none';
   newapi?: 'missing';
   archive?: 'empty' | 'error';
   role?: 'viewer';
@@ -138,7 +139,7 @@ export const SCENARIO_OPTIONS: {
   dayshift: ['idle', 'boost', 'setback', 'recovery', 'blocked', 'shadow', 'on'],
   notify: ['off', 'failing', 'mixed', 'legacy', 'env'],
   snapshot: ['none'],
-  envelope: ['proven', 'none'],
+  envelope: ['recorded', 'proven', 'none'],
   newapi: ['missing'],
   archive: ['empty', 'error'],
   role: ['viewer'],

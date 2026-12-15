@@ -244,3 +244,43 @@ test.describe('release control', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('envelope rule proof', () => {
+  test.use({ viewport: { width: 1400, height: 1000 } });
+
+  test('recorded corrections need an admin to confirm them, and can be cleared', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, `envelope:recorded.${tag()}`, baseURL);
+    await language(page);
+    await open(page);
+    const item = page.locator('[data-check="envelope_proof"]');
+    await expect(item).toHaveAttribute('data-status', 'warn');
+    await expect(item).toContainText('2 corrections recorded: an admin must review and confirm');
+    await expect(item.getByTestId('envelope-proof-first')).toContainText('46');
+    await expect(item.getByTestId('envelope-proof-last')).toContainText('45');
+    await item.getByTestId('envelope-proof-confirm').click();
+    await expect(item).toHaveAttribute('data-status', 'ok');
+    await expect(item.getByTestId('envelope-proof-confirmed')).toContainText('Confirmed by admin');
+    await expect(item.getByTestId('envelope-proof-confirm')).toHaveCount(0);
+    await item.getByTestId('envelope-proof-clear').click();
+    await item.getByTestId('envelope-proof-clear-yes').click();
+    await expect(item).toContainText('Not seen acting yet');
+    await expect(item.getByTestId('envelope-proof')).toHaveCount(0);
+  });
+
+  test('a viewer cannot confirm the evidence', async ({ page, context, baseURL }) => {
+    await scenario(context, `envelope:recorded.role:viewer.${tag()}`, baseURL);
+    await language(page);
+    await open(page);
+    const item = page.locator('[data-check="envelope_proof"]');
+    await item.getByTestId('envelope-proof-confirm').click();
+    await expect(item.getByTestId('envelope-proof-error')).toContainText(
+      'Only an administrator can do this.',
+    );
+    await expect(item.getByTestId('envelope-proof-confirm')).toBeDisabled();
+    await expect(item).toHaveAttribute('data-status', 'warn');
+  });
+});

@@ -38,6 +38,8 @@ export const trial: Record<keyof typeof en, string> = {
   trialMsg_divergence_coverage: 'Maar {percent} van de laatste {days} dagen vergeleken',
   trialMsg_divergence_fail: 'Nog geen vergelijking beschikbaar',
   trialMsg_envelope_rule_ok: 'Geïnstalleerd en aan het werk gezien',
+  trialMsg_envelope_rule_recorded:
+    'Opgegeven als geïnstalleerd; correcties vastgelegd, wacht op een beheerder',
   trialMsg_envelope_rule_declared: 'Opgegeven als geïnstalleerd; bewijs het in de eerste proefweek',
   trialMsg_envelope_rule_warn:
     'Opgegeven, nog niet aan het werk gezien: test door de service te stoppen',
@@ -56,7 +58,10 @@ export const trial: Record<keyof typeof en, string> = {
   trialMsg_release_plan_ok: 'Een oefening heeft elke instelling gepland',
   trialMsg_release_plan_warn: 'De laatste oefening kon niet elke instelling plannen',
   trialMsg_release_plan_fail: 'Niet geoefend: leg de pompstand vast en oefen zonder versturen',
-  trialMsg_envelope_proof_ok: 'Gezien terwijl hij de pomp corrigeerde',
+  trialMsg_envelope_proof_ok:
+    'Gezien terwijl hij de pomp corrigeerde, bevestigd door een beheerder',
+  trialMsg_envelope_proof_recorded:
+    '{n} correcties vastgelegd: een beheerder moet ze hieronder nakijken en bevestigen',
   trialMsg_envelope_proof_warn:
     'Nog niet gezien: stop de service een nacht terwijl ovenbird regelt',
   trialMsg_envelope_proof_fail: 'De regellus draait niet',
@@ -78,6 +83,7 @@ export const trial: Record<keyof typeof en, string> = {
   trialEv_shadow_days_since: 'sinds {time}',
   trialEv_divergence_figures: '{percent} vergeleken · max {max} K · {hours} u > 1 K',
   trialEv_envelope_rule_seen: '{n}× gezien, laatst {time}',
+  trialEv_envelope_proof_confirmed: 'bevestigd door {by}, {time}',
   trialEv_notifications_tested: 'laatste test {time}',
   trialEv_rollback_rehearsal_when: '{time} · doel binnen {limit}',
   trialEv_room_value: 'nu {value} °C',
@@ -210,6 +216,22 @@ export const trial: Record<keyof typeof en, string> = {
   trialActivityLink: 'Activiteit openen',
   trialErrorForbidden: 'Alleen een beheerder kan dit doen.',
   trialErrorFailed: 'Het verzoek is mislukt. Er is niets gestart.',
+  envelopeProofLead:
+    'Deze correcties zijn herkend uit de pompwaarden via MQTT, die elk apparaat op de broker kan sturen. Controleer of ze passen bij de test die je deed (de service stoppen bij nachtelijke belasting) en bevestig ze dan.',
+  envelopeProofCount: 'Vastgelegde correcties: {n}',
+  envelopeProofFirst: 'Eerste',
+  envelopeProofLast: 'Laatste',
+  envelopeProofCorrection: '{time}: {from} naar {to} bij {outside} buiten (band {band})',
+  envelopeProofConfirmedBy:
+    'Bevestigd door {by}, {time}, voor {n} correcties. Latere correcties houden het bewezen.',
+  envelopeProofConfirm: 'Bevestig als bewijs',
+  envelopeProofClear: 'Bewijs wissen',
+  envelopeProofClearAsk:
+    'De vastgelegde correcties en de bevestiging wissen? De regel moet dan opnieuw in actie gezien worden.',
+  envelopeProofClearYes: 'Wissen',
+  envelopeProofCancel: 'Annuleren',
+  envelopeProofNothing: 'Er is geen vastgelegde correctie om te bevestigen.',
+  envelopeProofAdminOnly: 'Alleen een beheerder kan het bewijs bevestigen of wissen.',
   trialPollFailed: 'Verbinding kwijt tijdens het teruggeven; opnieuw proberen…',
   releaseItem_queued: 'Wacht',
   releaseItem_sent: 'Verstuurd',

@@ -6,9 +6,11 @@
   line, a link to the page with the facts and the service's own message behind "Why?". The
   Notifications item follows the live notification verdict (as the System tile and the strip do).
   The verdict and its counts are about the items before go-live. On a phone a Done row shows its
-  title only (the service text stays behind "Why?").
+  title only (the service text stays behind "Why?"). Under "Fallback rule seen acting" the
+  recorded envelope rule corrections are shown for an admin to confirm or clear (EnvelopeProof).
 
-  Props: status (TrialStatus), fmt (TrialFormat).
+  Props: status (TrialStatus), fmt (TrialFormat), admin (null until known), onadmin(admin) and
+  onchanged() (after the envelope evidence was confirmed or cleared: reload the checklist).
   A11y: a list; the pill carries a word, never colour alone.
 -->
 <script lang="ts">
@@ -27,11 +29,31 @@
     type TrialFormat,
     type TrialStatus,
   } from '$lib/trial/trial';
+  import EnvelopeProof from '$components/trial/EnvelopeProof.svelte';
   import Icon from '$ui/Icon.svelte';
   import Pill from '$ui/Pill.svelte';
   import Why from '$ui/Why.svelte';
 
-  let { status: served, fmt }: { status: TrialStatus; fmt: TrialFormat } = $props();
+  interface Props {
+    status: TrialStatus;
+    fmt: TrialFormat;
+    admin?: boolean | null;
+    onadmin?: (admin: boolean) => void;
+    onchanged?: () => void;
+  }
+
+  let {
+    status: served,
+    fmt,
+    admin = null,
+    onadmin = () => undefined,
+    onchanged = () => undefined,
+  }: Props = $props();
+
+  const hasProof = (check: TrialCheck) =>
+    check.id === 'envelope_proof' &&
+    ((typeof check.evidence?.['count'] === 'number' && check.evidence['count'] > 0) ||
+      Boolean(check.evidence?.['confirmed']));
 
   const status = $derived(
     withNotifyVerdict(served, notifyHealth.failing, notifyHealth.verdict?.key ?? ''),
@@ -93,6 +115,9 @@
             </span>
             <span class="line">{row.line}</span>
             {#if row.evidence}<span class="evidence caption muted">{row.evidence}</span>{/if}
+            {#if hasProof(row.check)}
+              <EnvelopeProof check={row.check} {fmt} {admin} {onadmin} {onchanged} />
+            {/if}
           </div>
           <div class="tools">
             {#if row.href}

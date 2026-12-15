@@ -206,16 +206,20 @@ export const system: Record<keyof typeof en, string> = {
     'Deze service geeft het vangnet nog niet door. Werk ovenbird bij om het te zien.',
   envelopeRule_not_declared: 'Niet opgegeven',
   envelopeRule_declared: 'Opgegeven',
+  envelopeRule_recorded: 'Vastgelegd',
   envelopeRule_proven: 'Bewezen',
   envelopeRuleText_not_declared:
     'Er is geen veiligheidsregel op de HeishaMon opgegeven. Als ovenbird stopt, houdt niets de watertemperatuur binnen veilige grenzen.',
   envelopeRuleText_declared:
     'De veiligheidsregel op de HeishaMon is als geïnstalleerd opgegeven, maar is nog niet in actie gezien.',
+  envelopeRuleText_recorded:
+    'De veiligheidsregel is vastgelegd terwijl hij de watertemperatuur corrigeerde. Een beheerder moet dit nog bevestigen op de pagina Proef.',
   envelopeRuleText_proven:
     'De veiligheidsregel op de HeishaMon is gezien terwijl hij de watertemperatuur terug binnen zijn band zette.',
   envelopeEvidence:
     'Laatst gezien {when}: de pomp ging van {from} naar {to} zonder ovenbird (buiten {outside}, band {low} tot {high}).',
   envelopeEvidenceCount: '{n} keer gezien',
+  envelopeConfirmed: 'Bevestigd door {by}, {when}.',
   envelopeBandNow: 'Band nu',
   envelopeBandValue: '{low} tot {high} bij {outside} buiten',
   envelopeAdopted: 'Correcties overgenomen',
