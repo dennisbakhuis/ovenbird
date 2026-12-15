@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import sqlite3
@@ -25,6 +26,7 @@ from ovenbird.configstore import (
     provided_sources,
     schema_payload,
 )
+from ovenbird.configstore import apply as apply_module
 from ovenbird.configstore.fields import FIELDS, STORED_CONNECTION, Tier
 from ovenbird.configstore.store import MIGRATIONS_PACKAGE, REFUSAL_RETENTION_S
 from ovenbird.history.schema import bundled_migrations, connect, migrate
@@ -676,6 +678,38 @@ def test_prune_removes_old_refusals_only(base: Settings) -> None:
         assert audit_rows(store) == [("config_apply", OLD), ("auth_refused", RECENT)]
     finally:
         store.close()
+
+
+async def test_maintain_survives_a_prune_error(
+    base: Settings, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A database error while pruning is logged and the daily maintenance keeps running."""
+    manager = open_manager(base)
+    calls: list[int] = []
+
+    def prune() -> int:
+        """Fail the first prune like a locked database, then succeed."""
+        calls.append(len(calls))
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return 0
+
+    monkeypatch.setattr(manager.store, "prune_refusals", prune)
+    monkeypatch.setattr(apply_module, "PRUNE_INTERVAL_S", 0.0)
+    task = asyncio.create_task(manager.maintain())
+    for _ in range(100):
+        if len(calls) >= 2 or task.done():
+            break
+        await asyncio.sleep(0)
+    try:
+        assert not task.done()
+        assert len(calls) >= 2
+        assert "database is locked" in caplog.text
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        manager.close()
 
 
 @pytest.mark.parametrize(

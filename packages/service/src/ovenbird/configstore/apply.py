@@ -34,6 +34,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -253,16 +254,7 @@ class ConfigManager:
         connection = store.connection()
         now = clock().wall.timestamp()
         reset = store.runtime_get(RESET_KEY) is not None
-        settings = base
-        if connection:
-            try:
-                settings = _checked(base, locks, {}, connection)
-            except ValueError as exc:
-                LOGGER.critical(
-                    "the stored connection (Home Assistant, broker) is invalid (%s); it is ignored",
-                    exc,
-                )
-                connection = {}
+        settings, connection = _stored_connection(base, locks, connection)
         latest = store.latest()
         version = None if latest is None else latest.version
         if latest is not None:
@@ -324,11 +316,19 @@ class ConfigManager:
             alarms.raise_alarm(AlarmCode.CONFIG_RESET, self._reset_message(), now)
 
     async def maintain(self) -> None:
-        """Prune old refusals from the audit once a day, until cancelled."""
+        """Prune old refusals from the audit once a day, until cancelled.
+
+        A database error is logged and the next day tries again: a failed prune never
+        stops the service.
+        """
         while True:
-            removed = self.store.prune_refusals()
-            if removed:
-                LOGGER.info("pruned %d old refused-request audit rows", removed)
+            try:
+                removed = self.store.prune_refusals()
+            except sqlite3.Error:
+                LOGGER.exception("pruning old refused-request audit rows failed; retried tomorrow")
+            else:
+                if removed:
+                    LOGGER.info("pruned %d old refused-request audit rows", removed)
             await asyncio.sleep(PRUNE_INTERVAL_S)
 
     def close(self) -> None:
@@ -1082,6 +1082,57 @@ def _start_off(store: ConfigStore, mode: Mode, now: float) -> None:
         LOGGER.warning("first start in auto (last start: %s): control is switched off", previous)
     if previous != mode.value:
         store.runtime_set(MODE_KEY, mode.value)
+
+
+def _stored_connection(
+    base: Settings, locked: Mapping[str, Source], connection: Mapping[str, str]
+) -> tuple[Settings, dict[str, str]]:
+    """Return the settings with the stored connection and the part of it that is kept.
+
+    An invalid Home Assistant pair (such as a URL of another host without its own token,
+    which never gets the Supervisor token) is dropped on its own, so the broker login and
+    the notification channels stay; only when the rest is invalid too is all of it ignored.
+
+    Parameters
+    ----------
+    base
+        Installation settings.
+    locked
+        Fields fixed by the environment, with their source.
+    connection
+        Stored connection values.
+
+    Returns
+    -------
+    tuple[Settings, dict[str, str]]
+        The merged settings and the connection values they were built from.
+    """
+    if not connection:
+        return base, {}
+    try:
+        return _checked(base, locked, {}, connection), dict(connection)
+    except ValueError as exc:
+        error = exc
+    rest = {name: value for name, value in connection.items() if name not in CONNECTION_FIELDS}
+    if rest != connection:
+        try:
+            settings = _checked(base, locked, {}, rest)
+        except ValueError:
+            pass
+        else:
+            LOGGER.warning(
+                "the stored Home Assistant URL (%s) is ignored (%s): a URL of another host "
+                "needs its own token. Home Assistant is reached with the installation's "
+                "connection; the stored broker and notification settings are kept. Set the "
+                "URL with its token with PUT api/v1/config/ha",
+                connection.get("ha_url", "none"),
+                error,
+            )
+            return settings, rest
+    LOGGER.critical(
+        "the stored connection (Home Assistant, broker) is invalid (%s); it is ignored", error
+    )
+    return base, {}
 
 
 def _checked(
