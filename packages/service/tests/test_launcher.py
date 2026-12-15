@@ -176,7 +176,7 @@ def test_launch_as_root_repairs_drops_and_execs(tmp_path: Path) -> None:
     launch([], {"OVENBIRD_DATA_DIR": str(data)}, fake.system())
     assert fake.chowned
     assert [call[0] for call in fake.calls] == ["setgroups", "setgid", "setuid", "execv"]
-    assert fake.exec == (sys.executable, [sys.executable, "-m", "ovenbird"])
+    assert fake.exec == (sys.executable, [sys.executable, "-P", "-m", "ovenbird"])
     assert fake.euid == SERVICE_UID
 
 
@@ -187,7 +187,7 @@ def test_launch_check_as_root_drops_without_repair(tmp_path: Path) -> None:
     launch(["--check"], {"OVENBIRD_DATA_DIR": str(data)}, fake.system())
     assert fake.chowned == []
     assert fake.euid == SERVICE_UID
-    assert fake.exec == (sys.executable, [sys.executable, "-m", "ovenbird", "--check"])
+    assert fake.exec == (sys.executable, [sys.executable, "-P", "-m", "ovenbird", "--check"])
 
 
 def test_launch_as_non_root_execs_unchanged(tmp_path: Path) -> None:
