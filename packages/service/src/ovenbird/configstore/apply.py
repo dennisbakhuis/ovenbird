@@ -31,6 +31,7 @@ resume returns to ``auto``. The pause survives restarts (``runtime`` table).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
@@ -78,6 +79,7 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger("ovenbird.configstore")
 EXPORT_FORMAT: Final = 1
 MAX_ARCHIVED_VERSIONS: Final = 100_000
+PRUNE_INTERVAL_S: Final = 86400.0
 PAUSED_KEY: Final = "paused"
 MODE_KEY: Final = "configured_mode"
 START_OFF_REASON: Final = "first start in auto: off until switched on"
@@ -320,6 +322,14 @@ class ConfigManager:
             self.store.mark_applied(self.version, now.wall.timestamp())
         if self.hold.reset_pending:
             alarms.raise_alarm(AlarmCode.CONFIG_RESET, self._reset_message(), now)
+
+    async def maintain(self) -> None:
+        """Prune old refusals from the audit once a day, until cancelled."""
+        while True:
+            removed = self.store.prune_refusals(self.clock().wall.timestamp())
+            if removed:
+                LOGGER.info("pruned %d old refused-request audit rows", removed)
+            await asyncio.sleep(PRUNE_INTERVAL_S)
 
     def close(self) -> None:
         """Close the store."""

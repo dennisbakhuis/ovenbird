@@ -61,6 +61,7 @@ VERSION_COLUMNS: Final = (
     "version, created_ts, actor, source_ip, origin, comment, parent, doc, doc_hash, applied_ts"
 )
 MAX_AUDIT: Final = 5000
+REFUSAL_RETENTION_S: Final = 90 * 86400.0
 
 
 class StoreLoss(StrEnum):
@@ -435,6 +436,26 @@ class ConfigStore:
                 "INSERT INTO audit (ts, actor, source_ip, action, detail) VALUES (?, ?, ?, ?, ?)",
                 (ts, actor, source_ip, action, text),
             )
+
+    def prune_refusals(self, now: float) -> int:
+        """Delete ``auth_refused`` audit rows older than the refusal retention.
+
+        Parameters
+        ----------
+        now
+            Unix time of the pruning.
+
+        Returns
+        -------
+        int
+            Number of rows deleted.
+        """
+        with self._lock:
+            cursor = self._conn.execute(
+                "DELETE FROM audit WHERE action = 'auth_refused' AND ts < ?",
+                (now - REFUSAL_RETENTION_S,),
+            )
+        return cursor.rowcount
 
     def latest_audit(self, action: str, limit: int = 100) -> list[AuditEvent]:
         """Return the newest ``limit`` audit rows of ``action``, newest first."""

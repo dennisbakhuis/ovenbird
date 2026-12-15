@@ -46,6 +46,7 @@ INGRESS_ACTOR: Final = "ingress (Home Assistant admin)"
 MAX_ACTOR: Final = 100
 AUDIT_WINDOW_S: Final = 60.0
 AUDIT_PER_WINDOW: Final = 5
+AUDIT_FIELD_CHARS: Final = 200
 SAFE_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -105,7 +106,15 @@ class RefusalAudit:
         if len(recent) >= AUDIT_PER_WINDOW:
             return
         recent.append(now)
-        self.sink(actor, "auth_refused", {"status": status, "reason": reason, "path": path})
+        self.sink(
+            actor,
+            "auth_refused",
+            {
+                "status": status,
+                "reason": reason[:AUDIT_FIELD_CHARS],
+                "path": path[:AUDIT_FIELD_CHARS],
+            },
+        )
 
 
 def bound(handler: Callable[..., Any], deps: object) -> Callable[..., Any]:

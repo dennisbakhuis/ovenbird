@@ -666,6 +666,7 @@ def build_service(
     components.append(Component("weather", weather.run))
     mqtt_setup = MqttSetup(manager, mqtt, runtime, lambda: control.guard.installed, control.alarms)
     components.append(Component("mqtt-trial", mqtt_setup.run))
+    components.append(Component("config-maintenance", manager.maintain))
     if worker is not None:
         components.append(Component("commands", worker.run))
     if notifier.configured:
