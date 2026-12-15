@@ -245,6 +245,11 @@ async def read_json(request: Request) -> dict[str, Any]:
     The body is read chunk by chunk and refused as soon as it passes 64 kB, so a body
     without ``Content-Length`` (chunked) is never buffered beyond the limit.
 
+    Parameters
+    ----------
+    request
+        The incoming request.
+
     Raises
     ------
     HTTPException

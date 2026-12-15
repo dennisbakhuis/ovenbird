@@ -33,6 +33,7 @@ from ovenbird.replay.engine import (
 from ovenbird.replay.jobs import JobState, ReplayBusyError, ReplayJobs
 from ovenbird.runtime import Runtime
 from ovenbird.testing import RECORD_ROOM, RECORD_START, FakeClock, record_decisions
+from ovenbird.trial.divergence import minutes as divergence_minutes
 
 TOKEN = "operate-token-" + "x" * 24
 MARK = {"X-Ovenbird-Request": "1"}
@@ -245,7 +246,7 @@ def test_a_cancel_during_the_compare_phase_stops_before_the_next_step(
     path = tmp_path / "history.db"
     record_decisions(path, settings, 300)
     flag = threading.Event()
-    real_minutes = engine_module.minutes
+    real_minutes = divergence_minutes
     reached: list[str] = []
 
     def minutes_then_cancel(*args: Any, **kwargs: Any) -> Any:

@@ -729,6 +729,7 @@ async def test_an_unexpected_error_drops_one_message_only(
     calls: list[int] = []
 
     def flaky(message: dict[str, Any]) -> bool:
+        """Handle the message, raising a TypeError on the third one."""
         calls.append(1)
         if len(calls) == 3:
             raise TypeError("boom")
