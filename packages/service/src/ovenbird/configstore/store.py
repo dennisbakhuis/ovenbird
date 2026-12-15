@@ -437,13 +437,12 @@ class ConfigStore:
                 (ts, actor, source_ip, action, text),
             )
 
-    def prune_refusals(self, now: float) -> int:
+    def prune_refusals(self) -> int:
         """Delete ``auth_refused`` audit rows older than the refusal retention.
 
-        Parameters
-        ----------
-        now
-            Unix time of the pruning.
+        The age is measured against SQLite's real clock, the same clock the
+        ``audit_no_delete`` trigger uses, so a scaled service clock can never make
+        the trigger abort the prune.
 
         Returns
         -------
@@ -452,8 +451,8 @@ class ConfigStore:
         """
         with self._lock:
             cursor = self._conn.execute(
-                "DELETE FROM audit WHERE action = 'auth_refused' AND ts < ?",
-                (now - REFUSAL_RETENTION_S,),
+                "DELETE FROM audit WHERE action = 'auth_refused' AND ts < unixepoch('now') - ?",
+                (REFUSAL_RETENTION_S,),
             )
         return cursor.rowcount
 

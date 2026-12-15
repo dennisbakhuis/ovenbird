@@ -672,7 +672,7 @@ def test_prune_removes_old_refusals_only(base: Settings) -> None:
         store.audit(OLD, "x", "auth_refused", {})
         store.audit(OLD, "root", "config_apply", {})
         store.audit(RECENT, "x", "auth_refused", {})
-        assert store.prune_refusals(NOW) == 1
+        assert store.prune_refusals() == 1
         assert audit_rows(store) == [("config_apply", OLD), ("auth_refused", RECENT)]
     finally:
         store.close()

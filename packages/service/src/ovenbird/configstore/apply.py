@@ -326,7 +326,7 @@ class ConfigManager:
     async def maintain(self) -> None:
         """Prune old refusals from the audit once a day, until cancelled."""
         while True:
-            removed = self.store.prune_refusals(self.clock().wall.timestamp())
+            removed = self.store.prune_refusals()
             if removed:
                 LOGGER.info("pruned %d old refused-request audit rows", removed)
             await asyncio.sleep(PRUNE_INTERVAL_S)
