@@ -24,7 +24,6 @@ export const shell = {
   langBrowser: 'Browser ({language})',
   langName_en: 'English',
   langName_nl: 'Nederlands',
-  menuLabel: 'Display settings',
   menuTheme: 'Theme',
   theme_auto: 'Device',
   theme_light: 'Light',

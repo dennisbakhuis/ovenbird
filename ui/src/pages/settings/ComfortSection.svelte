@@ -1,22 +1,23 @@
 <!--
-  Room section, ordered by use: the comfort target first (large stepper with the room now on a
-  comfort-band meter), then the room sensor with its live status, with sensor behaviour,
-  correction strength and the too-cold monitor collapsed by topic.
+  Comfort & away: the comfort target first (large stepper with the room now on a comfort-band
+  meter), then boost, away and summer mode, each with its switch in its header and its defaults
+  below. The comfort target, the boost and away defaults and the summer threshold save straight
+  away (quick save) when nothing else is in the draft.
 -->
 <script lang="ts">
   import Card from '$ui/Card.svelte';
   import BandMeter from '$components/charts/BandMeter.svelte';
   import Field from '$components/settings/Field.svelte';
-  import FieldGroup from '$components/settings/FieldGroup.svelte';
-  import RoomStatusCard from '$components/settings/RoomStatusCard.svelte';
+  import FeatureCard from '$components/settings/FeatureCard.svelte';
+  import FixedFields from '$components/settings/FixedFields.svelte';
   import Stepper from '$ui/Stepper.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
   import { draft } from '$lib/core/draft.svelte';
   import { formatDelta } from '$lib/core/fieldFormat';
   import { formatNumber } from '$lib/core/format';
-  import { settings, t, tOpt } from '$lib/core/settings.svelte';
-  import { signalName } from '$lib/core/signalView';
+  import { settings, t } from '$lib/core/settings.svelte';
+  import { featureSpec } from '$lib/settings/features';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
 
   interface Props {
@@ -28,38 +29,10 @@
   let { ctl, schema, config }: Props = $props();
 
   const HALF_BAND_K = 0.5;
-
-  $effect(() => {
-    void cfg.loadSignals();
-  });
+  const MANUAL = ['boost', 'away'] as const;
 
   const locale = $derived(settings.language);
-  const profile = $derived(String(draft.value('control_room_profile', config) ?? 'periodic'));
-  const sensorFields = $derived(
-    profile === 'on_change'
-      ? [
-          'control_room_profile',
-          'control_room_step_k',
-          'control_room_alive_decay_start_s',
-          'control_room_alive_decay_end_s',
-          'control_room_silence_limit_s',
-          'control_room_liveness_signals',
-          'control_room_crosscheck_signal',
-        ]
-      : [
-          'control_room_profile',
-          'control_room_report_interval_s',
-          'control_room_crosscheck_signal',
-        ],
-  );
   const room = $derived(ctl.control?.room ?? null);
-  const nameOf = (signal: string) => {
-    const lists = cfg.signals
-      ? [cfg.signals.room, cfg.signals.liveness, cfg.signals.crosscheck]
-      : [];
-    const name = lists.flat().find((c) => c.signal === signal)?.name;
-    return signalName(signal, name, tOpt);
-  };
   const comfortDef = $derived(schema.fields['control_comfort_c']);
   const issues = (id: string) => ({
     errors: cfg.validation?.errors.filter((e) => e.field === id) ?? [],
@@ -116,49 +89,11 @@
   </Field>
 </Card>
 
-<Card
-  bare
-  class="room-section-card"
-  data-testid="room-sensor-card"
-  data-help="settings/room.sensor"
->
-  <Field
-    id="control_room_signal"
-    {schema}
-    {config}
-    {draft}
-    wide
-    signals={cfg.signals}
-    signalsState={cfg.signalsState}
-    {...issues('control_room_signal')}
-  />
-  <RoomStatusCard {room} {nameOf} help="settings/room.status" />
-  <FieldGroup
-    {schema}
-    {config}
-    groups={['room']}
-    only={sensorFields}
-    collapsed
-    title={t('roomSensorBehaviour')}
-    icon="settings"
-    testid="room-sensor-behaviour"
-    helpTarget="settings/room.behaviour"
-  />
-</Card>
-
-<Card bare class="room-section-card" data-testid="room-feedback-card">
-  <FieldGroup {schema} {config} groups={['feedback']} helpTarget="settings/room.correction" />
-  <FieldGroup
-    {schema}
-    {config}
-    groups={['monitors']}
-    collapsed
-    title={t('group_monitors')}
-    icon="bell"
-    testid="room-monitor"
-    helpTarget="settings/room.monitor"
-  />
-</Card>
+{#each MANUAL as id (id)}
+  <FeatureCard spec={featureSpec(id)} {schema} {config} group="manual" />
+{/each}
+<FeatureCard spec={featureSpec('summer')} {schema} {config} group="summer" />
+<FixedFields {schema} {config} section="comfort" />
 
 <style>
   :global(.room-section-card) {

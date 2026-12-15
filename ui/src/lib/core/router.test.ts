@@ -101,6 +101,22 @@ describe('old routes', () => {
     ['#/shadow', '#/advanced/shadow'],
     ['#/trial', '#/advanced/golive'],
     ['#/trial?x=1', '#/advanced/golive?x=1'],
+    ['#/settings/features', '#/settings'],
+    ['#/settings/features?field=control_boost_enabled', '#/settings?field=control_boost_enabled'],
+    ['#/settings/curve', '#/settings/heating'],
+    ['#/settings/curve?field=control_curve', '#/settings/heating?field=control_curve'],
+    ['#/settings/emitter', '#/settings/heating'],
+    ['#/settings/room', '#/settings/comfort'],
+    ['#/settings/room?field=control_room_signal', '#/settings/comfort?field=control_room_signal'],
+    ['#/settings/pump-duty', '#/settings/protection'],
+    ['#/settings/behaviour', '#/settings/protection'],
+    ['#/settings/weather', '#/settings/house'],
+    ['#/settings/weather?x=1', '#/settings/house?x=1'],
+    ['#/settings/ha', '#/settings/connections'],
+    ['#/settings/mqtt', '#/settings/connections'],
+    ['#/settings/notify', '#/settings/alerts'],
+    ['#/settings/versions', '#/settings/data'],
+    ['#/settings/versions?field=history_raw_days', '#/settings/data?field=history_raw_days'],
   ];
 
   it.each(MOVED)('%s moves to %s', (from, to) => {
@@ -116,7 +132,12 @@ describe('old routes', () => {
       '#/insights/why?at=x',
       '#/status/holds',
       '#/settings',
-      '#/settings/curve?field=control_curve',
+      '#/settings/heating?field=control_curve',
+      '#/settings/house',
+      '#/settings/data',
+      '#/settings/stove',
+      '#/settings/quiet?field=control_quiet_windows',
+      '#/settings/app',
       '#/advanced/golive',
       '#/setup',
       '#/more',
@@ -144,7 +165,7 @@ describe('page changes and framing', () => {
     expect(startsAtTop(parse('#/status/holds'), parse('#/status/commands'))).toBe(false);
     expect(startsAtTop(parse('#/insights'), parse('#/insights/why'))).toBe(false);
     expect(startsAtTop(parse('#/advanced/shadow'), parse('#/advanced/data'))).toBe(false);
-    expect(startsAtTop(parse('#/settings'), parse('#/settings/curve'))).toBe(false);
+    expect(startsAtTop(parse('#/settings'), parse('#/settings/heating'))).toBe(false);
     expect(startsAtTop(parse('#/insights/why?range=6'), parse('#/insights/why?range=24'))).toBe(
       false,
     );

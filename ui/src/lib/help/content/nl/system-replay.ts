@@ -24,7 +24,7 @@ export const topic: HelpTopic = {
       id: 'config',
       kind: 'do',
       title: 'Kies een instelling',
-      body: '**Actieve instelling** speelt de instelling na die nu draait. **Een opgeslagen versie** speelt een eerdere of latere versie uit Instellingen → Versies en back-up na. **Het huidige concept** speelt je niet-opgeslagen wijzigingen bovenop de actieve instelling na, voordat je ze toepast.',
+      body: '**Actieve instelling** speelt de instelling na die nu draait. **Een opgeslagen versie** speelt een eerdere of latere versie uit Instellingen → Data & back-up na. **Het huidige concept** speelt je niet-opgeslagen wijzigingen bovenop de actieve instelling na, voordat je ze toepast.',
       target: 'system/replay.config',
     },
     {

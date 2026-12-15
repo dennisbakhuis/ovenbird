@@ -6,7 +6,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Ruimtecorrectie',
     short:
       'Hoe ovenbird de watertemperatuur bijstuurt als de kamer warmer of kouder is dan je comfortdoel.',
-    body: 'Te koud: er komt iets bij de stooklijn bij; te warm: er gaat iets af, binnen een grens (standaard 3 K). Eén deel reageert meteen; een ander deel, de integrator, bouwt zich in de loop van uren op om een blijvend verschil weg te werken. Zonder betrouwbare kamerwaarde pauzeert de correctie, en een correctie die verwarmt zwakt in 24 uur af. De instellingen horen bij [Comforttemperatuur](#/settings/room). Node-RED noemt het RTC.',
+    body: 'Te koud: er komt iets bij de stooklijn bij; te warm: er gaat iets af, binnen een grens (standaard 3 K). Eén deel reageert meteen; een ander deel, de integrator, bouwt zich in de loop van uren op om een blijvend verschil weg te werken. Zonder betrouwbare kamerwaarde pauzeert de correctie, en een correctie die verwarmt zwakt in 24 uur af. De instellingen horen bij [Verwarming](#/settings/heating?field=control_feedback_enabled). Node-RED noemt het RTC.',
     related: ['comfort-band', 'room-sensor', 'heating-curve'],
     aliases: ['RTC', 'kamercorrectie', 'ruimtetemperatuurcorrectie'],
   },
@@ -87,7 +87,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'emitter',
     term: 'Afgifte',
     short: 'Hoe de warmte uit het water je kamers in gaat: vloerverwarming, radiatoren of allebei.',
-    body: 'De keuze bepaalt de stooklijn van de voorinstelling, de veiligheidsgrenzen en de afstelling. Zie [Afgifte](#/settings/emitter).',
+    body: 'De keuze bepaalt de stooklijn van de voorinstelling, de veiligheidsgrenzen en de afstelling. Zie [Verwarming](#/settings/heating?field=control_emitter).',
     related: ['preset', 'envelope'],
   },
   {
@@ -102,7 +102,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Configuratieversie',
     short:
       'Het nummer van een bewaarde set instellingen. Elke keer toepassen of terugdraaien maakt een nieuwe.',
-    body: 'Het modusvenster achter de modusknop toont de versie in gebruik, bijvoorbeeld Instellingen v12. [Versies en back-up](#/settings/versions) zet ze allemaal op een rij.',
+    body: 'Het modusvenster achter de modusknop toont de versie in gebruik, bijvoorbeeld Instellingen v12. [Data & back-up](#/settings/data) zet ze allemaal op een rij.',
     related: ['draft', 'audit'],
   },
   {

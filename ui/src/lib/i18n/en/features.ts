@@ -1,12 +1,4 @@
 export const features = {
-  section_features: 'Features',
-  overviewFeaturesOn: '{n} of {total} on',
-  overviewFeaturesLine: 'Switch each feature on or off',
-  settingsFeaturesIntro:
-    'Every feature has its own switch. Switch off what you do not want. The pill shows what each one is doing right now.',
-  featuresLegend:
-    'Off: switched off. Shadow: on, but only recording what it would do. On: switched on. Active now: acting at this moment.',
-  featuresNoStatus: 'The live state of the features is not available right now.',
   feature_weather_compensation: 'Weather compensation',
   feature_room_feedback: 'Room correction',
   feature_slow_start: 'Slow start',
@@ -50,12 +42,8 @@ export const features = {
   featureState_on: 'On',
   featureState_active_now: 'Active now',
   featureMore: 'More options',
-  featureFixed: 'Fixed by the installation',
-  featureFixedHint:
-    'These values are set when ovenbird is installed. They are shown here, not editable.',
   featureNotWorking:
     'Switched on, but not doing anything right now, for example because it has no room sensor to go by.',
-  featureEditor: 'All settings: {section}',
   featureExperimental: 'Experimental',
   featureAck_dayshift:
     'Experimental. In the simulator this made houses with large sun-facing windows too warm. I want to try it on my house.',

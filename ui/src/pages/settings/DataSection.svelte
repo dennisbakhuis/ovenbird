@@ -2,8 +2,9 @@
   Data section: how long the history is kept, as four presets (Short, Standard, Long, Unlimited)
   with the database size each would reach, a fifth "Custom" card when the values match none of
   them, the yearly archive switch, and the five retention fields under "Advanced" (open by
-  default for a custom combination). Sizes and downloads live on Advanced → Data; the link goes
-  there.
+  default for a custom combination; always open in expert view). Sizes and downloads live on
+  Advanced → Data; the link goes there. Below: export and import of the settings, the version
+  history with roll back, and what the installation fixes (VersionsPanel).
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -13,6 +14,8 @@
   import Pill from '$ui/Pill.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import Field from '$components/settings/Field.svelte';
+  import FixedFields from '$components/settings/FixedFields.svelte';
+  import type { ControlStore } from '$lib/core/control.svelte';
   import { fetchStorage } from '$lib/core/api';
   import { cfg } from '$lib/core/cfg.svelte';
   import { draft } from '$lib/core/draft.svelte';
@@ -20,6 +23,7 @@
   import { settings, t } from '$lib/core/settings.svelte';
   import type { ConfigDoc, ConfigSchema, HistoryStorage, RetentionPreset } from '$lib/core/types';
   import { formatBytes } from '$lib/system/data';
+  import VersionsPanel from './VersionsPanel.svelte';
   import {
     PRESET_IDS,
     RETENTION_FIELDS,
@@ -30,11 +34,12 @@
   } from '$lib/system/retention';
 
   interface Props {
+    ctl: ControlStore;
     schema: ConfigSchema;
     config: ConfigDoc;
   }
 
-  let { schema, config }: Props = $props();
+  let { ctl, schema, config }: Props = $props();
 
   const ARCHIVE_FIELD = 'history_archive_enabled';
 
@@ -74,7 +79,7 @@
         ]
       : []),
   ]);
-  let advanced = $state(untrack(() => chosen === 'custom'));
+  let advanced = $state(untrack(() => chosen === 'custom' || settings.expert));
 
   const sizeOf = (id: PresetChoice) => storage?.presets?.find((item) => item.id === id) ?? null;
   const yearSize = (preset: RetentionPreset) =>
@@ -145,14 +150,19 @@
     <Field id={ARCHIVE_FIELD} {schema} {config} {draft} {...issues(ARCHIVE_FIELD)} />
   {/if}
 
-  <Details summary={t('retentionAdvanced')} bind:open={advanced} testid="retention-advanced">
-    {#each RETENTION_FIELDS as id (id)}
-      {#if id in schema.fields}
-        <Field {id} {schema} {config} {draft} {...issues(id)} />
-      {/if}
-    {/each}
-  </Details>
+  <div class="more" data-fields={RETENTION_FIELDS.join(' ')}>
+    <Details summary={t('retentionAdvanced')} bind:open={advanced} testid="retention-advanced">
+      {#each RETENTION_FIELDS as id (id)}
+        {#if id in schema.fields}
+          <Field {id} {schema} {config} {draft} {...issues(id)} />
+        {/if}
+      {/each}
+    </Details>
+  </div>
 </Card>
+
+<VersionsPanel {ctl} {schema} {config} />
+<FixedFields {schema} {config} section="data" />
 
 <style>
   .intro {

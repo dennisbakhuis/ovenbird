@@ -1,14 +1,6 @@
 import type { features as en } from '$lib/i18n/en/features';
 
 export const features: Record<keyof typeof en, string> = {
-  section_features: 'Functies',
-  overviewFeaturesOn: '{n} van {total} aan',
-  overviewFeaturesLine: 'Zet elke functie aan of uit',
-  settingsFeaturesIntro:
-    'Elke functie heeft een eigen schakelaar. Zet uit wat je niet wilt. Het label laat zien wat elke functie nu doet.',
-  featuresLegend:
-    'Uit: uitgeschakeld. Schaduw: aan, maar het legt alleen vast wat het zou doen. Aan: ingeschakeld. Nu actief: werkt op dit moment.',
-  featuresNoStatus: 'De actuele stand van de functies is nu niet beschikbaar.',
   feature_weather_compensation: 'Weersafhankelijke regeling',
   feature_room_feedback: 'Ruimtecorrectie',
   feature_slow_start: 'Zachte start',
@@ -52,12 +44,8 @@ export const features: Record<keyof typeof en, string> = {
   featureState_on: 'Aan',
   featureState_active_now: 'Nu actief',
   featureMore: 'Meer opties',
-  featureFixed: 'Vastgelegd door de installatie',
-  featureFixedHint:
-    'Deze waarden worden bij de installatie van ovenbird ingesteld. Ze staan hier ter informatie en zijn niet te wijzigen.',
   featureNotWorking:
     'Aan, maar werkt nu niet, bijvoorbeeld omdat er geen kamersensor is om op te sturen.',
-  featureEditor: 'Alle instellingen: {section}',
   featureExperimental: 'Experimenteel',
   featureAck_dayshift:
     'Experimenteel. In de simulator werden huizen met grote ramen aan de zonkant hierdoor te warm. Ik wil het in mijn huis proberen.',

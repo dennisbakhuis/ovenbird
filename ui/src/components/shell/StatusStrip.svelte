@@ -1,7 +1,8 @@
 <!--
   StatusStrip: the strip under the top bar. One status pill (the mode chip, which opens the mode
   sheet with pause/resume and the stove, and the plain control sentence, which opens Status),
-  then the hold, alarm, failing-notification and draft items as links.
+  then the hold, alarm, failing-notification and draft items as links; the draft item says when the
+  quick saver has the draft queued ("Saving in N s…").
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -29,6 +30,7 @@
   import StoveBanner from '$components/stove/StoveBanner.svelte';
   import StoveStart from '$components/stove/StoveStart.svelte';
   import Why from '$ui/Why.svelte';
+  import { quickSaver } from '$lib/settings/quickSaver.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
@@ -92,7 +94,13 @@
   const resumeText = $derived(firstWriteText(ctl.decision, settings.language));
   const notifyFailing = $derived(notifyHealth.failing && !hasNotifyAlarm(alarms));
   const draftText = $derived(
-    draft.count === 1 ? t('stripDraftOne') : t('stripDraftMany', { n: draft.count }),
+    quickSaver.phase === 'waiting'
+      ? t(quickSaver.undoing ? 'quickUndoingIn' : 'quickSavingIn', { s: quickSaver.seconds })
+      : quickSaver.phase === 'saving'
+        ? t('quickSavingNow')
+        : draft.count === 1
+          ? t('stripDraftOne')
+          : t('stripDraftMany', { n: draft.count }),
   );
 
   let confirming = $state(false);
@@ -210,7 +218,7 @@
         {#if version !== null && version !== undefined}
           <li>
             <a
-              href="#/settings/versions"
+              href="#/settings/data"
               onclick={() => (modeSheet.open = false)}
               data-testid="config-version"
             >
@@ -277,7 +285,13 @@
     {/if}
     {#if draft.count > 0}
       <li>
-        <a class="item manual" href="#/settings" title={draftText} data-testid="strip-draft">
+        <a
+          class="item manual"
+          href="#/settings"
+          title={draftText}
+          data-testid="strip-draft"
+          data-quick={quickSaver.phase}
+        >
           <Icon name="edit" size={16} />
           <span class="long">{draftText}</span>
           <span class="short" aria-hidden="true">{draft.count}</span>

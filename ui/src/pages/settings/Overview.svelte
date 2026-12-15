@@ -1,28 +1,33 @@
 <!--
-  Settings overview: one card per section with its current values (not a description) — the
-  curve as a mini chart with its water temperatures, the comfort target with the room now,
-  pump duty, limits, quiet windows on a 24 h bar, emitter, weather, the config version — each
-  linking to its section, with a dot for unsaved changes.
+  Settings overview: a search box over every setting (labels in English and Dutch, help, config
+  keys, section names and synonyms; a result opens the field in its section), a way into the
+  setup guide, then one line per section with its current values (not a description) and a dot
+  for unsaved changes, then a read-only "What's switched on" list whose entries open each
+  feature's switch.
 -->
 <script lang="ts">
   import Card from '$ui/Card.svelte';
   import Icon from '$ui/Icon.svelte';
+  import Pill from '$ui/Pill.svelte';
+  import TextInput from '$ui/TextInput.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
   import { asCurve } from '$lib/core/curve';
   import { draft } from '$lib/core/draft.svelte';
   import { asWindows, curveText, formatValue } from '$lib/core/fieldFormat';
-  import { actorText } from '$lib/activity/audit';
-  import { formatClock, formatDateTime, formatNumber } from '$lib/core/format';
+  import { formatClock, formatNumber } from '$lib/core/format';
   import { buildHash } from '$lib/core/router.svelte';
-  import { changesIn, SECTIONS, type SectionId } from '$lib/core/schema';
+  import { SECTIONS, type SectionId } from '$lib/core/schema';
   import { settings, t, tOpt } from '$lib/core/settings.svelte';
+  import { signalName } from '$lib/core/signalView';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
-  import MiniCurve from '$components/settings/MiniCurve.svelte';
-  import QuietBar from '$components/settings/QuietBar.svelte';
-  import { FEATURES } from '$lib/settings/features';
+  import { dictionaries, type MessageKey } from '$lib/i18n';
+  import { FEATURES, isSwitchedOn, stateTone } from '$lib/settings/features';
+  import { featureStatus } from '$lib/settings/featureStatus.svelte';
   import { haHost } from '$lib/settings/ha';
   import { asMqttInputs } from '$lib/settings/mqtt';
   import { haConnectionSet, storedText } from '$lib/settings/notify';
+  import { buildIndex, searchSettings } from '$lib/settings/search';
+  import { fieldHash, hiddenField, sectionChanges } from '$lib/settings/sections';
 
   interface Props {
     ctl: ControlStore;
@@ -45,25 +50,34 @@
     const v = value(id);
     return typeof v === 'number' ? formatNumber(v, digits, locale) : '–';
   };
+  const label = (id: string) => tOpt(`cfg.${id}.label`) ?? id;
+  const hiddenNow = (id: string) => hiddenField(id, (other) => draft.value(other, config));
+  const sectionName = (id: SectionId) => t(`section_${id}` as MessageKey);
 
-  const curve = $derived(asCurve(value('control_curve')) ?? []);
-  const activeCurve = $derived(asCurve(config.fields['control_curve']?.value) ?? null);
-  const curveWords = $derived(curveText(curve, locale));
-  const war = $derived(value('control_weather_compensation') !== false);
-  const windows = $derived(asWindows(value('control_quiet_windows')) ?? []);
+  let query = $state('');
+  const index = $derived(buildIndex(schema, dictionaries, { expert: settings.expert }));
+  const hits = $derived(searchSettings(index, query));
+  const searching = $derived(query.trim().length >= 2);
+  const hitHref = (section: SectionId, field: string | null) =>
+    field ? fieldHash(schema, field) : buildHash('settings', [section]);
+
   const room = $derived(ctl.control?.room ?? null);
   const stove = $derived(ctl.control?.stove ?? null);
+  const windows = $derived(asWindows(value('control_quiet_windows')) ?? []);
+  const curveWords = $derived(curveText(asCurve(value('control_curve')) ?? [], locale));
   const emitter = $derived(String(value('control_emitter') ?? ''));
-  const weatherOn = $derived(value('weather_enabled') === true);
-  const source = $derived(String(value('weather_location_source') ?? 'ha_zone_home'));
-  const haUrl = $derived(
-    typeof config.fields['ha_url']?.value === 'string' ? config.fields['ha_url'].value : null,
-  );
+  const roomSignal = $derived.by(() => {
+    const signal = value('control_room_signal');
+    return typeof signal === 'string' && signal ? signalName(signal, undefined, tOpt) : null;
+  });
   const broker = $derived.by(() => {
     const host = config.fields['mqtt_host']?.value;
     const port = config.fields['mqtt_port']?.value;
     return typeof host === 'string' && host ? (port ? `${host}:${String(port)}` : host) : null;
   });
+  const haUrl = $derived(
+    typeof config.fields['ha_url']?.value === 'string' ? config.fields['ha_url'].value : null,
+  );
   const notifyChannels = $derived(
     [
       config.fields['notify_telegram_token']?.value === 'set' &&
@@ -77,205 +91,326 @@
       .filter(Boolean)
       .join(' · '),
   );
-  const severityText = $derived(
+  const severity = $derived(
     tOpt(`cfg.notify_min_severity.opt.${String(value('notify_min_severity'))}`) ??
       String(value('notify_min_severity') ?? '–'),
   );
-  const featuresOn = $derived(
-    FEATURES.filter((f) => {
-      const on = value(f.switch);
-      return f.threeWay ? on !== 'off' : on !== false;
-    }).length,
+
+  function summary(id: SectionId): string {
+    switch (id) {
+      case 'comfort':
+        return room && room.value !== null
+          ? t('overviewComfortLine', {
+              target: num('control_comfort_c'),
+              room: formatNumber(room.value, 1, locale),
+            })
+          : t('overviewComfortNoRoom', { target: num('control_comfort_c') });
+      case 'quiet':
+        if (value('control_quiet_enabled') === false) return t('off');
+        return windows.length === 0
+          ? t('quietNone')
+          : windows
+              .map((w) => t('quietWindowText', { start: w.start, end: w.end, level: w.level }))
+              .join(' · ');
+      case 'stove':
+        if (value('control_stove_enabled') !== true) return t('off');
+        return stove?.active && stove.since
+          ? t('overviewStoveActive', { time: formatClock(stove.since, locale) })
+          : t(value('control_stove_auto') === false ? 'overviewStoveManual' : 'overviewStoveAuto', {
+              k: num('control_stove_backoff_k'),
+            });
+      case 'alerts':
+        return `${notifyChannels || t('overviewNoChannel')} · ${t('overviewNotifyLine', { severity })}`;
+      case 'house': {
+        const area = value('house_floor_area_m2');
+        return t('overviewHouseLine', {
+          area: area === null || area === undefined ? '–' : num('house_floor_area_m2', 0),
+          weather: value('weather_enabled') === true ? t('on') : t('off'),
+        });
+      }
+      case 'heating':
+        return `${tOpt(`cfg.control_emitter.opt.${emitter}`) ?? emitter} · ${
+          value('control_weather_compensation') === false
+            ? t('overviewFixedLine', { value: num('control_fixed_water_c') })
+            : t('overviewCurveLine', { water: curveWords.water, outside: curveWords.outside })
+        }`;
+      case 'sensors':
+        return `${roomSignal ?? t('overviewRoomNone')} · ${t('overviewMqttInputs', {
+          n: asMqttInputs(value('mqtt_inputs')).length,
+        })}`;
+      case 'protection':
+        return `${num('control_min_setpoint_c', 0)}–${num('control_max_supply_c', 0)} °C · ${t(
+          'overviewBehaviour',
+          { deadband: show('control_deadband_k'), dwell: show('control_dwell_s') },
+        )}`;
+      case 'connections':
+        return `MQTT ${broker ?? '–'} · Home Assistant ${haHost(haUrl) ?? t('haStatusNotSet')}`;
+      case 'data':
+        return `v${config.version} · ${label('history_raw_days')} ${show('history_raw_days')}`;
+      case 'app':
+        return [
+          settings.preference === 'auto'
+            ? t('langAuto')
+            : t(`langName_${settings.preference}` as MessageKey),
+          t(`theme_${settings.theme}` as MessageKey),
+          settings.expert ? t('expertView') : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+    }
+  }
+
+  const features = $derived(
+    FEATURES.map((spec) => ({
+      spec,
+      on: isSwitchedOn(spec, value(spec.switch)),
+      entry: featureStatus.entry(spec.id),
+    })),
   );
-  const locked = $derived(Object.values(config.fields).filter((f) => f.locked).length);
-  const changes = (id: SectionId) =>
-    changesIn(schema, draft.changes, SECTIONS.find((s) => s.id === id)?.groups ?? []);
 </script>
 
-<ul class="overview" data-testid="settings-overview" data-help="settings.cards">
-  {#each SECTIONS as s (s.id)}
-    {@const n = changes(s.id)}
-    <li class:wide={s.id === 'curve'}>
-      <Card
-        bare
-        as="a"
-        class="overview-link"
-        href={buildHash('settings', [s.id])}
-        data-testid="section-{s.id}"
-        data-help={s.id === 'versions' ? 'settings.locked' : undefined}
-      >
-        <span class="head">
-          <Icon name={s.icon} size={18} />
-          <span class="name">{t(`section_${s.id}` as 'section_curve')}</span>
-          {#if n > 0}
-            <span class="dot" title={t('sectionChanges', { n })}
-              ><span class="visually-hidden">{t('sectionChanges', { n })}</span></span
-            >
-          {/if}
-          <Icon name="chevronRight" size={18} class="go" />
-        </span>
+<div class="overview" data-testid="settings-overview">
+  <div class="search" role="search" data-testid="settings-search">
+    <label for="settings-search-input" class="search-label">
+      <Icon name="search" size={18} /><span>{t('settingsSearchLabel')}</span>
+    </label>
+    <TextInput
+      id="settings-search-input"
+      type="search"
+      autocomplete="off"
+      spellcheck={false}
+      placeholder={t('settingsSearchPlaceholder')}
+      bind:value={query}
+      aria-describedby="settings-search-status"
+      data-testid="settings-search-input"
+    />
+    <p id="settings-search-status" class="visually-hidden" aria-live="polite">
+      {searching ? t('settingsSearchCount', { n: hits.length }) : ''}
+    </p>
+    {#if searching}
+      {#if hits.length === 0}
+        <p class="muted none" data-testid="settings-search-none">{t('settingsSearchNone')}</p>
+      {:else}
+        <ul class="hits" data-testid="settings-search-results">
+          {#each hits as hit (`${hit.section}:${hit.field ?? ''}`)}
+            <li>
+              <a
+                href={hitHref(hit.section, hit.field)}
+                data-testid="settings-hit"
+                data-field={hit.field ?? undefined}
+                data-section={hit.section}
+              >
+                <span class="hit-name"
+                  >{hit.field ? label(hit.field) : sectionName(hit.section)}</span
+                >
+                <span class="hit-where muted">
+                  {sectionName(hit.section)}{#if settings.expert && hit.field}
+                    · <code>{hit.field}</code>{/if}
+                </span>
+                {#if hit.field && hiddenNow(hit.field)}
+                  <span class="hit-hidden muted" data-testid="settings-hit-hidden"
+                    >{t(hiddenNow(hit.field)!)}</span
+                  >
+                {/if}
+                <Icon name="chevronRight" size={16} />
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+  </div>
 
-        {#if s.id === 'features'}
-          <span class="big" data-testid="overview-features"
-            >{t('overviewFeaturesOn', { n: featuresOn, total: FEATURES.length })}</span
-          >
-          <span class="line">{t('overviewFeaturesLine')}</span>
-        {:else if s.id === 'curve' && !war}
-          <span class="big" data-testid="overview-fixed"
-            >{num('control_fixed_water_c')}<span class="unit">&#8239;°C</span></span
-          >
-          <span class="line">{t('overviewFixed')}</span>
-        {:else if s.id === 'curve'}
-          <span class="curve">
-            <span class="values">
-              <span class="big">{curveWords.water}<span class="unit">&#8239;°C</span></span>
-              <span class="caption">{t('overviewCurveAt', { outside: curveWords.outside })}</span>
+  <Card bare as="a" class="setup-link" href={buildHash('setup')} data-testid="overview-setup">
+    <Icon name="check" size={20} />
+    <span class="setup-text">
+      <span class="name">{t('navSetup')}</span>
+      <span class="muted">{t('overviewSetupLine')}</span>
+    </span>
+    <Icon name="chevronRight" size={18} />
+  </Card>
+
+  <ul class="sections" data-help="settings.cards" aria-label={t('settingsTabs')}>
+    {#each SECTIONS as s (s.id)}
+      {@const n = sectionChanges(schema, draft.changes, s.id)}
+      <li>
+        <a
+          href={buildHash('settings', [s.id])}
+          data-testid="section-{s.id}"
+          data-help={s.id === 'data' ? 'settings.locked' : undefined}
+        >
+          <Icon name={s.icon} size={20} />
+          <span class="text">
+            <span class="name">
+              {sectionName(s.id)}
+              {#if n > 0}
+                <span class="dot" title={t('sectionChanges', { n })}
+                  ><span class="visually-hidden">{t('sectionChanges', { n })}</span></span
+                >
+              {/if}
             </span>
-            <span class="mini"
-              ><MiniCurve {curve} before={n > 0 ? activeCurve : null} height={76} /></span
-            >
+            <span class="line" data-testid="overview-{s.id}">{summary(s.id)}</span>
           </span>
-        {:else if s.id === 'room'}
-          <span class="big">{num('control_comfort_c')}<span class="unit">&#8239;°C</span></span>
-          <span class="line">
-            <span class="fresh" class:old={room !== null && !room.fresh} aria-hidden="true"></span>
-            {room && room.value !== null
-              ? t('overviewComfortDetail', {
-                  value: formatNumber(room.value, 1, locale),
-                  state: show('control_feedback_enabled'),
-                })
-              : `${t('overviewRoomNone')} · ${t('overviewFeedback', { state: show('control_feedback_enabled') })}`}
-          </span>
-        {:else if s.id === 'pump-duty'}
-          <span class="big word">{show('control_pump_duty')}</span>
-          {#if value('control_pump_duty') === true}
-            <span class="line"
-              >{t('overviewDuty', {
-                heat: num('control_pump_duty_heat', 0),
-                idle: num('control_pump_duty_idle', 0),
-              })}</span
-            >
-          {/if}
-        {:else if s.id === 'stove'}
-          <span class="big word" data-testid="overview-stove">{show('control_stove_enabled')}</span>
-          {#if value('control_stove_enabled') === true}
-            <span class="line"
-              >{stove?.active && stove.since
-                ? t('overviewStoveActive', { time: formatClock(stove.since, locale) })
-                : t(
-                    value('control_stove_auto') === false
-                      ? 'overviewStoveManual'
-                      : 'overviewStoveAuto',
-                    { k: num('control_stove_backoff_k') },
-                  )}</span
-            >
-          {/if}
-        {:else if s.id === 'behaviour'}
-          <span class="big"
-            >{num('control_min_setpoint_c', 0)}–{num('control_max_supply_c', 0)}<span class="unit"
-              >&#8239;°C</span
-            ></span
+          <Icon name="chevronRight" size={18} />
+        </a>
+      </li>
+    {/each}
+  </ul>
+
+  <Card bare as="section" class="switched" testid="overview-features" aria-labelledby="switched-on">
+    <h2 id="switched-on">{t('overviewSwitchedOn')}</h2>
+    <p class="muted intro">{t('overviewSwitchedOnIntro')}</p>
+    <ul>
+      {#each features as item (item.spec.id)}
+        <li>
+          <a
+            href={fieldHash(schema, item.spec.switch)}
+            data-testid="switched-{item.spec.id}"
+            data-on={item.on}
           >
-          <span class="line"
-            >{t('overviewBehaviour', {
-              deadband: show('control_deadband_k'),
-              dwell: show('control_dwell_s'),
-            })}</span
-          >
-        {:else if s.id === 'quiet'}
-          <QuietBar {windows} ticks={false} height={14} />
-          <span class="line"
-            >{windows.length === 0
-              ? t('quietNone')
-              : windows
-                  .map((w) => t('quietWindowText', { start: w.start, end: w.end, level: w.level }))
-                  .join(' · ')}</span
-          >
-        {:else if s.id === 'emitter'}
-          <span class="emph">{tOpt(`cfg.control_emitter.opt.${emitter}`) ?? emitter}</span>
-          <span class="line"
-            >{t('overviewMaxSupply', { value: num('control_max_supply_c', 0) })}</span
-          >
-        {:else if s.id === 'weather'}
-          <span class="big word">{weatherOn ? t('on') : t('off')}</span>
-          <span class="line">{tOpt(`weatherSource_${source}`) ?? source}</span>
-        {:else if s.id === 'ha'}
-          <span class="emph" data-testid="overview-ha">{haHost(haUrl) ?? t('haStatusNotSet')}</span>
-          <span class="line">{t('cfg.ha_url.label')}</span>
-        {:else if s.id === 'mqtt'}
-          <span class="emph" data-testid="overview-mqtt">{broker ?? '–'}</span>
-          <span class="line"
-            >{t('overviewMqttInputs', { n: asMqttInputs(value('mqtt_inputs')).length })}</span
-          >
-        {:else if s.id === 'notify'}
-          <span class="emph" data-testid="overview-notify">{notifyChannels || '–'}</span>
-          <span class="line">{t('overviewNotifyLine', { severity: severityText })}</span>
-        {:else if s.id === 'data'}
-          <span class="emph" data-testid="overview-data">{show('history_raw_days')}</span>
-          <span class="line">{t('cfg.history_raw_days.label')}</span>
-        {:else if s.id === 'house'}
-          <span class="big" data-testid="overview-house"
-            >{value('house_floor_area_m2') === null || value('house_floor_area_m2') === undefined
-              ? '–'
-              : num('house_floor_area_m2', 0)}<span class="unit">&#8239;m²</span></span
-          >
-          <span class="line">{t('cfg.house_floor_area_m2.label')}</span>
-        {:else}
-          <span class="big">v{config.version}</span>
-          <span class="line"
-            >{config.updated_at ? formatDateTime(config.updated_at, locale) : '–'}{config.updated_by
-              ? ` · ${actorText(config.updated_by)}`
-              : ''} · {t('overviewLocked', { n: locked })}</span
-          >
-        {/if}
-      </Card>
-    </li>
-  {/each}
-</ul>
+            <Icon name={item.spec.icon} size={18} />
+            <span class="name">{t(`feature_${item.spec.id}` as MessageKey)}</span>
+            {#if item.entry}
+              <Pill tone={stateTone(item.entry.state)} size="sm">
+                {t(`featureState_${item.entry.state}` as MessageKey)}
+              </Pill>
+            {:else}
+              <Pill tone={item.on ? 'ok' : 'neutral'} size="sm">
+                {item.on ? t('on') : t('off')}
+              </Pill>
+            {/if}
+          </a>
+        </li>
+      {/each}
+    </ul>
+  </Card>
+</div>
 
 <style>
   .overview {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(15rem, 45%), 1fr));
-    gap: var(--space-3);
-  }
-  .overview li {
-    min-width: 0;
     display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
   }
-  .overview li.wide {
-    grid-column: span 2;
-  }
-  :global(.overview-link) {
-    flex: 1;
+  .search {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    min-height: 6.5rem;
-    text-decoration: none;
-    color: var(--text);
   }
-  :global(.overview-link:hover) {
-    border-color: var(--accent);
-  }
-  :global(.overview-link):hover .name {
-    color: var(--accent);
-  }
-  .head {
-    display: flex;
+  .search-label {
+    display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--space-1);
+    font-weight: var(--fw-semibold);
+  }
+  .search-label :global(.icon) {
     color: var(--muted);
   }
-  .name {
-    font-weight: var(--fw-semibold);
-    color: var(--text);
+  .none {
+    margin: 0;
   }
-  .head :global(.go) {
-    margin-left: auto;
+  .hits,
+  .sections,
+  :global(.switched) ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .hits {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .hits li + li,
+  .sections li + li {
+    border-top: 1px solid var(--border);
+  }
+  .hits a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+    min-height: var(--tap);
+    padding: var(--space-1) var(--space-3);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .hits a:hover .hit-name {
+    color: var(--accent);
+  }
+  .hit-name {
+    font-weight: var(--fw-semibold);
+  }
+  .hit-hidden {
+    flex-basis: 100%;
+    order: 3;
+    font-size: var(--fs-caption);
+  }
+  .hit-where {
+    flex: 1;
+    font-size: var(--fs-caption);
+  }
+  .hit-where code {
+    font-family: var(--font-mono);
+  }
+  :global(.setup-link) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text);
+    text-decoration: none;
+  }
+  :global(.setup-link):hover .name {
+    color: var(--accent);
+  }
+  .setup-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .setup-text .muted {
+    font-size: var(--fs-caption);
+  }
+  .sections {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .sections a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--tap);
+    padding: var(--space-2) var(--space-3);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .sections a > :global(.icon:first-child) {
+    color: var(--muted);
+    flex: none;
+  }
+  .sections a:hover .name {
+    color: var(--accent);
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--fw-semibold);
+  }
+  .line {
+    color: var(--muted);
+    font-size: var(--fs-caption);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dot {
     width: 9px;
@@ -283,63 +418,40 @@
     border-radius: 50%;
     background: var(--accent);
   }
-  .big {
-    font-size: var(--fs-value);
-    font-weight: var(--fw-bold);
-    line-height: var(--lh-tight);
-    font-variant-numeric: tabular-nums;
-  }
-  .big.word::first-letter {
-    text-transform: uppercase;
-  }
-  .big .unit {
-    font-size: var(--fs-body);
-  }
-  .emph {
-    font-size: var(--fs-emph);
-    font-weight: var(--fw-semibold);
-  }
-  .line {
-    display: block;
-    color: var(--muted);
-    font-size: var(--fs-caption);
-  }
-  .fresh {
-    display: inline-block;
-    margin-right: var(--space-1);
-    vertical-align: 0.05em;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--cat-normal);
-  }
-  .fresh.old {
-    background: var(--cat-limited);
-  }
-  .curve {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-4);
-    align-items: center;
-  }
-  .values {
+  :global(.switched) {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: var(--space-2);
   }
-  .mini {
-    min-width: 0;
-    max-width: 22rem;
+  :global(.switched) h2 {
+    margin: 0;
+    font-size: var(--fs-emph);
   }
-  @container main (max-width: 34rem) {
-    .overview li.wide {
-      grid-column: 1 / -1;
-    }
-    :global(.overview-link) {
-      min-height: 0;
-    }
-    .emph {
-      font-size: var(--fs-body);
-    }
+  .intro {
+    margin: 0;
+    font-size: var(--fs-caption);
+  }
+  :global(.switched) ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+    gap: 0 var(--space-4);
+  }
+  :global(.switched) a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap);
+    color: var(--text);
+    text-decoration: none;
+  }
+  :global(.switched) a :global(.icon) {
+    color: var(--muted);
+  }
+  :global(.switched) a .name {
+    flex: 1;
+    font-weight: var(--fw-medium);
+  }
+  :global(.switched) a:hover .name {
+    color: var(--accent);
   }
 </style>

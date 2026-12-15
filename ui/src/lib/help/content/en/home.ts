@@ -85,7 +85,7 @@ export const topic: HelpTopic = {
     {
       id: 'no-forecast',
       q: 'Why is there no Next 24 h tile?',
-      a: 'The weather forecast is off. It is opt-in, because it sends your rounded location to a weather service. You can switch it on under [Settings → Weather](#/settings/weather).',
+      a: 'The weather forecast is off. It is opt-in, because it sends your rounded location to a weather service. You can switch it on under [Settings → My house](#/settings/house?field=weather_enabled).',
     },
     {
       id: 'stove-banner',

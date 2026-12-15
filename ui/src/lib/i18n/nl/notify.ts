@@ -1,7 +1,6 @@
 import type { notify as en } from '$lib/i18n/en/notify';
 
 export const notify: Record<keyof typeof en, string> = {
-  section_notify: 'Meldingen',
   group_notify: 'Meldingen',
   'cfg.notify_telegram_token.label': 'Bottoken',
   'cfg.notify_telegram_token.help':
@@ -75,9 +74,6 @@ export const notify: Record<keyof typeof en, string> = {
   notifyHaConnectionLink: 'Open de instellingen van Home Assistant',
   notifyWhatTitle: 'Wat er wordt gestuurd',
   notifyWhatIntro: 'Dit geldt voor elk kanaal.',
-  notifyTestHint:
-    'Om te zien dat een bericht aankomt, stuur je een test vanaf Geavanceerd → Gezondheid.',
-  notifyTestLink: 'Open Systeem',
 
   overviewNotifyLine: 'Sturen vanaf: {severity}',
 

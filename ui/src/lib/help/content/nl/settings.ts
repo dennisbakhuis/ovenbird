@@ -34,7 +34,7 @@ export const topic: HelpTopic = {
       id: 'apply',
       kind: 'know',
       title: 'Wanneer een wijziging ingaat',
-      body: '**Toepassen** bewaart een nieuwe versie. De regelaar neemt haar over tussen twee beslissingen, binnen ongeveer een minuut. Wat hij geleerd heeft blijft behouden, dus de watertemperatuur verandert in haar gewone stappen, nooit met een sprong.\n\nToch niet goed? Draai het terug bij [Versies en back-up](#/settings/versions).',
+      body: '**Toepassen** bewaart een nieuwe versie. De regelaar neemt haar over tussen twee beslissingen, binnen ongeveer een minuut. Wat hij geleerd heeft blijft behouden, dus de watertemperatuur verandert in haar gewone stappen, nooit met een sprong.\n\nToch niet goed? Draai het terug bij [Data & back-up](#/settings/data).',
     },
     {
       id: 'locked',
@@ -59,7 +59,7 @@ export const topic: HelpTopic = {
     {
       id: 'undo',
       q: 'Hoe maak ik een toegepaste wijziging ongedaan?',
-      a: 'Open [Versies en back-up](#/settings/versions) en klik bij de versie daarvoor op **Deze versie herstellen**. Dat bewaart een nieuwe versie met de oude waarden.',
+      a: 'Open [Data & back-up](#/settings/data) en klik bij de versie daarvoor op **Deze versie herstellen**. Dat bewaart een nieuwe versie met de oude waarden.',
     },
     {
       id: 'default',

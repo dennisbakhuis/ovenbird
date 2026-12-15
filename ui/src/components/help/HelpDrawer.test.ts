@@ -105,7 +105,7 @@ describe('HelpDrawer', () => {
       return found!;
     });
     expect(speed.querySelector('ol li strong')?.textContent).toBe('Edit');
-    expect(speed.querySelector('a.help-link')?.getAttribute('href')).toBe('#/settings/pump-duty');
+    expect(speed.querySelector('a.help-link')?.getAttribute('href')).toBe('#/settings/protection');
   });
 
   it('searches and jumps to a question', async () => {

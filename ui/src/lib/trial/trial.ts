@@ -361,7 +361,7 @@ export function checkLink(id: string): string | null {
     divergence: '#/advanced/shadow',
     notifications: '#/advanced/health',
     alarms: '#/status',
-    room: '#/settings/room',
+    room: '#/settings/sensors',
     envelope_rule: '#/advanced/health',
     envelope_proof: '#/advanced/health',
   };

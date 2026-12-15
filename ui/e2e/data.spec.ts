@@ -180,7 +180,7 @@ test.describe('Settings → Data', () => {
     await scenario(context, tag(), baseURL);
     await english(page);
     await page.goto('./#/settings');
-    await expect(page.getByTestId('overview-data')).toHaveText('14 d');
+    await expect(page.getByTestId('overview-data')).toContainText('14 d');
     await page.getByTestId('section-data').click();
     await expect(page).toHaveURL(/#\/settings\/data$/);
     const section = page.getByTestId('data-section');
@@ -337,7 +337,7 @@ test.describe('Yearly archive', () => {
     );
   });
 
-  test('the switch turns the archive off as a configuration change', async ({
+  test('the archive card says on or off and leaves switching to Settings → Data & backup', async ({
     page,
     context,
     baseURL,
@@ -346,15 +346,20 @@ test.describe('Yearly archive', () => {
     await english(page);
     await page.goto('./#/advanced/data');
     const card = page.getByTestId('archive-card');
-    await card.getByTestId('archive-switch').locator('xpath=..').click();
-    await expect(card.getByTestId('archive-off')).toContainText('The archive is off');
-    await page.goto('./#/settings/data');
-    await expect(
-      page.getByTestId('field-history_archive_enabled').locator('input[type=checkbox]'),
-    ).not.toBeChecked();
+    await expect(card.getByTestId('archive-switch')).toHaveCount(0);
+    await expect(card.getByTestId('archive-state')).toHaveText('On');
+    await card.getByTestId('archive-settings-link').click();
+    await expect(page).toHaveURL(/#\/settings\/data\?field=history_archive_enabled$/);
+    const field = page.getByTestId('field-history_archive_enabled');
+    await expect(field).toBeInViewport();
+    await field.locator('input[type=checkbox]').locator('xpath=..').click();
+    await expect(page.getByTestId('draft-count')).toHaveText('1 change');
+    await page.getByTestId('draft-review').click();
+    await page.getByTestId('preview-apply').click();
+    await expect(page.getByTestId('preview-dialog')).toBeHidden();
     await page.goto('./#/advanced/data');
-    await card.getByTestId('archive-switch').locator('xpath=..').click();
-    await expect(card.getByTestId('archive-off')).toHaveCount(0);
+    await expect(card.getByTestId('archive-state')).toHaveText('Off');
+    await expect(card.getByTestId('archive-off')).toContainText('The archive is off');
   });
 
   test('an empty archive and a failed step are named', async ({ page, context, baseURL }) => {

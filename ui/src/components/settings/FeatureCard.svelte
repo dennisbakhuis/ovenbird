@@ -1,53 +1,50 @@
 <!--
-  FeatureCard: one switchable feature in Settings → Features. Name, a sentence on what it does,
-  its switch (the day shift gets off / shadow / on), the state pill from `GET control/features`,
-  for an experimental feature (`spec.ack`) the checkbox with which the owner accepts that it is
-  experimental (`on` is offered only once it is ticked, and an "Experimental" pill shows while it
-  is on), then the feature's settings: basic ones in
-  view, advanced ones in a closed block, expert ones read-only with the hint that the
-  installation fixes them. A feature with a detailed editor in another section shows its switch
-  and a link there instead of repeating the settings.
+  FeatureCard: the block of one switchable feature inside its settings section. The header holds
+  the feature's name, its state pill from `GET control/features`, an "Experimental" pill while an
+  experimental feature is on, and its switch (the day shift gets off / shadow / on); a sentence
+  says what it does. For an experimental feature (`spec.ack`) a checkbox accepts that it is
+  experimental (`on` is offered only once it is ticked). Below come the feature's settings: the
+  `children` when given, otherwise its own fields from `group` (basic in view, advanced in a fold).
 
-  Props: spec (FeatureSpec), schema, config, entry (the service's state of the feature, if
-  loaded), dayshift (the day shift's status, for the link to what it is doing).
+  Props: spec (FeatureSpec), schema, config, group (schema group of the feature's fields),
+  children (custom body), headingLevel (2 or 3).
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Card from '$ui/Card.svelte';
   import Checkbox from '$ui/Checkbox.svelte';
-  import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
   import Pill from '$ui/Pill.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import Field from './Field.svelte';
+  import FieldGroup from './FieldGroup.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
   import { draft } from '$lib/core/draft.svelte';
-  import { formatValue } from '$lib/core/fieldFormat';
   import { buildHash } from '$lib/core/router.svelte';
-  import { settings, t, tOpt } from '$lib/core/settings.svelte';
-  import { featureFields, stateTone, type FeatureSpec } from '$lib/settings/features';
-  import type { ConfigDoc, ConfigSchema, DayShift, FeatureEntry } from '$lib/core/types';
+  import { t, tOpt } from '$lib/core/settings.svelte';
+  import { featureFieldIds, stateTone, type FeatureSpec } from '$lib/settings/features';
+  import { featureStatus } from '$lib/settings/featureStatus.svelte';
+  import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
 
   interface Props {
     spec: FeatureSpec;
     schema: ConfigSchema;
     config: ConfigDoc;
-    entry?: FeatureEntry;
-    dayshift?: DayShift | null;
+    group?: string;
+    headingLevel?: 2 | 3;
+    help?: string;
+    children?: Snippet;
   }
 
-  let { spec, schema, config, entry, dayshift = null }: Props = $props();
+  let { spec, schema, config, group, headingLevel = 2, help, children }: Props = $props();
 
-  const fields = $derived(featureFields(schema, spec));
+  const entry = $derived(featureStatus.entry(spec.id));
+  const dayshift = $derived(featureStatus.dayshift);
+  const own = $derived(featureFieldIds(schema, spec));
   const name = $derived(t(`feature_${spec.id}` as 'feature_stove'));
   const issues = (id: string) => ({
     errors: cfg.validation?.errors.filter((e) => e.field === id) ?? [],
     warnings: cfg.validation?.warnings.filter((e) => e.field === id) ?? [],
-  });
-  const changedAdvanced = $derived(fields.advanced.filter((id) => draft.has(id)).length);
-  const words = $derived({
-    on: t('on'),
-    off: t('off'),
-    none: t('fieldNone'),
   });
   const notWorking = $derived(entry?.enabled === true && entry.state === 'off');
   const mode = $derived(String(draft.value(spec.switch, config) ?? 'off'));
@@ -74,10 +71,13 @@
   class="feature"
   testid="feature-{spec.id}"
   data-state={entry?.state}
+  data-help={help}
   aria-label={name}
 >
   <header>
-    <h3><Icon name={spec.icon} size={18} /><span>{name}</span></h3>
+    <svelte:element this={`h${headingLevel}`} class="name">
+      <Icon name={spec.icon} size={18} /><span>{name}</span>
+    </svelte:element>
     <span class="pills">
       {#if experimental}
         <Pill tone="warn" testid="feature-experimental-{spec.id}">{t('featureExperimental')}</Pill>
@@ -88,39 +88,47 @@
         </Pill>
       {/if}
     </span>
+    <div class="switch" class:wide={spec.threeWay} data-testid="feature-switch-{spec.id}">
+      {#if spec.threeWay}
+        <Field
+          id={spec.switch}
+          {schema}
+          {config}
+          {draft}
+          hideLabel
+          hideHelp
+          {...issues(spec.switch)}
+        >
+          {#snippet editor(api)}
+            <Segmented
+              label={name}
+              options={modeOptions}
+              value={String(api.value ?? 'off')}
+              onchange={(next) => api.set(next)}
+              semantics="radio"
+              appearance="joined"
+              disabled={api.disabled}
+              testid="dayshift-mode"
+            />
+          {/snippet}
+        </Field>
+      {:else}
+        <Field
+          id={spec.switch}
+          {schema}
+          {config}
+          {draft}
+          hideLabel
+          hideHelp
+          {...issues(spec.switch)}
+        />
+      {/if}
+    </div>
   </header>
   <p class="what muted">{t(`featureHelp_${spec.id}` as 'featureHelp_stove')}</p>
 
-  <div class="switch" data-testid="feature-switch-{spec.id}">
-    {#if spec.threeWay}
-      <Field id={spec.switch} {schema} {config} {draft} hideLabel hideHelp {...issues(spec.switch)}>
-        {#snippet editor(api)}
-          <Segmented
-            label={name}
-            options={modeOptions}
-            value={String(api.value ?? 'off')}
-            onchange={(next) => api.set(next)}
-            semantics="radio"
-            appearance="joined"
-            disabled={api.disabled}
-            testid="dayshift-mode"
-          />
-        {/snippet}
-      </Field>
-    {:else}
-      <Field
-        id={spec.switch}
-        {schema}
-        {config}
-        {draft}
-        hideLabel
-        hideHelp
-        {...issues(spec.switch)}
-      />
-    {/if}
-  </div>
   {#if spec.ack}
-    <div class="ack" data-testid="feature-ack-{spec.id}">
+    <div class="ack" data-testid="feature-ack-{spec.id}" data-field={spec.ack}>
       <Checkbox
         checked={acked}
         disabled={ackLocked}
@@ -136,7 +144,7 @@
     </div>
   {/if}
   {#if spec.threeWay && dayshift && dayshift.mode !== 'off'}
-    <a class="editor" href={buildHash('insights', ['why'])} data-testid="dayshift-see-now">
+    <a class="see" href={buildHash('insights', ['why'])} data-testid="dayshift-see-now">
       {t('dayshiftSeeNow')}
       <Icon name="chevronRight" size={16} />
     </a>
@@ -145,61 +153,18 @@
     <p class="muted" data-testid="feature-not-working-{spec.id}">{t('featureNotWorking')}</p>
   {/if}
 
-  {#if fields.basic.length > 0}
-    <div class="fields">
-      {#each fields.basic as id (id)}
-        <Field {id} {schema} {config} {draft} {...issues(id)} />
-      {/each}
-    </div>
-  {/if}
-
-  {#if fields.advanced.length > 0}
-    <Details
-      summary={t('featureMore')}
-      meta={changedAdvanced > 0
-        ? t('groupChanged', { n: changedAdvanced })
-        : fields.advanced.length}
-      id="settings.feature.{spec.id}"
-      testid="feature-more-{spec.id}"
-    >
-      <div class="fields">
-        {#each fields.advanced as id (id)}
-          <Field {id} {schema} {config} {draft} {...issues(id)} />
-        {/each}
-      </div>
-    </Details>
-  {/if}
-
-  {#if fields.expert.length > 0}
-    <Details
-      summary={t('featureFixed')}
-      meta={fields.expert.length}
-      id="settings.feature.{spec.id}.fixed"
-      testid="feature-fixed-{spec.id}"
-    >
-      <p class="muted hint" data-testid="feature-fixed-hint-{spec.id}">{t('featureFixedHint')}</p>
-      <dl class="fixed">
-        {#each fields.expert as id (id)}
-          <div data-testid="fixed-{id}">
-            <dt><Icon name="lock" size={14} />{tOpt(`cfg.${id}.label`) ?? id}</dt>
-            <dd>
-              {formatValue(schema.fields[id], config.fields[id]?.value, settings.language, words)}
-            </dd>
-          </div>
-        {/each}
-      </dl>
-    </Details>
-  {/if}
-
-  {#if spec.editor}
-    <a
-      class="editor"
-      href={buildHash('settings', [spec.editor])}
-      data-testid="feature-link-{spec.id}"
-    >
-      {t('featureEditor', { section: t(`section_${spec.editor}` as 'section_curve') })}
-      <Icon name="chevronRight" size={16} />
-    </a>
+  {#if children}
+    {@render children()}
+  {:else if group && own.length > 0}
+    <FieldGroup
+      {schema}
+      {config}
+      groups={[group]}
+      only={own}
+      headings={false}
+      more={t('featureMore')}
+      testid="feature-fields-{spec.id}"
+    />
   {/if}
 </Card>
 
@@ -213,21 +178,27 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-1) var(--space-2);
   }
-  h3 {
+  .name {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
     margin: 0;
     font-size: var(--fs-emph);
   }
-  h3 :global(.icon) {
+  .name :global(.icon) {
     color: var(--muted);
   }
   .what {
     margin: 0;
+  }
+  .switch {
+    margin-left: auto;
+  }
+  .switch.wide {
+    flex-basis: 100%;
+    margin-left: 0;
   }
   .switch :global(.field) {
     padding: 0;
@@ -239,11 +210,6 @@
   }
   .switch :global(.field.inline .control) {
     justify-self: start;
-  }
-  .fields {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
   }
   .pills {
     display: inline-flex;
@@ -267,33 +233,7 @@
     flex: none;
     margin-top: var(--space-1);
   }
-  .hint {
-    margin: 0 0 var(--space-2);
-    font-size: var(--fs-caption);
-  }
-  .fixed {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    margin: 0;
-  }
-  .fixed div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-  .fixed dt {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--muted);
-  }
-  .fixed dd {
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-  .editor {
+  .see {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);

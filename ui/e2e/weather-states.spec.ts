@@ -49,7 +49,7 @@ for (const viewport of VIEWPORTS) {
           if (scenario.name === 'weather-off')
             await expect(page.getByTestId('weather-enable-link')).toHaveAttribute(
               'href',
-              '#/settings/weather',
+              '#/settings/house?field=weather_enabled',
             );
           await settled(page);
           await page.screenshot({

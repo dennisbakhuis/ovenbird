@@ -49,14 +49,14 @@ export const topic: HelpTopic = {
       id: 'outside',
       kind: 'know',
       title: 'Je eigen buitensensor',
-      body: 'De pomp meet de buitentemperatuur bij de buitenunit, waar zon, wind en ontdooien hem kunnen vertekenen. Bij **Buitensensor voor de stooklijn** kies je in plaats daarvan een andere thermometer: een sensor uit Home Assistant of een [extra MQTT-sensor](#/settings/mqtt), in °C.\n\n- **Gebruikt hem:** alleen de stooklijn (de afgevlakte buitentemperatuur, en daarmee de aanvoertemperatuur en het plan).\n- **Houdt de pompsensor:** de [[envelope|veiligheidsband]], de veiligheidsbewaking, de gemeten lijn op [Weer](#/insights/weather) en de samenvattingen van de proef.\n- **Als hij stilvalt:** ouder dan **Buitensensor geldt als vers tot** (standaard 30 minuten), en de stooklijn gebruikt weer de pompsensor tot de gekozen sensor meldt. De waarschuwing **Buitensensor niet vers** zegt dat, en hier verschijnt een label.',
+      body: 'De pomp meet de buitentemperatuur bij de buitenunit, waar zon, wind en ontdooien hem kunnen vertekenen. Bij **Buitensensor voor de stooklijn** kies je in plaats daarvan een andere thermometer: een sensor uit Home Assistant of een [extra MQTT-sensor](#/settings/sensors?field=mqtt_inputs), in °C.\n\n- **Gebruikt hem:** alleen de stooklijn (de afgevlakte buitentemperatuur, en daarmee de aanvoertemperatuur en het plan).\n- **Houdt de pompsensor:** de [[envelope|veiligheidsband]], de veiligheidsbewaking, de gemeten lijn op [Weer](#/insights/weather) en de samenvattingen van de proef.\n- **Als hij stilvalt:** ouder dan **Buitensensor geldt als vers tot** (standaard 30 minuten), en de stooklijn gebruikt weer de pompsensor tot de gekozen sensor meldt. De waarschuwing **Buitensensor niet vers** zegt dat, en hier verschijnt een label.',
       target: 'settings/curve.outside',
     },
     {
       id: 'tips',
       kind: 'know',
       title: 'Kleine stappen werken het best',
-      body: 'Bij elk weer te koud of te warm? Pas dan eerst het comfortdoel aan bij [Comforttemperatuur](#/settings/room); met een kamersensor past ovenbird het water dan zelf aan.\n\nVerander de stooklijn als het probleem van het weer afhangt, bijvoorbeeld alleen bij vorst. Verschuif één punt ongeveer 1 K en geef het huis een dag om te reageren.',
+      body: 'Bij elk weer te koud of te warm? Pas dan eerst het comfortdoel aan bij [Comfort & afwezig](#/settings/comfort); met een kamersensor past ovenbird het water dan zelf aan.\n\nVerander de stooklijn als het probleem van het weer afhangt, bijvoorbeeld alleen bij vorst. Verschuif één punt ongeveer 1 K en geef het huis een dag om te reageren.',
     },
   ],
   questions: [

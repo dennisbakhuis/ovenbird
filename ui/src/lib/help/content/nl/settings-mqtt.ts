@@ -47,7 +47,7 @@ export const topic: HelpTopic = {
       id: 'inputs',
       kind: 'do',
       title: 'Extra MQTT-sensoren',
-      body: 'Een thermometer die via MQTT publiceert, kan ook een sensor zijn: voeg zijn topic toe onder **Extra MQTT-sensoren**. De signaalnaam is optioneel (anders `mqtt/<topic>`); geef de eenheid, zoals °C, en eventueel een bereik waarbuiten waarden worden genegeerd. Dit zijn gewone instellingen: bekijk en pas ze toe zoals elke andere wijziging. Daarna staan ze in de sensorlijsten, bijvoorbeeld als kamersensor of als buitensensor van de [stooklijn](#/settings/curve).',
+      body: 'Een thermometer die via MQTT publiceert, kan ook een sensor zijn: voeg zijn topic toe onder **Extra MQTT-sensoren**. De signaalnaam is optioneel (anders `mqtt/<topic>`); geef de eenheid, zoals °C, en eventueel een bereik waarbuiten waarden worden genegeerd. Dit zijn gewone instellingen: bekijk en pas ze toe zoals elke andere wijziging. Daarna staan ze in de sensorlijsten, bijvoorbeeld als kamersensor of als buitensensor van de [stooklijn](#/settings/heating?field=control_curve).',
       target: 'settings/mqtt.inputs',
     },
   ],

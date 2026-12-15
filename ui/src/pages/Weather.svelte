@@ -132,7 +132,8 @@
           issued: formatDateTime(on.issued, locale),
           location: locationText,
         })}
-        · <a class="hit" href="#/settings/weather">{t('weatherSettingsLink')}</a>
+        ·
+        <a class="hit" href="#/settings/house?field=weather_enabled">{t('weatherSettingsLink')}</a>
         <Why title={t('weatherProviderTitle')}>{t('weatherSourceWhy')}</Why>
       </p>
     </Card>

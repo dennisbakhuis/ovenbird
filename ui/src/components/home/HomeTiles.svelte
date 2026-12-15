@@ -124,7 +124,8 @@
     </StatChip>
   {:else if forecastOff}
     <p class="caption off" data-testid="forecast-off">
-      {t('forecastOff')} <a class="hit" href="#/settings/weather">{t('weatherDisabledLink')}</a>
+      {t('forecastOff')}
+      <a class="hit" href="#/settings/house?field=weather_enabled">{t('weatherDisabledLink')}</a>
     </p>
   {/if}
 </div>

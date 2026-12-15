@@ -30,7 +30,7 @@ export const topic: HelpTopic = {
       id: 'apply',
       kind: 'know',
       title: 'A switch needs confirming',
-      body: 'Changing the emitter changes a lot at once, so the review asks you to confirm it. It applies between two decisions like any other setting and can be rolled back on [Versions and backup](#/settings/versions).',
+      body: 'Changing the emitter changes a lot at once, so the review asks you to confirm it. It applies between two decisions like any other setting and can be rolled back on [Data & backup](#/settings/data).',
     },
   ],
   questions: [

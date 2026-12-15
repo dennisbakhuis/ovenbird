@@ -1,7 +1,6 @@
 import type { integrations as en } from '$lib/i18n/en/integrations';
 
 export const integrations: Record<keyof typeof en, string> = {
-  section_mqtt: 'MQTT',
   group_mqtt: 'MQTT-broker',
   mqttTitle: 'MQTT-broker',
   mqttIntro:

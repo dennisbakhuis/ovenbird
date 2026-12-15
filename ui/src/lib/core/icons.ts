@@ -134,6 +134,8 @@ export const ICONS = {
   trendUp: 'M4 16.5l6-6 4 4 6-6.5M15 8h5v5',
   trendDown: 'M4 7.5l6 6 4-4 6 6.5M15 16h5v-5',
   trendFlat: 'M4 12h15.5M15 7.5l4.5 4.5-4.5 4.5',
+  plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0zM12 16v4.5',
+  search: circle(10.5, 10.5, 6) + 'M15 15l5 5',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 } as const;
 

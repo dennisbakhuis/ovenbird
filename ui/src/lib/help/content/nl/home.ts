@@ -85,7 +85,7 @@ export const topic: HelpTopic = {
     {
       id: 'no-forecast',
       q: 'Waarom zie ik geen tegel Komende 24 u?',
-      a: 'De weersverwachting staat uit. Die is opt-in, omdat ze je afgeronde locatie naar een weerdienst stuurt. Je zet haar aan bij [Instellingen → Weer](#/settings/weather).',
+      a: 'De weersverwachting staat uit. Die is opt-in, omdat ze je afgeronde locatie naar een weerdienst stuurt. Je zet haar aan bij [Instellingen → Mijn huis](#/settings/house?field=weather_enabled).',
     },
     {
       id: 'stove-banner',

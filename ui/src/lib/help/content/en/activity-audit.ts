@@ -23,7 +23,7 @@ export const topic: HelpTopic = {
       id: 'kept',
       kind: 'know',
       title: 'Rows are never changed',
-      body: 'Rows are only ever added, never edited or deleted. Only an administrator can read the [[audit]] trail. Settings versions with their comments are on [Versions and backup](#/settings/versions).',
+      body: 'Rows are only ever added, never edited or deleted. Only an administrator can read the [[audit]] trail. Settings versions with their comments are on [Data & backup](#/settings/data).',
     },
   ],
   questions: [

@@ -1,7 +1,7 @@
 export const data = {
   tab_data: 'Data',
   dataLead: 'What the history database holds and costs, and every way to take your data with you.',
-  section_data: 'Data',
+  section_data: 'Data & backup',
   dataSectionText:
     'How long ovenbird keeps its history. Shorter keeps the database small; "Keep forever" keeps everything. Sizes, the projection and the downloads are on Advanced → Data.',
   dataSectionLink: 'Open Advanced → Data',
@@ -111,7 +111,6 @@ export const data = {
   archiveSwitch: 'Archive every month',
   archiveOn: 'On',
   archiveOff: 'Off',
-  archiveSwitchForbidden: 'Switching the archive needs the admin login.',
   archiveOffText:
     'The archive is off: no new month is frozen. Stored months stay until you delete them.',
   archiveBehind: 'Catching up with the history…',

@@ -46,7 +46,7 @@ export const topic: HelpTopic = {
       title: 'De verwachting aan- of uitzetten',
       body: 'De verwachting is opt-in. Staat ze aan, dan gaat alleen je locatie, afgerond op ongeveer 1 km, één keer per uur naar de aanbieder (Open-Meteo). Staat ze uit, dan gaat er niets het huis uit.',
       steps: [
-        'Open [Instellingen → Weer](#/settings/weather).',
+        'Open [Instellingen → Mijn huis](#/settings/house?field=weather_enabled).',
         'Zet **Weersverwachting** aan of uit en kies de locatie.',
         'Kies **Bekijken en toepassen** en daarna **Toepassen**.',
       ],

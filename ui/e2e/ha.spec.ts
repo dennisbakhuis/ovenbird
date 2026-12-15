@@ -9,7 +9,7 @@ test.use({ viewport: { width: 1400, height: 1000 } });
 
 async function openHa(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
-  await page.goto('./#/settings/ha');
+  await page.goto('./#/settings/connections');
   await expect(page.getByTestId('ha-card')).toBeVisible();
 }
 
@@ -67,7 +67,7 @@ test('a new token is saved write-only', async ({ page }) => {
 
 test('a thermostat can be picked as the room sensor', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
-  await page.goto('./#/settings/room');
+  await page.goto('./#/settings/sensors');
   const select = page.locator('#field-control_room_signal');
   await expect(select).toBeVisible();
   const option = select.locator('option[value="ha/climate.living_room#current_temperature"]');
@@ -84,7 +84,7 @@ test('a thermostat can be picked as the room sensor', async ({ page }) => {
 
 test('liveness lists the room sensor device first', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
-  await page.goto('./#/settings/room');
+  await page.goto('./#/settings/sensors');
   const select = page.locator('select#field-control_room_signal');
   await expect(select).toBeVisible();
   await select.selectOption('ha/sensor.living_room_temperature');
@@ -104,7 +104,7 @@ test('heat pump values copied by Home Assistant are grouped last in the pickers'
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
-  await page.goto('./#/settings/room');
+  await page.goto('./#/settings/sensors');
   const select = page.locator('#field-control_room_signal');
   await expect(select).toBeVisible();
   const group = select.getByTestId('signal-mirror-group');
@@ -138,15 +138,13 @@ test('heat pump values copied by Home Assistant are grouped last in the pickers'
   await page.screenshot({ path: 'e2e/shots/ha-pump-mirrors.png' });
 });
 
-test('the Home Assistant page says the heat pump is read over MQTT, in Dutch too', async ({
-  page,
-}) => {
+test('the Sensors section says the heat pump is read over MQTT, in Dutch too', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'nl'));
-  await page.goto('./#/settings/ha');
+  await page.goto('./#/settings/sensors');
   await expect(page.getByTestId('ha-pump-mqtt')).toContainText(
     'De warmtepomp zelf leest ovenbird via MQTT',
   );
-  await page.goto('./#/settings/room');
+  await page.goto('./#/settings/sensors');
   await expect(
     page.locator('#field-control_room_signal').getByTestId('signal-mirror-group'),
   ).toHaveAttribute('label', 'Warmtepomp, via Home Assistant (6)');

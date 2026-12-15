@@ -47,7 +47,7 @@ export const topic: HelpTopic = {
       id: 'inputs',
       kind: 'do',
       title: 'Extra MQTT sensors',
-      body: 'A thermometer that publishes to MQTT can be a sensor too: add its topic under **Extra MQTT sensors**. The signal name is optional (otherwise `mqtt/<topic>`); give the unit, such as °C, and optionally a range outside which values are ignored. These are ordinary settings: review and apply them like any other change. Afterwards they appear in the sensor lists, for example as the room sensor or as the outside sensor of the [heating curve](#/settings/curve).',
+      body: 'A thermometer that publishes to MQTT can be a sensor too: add its topic under **Extra MQTT sensors**. The signal name is optional (otherwise `mqtt/<topic>`); give the unit, such as °C, and optionally a range outside which values are ignored. These are ordinary settings: review and apply them like any other change. Afterwards they appear in the sensor lists, for example as the room sensor or as the outside sensor of the [heating curve](#/settings/heating?field=control_curve).',
       target: 'settings/mqtt.inputs',
     },
   ],

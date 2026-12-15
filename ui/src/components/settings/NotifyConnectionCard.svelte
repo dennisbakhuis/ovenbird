@@ -14,6 +14,7 @@
   import InlineMessage from '$ui/InlineMessage.svelte';
   import Pill from '$ui/Pill.svelte';
   import SectionHeader from '$ui/SectionHeader.svelte';
+  import SaveNowTag from './SaveNowTag.svelte';
   import TextInput from '$ui/TextInput.svelte';
   import { ApiError, failureKind, saveNotifyConnection } from '$lib/core/api';
   import { actionKey } from '$lib/core/control.svelte';
@@ -154,6 +155,7 @@
     testid="notify-{channel}-title"
   >
     {#snippet actions()}
+      <SaveNowTag />
       {#if active}
         <Pill tone="good" icon="check" testid="notify-{channel}-status">{t('notifyStatusSet')}</Pill
         >
@@ -169,7 +171,7 @@
   <p class="muted intro">{telegram ? t('notifyTelegramIntro') : t('notifyHaIntro')}</p>
 
   {#if telegram}
-    <div class="field" data-testid="notify-token-row">
+    <div class="field" data-testid="notify-token-row" data-field="notify_telegram_token">
       <label for="notify-token-input">{t('cfg.notify_telegram_token.label')}</label>
       <TextInput
         id="notify-token-input"
@@ -199,7 +201,7 @@
       {/if}
     </div>
 
-    <div class="field" data-testid="notify-chat-row">
+    <div class="field" data-testid="notify-chat-row" data-field="notify_telegram_chat_id">
       <label for="notify-chat-input">{t('cfg.notify_telegram_chat_id.label')}</label>
       <TextInput
         id="notify-chat-input"
@@ -238,7 +240,7 @@
       </ol>
     </Details>
   {:else}
-    <div class="field" data-testid="notify-service-row">
+    <div class="field" data-testid="notify-service-row" data-field="notify_ha_service">
       <label for="notify-service-input">{t('cfg.notify_ha_service.label')}</label>
       <TextInput
         id="notify-service-input"
@@ -267,7 +269,7 @@
     {#if !haReady}
       <InlineMessage tone="warn" icon testid="notify-ha-needs-connection">
         {t('notifyHaNeedsConnection')}
-        <a href={buildHash('settings', ['ha'])} data-testid="notify-ha-link"
+        <a href={buildHash('settings', ['connections'])} data-testid="notify-ha-link"
           >{t('notifyHaConnectionLink')}</a
         >
       </InlineMessage>

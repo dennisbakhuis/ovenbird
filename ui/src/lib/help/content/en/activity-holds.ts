@@ -53,7 +53,7 @@ export const topic: HelpTopic = {
     {
       id: 'remote',
       q: 'I changed the temperature on the remote myself. Is that wrong?',
-      a: 'It works, but ovenbird sees it as a foreign writer and holds. To change the temperature, use the comfort target in [Comfort temperature](#/settings/room) instead.',
+      a: 'It works, but ovenbird sees it as a foreign writer and holds. To change the temperature, use the comfort target in [Comfort & away](#/settings/comfort) instead.',
     },
     {
       id: 'cannot',

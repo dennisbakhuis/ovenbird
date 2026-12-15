@@ -55,12 +55,47 @@ const TOPIC_HASH: Record<string, string> = {
   'system/replay': '#/advanced/replay',
   'system/signals': '#/advanced/signals',
   'system/data': '#/advanced/data',
+  'settings/curve': '#/settings/heating',
+  'settings/emitter': '#/settings/heating',
+  'settings/room': '#/settings/comfort',
+  'settings/behaviour': '#/settings/protection',
+  'settings/pump-duty': '#/settings/protection',
+  'settings/notify': '#/settings/alerts',
+  'settings/mqtt': '#/settings/connections',
+  'settings/ha': '#/settings/connections',
+  'settings/weather': '#/settings/house',
+  'settings/versions': '#/settings/data',
 };
 
-/** Targets that moved to another page with the new navigation; their topics follow later. */
-const MOVED_TARGETS: Record<string, string> = {
+/** Topics that share a settings section with its main topic: they open from the help index. */
+const SECONDARY = new Set([
+  'settings/emitter',
+  'settings/pump-duty',
+  'settings/ha',
+  'settings/weather',
+]);
+
+/** Targets that live on another page than their topic's. */
+const TARGET_HASH: Record<string, string> = {
   'pump.daily': '#/insights',
+  'settings/room.sensor': '#/settings/sensors',
+  'settings/room.status': '#/settings/sensors',
+  'settings/room.behaviour': '#/settings/sensors',
+  'settings/room.correction': '#/settings/heating',
+  'settings/room.monitor': '#/settings/alerts',
+  'settings/mqtt.inputs': '#/settings/sensors',
+  'settings/ha.sensors': '#/settings/sensors',
+  'settings/pump-duty.hot-water': '#/settings/house',
 };
+
+/** Show a topic in the open drawer, from the help index when the page opened another one. */
+async function openTopic(page: Page, id: string): Promise<void> {
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  if ((await drawer(page).getAttribute('data-topic')) === id) return;
+  await drawer(page).getByTestId('help-all-topics').click();
+  await drawer(page).getByTestId('help-index').locator(`button[data-topic="${id}"]`).click();
+  await expect(drawer(page)).toHaveAttribute('data-topic', id);
+}
 
 for (const viewport of VIEWPORTS) {
   test.describe(`help ${viewport.label}`, () => {
@@ -83,7 +118,7 @@ for (const viewport of VIEWPORTS) {
 
       await goTo(page, '#/insights/pump');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'pump');
-      await goTo(page, '#/settings/curve');
+      await goTo(page, '#/settings/heating');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'settings/curve');
       await goTo(page, '#/status/holds');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'activity/holds');
@@ -151,7 +186,7 @@ for (const viewport of VIEWPORTS) {
         '#/insights/why',
         '#/insights/pump',
         '#/insights/weather',
-        '#/settings/room',
+        '#/settings/comfort',
       ]) {
         await boot(page, hash);
         found = await trigger
@@ -216,25 +251,19 @@ for (const viewport of VIEWPORTS) {
 
     for (const topic of topics.filter((item) => !GUIDES.has(item.id))) {
       const hash = TOPIC_HASH[topic.id] ?? `#/${topic.id}`;
-      const targets = topic.sections.filter(
-        (section) => section.target && !(section.target in MOVED_TARGETS),
-      );
-      const moved = topic.sections.filter(
-        (section) => section.target && section.target in MOVED_TARGETS,
-      );
+      const targets = topic.sections.filter((section) => section.target);
       test(`topic ${topic.id}: every target is on the page and Show me rings it`, async ({
         page,
       }) => {
-        for (const section of moved) {
-          await boot(page, MOVED_TARGETS[section.target!]!);
-          await expect(page.locator(`[data-help="${section.target}"]`).first()).toBeVisible();
-        }
         await boot(page, hash);
         await page.getByTestId('help-button').click();
+        if (SECONDARY.has(topic.id)) await openTopic(page, topic.id);
         await expect(drawer(page)).toHaveAttribute('data-topic', topic.id);
         await expect(drawer(page).getByTestId('help-title')).toHaveText(topic.title);
         for (const section of targets) {
-          if ((await page.evaluate(() => window.location.hash)) !== hash) await goTo(page, hash);
+          const where = TARGET_HASH[section.target!] ?? hash;
+          if ((await page.evaluate(() => window.location.hash)) !== where) await goTo(page, where);
+          await openTopic(page, topic.id);
           const element = page.locator(`[data-help="${section.target}"]`).first();
           await expect(element, `${section.target} on the page`).toBeAttached();
           await expect(element, `${section.target} visible`).toBeVisible();
@@ -336,7 +365,7 @@ test.describe('help screenshots', () => {
             if (viewport.width <= 640) await page.getByTestId('help-return').click();
           }
 
-          await goTo(page, '#/settings/curve');
+          await goTo(page, '#/settings/heating');
           await settled(page);
           await page.screenshot({ path: name('4-curve') });
 

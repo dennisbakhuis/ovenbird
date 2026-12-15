@@ -1,29 +1,27 @@
 <script lang="ts">
-  import type { Component } from 'svelte';
+  import { untrack, type Component } from 'svelte';
   import Banner from '$ui/Banner.svelte';
   import ControlLine from '$components/shell/ControlLine.svelte';
   import HelpButton from '$components/help/HelpButton.svelte';
   import Icon from '$ui/Icon.svelte';
-  import Segmented from '$ui/Segmented.svelte';
-  import Switch from '$ui/Switch.svelte';
   import Logo from '$components/brand/Logo.svelte';
   import PageLoadFailed from '$components/shell/PageLoadFailed.svelte';
   import VersionLink from '$components/shell/VersionLink.svelte';
   import StatusStrip from '$components/shell/StatusStrip.svelte';
-  import Why from '$ui/Why.svelte';
+  import Toast from '$ui/Toast.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
   import { recover, retrying } from '$lib/core/chunks';
   import { draft } from '$lib/core/draft.svelte';
   import { help } from '$lib/help/store.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
-  import { LANGUAGES, type LanguagePreference, type MessageKey } from '$lib/i18n';
+  import type { MessageKey } from '$lib/i18n';
   import { isSimulation } from '$lib/core/mode';
   import { notifyHealth } from '$lib/notify/notifyHealth.svelte';
   import type { IconName } from '$lib/core/icons';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { router, type Route } from '$lib/core/router.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
-  import { THEME_PREFERENCES } from '$lib/core/theme';
+  import { quickSaver } from '$lib/settings/quickSaver.svelte';
   import Home from './pages/Home.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
@@ -39,7 +37,6 @@
     more: { key: 'navMore', icon: 'more' },
   };
 
-  const LANGUAGE_OPTIONS: LanguagePreference[] = ['auto', ...LANGUAGES];
   const TOP = $derived<NavRoute[]>(
     settings.expert || router.route === 'advanced'
       ? ['home', 'insights', 'status', 'settings', 'advanced']
@@ -117,28 +114,20 @@
   const appVersion = $derived(live.health?.version ?? null);
   const simulation = $derived(isSimulation(ctl.config));
 
-  let menuOpen = $state(false);
-  const languageOptions = $derived(
-    LANGUAGE_OPTIONS.map((option) => ({
-      value: option,
-      label: option === 'auto' ? t('langAuto') : t(`langName_${option}` as MessageKey),
-      testid: `language-${option}`,
-    })),
-  );
-  const themeOptions = $derived(
-    THEME_PREFERENCES.map((option) => ({
-      value: option,
-      label: t(`theme_${option}` as MessageKey),
-      testid: `theme-${option}`,
-    })),
-  );
-
   $effect(() => {
     document.documentElement.lang = settings.language;
   });
 
   $effect(() => {
     cfg.schedule(draft.changes);
+  });
+
+  let resumed = false;
+  $effect(() => {
+    quickSaver.attach(ctl);
+    if (!ctl.config || resumed) return;
+    resumed = true;
+    untrack(() => quickSaver.resume());
   });
 
   $effect(() => {
@@ -193,76 +182,6 @@
         </span>
       {/if}
       <HelpButton />
-      <Why
-        title={t('menuLabel')}
-        bind:open={menuOpen}
-        align="end"
-        width="19rem"
-        triggerClass="tool"
-        testid="settings-menu"
-      >
-        {#snippet trigger()}
-          <Icon name="gear" size={20} />
-        {/snippet}
-        <fieldset class="choice">
-          <legend><Icon name="globe" size={16} />{t('language')}</legend>
-          <Segmented
-            options={languageOptions}
-            value={settings.preference}
-            onchange={(option) => settings.setPreference(option)}
-            semantics="radio"
-            appearance="joined"
-            name="ovenbird-language"
-            label={t('language')}
-            tint
-            fill
-          />
-          {#if settings.preference === 'auto'}
-            <p class="hint">
-              {t('langBrowser', {
-                language: t(`langName_${settings.browserLanguage}` as MessageKey),
-              })}
-            </p>
-          {/if}
-        </fieldset>
-        <fieldset class="choice">
-          <legend><Icon name="contrast" size={16} />{t('menuTheme')}</legend>
-          <Segmented
-            options={themeOptions}
-            value={settings.theme}
-            onchange={(option) => settings.setTheme(option)}
-            semantics="radio"
-            appearance="joined"
-            name="ovenbird-theme"
-            label={t('menuTheme')}
-            tint
-            fill
-          />
-        </fieldset>
-        <div class="choice expert">
-          <label class="expert-label" for="expert-view">
-            <Icon name="cpu" size={16} />{t('expertView')}
-          </label>
-          <Switch
-            id="expert-view"
-            checked={settings.expert}
-            onchange={(event) => settings.setExpert(event.currentTarget.checked)}
-            state={settings.expert ? t('on') : t('off')}
-            aria-describedby="expert-view-hint"
-            data-testid="expert-view"
-          />
-          <p class="hint" id="expert-view-hint">{t('expertViewHint')}</p>
-        </div>
-        <a
-          class="menu-link"
-          href="#/setup"
-          onclick={() => (menuOpen = false)}
-          data-testid="menu-setup"
-        >
-          <Icon name="check" size={16} />{t('navSetup')}
-        </a>
-        {#if appVersion}<p class="hint">{t('menuVersion', { version: appVersion })}</p>{/if}
-      </Why>
     </div>
   </div>
 </div>
@@ -316,6 +235,8 @@
   {/if}
   {#if draft.count > 0}<div class="draft-space" aria-hidden="true"></div>{/if}
 </main>
+
+<Toast />
 
 <nav class="bottom" aria-label={t('navBottom')} data-testid="bottom-nav">
   <ul>
@@ -510,54 +431,8 @@
     background: var(--status-manual-bg);
     color: var(--status-manual);
   }
-  .choice {
-    border: none;
-    margin: 0 0 var(--space-3);
-    padding: 0;
-    min-width: 0;
-  }
-  legend {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0;
-    margin-bottom: var(--space-2);
-    color: var(--muted);
-    font-weight: var(--fw-semibold);
-    font-size: var(--fs-caption);
-  }
-  .expert {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0 var(--space-2);
-  }
-  .expert-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--muted);
-    font-weight: var(--fw-semibold);
-    font-size: var(--fs-caption);
-  }
-  .expert .hint {
-    grid-column: 1 / -1;
-    margin-top: 0;
-  }
-  .menu-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-bottom: var(--space-3);
-    font-weight: var(--fw-semibold);
-  }
   .draft-space {
     height: 4.5rem;
-  }
-  .hint {
-    margin: var(--space-2) 0 0;
-    color: var(--muted);
-    font-size: var(--fs-caption);
   }
   main {
     container: main / inline-size;

@@ -1,7 +1,7 @@
 export const weather = {
   weatherTitle: 'Weather',
   weatherFailed: 'Weather data could not be loaded.',
-  weatherDisabledLink: 'Turn it on in Settings → Weather',
+  weatherDisabledLink: 'Turn it on in Settings → My house',
   weatherForecast: 'Forecast',
   weatherChartTitle: 'Outside temperature and forecast',
   weatherOutlookTitle: 'Expected curve water temperature',
@@ -30,7 +30,7 @@ export const weather = {
   weatherDisabledWhat:
     'Switched on, this page shows the outside temperature next to the forecast, day cards, and the heating curve water temperature to expect.',
   weatherDisabledProvider: 'Provider: {provider}',
-  weatherDisabledAction: 'Open Settings → Weather',
+  weatherDisabledAction: 'Open Settings → My house',
   weatherDaysTitle: 'Coming days',
   weatherDayCloud: '{pct} % cloud',
   weatherDaySun: '{h} h of sun',
@@ -53,7 +53,7 @@ export const weather = {
   weatherSourceLine: 'Source: {provider} · issued {issued} · {location}',
   weatherSourceNoLocation: 'no location',
   weatherSourceWhy:
-    'Only the rounded location (about 1 km) is sent to the forecast provider. Change the provider location or switch the forecast off in Settings → Weather.',
+    'Only the rounded location (about 1 km) is sent to the forecast provider. Change the provider location or switch the forecast off in Settings → My house.',
   weatherSettingsLink: 'Weather settings',
   errorNone: 'Not enough past forecasts yet to judge their quality.',
   errorBiasTitle: 'Bias',

@@ -86,7 +86,7 @@ export const home = {
     'ovenbird steers the room towards this temperature. You review the change before it is saved.',
   comfortSheetNow: 'Now {value} °C',
   comfortSheetRoom: 'room {value} °C',
-  comfortSheetReview: 'Save',
+  comfortSheetReview: 'Review change',
   verdict_ok: 'The house is at temperature',
   verdict_warming: 'Warming up',
   verdict_warm: 'Warmer than the target',

@@ -30,7 +30,7 @@ export const topic: HelpTopic = {
       id: 'apply',
       kind: 'know',
       title: 'Een wissel bevestig je',
-      body: 'Een andere afgifte verandert veel tegelijk, dus bij het bekijken moet je het bevestigen. Het gaat in tussen twee beslissingen, zoals elke instelling, en je kunt het terugdraaien bij [Versies en back-up](#/settings/versions).',
+      body: 'Een andere afgifte verandert veel tegelijk, dus bij het bekijken moet je het bevestigen. Het gaat in tussen twee beslissingen, zoals elke instelling, en je kunt het terugdraaien bij [Data & back-up](#/settings/data).',
     },
   ],
   questions: [

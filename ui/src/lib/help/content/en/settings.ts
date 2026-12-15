@@ -34,7 +34,7 @@ export const topic: HelpTopic = {
       id: 'apply',
       kind: 'know',
       title: 'When a change takes effect',
-      body: '**Apply** saves a new version. The controller picks it up between two decisions, within about a minute. What it has learned carries over, so the water temperature moves in its normal steps, never in a jump.\n\nChanged your mind? Roll back on [Versions and backup](#/settings/versions).',
+      body: '**Apply** saves a new version. The controller picks it up between two decisions, within about a minute. What it has learned carries over, so the water temperature moves in its normal steps, never in a jump.\n\nChanged your mind? Roll back on [Data & backup](#/settings/data).',
     },
     {
       id: 'locked',
@@ -59,7 +59,7 @@ export const topic: HelpTopic = {
     {
       id: 'undo',
       q: 'How do I undo a change I already applied?',
-      a: 'Open [Versions and backup](#/settings/versions) and click **Roll back to this version** on the version before it. That saves a new version with the old values.',
+      a: 'Open [Data & backup](#/settings/data) and click **Roll back to this version** on the version before it. That saves a new version with the old values.',
     },
     {
       id: 'default',

@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'notifications',
       kind: 'see',
       title: 'Meldingen',
-      body: 'Of waarschuwingen op je telefoon aankomen als er geen pagina openstaat. Elk kanaal dat is ingesteld krijgt een eigen regel: **ntfy**, **Telegram** of **Home Assistant**. Een regel zegt of het kanaal werkt, nog niet is getest of mislukt, en waarom. Waarschuwingen en kritieke alarmen gaan naar elk kanaal.\n\nMet **Test sturen** controleer je of een bericht aankomt. De test gaat naar elk kanaal en toont per kanaal de uitkomst. Telegram en Home Assistant stel je in bij [Meldingen](#/settings/notify). ntfy stel je in bij de add-on-opties of de omgeving.\n\nDe **waakhond-ping** is optioneel. Hij belt elke paar minuten een dienst buiten je huis; stoppen de pings, dan waarschuwt die dienst je dat ovenbird zelf gestopt is. Waarschuwingen werken ook zonder.',
+      body: 'Of waarschuwingen op je telefoon aankomen als er geen pagina openstaat. Elk kanaal dat is ingesteld krijgt een eigen regel: **ntfy**, **Telegram** of **Home Assistant**. Een regel zegt of het kanaal werkt, nog niet is getest of mislukt, en waarom. Waarschuwingen en kritieke alarmen gaan naar elk kanaal.\n\nMet **Test sturen** controleer je of een bericht aankomt. De test gaat naar elk kanaal en toont per kanaal de uitkomst. Telegram en Home Assistant stel je in bij [Alarmen & meldingen](#/settings/alerts). ntfy stel je in bij de add-on-opties of de omgeving.\n\nDe **waakhond-ping** is optioneel. Hij belt elke paar minuten een dienst buiten je huis; stoppen de pings, dan waarschuwt die dienst je dat ovenbird zelf gestopt is. Waarschuwingen werken ook zonder.',
       target: 'system.notifications',
     },
     {

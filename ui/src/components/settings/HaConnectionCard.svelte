@@ -13,6 +13,7 @@
   import InlineMessage from '$ui/InlineMessage.svelte';
   import Pill from '$ui/Pill.svelte';
   import SectionHeader from '$ui/SectionHeader.svelte';
+  import SaveNowTag from './SaveNowTag.svelte';
   import TextInput from '$ui/TextInput.svelte';
   import { ApiError, failureKind, saveHaConnection, testHaConnection } from '$lib/core/api';
   import { actionKey } from '$lib/core/control.svelte';
@@ -145,6 +146,7 @@
 <Card bare class="ha-card" data-testid="ha-card" data-help="settings/ha.connection">
   <SectionHeader title={t('haTitle')} level={2} testid="ha-card-title">
     {#snippet actions()}
+      <SaveNowTag />
       {#if status === 'connected'}
         <Pill tone="good" icon="check" testid="ha-status">{t('haStatusConnected')}</Pill>
       {:else if status === 'down'}
@@ -156,7 +158,7 @@
   </SectionHeader>
   <p class="muted intro">{t('haIntro')}</p>
 
-  <div class="field" data-testid="ha-url-row">
+  <div class="field" data-testid="ha-url-row" data-field="ha_url">
     <label for="ha-url-input">{t('cfg.ha_url.label')}</label>
     <TextInput
       id="ha-url-input"
@@ -181,7 +183,7 @@
     {/if}
   </div>
 
-  <div class="field" data-testid="ha-token-row">
+  <div class="field" data-testid="ha-token-row" data-field="ha_token">
     <label for="ha-token-input">{t('cfg.ha_token.label')}</label>
     <TextInput
       id="ha-token-input"

@@ -1,6 +1,7 @@
 <!--
-  Emitter section: the three presets as choice cards, each with its curve drawn small and its
-  maximum supply, then what switching would change (PresetDiff).
+  EmitterPanel: the heating type in Settings → Heating: the three presets as choice cards, each
+  with its curve drawn small and its maximum supply, then what switching would change
+  (PresetDiff).
 -->
 <script lang="ts">
   import Pill from '$ui/Pill.svelte';

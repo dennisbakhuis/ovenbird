@@ -179,3 +179,36 @@ describe('field texts', () => {
     for (const g of sch.groups) expect(translateOptional(lang, `group_${g.id}`), g.id).toBeTruthy();
   });
 });
+
+describe('draft events', () => {
+  it('tells listeners about reverts, rebases, loads and clears, not about edits', () => {
+    const draft = new DraftStore(memory());
+    const events: string[] = [];
+    const stop = draft.listen((event) =>
+      events.push(event.kind === 'revert' ? `revert:${event.field}` : event.kind),
+    );
+    draft.set('control_comfort_c', 22, doc);
+    draft.revert('control_comfort_c', doc);
+    draft.loadChanges({ control_comfort_c: 22 }, { label: 'x', comment: 'x' }, doc);
+    draft.prune(doc);
+    draft.loadDocument({}, doc, sch);
+    draft.clear();
+    stop();
+    draft.clear();
+    expect(events).toEqual(['revert:control_comfort_c', 'load', 'prune', 'load', 'clear']);
+  });
+
+  it('reads the draft another tab stored', () => {
+    const storage = memory();
+    const mine = new DraftStore(storage);
+    const other = new DraftStore(storage);
+    other.set('control_comfort_c', 22, doc);
+    expect(mine.count).toBe(0);
+    mine.reload();
+    expect(mine.changes).toEqual({ control_comfort_c: 22 });
+    other.clear();
+    mine.reload();
+    expect(mine.count).toBe(0);
+    new DraftStore(null).reload();
+  });
+});

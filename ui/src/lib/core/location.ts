@@ -77,6 +77,30 @@ const LEGACY: Record<string, Legacy> = {
   trial: advanced('golive'),
 };
 
+/**
+ * Settings sections of earlier releases and the section each moved to; `features` became the
+ * overview's "What's switched on" list (an empty target).
+ */
+const OLD_SETTINGS_SECTIONS: Record<string, string> = {
+  features: '',
+  curve: 'heating',
+  emitter: 'heating',
+  room: 'comfort',
+  'pump-duty': 'protection',
+  behaviour: 'protection',
+  weather: 'house',
+  ha: 'connections',
+  mqtt: 'connections',
+  notify: 'alerts',
+  versions: 'data',
+};
+
+function oldSettingsSection(segments: string[]): string | undefined {
+  const [first, section] = segments;
+  if (first !== 'settings' || section === undefined) return undefined;
+  return Object.hasOwn(OLD_SETTINGS_SECTIONS, section) ? OLD_SETTINGS_SECTIONS[section] : undefined;
+}
+
 function split(hash: string): { segments: string[]; query: Record<string, string> } {
   const body = hash.replace(/^#\/?/, '');
   const [pathPart = '', queryPart = ''] = body.split('?', 2);
@@ -92,26 +116,29 @@ function legacyOf(first: string): Legacy | undefined {
 
 /**
  * Parse a location hash such as "#/insights/why?at=2026-11-08T01:00:00Z" or "#/status/holds"
- * into a route, sub-path segments and query parameters, defaulting to home. A route of an
- * earlier release resolves to where it lives now.
+ * into a route, sub-path segments and query parameters, defaulting to home. A route or settings
+ * section of an earlier release resolves to where it lives now.
  */
 export function parseLocation(hash: string): Location {
   const { segments, query } = split(hash);
   const first = segments[0] ?? '';
   const legacy = legacyOf(first);
   if (legacy) return { ...legacy(segments.slice(1)), query };
+  const moved = oldSettingsSection(segments);
+  if (moved !== undefined)
+    return { route: 'settings', sub: [moved, ...segments.slice(2)].filter(Boolean), query };
   const route = ROUTES.find((candidate) => candidate === first);
   if (!route) return { route: 'home', sub: [], query: {} };
   return { route, sub: segments.slice(1), query };
 }
 
 /**
- * The hash a route of an earlier release moved to, with its sub-path and query; null when the
- * hash is not an old route.
+ * The hash a route or settings section of an earlier release moved to, with its sub-path and
+ * query; null when the hash is not an old route.
  */
 export function redirectFor(hash: string): string | null {
   const { segments } = split(hash);
-  if (!legacyOf(segments[0] ?? '')) return null;
+  if (!legacyOf(segments[0] ?? '') && oldSettingsSection(segments) === undefined) return null;
   const location = parseLocation(hash);
   return buildHash(location.route, location.sub, location.query);
 }

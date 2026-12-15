@@ -53,19 +53,32 @@ test.afterAll(async ({ playwright }) => {
   await request.dispose();
 });
 
-const comfortField = (page: Page) => page.getByLabel('Comfort target');
+const comfortField = (page: Page) => page.getByLabel('Comfort target', { exact: true });
+
+/**
+ * Keep quick save out of a flow that edits the comfort target through the draft: the signal
+ * list (admin only) does not answer, so the app cannot tell the role and the change waits for
+ * the review like any other.
+ */
+async function reviewOnly(page: Page): Promise<void> {
+  await page.route('**/api/v1/config/signals', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"busy"}' }),
+  );
+}
 
 test('the settings load from the real schema and config', async ({ page }) => {
-  await page.goto('./#/settings/room');
+  await page.goto('./#/settings/comfort');
   await expect(comfortField(page)).toHaveValue(/\d/);
-  await page.goto('./#/settings/versions');
+  await page.goto('./#/settings/data');
   await expect(page.getByTestId('fixed-table')).toBeVisible();
 });
 
 test('a change is validated by the service while editing', async ({ page }) => {
-  await page.goto('./#/settings/room');
+  await reviewOnly(page);
+  await page.goto('./#/settings/comfort');
   await comfortField(page).fill(String(original + 0.1));
   await expect(page.getByTestId('draft-bar')).toContainText('All checks passed');
+  await page.goto('./#/settings/sensors');
   await page.locator('#field-control_room_signal').fill('');
   await page.locator('#field-control_room_signal').dispatchEvent('change');
   await expect(page.getByTestId('draft-bar')).toContainText(/problem/);
@@ -76,7 +89,8 @@ test('a small comfort change is applied without preview and rolled back as a rol
   request,
 }) => {
   const before = await config(request);
-  await page.goto('./#/settings/room');
+  await reviewOnly(page);
+  await page.goto('./#/settings/comfort');
   await comfortField(page).fill(String(Math.round((original + 0.1) * 10) / 10));
   await page.getByTestId('draft-review').click();
   await expect(page.getByTestId('preview-dialog')).toBeVisible();
@@ -91,7 +105,7 @@ test('a small comfort change is applied without preview and rolled back as a rol
 
   // the service allows one apply per 60 s of its (scaled) clock
   await page.waitForTimeout(4000);
-  await page.goto('./#/settings/versions');
+  await page.goto('./#/settings/data');
   await page.getByTestId(`rollback-${before.version}`).click();
   await expect(
     page.getByTestId('rollback-dialog').getByTestId('diff-row-control_comfort_c'),
@@ -122,7 +136,7 @@ test('switching off and on goes through the service', async ({ page, request }) 
 });
 
 test('the export is a downloadable file with the stored values', async ({ page }) => {
-  await page.goto('./#/settings/versions');
+  await page.goto('./#/settings/data');
   const download = page.waitForEvent('download');
   await page.getByTestId('export-button').click();
   const file = await download;
@@ -137,7 +151,8 @@ test('every state-changing request carries the content type and the request mark
     if (r.method() !== 'GET' && r.url().includes('/api/v1/'))
       seen.push({ method: r.method(), url: r.url(), headers: r.headers() });
   });
-  await page.goto('./#/settings/room');
+  await reviewOnly(page);
+  await page.goto('./#/settings/comfort');
   await comfortField(page).fill(String(original + 0.2));
   await expect(page.getByTestId('draft-bar')).toContainText('All checks passed');
   await page.getByTestId('draft-discard').click();

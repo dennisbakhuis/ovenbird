@@ -19,7 +19,7 @@ export const topic: HelpTopic = {
       title: 'Vertel wat je van het huis weet',
       body: 'Bouwperiode, vloeroppervlak, aantal bewoners, volume en ramen zijn **beginpunten** voor de schatting. Vul in wat je weet en laat leeg wat je niet weet: een leeg veld is beter dan een gok.\n\nWijzigingen gaan via de balk onderaan, net als elke andere instelling.',
       steps: [
-        'Open **Wat je van het huis weet**.',
+        'Volg op de kaart **Wat je van het huis weet** de link naar Instellingen → Mijn huis.',
         'Vul een paar velden in.',
         'Kies **Bekijken en toepassen** in de balk onderaan.',
       ],
@@ -30,7 +30,7 @@ export const topic: HelpTopic = {
     {
       id: 'area',
       q: 'Waar vul ik het vloeroppervlak in?',
-      a: 'Op deze pagina onder **Wat je van het huis weet**, of bij [Instellingen → Huis](#/settings/house). Gebruik het verwarmde vloeroppervlak in m², binnen de muren gemeten.',
+      a: 'Bij [Instellingen → Mijn huis](#/settings/house); de kaart **Wat je van het huis weet** op deze pagina linkt erheen. Gebruik het verwarmde vloeroppervlak in m², binnen de muren gemeten.',
     },
     {
       id: 'controls',

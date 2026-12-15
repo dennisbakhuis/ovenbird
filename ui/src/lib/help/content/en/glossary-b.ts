@@ -6,7 +6,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Room correction',
     short:
       'How ovenbird adjusts the water temperature when the room is warmer or colder than your comfort target.',
-    body: 'Too cold: it adds a little to the heating curve; too warm: it takes a little off, within a limit (3 K by default). One part reacts at once; another part, the integrator, builds up slowly over hours to remove a lasting difference. Without a trusted room value it pauses, and a warming correction fades out over 24 hours. Its settings are part of [Comfort temperature](#/settings/room). Node-RED calls it RTC.',
+    body: 'Too cold: it adds a little to the heating curve; too warm: it takes a little off, within a limit (3 K by default). One part reacts at once; another part, the integrator, builds up slowly over hours to remove a lasting difference. Without a trusted room value it pauses, and a warming correction fades out over 24 hours. Its settings are part of [Heating](#/settings/heating?field=control_feedback_enabled). Node-RED calls it RTC.',
     related: ['comfort-band', 'room-sensor', 'heating-curve'],
     aliases: ['RTC', 'room temperature correction', 'room feedback', 'kamercorrectie'],
   },
@@ -86,7 +86,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'emitter',
     term: 'Emitter',
     short: 'How heat leaves the water into your rooms: floor heating, radiators or both.',
-    body: 'The choice sets the preset curve, the safety limits and the tuning. See [Emitter](#/settings/emitter).',
+    body: 'The choice sets the preset curve, the safety limits and the tuning. See [Heating](#/settings/heating?field=control_emitter).',
     related: ['preset', 'envelope'],
   },
   {
@@ -100,7 +100,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'config-version',
     term: 'Configuration version',
     short: 'The number of a saved set of settings. Every apply or rollback makes a new one.',
-    body: 'The mode sheet behind the mode chip shows the version in use, for example Settings v12. [Versions and backup](#/settings/versions) lists them all.',
+    body: 'The mode sheet behind the mode chip shows the version in use, for example Settings v12. [Data & backup](#/settings/data) lists them all.',
     related: ['draft', 'audit'],
   },
   {

@@ -10,23 +10,27 @@ import {
   type Route,
   type StatusTab,
 } from '$lib/core/location';
+import { SECTIONS, type SectionId } from '$lib/core/schema';
 import type { HelpTopicId } from './types';
 
-const SETTINGS_TOPICS = [
-  'curve',
-  'room',
-  'pump-duty',
-  'behaviour',
-  'quiet',
-  'stove',
-  'house',
-  'ha',
-  'mqtt',
-  'notify',
-  'emitter',
-  'weather',
-  'versions',
-] as const;
+/**
+ * The help topic of each settings section. A section that took in several earlier sections
+ * opens the topic of its main part; the others (emitter, pump, Home Assistant, weather) are in
+ * the help index and link to the section that holds them.
+ */
+const SECTION_TOPICS: Record<SectionId, HelpTopicId> = {
+  comfort: 'settings/room',
+  quiet: 'settings/quiet',
+  stove: 'settings/stove',
+  alerts: 'settings/notify',
+  house: 'settings/house',
+  heating: 'settings/curve',
+  sensors: 'settings/room',
+  protection: 'settings/behaviour',
+  connections: 'settings/mqtt',
+  data: 'settings/versions',
+  app: 'settings',
+};
 
 /** The help topic of each Insights tab: the earlier pages keep their topics. */
 const INSIGHT_TOPICS: Record<InsightTab, HelpTopicId> = {
@@ -106,6 +110,16 @@ const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
   'activity/holds': '#/status/holds',
   'activity/commands': '#/status/commands',
   'activity/audit': '#/status/audit',
+  'settings/curve': '#/settings/heating',
+  'settings/emitter': '#/settings/heating',
+  'settings/room': '#/settings/comfort',
+  'settings/behaviour': '#/settings/protection',
+  'settings/pump-duty': '#/settings/protection',
+  'settings/notify': '#/settings/alerts',
+  'settings/ha': '#/settings/connections',
+  'settings/mqtt': '#/settings/connections',
+  'settings/weather': '#/settings/house',
+  'settings/versions': '#/settings/data',
   system: '#/advanced/health',
   'system/trial': '#/advanced/golive',
   'system/shadow': '#/advanced/shadow',
@@ -120,7 +134,7 @@ const ROUTE_TABS: Partial<Record<Route, readonly string[]>> = {
   insights: INSIGHT_TABS,
   status: STATUS_TABS,
   advanced: ADVANCED_TABS,
-  settings: SETTINGS_TOPICS,
+  settings: SECTIONS.map((section) => section.id),
 };
 
 /**
@@ -166,8 +180,8 @@ export function topicFor(
     case 'setup':
       return pick('system/trial', 'system');
     case 'settings': {
-      const known = (SETTINGS_TOPICS as readonly string[]).includes(sub ?? '');
-      return known ? pick(`settings/${sub}` as HelpTopicId, 'settings') : 'settings';
+      const known = Object.hasOwn(SECTION_TOPICS, sub ?? '');
+      return known ? pick(SECTION_TOPICS[sub as SectionId], 'settings') : 'settings';
     }
     case 'more':
       return 'more';

@@ -6,7 +6,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Heating curve',
     short:
       'The rule that gives a water temperature for every outside temperature: the colder it is, the warmer the water.',
-    body: 'Also called a weather-compensated curve, or WAR. It is the starting point of every setpoint; ovenbird adds corrections on top. You edit it under [Settings → Heating curve](#/settings/curve), with 2 to 6 points. Weather-dependent control can be switched off there; ovenbird then uses one fixed water temperature instead. Room correction is a separate switch.',
+    body: 'Also called a weather-compensated curve, or WAR. It is the starting point of every setpoint; ovenbird adds corrections on top. You edit it under [Settings → Heating](#/settings/heating?field=control_curve), with 2 to 6 points. Weather-dependent control can be switched off there; ovenbird then uses one fixed water temperature instead. Room correction is a separate switch.',
     related: ['setpoint', 'filtered-outside', 'room-feedback'],
     aliases: ['WAR', 'weather-compensated', 'stooklijn'],
   },
@@ -83,14 +83,14 @@ export const glossary: GlossaryEntry[] = [
     term: 'Pump duty',
     short:
       'The speed of the circulation pump that moves water through the heating, as a number from the pump.',
-    body: 'The **Maximum pump duty** setting caps it. ovenbird can keep one maximum while the compressor runs and a lower one while it is idle, to save electricity and noise (see [Settings → Pump](#/settings/pump-duty)). During a defrost the pump ignores the maximum, so ovenbird sends nothing then.',
+    body: 'The **Maximum pump duty** setting caps it. ovenbird can keep one maximum while the compressor runs and a lower one while it is idle, to save electricity and noise (see [Settings → Pump protection](#/settings/protection?field=control_pump_duty)). During a defrost the pump ignores the maximum, so ovenbird sends nothing then.',
     related: ['flow', 'defrost'],
   },
   {
     id: 'quiet-mode',
     term: 'Quiet mode',
     short: 'A pump mode that limits compressor and fan speed so the outdoor unit makes less noise.',
-    body: 'It comes in levels 1 to 3; a higher level is quieter but also gives less heat. ovenbird can switch it on at set times, for example at night, and around a compressor start to cap the first minutes of a run (see [Settings → Quiet mode](#/settings/quiet)). It is about noise, not a night setback such as Node-RED’s NightReduction: ovenbird has none yet.',
+    body: 'It comes in levels 1 to 3; a higher level is quieter but also gives less heat. ovenbird can switch it on at set times, for example at night, and around a compressor start to cap the first minutes of a run (see [Settings → Quiet hours](#/settings/quiet)). It is about noise, not a night setback such as Node-RED’s NightReduction: ovenbird has none yet.',
     related: ['compressor'],
     aliases: ['NightReduction', 'night reduction', 'night setback', 'whisper mode'],
   },
@@ -115,7 +115,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Start ramp',
     short:
       'After a compressor start, ovenbird holds the setpoint a little below the curve and lets it rise slowly.',
-    body: 'Also called soft start. A pump that starts against a high setpoint runs hard, overshoots and may stop again soon. A gentle start gives longer, calmer runs. You can switch it off under [Settings → Behaviour](#/settings/behaviour).',
+    body: 'Also called soft start. A pump that starts against a high setpoint runs hard, overshoots and may stop again soon. A gentle start gives longer, calmer runs. You can switch it off under [Settings → Pump protection](#/settings/protection).',
     related: ['short-cycling', 'setpoint'],
     aliases: ['SoftStart', 'soft start'],
   },
@@ -138,7 +138,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'dwell',
     term: 'Wait time',
     short: 'The minimum time between two setpoint changes.',
-    body: 'It keeps the pump calm and protects its daily number of writes. You set it under [Settings → Behaviour](#/settings/behaviour); a change that is due waits until the time has passed.',
+    body: 'It keeps the pump calm and protects its daily number of writes. You set it under [Settings → Pump protection](#/settings/protection); a change that is due waits until the time has passed.',
     related: ['dead-band', 'setpoint'],
   },
   {

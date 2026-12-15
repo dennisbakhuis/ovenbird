@@ -29,6 +29,7 @@ import {
   preview,
   rollback,
   schema,
+  type ApplyLimits,
   type ConfigState,
   makeSignals,
   setConnection,
@@ -318,6 +319,23 @@ function stoveRoom<T extends Snapshot | ControlStatus>(value: T, active: boolean
       : value;
   }
   return value.room ? { ...value, room: { ...value.room, value: STOVE_ROOM_C } } : value;
+}
+
+function envNumber(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return process.env[name] !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+/**
+ * The apply limits of a scenario: the `apply`/`applies` cookie options, else the environment
+ * (`OVENBIRD_MOCK_APPLY_SPACING_S`, `OVENBIRD_MOCK_APPLY_DAY_LIMIT`), else the service's 60 s and
+ * 30 a day.
+ */
+export function applyLimits(scenario: Scenario): ApplyLimits {
+  return {
+    spacingS: scenario.apply ?? envNumber('OVENBIRD_MOCK_APPLY_SPACING_S', 60),
+    perDay: scenario.applies ?? envNumber('OVENBIRD_MOCK_APPLY_DAY_LIMIT', 30),
+  };
 }
 
 /**
@@ -890,11 +908,11 @@ export function mockApi(): Plugin {
               );
             }
             if (req.method === 'PUT' && path.endsWith('/api/v1/config')) {
-              const result = apply(configState, body, now, paused());
+              const result = apply(configState, body, now, paused(), 'ui', applyLimits(scenario));
               return send(withScenarioDoc(result.body, scenario, integrations), result.status);
             }
             if (path.endsWith('/config/rollback')) {
-              const result = rollback(configState, body, now, paused());
+              const result = rollback(configState, body, now, paused(), applyLimits(scenario));
               return send(withScenarioDoc(result.body, scenario, integrations), result.status);
             }
             if (path.endsWith('/api/v1/config/mqtt/test') || path.endsWith('/api/v1/config/mqtt')) {

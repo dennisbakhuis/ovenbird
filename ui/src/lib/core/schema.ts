@@ -3,23 +3,23 @@ import { asMqttInputs, mqttInputProblems } from './mqttInputs.ts';
 import type { IconName } from './icons';
 import type { ConfigDoc, ConfigSchema, FieldDef, Tier } from './types';
 
+/**
+ * The settings sections in menu order. Which fields each holds is in `lib/settings/sections.ts`;
+ * `app` (This device) holds the browser's own preferences, no configuration.
+ */
 export const SECTIONS = [
-  { id: 'features', groups: [], icon: 'power' },
-  { id: 'curve', groups: ['curve'], icon: 'chart' },
-  { id: 'room', groups: ['room', 'feedback', 'monitors'], icon: 'thermometer' },
-  { id: 'pump-duty', groups: ['pump', 'pump_duty'], icon: 'pump' },
-  { id: 'stove', groups: ['stove'], icon: 'flame' },
-  { id: 'behaviour', groups: ['limits', 'behaviour', 'ramp', 'cycling'], icon: 'ramp' },
-  { id: 'quiet', groups: ['quiet'], icon: 'moon' },
-  { id: 'emitter', groups: ['emitter'], icon: 'flame' },
-  { id: 'weather', groups: ['weather'], icon: 'weather' },
-  { id: 'house', groups: ['house'], icon: 'home' },
-  { id: 'ha', groups: ['ha'], icon: 'link' },
-  { id: 'mqtt', groups: ['mqtt'], icon: 'globe' },
-  { id: 'notify', groups: ['notify'], icon: 'bell' },
-  { id: 'data', groups: ['history'], icon: 'download' },
-  { id: 'versions', groups: [], icon: 'clock' },
-] as const satisfies readonly { id: string; groups: readonly string[]; icon: IconName }[];
+  { id: 'comfort', icon: 'thermometer' },
+  { id: 'quiet', icon: 'moon' },
+  { id: 'stove', icon: 'flame' },
+  { id: 'alerts', icon: 'bell' },
+  { id: 'house', icon: 'house' },
+  { id: 'heating', icon: 'chart' },
+  { id: 'sensors', icon: 'target' },
+  { id: 'protection', icon: 'pump' },
+  { id: 'connections', icon: 'link' },
+  { id: 'data', icon: 'download' },
+  { id: 'app', icon: 'contrast' },
+] as const satisfies readonly { id: string; icon: IconName }[];
 
 export type SectionId = (typeof SECTIONS)[number]['id'];
 
@@ -48,19 +48,6 @@ export const CONNECTION_FIELDS: ReadonlySet<string> = new Set([
  */
 export function sectionOf(id: string | undefined): (typeof SECTIONS)[number] | undefined {
   return SECTIONS.find((section) => section.id === id);
-}
-
-/**
- * Number of draft changes that fall in the given schema groups.
- */
-export function changesIn(
-  schema: ConfigSchema | null,
-  changes: Record<string, unknown>,
-  groups: readonly string[],
-): number {
-  if (!schema || groups.length === 0) return 0;
-  const ids = new Set(fieldsOf(schema, [...groups], ['basic', 'advanced', 'expert']));
-  return Object.keys(changes).filter((field) => ids.has(field)).length;
 }
 
 export interface FieldCheck {

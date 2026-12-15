@@ -72,6 +72,11 @@ export type PumpPhase = 'idle' | 'heating' | 'defrost' | 'dhw';
  * - `outside`: sensor (the heating curve uses the chosen outside sensor
  *   `ha/sensor.garden_temperature`) | stale (it is chosen but stale: the curve falls back to the
  *   pump's sensor and `outside_sensor_stale` is active)
+ * - `apply`: seconds (0 … 600) the mock makes a browser wait between two applies (`PUT config`,
+ *   `POST config/rollback`), answering 429 with `retry_after` as the service does; overrides
+ *   the `OVENBIRD_MOCK_APPLY_SPACING_S` environment variable (default 60 s, the service's rule)
+ * - `applies`: applies (0 … 100) the mock takes per day before it answers 429 without
+ *   `retry_after`; overrides `OVENBIRD_MOCK_APPLY_DAY_LIMIT` (default 30). 0 for either is no limit
  * - `tag`: any short word ([a-z0-9], up to 12): keeps a test's own wood-stove requests, releases
  *   and the pause a release leaves apart from other browsers (the mock stores them per scenario
  *   cookie)
@@ -113,10 +118,14 @@ export interface Scenario {
   outside?: 'sensor' | 'stale';
   tag?: string;
   shiftMin?: number;
+  apply?: number;
+  applies?: number;
 }
 
 export const SCENARIO_OPTIONS: {
-  [K in Exclude<keyof Scenario, 'shiftMin' | 'tag'>]-?: readonly NonNullable<Scenario[K]>[];
+  [K in Exclude<keyof Scenario, 'shiftMin' | 'tag' | 'apply' | 'applies'>]-?: readonly NonNullable<
+    Scenario[K]
+  >[];
 } = {
   pump: ['idle', 'heating', 'defrost', 'dhw'],
   deice: ['1', '2'],
@@ -198,6 +207,11 @@ export function parseScenario(cookie: string | undefined | null): Scenario {
     const [key, option] = pair.split(':');
     if (key === 'tag' && option && /^[a-z0-9]{1,12}$/.test(option)) {
       scenario['tag'] = option;
+      continue;
+    }
+    if ((key === 'apply' || key === 'applies') && option && /^\d{1,3}$/.test(option)) {
+      const amount = Number(option);
+      if (amount <= (key === 'apply' ? 600 : 100)) scenario[key] = amount;
       continue;
     }
     if (!key || !option || !(key in SCENARIO_OPTIONS)) continue;

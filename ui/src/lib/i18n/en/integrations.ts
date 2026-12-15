@@ -1,9 +1,8 @@
 /**
- * The broker connection and extra MQTT sensors (Settings → MQTT), and the chosen outside sensor
+ * The broker connection and extra MQTT sensors (Settings → Connections), and the chosen outside sensor
  * of the heating curve.
  */
 export const integrations = {
-  section_mqtt: 'MQTT',
   group_mqtt: 'MQTT broker',
   mqttTitle: 'MQTT broker',
   mqttIntro:

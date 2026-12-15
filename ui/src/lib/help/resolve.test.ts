@@ -54,25 +54,30 @@ describe('help topic resolution', () => {
     expect(at('#/system/trial')).toBe('system/trial');
   });
 
-  it('maps settings sections', () => {
-    for (const section of [
-      'curve',
-      'room',
-      'pump-duty',
-      'behaviour',
-      'quiet',
-      'stove',
-      'emitter',
-      'weather',
-      'versions',
-    ])
-      expect(at(`#/settings/${section}`)).toBe(`settings/${section}`);
+  it('maps settings sections to the topic of their main part', () => {
+    const topics: Record<string, string> = {
+      comfort: 'settings/room',
+      quiet: 'settings/quiet',
+      stove: 'settings/stove',
+      alerts: 'settings/notify',
+      house: 'settings/house',
+      heating: 'settings/curve',
+      sensors: 'settings/room',
+      protection: 'settings/behaviour',
+      connections: 'settings/mqtt',
+      data: 'settings/versions',
+      app: 'settings',
+    };
+    for (const [section, topic] of Object.entries(topics))
+      expect(at(`#/settings/${section}`), section).toBe(topic);
+    expect(at('#/settings/curve')).toBe('settings/curve');
+    expect(at('#/settings/emitter')).toBe('settings/curve');
   });
 
   it('falls back to the page for unknown or unavailable sub-topics', () => {
     expect(at('#/settings/unknown')).toBe('settings');
     expect(at('#/insights/whatever')).toBe('pump');
-    expect(at('#/settings/curve', () => false)).toBe('settings');
+    expect(at('#/settings/heating', () => false)).toBe('settings');
     expect(at('#/status/holds', (id) => id !== 'activity/holds')).toBe('activity');
     expect(at('#/advanced/data', (id) => id !== 'system/data')).toBe('system');
   });
@@ -84,11 +89,16 @@ describe('help topic resolution', () => {
     expect(isHelpTopic('toString')).toBe(false);
     expect(pageTopic('settings/pump-duty')).toBe('settings');
     expect(topicFile('settings/pump-duty')).toBe('settings-pump-duty');
+    const secondary = ['settings/emitter', 'settings/pump-duty', 'settings/ha', 'settings/weather'];
     for (const id of HELP_TOPICS.filter(isPageTopic)) {
       const href = hrefFor(id);
       expect(href !== null && isAppRoute(href), id).toBe(true);
-      expect(topicFor(parseLocation(href ?? ''))).toBe(id);
+      if (!secondary.includes(id)) expect(topicFor(parseLocation(href ?? '')), id).toBe(id);
     }
+    expect(hrefFor('settings/emitter')).toBe('#/settings/heating');
+    expect(hrefFor('settings/pump-duty')).toBe('#/settings/protection');
+    expect(hrefFor('settings/ha')).toBe('#/settings/connections');
+    expect(hrefFor('settings/weather')).toBe('#/settings/house');
   });
 
   it('keeps the guides first and off the page routes', () => {
@@ -115,6 +125,8 @@ describe('help topic resolution', () => {
     expect(isAppRoute('#/home/x')).toBe(false);
     expect(isAppRoute('#/nowhere')).toBe(false);
     expect(isAppRoute('#/settings/bogus')).toBe(false);
+    expect(isAppRoute('#/settings/curve')).toBe(false);
+    expect(isAppRoute('#/settings/heating?field=control_curve')).toBe(true);
     expect(isAppRoute('#/dev-charts')).toBe(false);
     expect(isAppRoute('#/insights/pump/b')).toBe(false);
     expect(isAppRoute('https://example.com')).toBe(false);

@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'notifications',
       kind: 'see',
       title: 'Notifications',
-      body: 'Whether alerts reach your phone when no page is open. Each channel that is set up gets its own line: **ntfy**, **Telegram** or **Home Assistant**. A line says whether the channel works, has not been tested yet or is failing, and why. Warnings and critical alarms go to every channel.\n\nPress **Send test** to check that a message arrives. The test goes to every channel and shows the result for each one. Set up Telegram and Home Assistant in [Notifications](#/settings/notify). ntfy is set in the add-on options or the environment.\n\nThe **watchdog ping** is optional. It calls an outside service every few minutes; when the pings stop, that service warns you that ovenbird itself has stopped. Alerts work fine without it.',
+      body: 'Whether alerts reach your phone when no page is open. Each channel that is set up gets its own line: **ntfy**, **Telegram** or **Home Assistant**. A line says whether the channel works, has not been tested yet or is failing, and why. Warnings and critical alarms go to every channel.\n\nPress **Send test** to check that a message arrives. The test goes to every channel and shows the result for each one. Set up Telegram and Home Assistant in [Alerts & notifications](#/settings/alerts). ntfy is set in the add-on options or the environment.\n\nThe **watchdog ping** is optional. It calls an outside service every few minutes; when the pings stop, that service warns you that ovenbird itself has stopped. Alerts work fine without it.',
       target: 'system.notifications',
     },
     {

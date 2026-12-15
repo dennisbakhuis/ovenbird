@@ -46,7 +46,7 @@ export const topic: HelpTopic = {
       title: 'Switch the forecast on or off',
       body: 'The forecast is opt-in. While it is on, only your location rounded to about 1 km goes to the provider (Open-Meteo), once an hour. While it is off, nothing leaves the house.',
       steps: [
-        'Open [Settings → Weather](#/settings/weather).',
+        'Open [Settings → My house](#/settings/house?field=weather_enabled).',
         'Switch **Weather forecast** on or off and choose the location.',
         'Choose **Review and apply**, then **Apply**.',
       ],

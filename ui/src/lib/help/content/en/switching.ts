@@ -10,13 +10,13 @@ export const topic: HelpTopic = {
       id: 'mapping',
       kind: 'know',
       title: 'Where your settings went',
-      body: '- **WAR** (weather-dependent curve) → [Heating curve](#/settings/curve), with its own on/off switch\n- **RTC** (room temperature correction) → room correction, in [Comfort temperature](#/settings/room), switched on or off separately\n- **SoftStart** → **Start ramp**, in [Behaviour](#/settings/behaviour)\n- **HEAT_SP_lower_limit** → **Minimum water setpoint**, in [Behaviour](#/settings/behaviour)\n- **NightReduction** → no night setback yet; [Quiet mode](#/settings/quiet) is about noise only\n- **Pump duty** → [Pump](#/settings/pump-duty)\n\nThere is no import: enter your values by hand.',
+      body: '- **WAR** (weather-dependent curve) → [Heating curve](#/settings/heating?field=control_curve), with its own on/off switch\n- **RTC** (room temperature correction) → room correction, in [Heating](#/settings/heating?field=control_feedback_enabled), switched on or off separately\n- **SoftStart** → **Start ramp**, in [Pump protection](#/settings/protection)\n- **HEAT_SP_lower_limit** → **Minimum water setpoint**, in [Pump protection](#/settings/protection)\n- **NightReduction** → no night setback yet; [Quiet mode](#/settings/quiet) is about noise only\n- **Pump duty** → [Pump protection](#/settings/protection?field=control_pump_duty)\n\nThere is no import: enter your values by hand.',
     },
     {
       id: 'curve',
       kind: 'do',
       title: 'Copy the curve',
-      body: 'WAR gives a water temperature for a few outside temperatures. Enter the same points in the [[heating-curve|heating curve]] editor, which takes 2 to 6 points, and the same room target under [Comfort temperature](#/settings/room).\n\nThe target applies to the sensor that measures it. If your previous controller read another room input than the sensor you choose here, the same number can feel a little warmer or cooler.',
+      body: 'WAR gives a water temperature for a few outside temperatures. Enter the same points in the [[heating-curve|heating curve]] editor, which takes 2 to 6 points, and the same room target under [Comfort & away](#/settings/comfort).\n\nThe target applies to the sensor that measures it. If your previous controller read another room input than the sensor you choose here, the same number can feel a little warmer or cooler.',
     },
     {
       id: 'night',
@@ -41,7 +41,7 @@ export const topic: HelpTopic = {
     {
       id: 'import',
       q: 'Can ovenbird import the settings of my previous controller?',
-      a: 'Not yet. Enter your values by hand: the WAR points in [Heating curve](#/settings/curve), your room target in [Comfort temperature](#/settings/room), the pump duty values in [Pump](#/settings/pump-duty).',
+      a: 'Not yet. Enter your values by hand: the WAR points in [Heating curve](#/settings/heating?field=control_curve), your room target in [Comfort & away](#/settings/comfort), the pump duty values in [Pump protection](#/settings/protection?field=control_pump_duty).',
     },
     {
       id: 'both',

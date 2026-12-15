@@ -40,7 +40,7 @@ export const topic: HelpTopic = {
       id: 'warmer',
       kind: 'do',
       title: 'Warmer or cooler',
-      body: 'Tap the target on Home’s room card ("Target 21.0 °C") to change the comfort temperature in steps of 0.1 °C, or open [Settings → Comfort temperature](#/settings/room). A change takes effect within about a minute, and every earlier version can be restored.',
+      body: 'Tap the target on Home’s room card ("Target 21.0 °C") to change the comfort temperature in steps of 0.1 °C, or open [Settings → Comfort & away](#/settings/comfort). A change takes effect within about a minute, and every earlier version can be restored.',
     },
   ],
   questions: [

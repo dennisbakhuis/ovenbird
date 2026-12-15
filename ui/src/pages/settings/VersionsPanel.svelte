@@ -1,3 +1,8 @@
+<!--
+  VersionsPanel: the lower part of Settings → Data & backup: export and import of the settings
+  (an import becomes a draft), the version history with "Roll back" and "Load as draft", and the
+  settings the environment or the installation fixes.
+-->
 <script lang="ts">
   import Pill from '$ui/Pill.svelte';
   import Card from '$ui/Card.svelte';

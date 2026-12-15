@@ -107,7 +107,7 @@ test.describe('hot water', () => {
       await expect(page.getByTestId('signal-raw-id').first()).toBeVisible();
       await expect(page.getByTestId('signal-raw-id').filter({ hasText: /DHW/ })).toHaveCount(0);
 
-      await page.goto('./#/settings/pump-duty');
+      await page.goto('./#/settings/house');
       await expect(page.getByTestId('field-hot_water')).toBeVisible();
       await expect(page.getByTestId('hot-water-tank')).toHaveAttribute('data-installed', 'false');
       await expect(page.getByTestId('hot-water-tank')).toHaveText(
@@ -148,7 +148,7 @@ test.describe('hot water', () => {
   }) => {
     await scenario(context, 'dhw:none', baseURL);
     await language(page, 'en');
-    await page.goto('./#/settings/pump-duty');
+    await page.goto('./#/settings/house');
     const field = page.getByTestId('field-hot_water');
     await expect(field).toContainText('Hot water');
     const select = field.locator('select');
@@ -192,7 +192,7 @@ test.describe('hot water screenshots', () => {
           const name = (screen: string) =>
             join(SHOTS!, `hotwater-${screen}-${viewport.label}-${scheme}-${lang}.png`);
 
-          await page.goto('./#/settings/pump-duty');
+          await page.goto('./#/settings/house');
           await expect(page.getByTestId('hot-water-tank')).toBeVisible();
           await settled(page);
           await page.screenshot({ path: name('settings') });

@@ -27,7 +27,6 @@ export const shell: Record<keyof typeof en, string> = {
   langBrowser: 'Browser ({language})',
   langName_en: 'English',
   langName_nl: 'Nederlands',
-  menuLabel: 'Weergave-instellingen',
   menuTheme: 'Thema',
   theme_auto: 'Apparaat',
   theme_light: 'Licht',

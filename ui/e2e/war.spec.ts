@@ -5,7 +5,7 @@ test.use({ viewport: { width: 1400, height: 1000 } });
 
 test('weather-dependent control switches off to a fixed water temperature', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
-  await page.goto('./#/settings/curve');
+  await page.goto('./#/settings/heating');
   const card = page.getByTestId('curve-card');
   await expect(card).toHaveAttribute('data-war', 'on');
   await expect(page.getByTestId('curve-editor')).toBeVisible();
@@ -23,5 +23,5 @@ test('weather-dependent control switches off to a fixed water temperature', asyn
   await page.screenshot({ path: 'e2e/shots/settings-war-off.png' });
 
   await page.goto('./#/settings');
-  await expect(page.getByTestId('overview-fixed')).toContainText('30');
+  await expect(page.getByTestId('overview-heating')).toContainText('30');
 });

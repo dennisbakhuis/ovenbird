@@ -16,7 +16,7 @@
   import { t } from '$lib/core/settings.svelte';
   import type { ArchiveStatus, HistorySignals, HistoryStorage } from '$lib/core/types';
 
-  let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
+  let { live }: { live: LiveStore; ctl: ControlStore } = $props();
 
   type Phase = 'loading' | 'failed' | 'ok';
 
@@ -98,8 +98,6 @@
       phase={archivePhase}
       now={live.clock}
       onchange={(next) => (archive = next)}
-      onrefresh={() => void loadArchive()}
-      onapplied={(config) => (ctl.config = config)}
     />
   </div>
 </div>

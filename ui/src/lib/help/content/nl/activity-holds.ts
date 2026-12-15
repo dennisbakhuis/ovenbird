@@ -53,7 +53,7 @@ export const topic: HelpTopic = {
     {
       id: 'remote',
       q: 'Ik heb zelf de temperatuur op de afstandsbediening veranderd. Is dat fout?',
-      a: 'Het werkt, maar ovenbird ziet het als een andere schrijver en wacht. Wil je het warmer of koeler, gebruik dan het comfortdoel bij [Comforttemperatuur](#/settings/room).',
+      a: 'Het werkt, maar ovenbird ziet het als een andere schrijver en wacht. Wil je het warmer of koeler, gebruik dan het comfortdoel bij [Comfort & afwezig](#/settings/comfort).',
     },
     {
       id: 'cannot',

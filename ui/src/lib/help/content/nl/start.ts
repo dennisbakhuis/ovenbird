@@ -40,7 +40,7 @@ export const topic: HelpTopic = {
       id: 'warmer',
       kind: 'do',
       title: 'Warmer of koeler',
-      body: 'Tik op het doel op de kamerkaart van Thuis ("Doel 21,0 °C") om de comforttemperatuur in stappen van 0,1 °C te veranderen, of open [Instellingen → Comforttemperatuur](#/settings/room). Een wijziging gaat binnen ongeveer een minuut in, en elke eerdere versie kun je terugzetten.',
+      body: 'Tik op het doel op de kamerkaart van Thuis ("Doel 21,0 °C") om de comforttemperatuur in stappen van 0,1 °C te veranderen, of open [Instellingen → Comfort & afwezig](#/settings/comfort). Een wijziging gaat binnen ongeveer een minuut in, en elke eerdere versie kun je terugzetten.',
     },
   ],
   questions: [

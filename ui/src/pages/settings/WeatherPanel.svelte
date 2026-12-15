@@ -1,3 +1,7 @@
+<!--
+  WeatherPanel: the weather forecast in Settings → My house: a privacy note, the forecast switch
+  and the location it uses (from Home Assistant, typed in, or the browser's).
+-->
 <script lang="ts">
   import Card from '$ui/Card.svelte';
   import TextInput from '$ui/TextInput.svelte';
@@ -143,7 +147,7 @@
       </Button>
     {/if}
     {#if geoError}<p class="error" role="alert">{geoError}</p>{/if}
-    <p class="muted" data-testid="weather-source">
+    <p class="muted" data-testid="weather-source" data-field="weather_location_source">
       {t('weatherSourceLabel', { source: tOpt(`weatherSource_${source}`) ?? source })}
       {#if manual}· {formatNumber(lat ?? 0, 2, settings.language)}, {formatNumber(
           lon ?? 0,

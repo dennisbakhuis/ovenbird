@@ -1,9 +1,8 @@
 /**
- * Notification channels: the Settings → Notifications section (Telegram, the Home Assistant notify
+ * Notification channels: the Settings → Alerts & notifications section (Telegram, the Home Assistant notify
  * service, what to send) and the per-channel rows of the Notifications card.
  */
 export const notify = {
-  section_notify: 'Notifications',
   group_notify: 'Notifications',
   'cfg.notify_telegram_token.label': 'Bot token',
   'cfg.notify_telegram_token.help':
@@ -75,8 +74,6 @@ export const notify = {
   notifyHaConnectionLink: 'Open the Home Assistant settings',
   notifyWhatTitle: 'What to send',
   notifyWhatIntro: 'This applies to every channel.',
-  notifyTestHint: 'To see that a message arrives, send a test from Advanced → Health.',
-  notifyTestLink: 'Open System',
 
   overviewNotifyLine: 'Send from: {severity}',
 

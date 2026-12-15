@@ -10,13 +10,13 @@ export const topic: HelpTopic = {
       id: 'mapping',
       kind: 'know',
       title: 'Waar je instellingen zitten',
-      body: '- **WAR** (weersafhankelijke regeling) → [Stooklijn](#/settings/curve), met een eigen aan/uit-schakelaar\n- **RTC** (ruimtetemperatuurcorrectie) → ruimtecorrectie, bij [Comforttemperatuur](#/settings/room), los aan of uit te zetten\n- **SoftStart** → **Zachte start**, bij [Gedrag](#/settings/behaviour)\n- **HEAT_SP_lower_limit** → **Minimale aanvoertemperatuur**, bij [Gedrag](#/settings/behaviour)\n- **NightReduction** → nog geen nachtverlaging; [Stille modus](#/settings/quiet) gaat alleen over geluid\n- **Pompsnelheid** (pump duty) → [Pomp](#/settings/pump-duty)\n\nImporteren kan niet: vul je waarden met de hand in.',
+      body: '- **WAR** (weersafhankelijke regeling) → [Stooklijn](#/settings/heating?field=control_curve), met een eigen aan/uit-schakelaar\n- **RTC** (ruimtetemperatuurcorrectie) → ruimtecorrectie, bij [Verwarming](#/settings/heating?field=control_feedback_enabled), los aan of uit te zetten\n- **SoftStart** → **Zachte start**, bij [Pompbescherming](#/settings/protection)\n- **HEAT_SP_lower_limit** → **Minimale aanvoertemperatuur**, bij [Pompbescherming](#/settings/protection)\n- **NightReduction** → nog geen nachtverlaging; [Stille modus](#/settings/quiet) gaat alleen over geluid\n- **Pompsnelheid** (pump duty) → [Pompbescherming](#/settings/protection?field=control_pump_duty)\n\nImporteren kan niet: vul je waarden met de hand in.',
     },
     {
       id: 'curve',
       kind: 'do',
       title: 'De stooklijn overnemen',
-      body: 'WAR geeft een watertemperatuur bij een paar buitentemperaturen. Vul dezelfde punten in bij de [[heating-curve|stooklijn]], die 2 tot 6 punten aanneemt, en hetzelfde kamerdoel bij [Comforttemperatuur](#/settings/room).\n\nHet doel geldt voor de sensor die het meet. Las je vorige regeling een andere kamerwaarde dan de sensor die je hier kiest, dan kan hetzelfde getal net iets warmer of koeler aanvoelen.',
+      body: 'WAR geeft een watertemperatuur bij een paar buitentemperaturen. Vul dezelfde punten in bij de [[heating-curve|stooklijn]], die 2 tot 6 punten aanneemt, en hetzelfde kamerdoel bij [Comfort & afwezig](#/settings/comfort).\n\nHet doel geldt voor de sensor die het meet. Las je vorige regeling een andere kamerwaarde dan de sensor die je hier kiest, dan kan hetzelfde getal net iets warmer of koeler aanvoelen.',
     },
     {
       id: 'night',
@@ -41,7 +41,7 @@ export const topic: HelpTopic = {
     {
       id: 'import',
       q: 'Kan ovenbird de instellingen van mijn vorige regeling importeren?',
-      a: 'Nog niet. Vul je waarden met de hand in: de WAR-punten bij [Stooklijn](#/settings/curve), je kamerdoel bij [Comforttemperatuur](#/settings/room), de waarden voor de pompsnelheid bij [Pomp](#/settings/pump-duty).',
+      a: 'Nog niet. Vul je waarden met de hand in: de WAR-punten bij [Stooklijn](#/settings/heating?field=control_curve), je kamerdoel bij [Comfort & afwezig](#/settings/comfort), de waarden voor de pompsnelheid bij [Pompbescherming](#/settings/protection?field=control_pump_duty).',
     },
     {
       id: 'both',

@@ -94,6 +94,7 @@ const DYNAMIC_PREFIXES = [
   'pumpOwner_',
   'pumpRefusal_',
   'pumpSetting_',
+  'quickBlock_',
   'rampPhase_',
   'range_',
   'reason_',

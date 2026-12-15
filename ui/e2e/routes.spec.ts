@@ -62,28 +62,54 @@ const ROUTES: RouteSpec[] = [
     hash: '#/insights/weather',
     landmarks: ['weather-now', 'weather-chart'],
   },
-  { name: 'settings', hash: '#/settings', landmarks: ['settings-overview'] },
   {
-    name: 'settings-features',
-    hash: '#/settings/features',
-    landmarks: ['settings-features', 'feature-dayshift'],
+    name: 'settings',
+    hash: '#/settings',
+    landmarks: ['settings-overview', 'settings-search-input', 'overview-features'],
   },
-  { name: 'settings-curve', hash: '#/settings/curve', landmarks: ['curve-editor', 'curve-table'] },
   {
-    name: 'settings-room',
-    hash: '#/settings/room',
-    landmarks: ['room-status', 'field-control_comfort_c'],
+    name: 'settings-comfort',
+    hash: '#/settings/comfort',
+    landmarks: ['field-control_comfort_c', 'feature-boost', 'feature-away', 'feature-summer'],
   },
-  { name: 'settings-pump-duty', hash: '#/settings/pump-duty', landmarks: ['group-pump_duty'] },
-  { name: 'settings-behaviour', hash: '#/settings/behaviour', landmarks: ['group-limits'] },
-  { name: 'settings-quiet', hash: '#/settings/quiet', landmarks: ['quiet-editor'] },
-  { name: 'settings-emitter', hash: '#/settings/emitter', landmarks: ['preset-diff'] },
-  { name: 'settings-weather', hash: '#/settings/weather', landmarks: ['weather-location'] },
   {
-    name: 'settings-versions',
-    hash: '#/settings/versions',
-    landmarks: ['export-import', 'locked-table'],
+    name: 'settings-quiet',
+    hash: '#/settings/quiet',
+    landmarks: ['feature-quiet', 'quiet-editor'],
   },
+  {
+    name: 'settings-stove',
+    hash: '#/settings/stove',
+    landmarks: ['stove-status', 'feature-stove'],
+  },
+  {
+    name: 'settings-alerts',
+    hash: '#/settings/alerts',
+    landmarks: [
+      'notify-telegram-card',
+      'notify-home_assistant-card',
+      'notify-what',
+      'notify-card',
+      'alerts-monitors',
+    ],
+  },
+  {
+    name: 'settings-heating',
+    hash: '#/settings/heating',
+    landmarks: ['preset-diff', 'curve-editor', 'curve-table', 'feature-room_feedback'],
+  },
+  {
+    name: 'settings-sensors',
+    hash: '#/settings/sensors',
+    landmarks: ['room-sensor-card', 'room-status', 'mqtt-inputs-card', 'ha-sensors'],
+  },
+  {
+    name: 'settings-protection',
+    hash: '#/settings/protection',
+    landmarks: ['protection-banner', 'group-limits', 'feature-pump_duty'],
+  },
+  { name: 'settings-connections', hash: '#/settings/connections', landmarks: ['ha-card'] },
+  { name: 'settings-app', hash: '#/settings/app', landmarks: ['app-prefs', 'app-links'] },
   { name: 'insights-pump', hash: '#/insights/pump', landmarks: ['pump-live', 'pump-stats'] },
   { name: 'more', hash: '#/more', landmarks: ['more-links', 'more-setup', 'more-about'] },
   { name: 'setup', hash: '#/setup', landmarks: ['setup-lead', 'setup-checklist-card'] },
@@ -108,24 +134,21 @@ const ROUTES: RouteSpec[] = [
     hash: '#/insights/house',
     landmarks: ['house-page', 'house-loss-now', 'house-facts-input'],
   },
-  { name: 'settings-house', hash: '#/settings/house', landmarks: ['house-section'] },
-  { name: 'settings-ha', hash: '#/settings/ha', landmarks: ['ha-card', 'ha-sensors'] },
   {
-    name: 'settings-notify',
-    hash: '#/settings/notify',
-    landmarks: [
-      'notify-telegram-card',
-      'notify-home_assistant-card',
-      'notify-what',
-      'notify-test-pointer',
-    ],
+    name: 'settings-house',
+    hash: '#/settings/house',
+    landmarks: ['house-section', 'weather-location'],
   },
   {
     name: 'advanced-data',
     hash: '#/advanced/data',
     landmarks: ['storage-card', 'storage-resolutions', 'export-card', 'export-estimate'],
   },
-  { name: 'settings-data', hash: '#/settings/data', landmarks: ['data-section'] },
+  {
+    name: 'settings-data',
+    hash: '#/settings/data',
+    landmarks: ['data-section', 'export-import', 'locked-table'],
+  },
   {
     name: 'advanced-replay',
     hash: '#/advanced/replay',
@@ -140,9 +163,13 @@ const PHONE_BUDGET: Record<string, number> = {
   'insights-pump': 2500,
   'status-commands': 2000,
   'advanced-signals': 1600,
-  'settings-room': 1600,
-  'settings-features': 4000,
-  'settings-emitter': 1800,
+  'settings-comfort': 3000,
+  'settings-alerts': 4000,
+  'settings-heating': 4500,
+  'settings-sensors': 3000,
+  'settings-protection': 3600,
+  'settings-house': 4000,
+  'settings-data': 4000,
   'advanced-data': 3600,
 };
 const DEFAULT_PHONE_BUDGET = 2500;
@@ -300,7 +327,7 @@ test.describe('shell', () => {
     await expect(page.getByTestId('config-version')).toHaveCount(0);
     await page.getByTestId('mode-chip').click();
     await expect(page.getByTestId('mode-sheet')).toBeVisible();
-    await expect(page.getByTestId('config-version')).toHaveAttribute('href', '#/settings/versions');
+    await expect(page.getByTestId('config-version')).toHaveAttribute('href', '#/settings/data');
     await expect(page.getByTestId('pause')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('mode-sheet')).toBeHidden();
@@ -309,31 +336,33 @@ test.describe('shell', () => {
     await expect(page).toHaveURL(/#\/status\/holds$/);
   });
 
-  test('the settings menu switches theme and language by keyboard', async ({ page }) => {
+  test('This device switches theme and language at once, by keyboard too', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto('./#/home');
+    await page.goto('./#/settings/app');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await page.getByTestId('settings-menu-button').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await expect(page.getByTestId('app-prefs')).toBeVisible();
     await page.getByTestId('theme-dark').focus();
-    await page.waitForFunction(() => new Promise((resolve) => requestAnimationFrame(resolve)));
-    await expect(page.getByTestId('theme-dark')).toBeFocused();
     await page.keyboard.press('Space');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByTestId('language-nl').check();
     await expect(page.getByTestId('top-nav')).toContainText('Thuis');
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('settings-menu')).toBeHidden();
-    await expect(page.getByTestId('settings-menu-button')).toBeFocused();
+    await expect(page.getByTestId('app-prefs')).toContainText('Taal');
+    await expect(page.getByTestId('app-setup')).toHaveAttribute('href', '#/setup');
+    await expect(page.getByTestId('app-about')).toHaveAttribute('href', '#/advanced/health');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByTestId('top-nav')).toContainText('Thuis');
-    await page.getByTestId('settings-menu-button').click();
     await page.getByTestId('theme-auto').check();
     await page.getByTestId('language-auto').check();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByTestId('top-nav')).toContainText('Home');
+    await page.getByTestId('expert-view').locator('xpath=..').click();
+    await expect(page.getByTestId('expert-view')).toBeChecked();
+    await page.goto('./#/settings/comfort');
+    await expect(page.getByTestId('field-key-control_comfort_c')).toContainText(
+      'control_comfort_c',
+    );
   });
 
   test('a new page starts at the top and a sheet locks the page scroll', async ({ page }) => {

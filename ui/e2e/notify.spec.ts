@@ -27,7 +27,7 @@ async function language(page: Page, lang: 'en' | 'nl'): Promise<void> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await page.goto('./#/settings/notify');
+  await page.goto('./#/settings/alerts');
   await expect(page.getByTestId('notify-telegram-card')).toBeVisible();
 }
 
@@ -166,7 +166,7 @@ test.describe('Settings, Notifications', () => {
       'Needs Home Assistant',
     );
     await page.getByTestId('notify-ha-link').click();
-    await expect(page).toHaveURL(/#\/settings\/ha$/);
+    await expect(page).toHaveURL(/#\/settings\/connections$/);
     await expect(page.getByTestId('ha-card')).toBeVisible();
   });
 
@@ -182,7 +182,7 @@ test.describe('Settings, Notifications', () => {
     await page.goto('./#/advanced/health');
     await expect(page.getByTestId('notify-channel-telegram')).toBeVisible();
 
-    await page.goto('./#/settings/notify');
+    await page.goto('./#/settings/alerts');
     await page.getByTestId('notify-telegram-remove').click();
     await expect(page.getByTestId('notify-telegram-notice')).toContainText('Telegram is removed');
     await expect(page.getByTestId('notify-telegram-status')).toHaveText('Not set up');
@@ -228,22 +228,16 @@ test.describe('Settings, Notifications', () => {
     expect(body.errors).toMatchObject([{ field: 'notify_telegram_chat_id', code: 'locked' }]);
   });
 
-  test('what to send goes through the draft like other settings', async ({
-    page,
-    context,
-    baseURL,
-  }) => {
+  test('what to send saves straight away for an admin', async ({ page, context, baseURL }) => {
     await scenario(context, baseURL);
     await language(page, 'en');
     await openSettings(page);
     await expect(page.getByTestId('notify-what')).toBeVisible();
     await page.locator('#field-notify_min_severity').selectOption('critical');
-    await expect(page.getByTestId('draft-count')).toContainText('1');
-    await expect(page.getByTestId('rail-notify')).toContainText('1');
-    await page.getByTestId('draft-review').click();
-    await page.getByTestId('preview-apply').click();
-    await expect(page.getByTestId('preview-dialog')).toBeHidden();
-    await expect(page.getByTestId('apply-notice')).toContainText(/Version \d+/);
+    await expect(page.getByTestId('quick-toast')).toContainText('Saved');
+    await expect(page.getByTestId('draft-bar')).toBeHidden();
+    await expect(page.getByTestId('rail-alerts')).not.toContainText('1');
+    await page.reload();
     await expect(page.locator('#field-notify_min_severity')).toHaveValue('critical');
   });
 
@@ -264,8 +258,8 @@ test.describe('Settings, Notifications', () => {
     await scenario(context, baseURL);
     await language(page, 'nl');
     await page.goto('./#/settings');
-    await expect(page.getByTestId('section-notify')).toContainText('Meldingen');
-    await page.getByTestId('section-notify').click();
+    await expect(page.getByTestId('section-alerts')).toContainText('Alarmen & meldingen');
+    await page.getByTestId('section-alerts').click();
     await expect(page.getByTestId('notify-telegram-title')).toContainText('Telegram');
     await expect(page.getByTestId('notify-token-row')).toContainText('Bottoken');
     await expect(page.getByTestId('notify-what')).toContainText('Laagste ernst om te sturen');
@@ -354,7 +348,7 @@ test.describe('System, Notifications', () => {
     await expect(card.getByTestId('notify-none')).toContainText('ntfy');
     await expect(card.getByTestId('notify-test')).toBeDisabled();
     await card.getByTestId('notify-settings-link').click();
-    await expect(page).toHaveURL(/#\/settings\/notify$/);
+    await expect(page).toHaveURL(/#\/settings\/alerts$/);
     await expect(page.getByTestId('notify-telegram-card')).toBeVisible();
   });
 
@@ -427,7 +421,7 @@ test.describe('System, Notifications', () => {
     test('both pages fit the width', async ({ page, context, baseURL }) => {
       await scenario(context, baseURL, 'notify:mixed');
       await language(page, 'nl');
-      for (const hash of ['#/advanced/health', '#/settings/notify']) {
+      for (const hash of ['#/advanced/health', '#/settings/alerts']) {
         await page.goto(`./${hash}`);
         await expect(page.locator('main h1').first()).toBeVisible();
         await page.waitForTimeout(300);

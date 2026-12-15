@@ -23,7 +23,7 @@ export const topic: HelpTopic = {
       id: 'kept',
       kind: 'know',
       title: 'Regels veranderen nooit',
-      body: 'Er komen alleen regels bij; ze worden nooit bewerkt of gewist. Alleen een beheerder kan het [[audit|logboek]] lezen. Versies van de instellingen met hun opmerkingen staan bij [Versies en back-up](#/settings/versions).',
+      body: 'Er komen alleen regels bij; ze worden nooit bewerkt of gewist. Alleen een beheerder kan het [[audit|logboek]] lezen. Versies van de instellingen met hun opmerkingen staan bij [Data & back-up](#/settings/data).',
     },
   ],
   questions: [

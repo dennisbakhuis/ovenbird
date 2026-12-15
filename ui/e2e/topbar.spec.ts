@@ -198,13 +198,13 @@ test.describe('navigation', () => {
     await page.goto('./#/status');
     const tabs = page.getByRole('navigation', { name: 'Status sections' });
     await expect(tabs.getByRole('link', { name: /Commands/ })).toHaveCount(0);
-    await page.getByTestId('settings-menu-button').click();
+    await page.goto('./#/settings/app');
     const expert = page.getByTestId('expert-view');
     await expect(expert).not.toBeChecked();
     await expert.locator('xpath=..').click();
     await expect(expert).toBeChecked();
-    await page.keyboard.press('Escape');
     await expect(page.getByTestId('nav-advanced')).toBeVisible();
+    await page.goto('./#/status');
     await expect(tabs.getByRole('link', { name: /Commands/ })).toBeVisible();
     await expect(tabs.getByRole('link', { name: /Audit/ })).toBeVisible();
     await page.getByTestId('nav-advanced').click();
@@ -224,10 +224,10 @@ test.describe('navigation', () => {
     await expect(page.getByTestId('bottom-more')).toHaveAttribute('aria-current', 'page');
 
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.getByTestId('settings-menu-button').click();
+    await page.goto('./#/settings/app');
     await page.getByTestId('expert-view').locator('xpath=..').click();
     await expect(page.getByTestId('expert-view')).not.toBeChecked();
-    await page.keyboard.press('Escape');
+    await page.goto('./#/advanced/signals');
     await expect(page.getByTestId('nav-advanced')).toHaveAttribute('aria-current', 'page');
     await page.getByTestId('nav-home').click();
     await expect(page.getByTestId('nav-advanced')).toHaveCount(0);
@@ -245,14 +245,12 @@ test.describe('navigation', () => {
     await expect(page.getByTestId('top-nav').locator('[aria-current="page"]')).toHaveCount(0);
   });
 
-  test('the setup guide opens from the display menu on a wide screen', async ({ page }) => {
+  test('the setup guide opens from the settings overview on a wide screen', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/home');
-    await page.getByTestId('settings-menu-button').click();
-    await page.getByTestId('menu-setup').click();
+    await page.goto('./#/settings');
+    await page.getByTestId('overview-setup').click();
     await expect(page).toHaveURL(/#\/setup$/);
     await expect(page.getByTestId('setup-checklist-card')).toBeVisible();
-    await expect(page.getByTestId('menu-setup')).toBeHidden();
   });
 
   test('a phone keeps the Status tab in view, by deep link and by tapping a tab', async ({

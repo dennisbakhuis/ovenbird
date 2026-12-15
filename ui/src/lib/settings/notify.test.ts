@@ -54,9 +54,9 @@ describe('notification field checks', () => {
 });
 
 describe('the settings registry', () => {
-  it('has a Notifications section in the notify group and keeps the connection fields out of drafts', () => {
-    expect(sectionOf('notify')).toMatchObject({ groups: ['notify'], icon: 'bell' });
-    expect(SECTIONS.map((s) => s.id)).toContain('notify');
+  it('has an Alerts section and keeps the connection fields out of drafts', () => {
+    expect(sectionOf('alerts')).toMatchObject({ icon: 'bell' });
+    expect(SECTIONS.map((s) => s.id)).toContain('alerts');
     for (const id of ['notify_telegram_token', 'notify_telegram_chat_id', 'notify_ha_service'])
       expect(CONNECTION_FIELDS.has(id), id).toBe(true);
     expect(CONNECTION_FIELDS.has('notify_min_severity')).toBe(false);

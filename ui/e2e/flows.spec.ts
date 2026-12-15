@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { pinCycleMinute } from './clock';
 import { settled } from './settle';
 import { sheetVersion } from './sheet';
@@ -9,10 +9,23 @@ test.use({ viewport: { width: 1400, height: 1000 } });
 test.describe.configure({ mode: 'serial' });
 
 const NORMAL_MINUTE = 50;
+const COMFORT_PHONE_PX = 3000;
+const HEATING_PHONE_PX = 4500;
 
 test.beforeEach(async ({ context, baseURL }) => {
   await pinCycleMinute(context, baseURL, NORMAL_MINUTE);
 });
+
+/**
+ * Keep quick save out of a flow about the review: the signal list (admin only) does not answer,
+ * so the app cannot tell whether the user is an admin and a quick field waits in the draft for
+ * the review like any other.
+ */
+async function reviewOnly(page: Page): Promise<void> {
+  await page.route('**/api/v1/config/signals', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"busy"}' }),
+  );
+}
 
 test('switching off and on moves between Auto and Switched off', async ({ page }) => {
   await page.goto('./#/home');
@@ -67,10 +80,8 @@ test('the Status mode card switches ovenbird off and on', async ({ page }) => {
 });
 
 test('Dutch shows its own wording while switched off', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'nl'));
   await page.goto('./#/home');
-  await page.getByTestId('settings-menu-button').click();
-  await page.getByTestId('language-nl').check();
-  await page.keyboard.press('Escape');
   await page.getByTestId('mode-chip').click();
   await page.getByTestId('pause').click();
   await expect(page.getByTestId('mode-chip')).toContainText(
@@ -82,7 +93,7 @@ test('Dutch shows its own wording while switched off', async ({ page }) => {
 });
 
 test('edit the curve, review it as a picture and apply', async ({ page }) => {
-  await page.goto('./#/settings/curve');
+  await page.goto('./#/settings/heating');
   expect(await sheetVersion(page)).toBe('Settings v12');
   await page.getByTestId('point-water-1-inc').click();
   await expect(page.getByTestId('draft-count')).toHaveText('1 change');
@@ -110,9 +121,12 @@ test('edit the curve, review it as a picture and apply', async ({ page }) => {
   await expect(page.getByTestId('draft-bar')).toBeHidden();
 });
 
-test('edit the comfort target, review and apply', async ({ page }) => {
-  await page.goto('./#/settings/room');
-  await expect(page.getByTestId('room-status')).toBeVisible();
+test('when the admin role is unknown the comfort target goes through the review', async ({
+  page,
+}) => {
+  await reviewOnly(page);
+  await page.goto('./#/settings/comfort');
+  await expect(page.getByTestId('comfort-card')).toBeVisible();
   const comfort = page.getByLabel('Comfort target', { exact: true });
   await comfort.fill('22.4');
   await comfort.press('Enter');
@@ -122,6 +136,8 @@ test('edit the comfort target, review and apply', async ({ page }) => {
   await page.getByTestId('comfort-stepper-inc').click();
   await expect(comfort).toHaveValue('22.5');
   await expect(page.getByTestId('draft-count')).toHaveText('1 change');
+  await expect(page.getByTestId('quick-note-control_comfort_c')).toContainText('could not tell');
+  await expect(page.getByTestId('quick-toast')).toHaveCount(0);
 
   await page.getByTestId('draft-review').click();
   await expect(page.getByTestId('preview-comfort')).toContainText(
@@ -145,9 +161,10 @@ test('edit the comfort target, review and apply', async ({ page }) => {
   );
 });
 
-test('the comfort temperature is one tap from Home and goes through the review', async ({
+test('when the admin role is unknown the comfort temperature on Home goes through the review', async ({
   page,
 }) => {
+  await reviewOnly(page);
   await page.goto('./#/home');
   const target = page.getByRole('button', { name: /Change the comfort temperature/ });
   await expect(target).toHaveText(/Target \d+\.\d °C/);
@@ -162,8 +179,11 @@ test('the comfort temperature is one tap from Home and goes through the review',
   await expect(page.getByTestId('comfort-sheet-review')).toBeDisabled();
   await page.getByTestId('comfort-sheet-stepper-dec').click();
   await page.getByTestId('comfort-sheet-stepper-dec').click();
+  await expect(page.getByTestId('comfort-sheet-review')).toHaveText('Review change');
+  await expect(page.getByTestId('comfort-sheet-review')).toHaveAttribute('data-quick', 'false');
   await page.getByTestId('comfort-sheet-review').click();
   await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('quick-fallback')).toContainText('could not tell');
   const dialog = page.getByTestId('preview-dialog');
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('preview-comfort')).toContainText(
@@ -221,6 +241,9 @@ test('active alarms say what ovenbird does and what you can do', async ({ page }
 
 test('quiet mode picks a time zone from a list and offers the browser zone', async ({ page }) => {
   await page.goto('./#/settings/quiet');
+  await expect(page.getByTestId('quiet-editor')).toBeVisible();
+  const more = page.getByTestId('quiet-zone-more');
+  if ((await more.count()) > 0) await more.locator('summary').click();
   const select = page.getByTestId('quiet-timezone');
   await expect(select).toBeVisible();
   await expect(page.getByTestId('quiet-now')).toHaveText(/^Now \d\d:\d\d in [A-Za-z_/]+$/);
@@ -237,7 +260,7 @@ test('quiet mode picks a time zone from a list and offers the browser zone', asy
 
 test('the section picker replaces the tab row on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 860 });
-  await page.goto('./#/settings/curve');
+  await page.goto('./#/settings/heating');
   await expect(page.getByTestId('settings-rail')).toBeHidden();
   await page.getByTestId('settings-picker').locator('select').selectOption('quiet');
   await expect(page).toHaveURL(/#\/settings\/quiet$/);
@@ -246,13 +269,13 @@ test('the section picker replaces the tab row on a phone', async ({ page }) => {
 
 test('phone page heights stay within budget', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 860 });
-  await page.goto('./#/settings/room');
-  await expect(page.getByTestId('room-status')).toBeVisible();
+  await page.goto('./#/settings/comfort');
+  await expect(page.getByTestId('comfort-card')).toBeVisible();
   await settled(page);
   const room = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(room, 'Room height at 400 px').toBeLessThanOrEqual(1600);
+  expect(room, 'Comfort height at 400 px').toBeLessThanOrEqual(COMFORT_PHONE_PX);
 
-  await page.goto('./#/settings/emitter');
+  await page.goto('./#/settings/heating');
   await page.getByTestId('emitter-radiators').check();
   await expect(page.getByTestId('preset-diff')).toContainText('Radiators');
   await expect(
@@ -261,13 +284,16 @@ test('phone page heights stay within budget', async ({ page }) => {
   await settled(page);
   await page.screenshot({ path: 'e2e/shots/flow-emitter-switch-phone.png', fullPage: true });
   const emitter = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(emitter, 'Emitter height at 400 px with a preset switch').toBeLessThanOrEqual(1800);
+  expect(emitter, 'Heating height at 400 px with a preset switch').toBeLessThanOrEqual(
+    HEATING_PHONE_PX,
+  );
   await page.getByTestId('draft-discard').click();
   await expect(page.getByTestId('draft-bar')).toBeHidden();
 });
 
 test('settings work from the keyboard', async ({ page }) => {
-  await page.goto('./#/settings/curve');
+  await reviewOnly(page);
+  await page.goto('./#/settings/heating');
   const handle = page.getByTestId('curve-handle-1');
   await handle.focus();
   await page.keyboard.press('ArrowUp');
@@ -279,7 +305,7 @@ test('settings work from the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('draft-bar')).toBeHidden();
 
-  await page.goto('./#/settings/room');
+  await page.goto('./#/settings/comfort');
   const comfort = page.getByLabel('Comfort target', { exact: true });
   const before = await comfort.inputValue();
   await comfort.focus();
@@ -301,7 +327,7 @@ test('settings work from the keyboard', async ({ page }) => {
 });
 
 test('a locked field is not editable and names its variable', async ({ page }) => {
-  await page.goto('./#/settings/behaviour');
+  await page.goto('./#/settings/protection');
   const field = page.getByTestId('field-control_min_setpoint_c');
   await expect(field.getByLabel('Minimum water setpoint', { exact: true })).toBeDisabled();
   await expect(field.getByTestId('locked-note')).toContainText('OVENBIRD_CONTROL_MIN_SETPOINT_C');
@@ -311,7 +337,7 @@ test('the geolocation button is hidden in a non-secure context', async ({ page }
   await page.addInitScript(() =>
     Object.defineProperty(window, 'isSecureContext', { value: false }),
   );
-  await page.goto('./#/settings/weather');
+  await page.goto('./#/settings/house');
   await expect(page.getByTestId('weather-location')).toBeVisible();
   await expect(page.getByTestId('use-location')).toHaveCount(0);
 });
@@ -320,7 +346,7 @@ test.describe('secure context with a mocked position', () => {
   test.use({ geolocation: { latitude: 52.0949, longitude: 5.1234 }, permissions: ['geolocation'] });
 
   test('"Use my location" fills rounded coordinates and shows the source', async ({ page }) => {
-    await page.goto('./#/settings/weather');
+    await page.goto('./#/settings/house');
     await page.getByTestId('use-location').click();
     await expect(page.getByLabel('Latitude', { exact: true })).toHaveValue('52.09');
     await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('5.12');
@@ -345,7 +371,8 @@ test('without a preview endpoint the dialog validates only and still applies', a
   await page.route('**/api/v1/config/preview', (route) =>
     route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"nf"}' }),
   );
-  await page.goto('./#/settings/room');
+  await reviewOnly(page);
+  await page.goto('./#/settings/comfort');
   await page.getByLabel('Comfort target', { exact: true }).fill('22.1');
   await page.getByLabel('Comfort target', { exact: true }).press('Enter');
   await page.getByTestId('draft-review').click();
@@ -359,7 +386,7 @@ test('without a preview endpoint the dialog validates only and still applies', a
 });
 
 test('a rollback goes through the rollback endpoint and is recorded as one', async ({ page }) => {
-  await page.goto('./#/settings/versions');
+  await page.goto('./#/settings/data');
   await expect(page.getByTestId('rollback-11')).toBeVisible();
   const before = await sheetVersion(page);
   await page.getByTestId('rollback-11').click();
@@ -380,7 +407,7 @@ test('a rollback goes through the rollback endpoint and is recorded as one', asy
 });
 
 test('a validation error from the server blocks applying and is explained', async ({ page }) => {
-  await page.goto('./#/settings/room');
+  await page.goto('./#/settings/sensors');
   const room = page.locator('select#field-control_room_signal');
   await expect(room).toBeVisible();
   await room.selectOption('');
@@ -398,7 +425,8 @@ test('a change applied while switched off says that nothing is sent', async ({
   await context.addCookies([
     { name: 'ovenbird_mock', value: 'mode:paused', url: baseURL ?? 'http://127.0.0.1' },
   ]);
-  await page.goto('./#/settings/room');
+  await reviewOnly(page);
+  await page.goto('./#/settings/comfort');
   const comfort = page.getByLabel('Comfort target', { exact: true });
   await comfort.fill('21.6');
   await comfort.press('Enter');

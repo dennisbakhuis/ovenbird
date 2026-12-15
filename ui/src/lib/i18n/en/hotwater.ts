@@ -1,5 +1,5 @@
 /**
- * Neutral variants for while hot water is hidden (Settings → Pump → Hot water): `busy_<key>`
+ * Neutral variants for while hot water is hidden (Settings → My house → Hot water): `busy_<key>`
  * replaces `<key>`, so a hot-water run still shows without naming hot water.
  */
 export const hotwater = {

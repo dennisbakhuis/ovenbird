@@ -3,7 +3,9 @@
   on phones for lists), help, default/preset and reset behind a `Why` button, a changed dot with
   an undo button, errors and warnings inline. Locked fields show a padlock and their variable.
   Numbers use the UI language's decimal separator and accept both point and comma. Retention
-  fields add a "Keep forever" checkbox that stores 0.
+  fields add a "Keep forever" checkbox that stores 0. A quick field (`QUICK_FIELDS`) goes into
+  the draft like any other and, once committed (changed, left, or a stepper settled), asks the
+  quick saver to apply it; below it a note says when the change waits for the review instead. In expert view the config key and the default show under the label.
 -->
 <script lang="ts" module>
   import Button from '$ui/Button.svelte';
@@ -38,6 +40,9 @@
   import TimeInput from '$ui/TimeInput.svelte';
   import SignalPicker from './SignalPicker.svelte';
   import { sameDeviceFirst } from '$lib/settings/ha';
+  import { QUICK_FIELDS } from '$lib/settings/quicksave';
+  import { quickSaver } from '$lib/settings/quickSaver.svelte';
+  import type { MessageKey } from '$lib/i18n';
   import Why from '$ui/Why.svelte';
 
   interface Props {
@@ -54,6 +59,7 @@
     hideLabel?: boolean;
     wide?: boolean;
     helpTarget?: string;
+    quick?: boolean;
   }
 
   let {
@@ -70,6 +76,7 @@
     hideLabel = false,
     wide = false,
     helpTarget,
+    quick = true,
   }: Props = $props();
 
   const def = $derived(schema.fields[id]);
@@ -143,8 +150,20 @@
   const allWarnings = $derived([...new Set([...clientWarnings, ...serverWarnings])]);
   const hasWhy = $derived(!hideHelp || locked || (known !== undefined && !atDefault));
 
-  function set(next: unknown): void {
+  const quickNote = $derived(changed ? quickSaver.notes[id] : undefined);
+
+  function commit(): void {
+    if (quick && QUICK_FIELDS.has(id)) quickSaver.commit(id);
+  }
+
+  function set(next: unknown, settled = true): void {
     draft.set(id, next, config);
+    if (settled) commit();
+  }
+
+  function reset(): void {
+    draft.reset(id, config);
+    commit();
   }
 
   function onNumber(event: Event): void {
@@ -155,7 +174,7 @@
       return;
     }
     const parsed = parseInputNumber(text);
-    if (parsed !== null) set(fromDisplay(def, parsed));
+    if (parsed !== null) set(fromDisplay(def, parsed), false);
   }
 
   function setForever(on: boolean): void {
@@ -181,6 +200,7 @@
     class:locked
     class:invalid={allErrors.length > 0}
     data-testid="field-{id}"
+    data-field={id}
     data-help={helpTarget}
   >
     <div class="head" class:hidden-label={hideLabel} class:empty={hideLabel && !changed && !hasWhy}>
@@ -207,11 +227,7 @@
               {#if atDefault && def.preset_default}{t('fieldIsPreset')}{/if}
             </p>
             {#if !atDefault}
-              <Button
-                class="field-reset"
-                onclick={() => draft.reset(id, config)}
-                data-testid="reset-{id}"
-              >
+              <Button class="field-reset" onclick={reset} data-testid="reset-{id}">
                 <Icon name="undo" size={16} />
                 {def.preset_default ? t('fieldResetPreset') : t('fieldResetDefault')}
               </Button>
@@ -269,6 +285,7 @@
               onfocus={() => (focused = true)}
               onblur={() => (focused = false)}
               oninput={onNumber}
+              onchange={commit}
             />
           {/if}
           <Checkbox
@@ -296,6 +313,7 @@
           onfocus={() => (focused = true)}
           onblur={() => (focused = false)}
           oninput={onNumber}
+          onchange={commit}
           placeholder={def.nullable && value === null
             ? def.preset_default
               ? t('fieldPreset')
@@ -308,8 +326,7 @@
           value={String(value ?? '')}
           disabled={locked}
           invalid={allErrors.length > 0}
-          onchange={(e) =>
-            e.currentTarget.value === '' ? draft.reset(id, config) : set(e.currentTarget.value)}
+          onchange={(e) => (e.currentTarget.value === '' ? reset() : set(e.currentTarget.value))}
         >
           {#if def.nullable}<option value="">{t('fieldNotSet')}</option>{/if}
           {#each def.options ?? [] as option (option)}
@@ -325,7 +342,7 @@
           hideReading={id === 'control_room_signal' && value === config?.fields[id]?.value}
           freshS={id === 'control_outside_signal' ? outsideMaxAgeS : undefined}
           disabled={locked}
-          onchange={(v) => (v === null ? draft.reset(id, config) : set(v))}
+          onchange={(v) => (v === null ? reset() : set(v))}
         />
       {:else if def.type === 'signal_list'}
         <SignalPicker
@@ -357,7 +374,14 @@
       {/if}
     </div>
 
-    {#if locked || allErrors.length > 0 || allWarnings.length > 0}
+    {#if settings.expert}
+      <p class="expert-meta" data-testid="field-key-{id}">
+        <code>{id}</code>
+        {#if known}<span>{t('fieldDefaultShort', { value: defaultText })}</span>{/if}
+      </p>
+    {/if}
+
+    {#if locked || allErrors.length > 0 || allWarnings.length > 0 || quickNote}
       <div class="notes">
         {#if locked}
           <p class="lock-note" data-testid="locked-note">
@@ -372,6 +396,11 @@
               >{message}</InlineMessage
             >
           {/each}
+          {#if quickNote}
+            <p class="quick-note" data-testid="quick-note-{id}">
+              {t(`quickBlock_${quickNote}` as MessageKey)}
+            </p>
+          {/if}
         {/if}
       </div>
     {/if}
@@ -473,6 +502,24 @@
   }
   p {
     margin: var(--space-1) 0 0;
+  }
+  .expert-meta {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-caption);
+    overflow-wrap: anywhere;
+  }
+  .expert-meta code {
+    font-family: var(--font-mono);
+    color: var(--text);
+  }
+  .quick-note {
+    color: var(--muted);
+    font-size: var(--fs-caption);
   }
   .lock-note {
     font-size: var(--fs-caption);
