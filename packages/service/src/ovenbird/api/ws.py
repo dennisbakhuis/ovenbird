@@ -19,6 +19,7 @@ from typing import Final
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from ovenbird.api.auth import Role, scope_role
 from ovenbird.clock import iso_z
 from ovenbird.payloads import Json
 from ovenbird.runtime import Runtime
@@ -30,6 +31,9 @@ HEALTH_INTERVAL_S: Final = 1.0
 SEND_TIMEOUT_S: Final = 10.0
 MAX_OVERWRITES: Final = 3
 MAX_CLIENTS: Final = 32
+MAX_CLIENTS_PER_SOURCE: Final = 8
+ADMIN_RESERVED_SLOTS: Final = 4
+UNKNOWN_SOURCE: Final = "unknown"
 TRY_AGAIN_LATER: Final = 1013
 
 
@@ -97,6 +101,10 @@ class Broadcaster:
         A send taking longer disconnects the client.
     max_clients
         Further connections are refused.
+    max_per_source
+        Connections one client address may hold at once.
+    admin_reserved
+        Slots only the admin role may use.
     """
 
     def __init__(
@@ -107,12 +115,17 @@ class Broadcaster:
         health_interval: float = HEALTH_INTERVAL_S,
         send_timeout: float = SEND_TIMEOUT_S,
         max_clients: int = MAX_CLIENTS,
+        max_per_source: int = MAX_CLIENTS_PER_SOURCE,
+        admin_reserved: int = ADMIN_RESERVED_SLOTS,
     ) -> None:
         self.runtime = runtime
         self.snapshot_interval = snapshot_interval
         self.health_interval = health_interval
         self.send_timeout = send_timeout
         self.max_clients = max_clients
+        self.max_per_source = max_per_source
+        self.admin_reserved = admin_reserved
+        self._per_source: dict[str, int] = {}
         self.channels: set[Channel] = set()
         self.disconnected_slow = 0
         self._sent_version = -1
@@ -175,9 +188,14 @@ class Broadcaster:
             Accepted-on-entry client connection to serve.
         """
         await websocket.accept()
-        if len(self.channels) >= self.max_clients:
+        source = websocket.client.host if websocket.client else UNKNOWN_SOURCE
+        limit = self.max_clients
+        if scope_role(websocket.scope) is not Role.ADMIN:
+            limit -= self.admin_reserved
+        if len(self.channels) >= limit or self._per_source.get(source, 0) >= self.max_per_source:
             await websocket.close(TRY_AGAIN_LATER, "too many clients")
             return
+        self._per_source[source] = self._per_source.get(source, 0) + 1
         channel = Channel()
         channel.offer("snapshot", encode("snapshot", self.runtime.snapshot()))
         channel.offer("health", encode("health", self.runtime.health()))
@@ -188,6 +206,7 @@ class Broadcaster:
             await asyncio.wait({sender, receiver}, return_when=asyncio.FIRST_COMPLETED)
         finally:
             self.channels.discard(channel)
+            self._release(source)
             for task in (sender, receiver):
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -203,6 +222,14 @@ class Broadcaster:
             LOGGER.warning("disconnected a slow WebSocket client")
             with contextlib.suppress(Exception):
                 await websocket.close(TRY_AGAIN_LATER, "client too slow")
+
+    def _release(self, source: str) -> None:
+        """Give back one connection slot held by ``source``."""
+        remaining = self._per_source.get(source, 0) - 1
+        if remaining > 0:
+            self._per_source[source] = remaining
+        else:
+            self._per_source.pop(source, None)
 
     async def _send_loop(self, websocket: WebSocket, channel: Channel) -> bool:
         """Send pending messages until the client is slow; returns ``True`` when it was."""
