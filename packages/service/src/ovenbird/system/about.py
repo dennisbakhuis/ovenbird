@@ -95,6 +95,7 @@ def about_body(
             },
             "integration_token": settings.operate_token is not None,
         },
+        "admin_password_short": settings.admin_password_short,
         "simulation": settings.simulation,
         "clock_speed": settings.clock_speed,
         "safety_net": None

@@ -47,7 +47,7 @@ from ovenbird.config.validation.duty import check_duty_range
 from ovenbird.config.validation.ha import check_ha, valid_ha_signal
 from ovenbird.config.validation.issues import raise_issues
 from ovenbird.config.validation.notify import check_notify
-from ovenbird.config.values import SNAPSHOT_NAME, ConfigError
+from ovenbird.config.values import MIN_ADMIN_PASSWORD, SNAPSHOT_NAME, ConfigError
 from ovenbird.control.settings import (
     CommandSettings,
     ControlSettings,
@@ -592,6 +592,12 @@ class Settings(
     def auth_required(self) -> bool:
         """Whether HTTP Basic authentication is enforced for untrusted sources."""
         return self.admin_password is not None or self.ingress_mode
+
+    @property
+    def admin_password_short(self) -> bool:
+        """Whether the admin password is set but shorter than :data:`MIN_ADMIN_PASSWORD`."""
+        password = self.admin_password
+        return password is not None and len(password.get_secret_value()) < MIN_ADMIN_PASSWORD
 
     @property
     def trusted_sources(self) -> frozenset[str]:

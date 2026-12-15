@@ -582,6 +582,7 @@ class SystemAbout(ApiModel):
     control_interval_s: Number
     control: AboutControl | None
     connections: Connections
+    admin_password_short: bool
     simulation: bool
     clock_speed: Number
     safety_net: SafetyNet | None

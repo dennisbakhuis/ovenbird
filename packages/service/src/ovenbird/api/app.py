@@ -27,7 +27,13 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ovenbird import __version__
 from ovenbird.api.archive_api import build_archive_router
-from ovenbird.api.auth import BasicAuthMiddleware, LiveTickets, OriginCheckMiddleware, Role
+from ovenbird.api.auth import (
+    BasicAuthMiddleware,
+    LiveTickets,
+    OriginCheckMiddleware,
+    Role,
+    origin_hosts,
+)
 from ovenbird.api.config_api import HaCheck, build_config_router
 from ovenbird.api.control_api import build_control_router
 from ovenbird.api.data_api import DataDeps, build_data_router
@@ -581,6 +587,7 @@ def create_app(
         operate_token=token.get_secret_value() if token is not None else None,
         required=settings.auth_required,
         tickets=tickets,
+        allowed_hosts=origin_hosts(settings.http_allowed_origins),
     )
     app.add_middleware(
         OriginCheckMiddleware,

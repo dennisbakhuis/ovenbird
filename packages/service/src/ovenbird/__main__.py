@@ -16,7 +16,7 @@ import sys
 from collections.abc import Sequence
 
 from ovenbird import __version__
-from ovenbird.config import ConfigError, Settings, load_settings
+from ovenbird.config import MIN_ADMIN_PASSWORD, ConfigError, Settings, load_settings
 from ovenbird.configstore.store import MIGRATIONS_PACKAGE as CONFIG_MIGRATIONS
 from ovenbird.history.schema import bundled_migrations
 from ovenbird.instance import AlreadyRunningError, probe_live, running_endpoint
@@ -115,6 +115,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_check(settings)
     LOGGER.info("ovenbird %s starting (control mode %s)", __version__, settings.control_mode)
     LOGGER.info("settings: %s", settings.summary())
+    if settings.admin_password_short:
+        LOGGER.warning(
+            "the admin password is shorter than %d characters; choose a longer one",
+            MIN_ADMIN_PASSWORD,
+        )
     try:
         asyncio.run(run_until_terminated(settings))
     except AlreadyRunningError as exc:

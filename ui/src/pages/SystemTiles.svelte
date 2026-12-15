@@ -1,7 +1,8 @@
 <!--
   SystemTiles: the second row of System → Overview: Notifications, Safety net and About this
   installation, loaded from `notifications/status`, `system/about` and (for the heat pump model)
-  `pump/settings`, refreshed every minute.
+  `pump/settings`, refreshed every minute. A warning above the tiles says when the admin
+  password is shorter than the service recommends.
   An older service without these endpoints gets a calm "not offered yet" line per tile.
 -->
 <script lang="ts">
@@ -9,7 +10,10 @@
   import AboutCard from '$components/system/AboutCard.svelte';
   import NotificationsCard from '$components/system/NotificationsCard.svelte';
   import SafetyNetCard from '$components/system/SafetyNetCard.svelte';
+  import InlineMessage from '$ui/InlineMessage.svelte';
+  import { t } from '$lib/core/settings.svelte';
   import {
+    adminPasswordShort,
     fetchAbout,
     fetchNotifications,
     sendTestNotification,
@@ -72,6 +76,13 @@
 </script>
 
 <div class="grid tiles">
+  {#if adminPasswordShort(about)}
+    <div class="span-12">
+      <InlineMessage tone="warn" icon size="md" testid="admin-password-short">
+        {t('adminPasswordShort')}
+      </InlineMessage>
+    </div>
+  {/if}
   <div class="span-6">
     <NotificationsCard status={notifications} failed={notifyFailed} ontest={test} />
   </div>
