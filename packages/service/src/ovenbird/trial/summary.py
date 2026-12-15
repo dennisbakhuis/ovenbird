@@ -52,6 +52,10 @@ CRITERION_IDS: Final = (
 )
 
 
+class TrialWindowError(ValueError):
+    """A queried trial or baseline period is longer than :data:`MAX_TRIAL_DAYS`."""
+
+
 def setpoint_changes(path: Path, start: float, end: float) -> int | None:
     """Return how often the pump's water target changed in ``[start, end)`` (1 min rollups)."""
     if not path.exists():
@@ -111,7 +115,15 @@ def windows(
     -------
     tuple
         Trial period, baseline period and the source (``query``, ``go_live`` or ``default``).
+
+    Raises
+    ------
+    TrialWindowError
+        When a queried period is longer than :data:`MAX_TRIAL_DAYS`.
     """
+    for span in (trial, baseline):
+        if span is not None and span[1] - span[0] > MAX_TRIAL_DAYS * DAY_S:
+            raise TrialWindowError(f"a trial or baseline period is at most {MAX_TRIAL_DAYS:g} days")
     end = now.wall.timestamp()
     source = "query"
     if trial is None:

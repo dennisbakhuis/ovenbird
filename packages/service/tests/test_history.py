@@ -246,7 +246,7 @@ def test_query_grid_has_gaps_and_raw_points(db: HistoryDatabase, db_path: Path) 
     assert values[1] == 21.0
     assert values[2:5] == [None, None, None]
     assert values[5] == 25.0
-    assert [value for _, value in grid["unknown/signal"].points] == [None] * 6
+    assert grid["unknown/signal"].points == ()
     raw = query_series(db_path, [OUTLET], T0, T0 + 360, 0)[OUTLET]
     assert raw.points == ((T0, 20.0), (T0 + 30, 21.0), (T0 + 300, 25.0))
 
@@ -260,6 +260,30 @@ def test_query_validation_and_missing_file(tmp_path: Path) -> None:
         query_series(missing, [OUTLET], T0, T0 + 60, 30)
     with pytest.raises(HistoryQueryError):
         query_series(missing, [OUTLET], T0, T0 + 400 * DAY, 60)
+
+
+def test_query_total_points_are_bounded(db: HistoryDatabase, db_path: Path) -> None:
+    """All signals together stay within the point budget; raw series share it."""
+    ids = [f"main/Signal_{index}" for index in range(50)]
+    with pytest.raises(HistoryQueryError, match="too many points"):
+        query_series(db_path, ids, T0, T0 + 3 * DAY, 60)
+    db.write_batch([number(T0, 20.0)])
+    assert len(query_series(db_path, [OUTLET], T0, T0 + 3600, 60)[OUTLET].points) == 60
+
+
+def test_raw_series_share_the_point_budget(
+    db: HistoryDatabase, db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Raw series draw on one budget: later signals get what the earlier ones left."""
+    other = "main/Other_Temp"
+    db.write_batch(
+        [number(T0 + index, float(index), hold=1) for index in range(10)]
+        + [number(T0 + index, float(index), other, hold=1) for index in range(10)]
+    )
+    monkeypatch.setattr("ovenbird.history.query.MAX_TOTAL_POINTS", 12)
+    result = query_series(db_path, [OUTLET, other], T0, T0 + 20, 0)
+    assert len(result[OUTLET].points) == 10
+    assert len(result[other].points) == 2
 
 
 def test_default_step_targets_1500_points() -> None:
