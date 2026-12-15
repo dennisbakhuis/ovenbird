@@ -6,8 +6,10 @@ All HTTP goes through a :data:`Transport` (stdlib ``urllib`` by default, only
 
 from __future__ import annotations
 
+import asyncio
 import urllib.request
 from collections.abc import Callable, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Final
 from urllib.parse import urlsplit
@@ -95,6 +97,56 @@ def urllib_transport(request: HttpRequest) -> int:
     with OPENER.open(req, timeout=TIMEOUT_S) as response:
         response.read(4096)
         return int(response.status)
+
+
+class RequestRunner:
+    """Runs blocking notification HTTP on its own small thread pool.
+
+    One request per key is in flight at a time: a request that outlived its deadline
+    keeps its thread until the socket gives up, so a new one for the same key is
+    refused instead of taking another thread.
+
+    Parameters
+    ----------
+    workers
+        Threads of the pool.
+    """
+
+    def __init__(self, workers: int = 2) -> None:
+        self._executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="notify")
+        self._in_flight: dict[str, Future[int]] = {}
+
+    async def run(self, key: str, call: Callable[[], int], deadline_s: float) -> int:
+        """Run ``call`` in the pool and return its status.
+
+        Parameters
+        ----------
+        key
+            What is being sent (a channel name or ``deadman``).
+        call
+            The blocking request.
+        deadline_s
+            Seconds to wait for the answer.
+
+        Raises
+        ------
+        NotifyError
+            When the previous request for ``key`` is still running or no answer came in time.
+        """
+        previous = self._in_flight.get(key)
+        if previous is not None and not previous.done():
+            raise NotifyError("previous request still running")
+        future = self._executor.submit(call)
+        self._in_flight[key] = future
+        try:
+            async with asyncio.timeout(deadline_s):
+                return await asyncio.wrap_future(future)
+        except TimeoutError:
+            raise NotifyError(f"no answer within {deadline_s:g} s") from None
+
+    def close(self) -> None:
+        """Stop the pool without waiting for requests still running."""
+        self._executor.shutdown(wait=False, cancel_futures=True)
 
 
 def host_of(url: str | None) -> str | None:

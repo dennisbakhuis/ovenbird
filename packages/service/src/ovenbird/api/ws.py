@@ -190,27 +190,35 @@ class Broadcaster:
         await websocket.accept()
         source = websocket.client.host if websocket.client else UNKNOWN_SOURCE
         limit = self.max_clients
-        if scope_role(websocket.scope) is not Role.ADMIN:
+        capped = scope_role(websocket.scope) is not Role.ADMIN
+        if capped:
             limit -= self.admin_reserved
-        if len(self.channels) >= limit or self._per_source.get(source, 0) >= self.max_per_source:
+        if len(self.channels) >= limit or (
+            capped and self._per_source.get(source, 0) >= self.max_per_source
+        ):
             await websocket.close(TRY_AGAIN_LATER, "too many clients")
             return
         self._per_source[source] = self._per_source.get(source, 0) + 1
         channel = Channel()
-        channel.offer("snapshot", encode("snapshot", self.runtime.snapshot()))
-        channel.offer("health", encode("health", self.runtime.health()))
-        self.channels.add(channel)
-        sender = asyncio.create_task(self._send_loop(websocket, channel))
-        receiver = asyncio.create_task(_drain_incoming(websocket))
+        sender: asyncio.Task[bool] | None = None
+        receiver: asyncio.Task[None] | None = None
         try:
+            channel.offer("snapshot", encode("snapshot", self.runtime.snapshot()))
+            channel.offer("health", encode("health", self.runtime.health()))
+            self.channels.add(channel)
+            sender = asyncio.create_task(self._send_loop(websocket, channel))
+            receiver = asyncio.create_task(_drain_incoming(websocket))
             await asyncio.wait({sender, receiver}, return_when=asyncio.FIRST_COMPLETED)
         finally:
             self.channels.discard(channel)
             self._release(source)
             for task in (sender, receiver):
+                if task is None:
+                    continue
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
+        assert sender is not None
         timed_out = (
             sender.done()
             and not sender.cancelled()

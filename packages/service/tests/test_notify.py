@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -547,3 +548,93 @@ def test_a_hung_deadman_ping_fails_within_the_deadline(
     )
     assert asyncio.run(_elapsed(notifier.ping_once())) < 0.9
     assert "no answer" in notifier.status()["deadman"]["last_error"]["error"]
+
+
+class BlockingTransport(FakeTransport):
+    """Transport that blocks every request until released and records its threads."""
+
+    def __init__(self) -> None:
+        """Start with the gate closed."""
+        super().__init__()
+        self.gate = threading.Event()
+        self.threads: set[str] = set()
+
+    def __call__(self, request: HttpRequest) -> int:
+        """Record the thread, wait for the gate, then answer."""
+        self.threads.add(threading.current_thread().name)
+        self.gate.wait(10)
+        return super().__call__(request)
+
+
+def test_hung_sends_use_at_most_two_threads_and_never_block_other_work(
+    make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Repeated hung sends and pings stay on two notify threads; the default pool is free."""
+    monkeypatch.setattr(notifier_module, "SEND_DEADLINE_S", 0.05)
+    monkeypatch.setattr(deadman_module, "SEND_DEADLINE_S", 0.05)
+    transport = BlockingTransport()
+    notifier = Notifier(
+        make_settings(
+            **NTFY,
+            notify_telegram_token="123456789:" + "AbC-dEf_" * 5,
+            notify_telegram_chat_id="1",
+            notify_deadman_url=DEADMAN,
+        ),
+        FakeClock(),
+        Facts(),
+        transport=transport,
+        monotonic=Ticker(),
+    )
+
+    async def scenario() -> None:
+        """Drive repeated sends and pings against the hung transport."""
+        for _ in range(5):
+            await notifier.ping_once()
+            await notifier.send_channels(notifier_module.Message("t", "x"))
+        started = time.monotonic()
+        await asyncio.wait_for(asyncio.to_thread(lambda: 1), 1)
+        assert time.monotonic() - started < 0.5
+
+    try:
+        asyncio.run(scenario())
+        assert 1 <= len(transport.threads) <= 2
+        assert all(name.startswith("notify") for name in transport.threads)
+    finally:
+        transport.gate.set()
+        notifier.close()
+
+
+def test_a_second_send_while_the_first_hangs_fails_without_a_new_thread(
+    make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A send or ping while the previous one still runs fails at once and starts nothing."""
+    monkeypatch.setattr(notifier_module, "SEND_DEADLINE_S", 0.05)
+    monkeypatch.setattr(deadman_module, "SEND_DEADLINE_S", 0.05)
+    transport = BlockingTransport()
+    notifier = Notifier(
+        make_settings(**NTFY, notify_deadman_url=DEADMAN),
+        FakeClock(),
+        Facts(),
+        transport=transport,
+        monotonic=Ticker(),
+    )
+
+    async def scenario() -> None:
+        """Drive repeated sends and pings against the hung transport."""
+        assert await notifier.ping_once() is False
+        assert "no answer" in notifier.status()["deadman"]["last_error"]["error"]
+        assert await notifier.ping_once() is False
+        assert "still running" in notifier.status()["deadman"]["last_error"]["error"]
+        message = notifier_module.Message("t", "x")
+        first = await notifier.send_channels(message)
+        assert "no answer" in str(first["ntfy"])
+        second = await notifier.send_channels(message)
+        assert "still running" in str(second["ntfy"])
+
+    try:
+        asyncio.run(scenario())
+        assert notifier.states["ntfy"].failures_in_row == 2
+        assert len(transport.threads) == 2
+    finally:
+        transport.gate.set()
+        notifier.close()

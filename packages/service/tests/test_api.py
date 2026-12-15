@@ -632,6 +632,43 @@ async def test_admin_keeps_reserved_slots(runtime: Runtime) -> None:
     await _stop_all(tasks)
 
 
+async def test_admins_from_one_source_are_bounded_only_by_the_global_cap(
+    runtime: Runtime,
+) -> None:
+    """Admins behind one proxy address are not held to the per-source cap."""
+    broadcaster = Broadcaster(runtime)
+    held = [_stuck("172.30.32.2", Role.ADMIN) for _ in range(12)]
+    tasks = await _serve_all(broadcaster, held)
+    assert all(s.closed_with is None for s in held)
+    await _stop_all(tasks)
+
+
+async def test_ninth_operate_connection_from_one_source_is_refused(runtime: Runtime) -> None:
+    """The per-source cap still holds for the operate role."""
+    broadcaster = Broadcaster(runtime)
+    held = [_stuck("10.0.0.9", Role.OPERATE) for _ in range(8)]
+    tasks = await _serve_all(broadcaster, held)
+    ninth = _stuck("10.0.0.9", Role.OPERATE)
+    await asyncio.wait_for(broadcaster.serve(cast(WebSocket, ninth)), 2)
+    assert ninth.closed_with == 1013
+    await _stop_all(tasks)
+
+
+async def test_a_failing_first_snapshot_releases_the_source_slot(runtime: Runtime) -> None:
+    """A snapshot that raises leaves no per-source count behind."""
+    broadcaster = Broadcaster(runtime)
+
+    def broken(now: Any = None) -> Any:
+        """Raise like a failing runtime."""
+        raise RuntimeError("snapshot failed")
+
+    runtime.snapshot = broken
+    with pytest.raises(RuntimeError):
+        await broadcaster.serve(cast(WebSocket, _stuck("10.0.0.9", Role.OPERATE)))
+    assert broadcaster._per_source == {}
+    assert broadcaster.channels == set()
+
+
 class VanishingWebSocket(StuckWebSocket):
     """Websocket stand-in whose sends raise as if the client had disappeared."""
 

@@ -165,6 +165,23 @@ def test_short_admin_password_is_in_about(
         assert body["admin_password_short"] is short
 
 
+def test_short_admin_password_is_shown_to_admins_only(
+    runtime: Runtime, make_settings: Callable[..., Settings], ui_dir: Path
+) -> None:
+    """An operate token sees ``admin_password_short`` as false even for a short password."""
+    token = secrets.token_urlsafe(24)
+    secured = make_settings(
+        http_host="0.0.0.0", admin_password=PASSWORD, operate_token=token, ui_dir=ui_dir
+    )
+    with TestClient(create_app(runtime, secured)) as client:
+        as_admin = client.get("/api/v1/system/about", headers=basic("admin", PASSWORD)).json()
+        as_operate = client.get(
+            "/api/v1/system/about", headers={"Authorization": f"Bearer {token}"}
+        ).json()
+    assert as_admin["admin_password_short"] is True
+    assert as_operate["admin_password_short"] is False
+
+
 def test_short_admin_password_is_logged_at_start(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
