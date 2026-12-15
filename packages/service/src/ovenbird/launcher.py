@@ -254,7 +254,7 @@ def launch(
                         "gave %d entries in %s to uid %d gid %d", changed, directory, uid, gid
                     )
         drop_privileges(uid, gid, ops)
-    ops.execv(sys.executable, [sys.executable, "-m", SERVICE_MODULE, *args])
+    ops.execv(sys.executable, [sys.executable, "-P", "-m", SERVICE_MODULE, *args])
 
 
 def main(argv: Sequence[str] | None = None) -> int:

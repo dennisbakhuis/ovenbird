@@ -75,6 +75,18 @@ def test_dockerfile_pins_multi_arch_bases_and_uses_the_launcher() -> None:
     assert 'CMD ["python", "-m", "ovenbird.launcher", "--check"]' in dockerfile
 
 
+def test_dockerfile_runtime_ignores_the_service_writable_data_dir() -> None:
+    """The runtime stage keeps cwd off sys.path and does not run from the writable /data."""
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    runtime = next(
+        part for part in dockerfile.split("\nFROM ") if " AS runtime" in part.splitlines()[0]
+    )
+    assert "PYTHONSAFEPATH=1" in runtime
+    workdirs = [line.split()[1] for line in runtime.splitlines() if line.startswith("WORKDIR ")]
+    assert workdirs
+    assert workdirs[-1].rstrip("/") != "/data"
+
+
 def test_version_and_ports_match_the_service(manifest: dict[str, Any]) -> None:
     """The manifest version, ingress port and watchdog URL match the service."""
     assert manifest["version"] == __version__

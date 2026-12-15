@@ -40,6 +40,7 @@ FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONSAFEPATH=1 \
     OVENBIRD_DATA_DIR=/data \
     OVENBIRD_UI_DIR=/opt/ovenbird/ui \
     OVENBIRD_HTTP_PORT=8099 \
@@ -54,7 +55,9 @@ COPY --from=build /src/.venv /opt/venv
 COPY --from=ui /ui/dist /opt/ovenbird/ui
 # No USER: the launcher starts as root only to give /data to uid 10001, then drops to it
 # before the service starts. `docker run --user 10001:10001` skips the root phase entirely.
-WORKDIR /data
+# The working directory is root-owned: /data belongs to the service user and must never be
+# the place `python -m` looks for modules while running as root.
+WORKDIR /opt/ovenbird
 VOLUME ["/data"]
 EXPOSE 8099
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
