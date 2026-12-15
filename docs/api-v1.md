@@ -749,8 +749,8 @@ release control is still restoring the go-live snapshot.
 Columnar decision terms for the history chart. `step` is 0 (every tick, at most the
 newest 5,000) or 300, 900, 3600 (the last tick of each bucket); default: the finest
 step with at most 1,500 points. `400` `window too long for this step: at most 1500 buckets` when the window has more
-than 1,500 buckets of the step, so a window over about 62 days is refused even without a
-`step`.
+than 1,500 buckets of the step and the caller named the `step`; without a `step` a long
+window is answered with at most 1,500 points.
 
 ```json
 {"from": "...", "to": "...", "step": 0,

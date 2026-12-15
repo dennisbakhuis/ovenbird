@@ -196,3 +196,16 @@ def test_decision_series_refuses_a_window_too_long_for_the_step(secured: Setting
     assert over.status_code == 400
     assert "too long" in over.json()["detail"]
     assert at_limit.status_code == 200
+
+
+def test_decision_series_without_a_step_answers_over_a_long_window(secured: Settings) -> None:
+    """No step over 200 days still answers, capped at 1,500 points."""
+    runtime, loop = control(secured, FakeClock())
+    with TestClient(create_app(runtime, secured, control=loop)) as client:
+        response = client.get(
+            "/api/v1/decisions/series",
+            params={"from": "2026-01-01T00:00:00Z", "to": "2026-07-20T00:00:00Z"},
+            headers=basic("admin", "pw-123"),
+        )
+    assert response.status_code == 200
+    assert len(response.json()["at"]) <= 1500

@@ -358,7 +358,9 @@ def decision_series(
     t0, t1 = since.timestamp(), until.timestamp()
     resolved = series_step(t0, t1) if step is None else step
     try:
-        columns = query_decision_series(deps.settings.history_path, t0, t1, resolved)
+        columns = query_decision_series(
+            deps.settings.history_path, t0, t1, resolved, explicit_step=step is not None
+        )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
     columns["at"] = [iso_from_unix(ts) for ts in columns["at"]]
