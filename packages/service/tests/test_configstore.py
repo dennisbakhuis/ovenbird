@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from ovenbird.api.deps import RefusalAudit
 from ovenbird.config import ConfigError, Settings, load_settings
 from ovenbird.configstore import (
     EDITABLE,
@@ -24,6 +25,8 @@ from ovenbird.configstore import (
     schema_payload,
 )
 from ovenbird.configstore.fields import FIELDS, STORED_CONNECTION, Tier
+from ovenbird.configstore.store import MIGRATIONS_PACKAGE, REFUSAL_RETENTION_S
+from ovenbird.history.schema import bundled_migrations, connect, migrate
 from ovenbird.testing import FakeClock
 
 ADMIN = Actor("admin from 127.0.0.1", "127.0.0.1")
@@ -578,10 +581,10 @@ class TestStartOff:
 
 
 def test_store_schema_is_versioned(base: Settings) -> None:
-    """The config store uses schema version 2 in WAL mode."""
+    """The config store uses schema version 3 in WAL mode."""
     store, loss = ConfigStore.open(base.data_dir)
     assert loss is None
-    assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 3
     assert store._conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     store.close()
 
@@ -629,3 +632,69 @@ def test_the_normal_silence_of_the_room_sensor_is_editable(base: Settings) -> No
         {"control_room_alive_decay_start_s": 16 * 3600, "control_room_alive_decay_end_s": 8 * 3600}
     )
     assert not reversed_order.valid
+
+
+NOW = 1_800_000_000.0
+OLD = NOW - REFUSAL_RETENTION_S - 60
+RECENT = NOW - REFUSAL_RETENTION_S + 3600
+
+
+def audit_rows(store: ConfigStore) -> list[tuple[str, float]]:
+    """Return ``(action, ts)`` of every audit row, oldest first."""
+    rows = store._conn.execute("SELECT action, ts FROM audit ORDER BY ts, id").fetchall()
+    return [(str(action), float(ts)) for action, ts in rows]
+
+
+def test_migration_three_applies_to_an_existing_database(base: Settings, tmp_path: Path) -> None:
+    """Migration 0003 upgrades a database created by 0001 and 0002 and keeps its rows."""
+    base.data_dir.mkdir(parents=True, exist_ok=True)
+    conn = connect(base.data_dir / "config.db", shared=True)
+    migrate(conn, bundled_migrations(MIGRATIONS_PACKAGE)[:2], label="config.db")
+    conn.execute(
+        "INSERT INTO audit (ts, actor, action, detail) VALUES (?, 'a', 'auth_refused', '{}')",
+        (OLD,),
+    )
+    conn.close()
+    store, loss = ConfigStore.open(base.data_dir)
+    try:
+        assert loss is None
+        assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert audit_rows(store) == [("auth_refused", OLD)]
+    finally:
+        store.close()
+
+
+def test_prune_removes_old_refusals_only(base: Settings) -> None:
+    """Pruning deletes refusals older than the retention and nothing else."""
+    store, _ = ConfigStore.open(base.data_dir)
+    try:
+        store.audit(OLD, "x", "auth_refused", {})
+        store.audit(OLD, "root", "config_apply", {})
+        store.audit(RECENT, "x", "auth_refused", {})
+        assert store.prune_refusals(NOW) == 1
+        assert audit_rows(store) == [("config_apply", OLD), ("auth_refused", RECENT)]
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize(("action", "ts"), [("config_apply", OLD), ("auth_refused", RECENT)])
+def test_direct_delete_of_other_audit_rows_aborts(base: Settings, action: str, ts: float) -> None:
+    """Admin actions and recent refusals stay append-only."""
+    store, _ = ConfigStore.open(base.data_dir)
+    try:
+        store.audit(ts, "x", action, {})
+        with pytest.raises(sqlite3.DatabaseError, match="audit is append-only"):
+            store._conn.execute("DELETE FROM audit")
+        with pytest.raises(sqlite3.DatabaseError, match="audit is append-only"):
+            store._conn.execute("UPDATE audit SET actor = 'y'")
+    finally:
+        store.close()
+
+
+def test_refusal_audit_truncates_path_and_reason() -> None:
+    """A refusal row keeps at most 200 characters of the path and the reason."""
+    rows: list[dict[str, Any]] = []
+    audit = RefusalAudit(sink=lambda _actor, _action, detail: rows.append(detail))
+    audit(Actor("x", "10.0.0.1"), 403, "r" * 10_000, "/" + "p" * 10_000)
+    assert len(rows[0]["path"]) == 200
+    assert len(rows[0]["reason"]) == 200
