@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from ovenbird import __version__
 
 TIMEOUT_S: Final = 10.0
+SEND_DEADLINE_S: Final = TIMEOUT_S + 5.0
 
 
 @dataclass(frozen=True, slots=True)

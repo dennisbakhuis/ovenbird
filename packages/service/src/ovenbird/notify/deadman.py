@@ -14,7 +14,13 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from ovenbird.notify.transport import HttpRequest, NotifyError, Transport, host_of
+from ovenbird.notify.transport import (
+    SEND_DEADLINE_S,
+    HttpRequest,
+    NotifyError,
+    Transport,
+    host_of,
+)
 
 LOGGER = logging.getLogger("ovenbird.notify")
 
@@ -84,7 +90,11 @@ class DeadmanPing:
             return False
         self.last_skip = None
         try:
-            status = await asyncio.to_thread(transport, HttpRequest("GET", self.url))
+            try:
+                async with asyncio.timeout(SEND_DEADLINE_S):
+                    status = await asyncio.to_thread(transport, HttpRequest("GET", self.url))
+            except TimeoutError:
+                raise NotifyError(f"no answer within {SEND_DEADLINE_S:g} s") from None
             if not 200 <= status < 300:
                 raise NotifyError(f"HTTP {status}")
         except Exception as exc:
