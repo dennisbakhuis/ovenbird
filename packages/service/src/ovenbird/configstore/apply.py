@@ -34,6 +34,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -315,11 +316,19 @@ class ConfigManager:
             alarms.raise_alarm(AlarmCode.CONFIG_RESET, self._reset_message(), now)
 
     async def maintain(self) -> None:
-        """Prune old refusals from the audit once a day, until cancelled."""
+        """Prune old refusals from the audit once a day, until cancelled.
+
+        A database error is logged and the next day tries again: a failed prune never
+        stops the service.
+        """
         while True:
-            removed = self.store.prune_refusals()
-            if removed:
-                LOGGER.info("pruned %d old refused-request audit rows", removed)
+            try:
+                removed = self.store.prune_refusals()
+            except sqlite3.Error:
+                LOGGER.exception("pruning old refused-request audit rows failed; retried tomorrow")
+            else:
+                if removed:
+                    LOGGER.info("pruned %d old refused-request audit rows", removed)
             await asyncio.sleep(PRUNE_INTERVAL_S)
 
     def close(self) -> None:
