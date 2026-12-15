@@ -111,7 +111,7 @@ Deployment facts:
   - I6 A UI path resolves inside the UI directory. Enforced: `api/app.py` `static_file`.
   - I28 Without an admin password only localhost, loopback and allowed-origin hosts are served
     (`400`): no DNS rebinding. Enforced: `api/auth.py` `BasicAuthMiddleware._host_allowed`.
-  - I29 At most 8 WebSockets per source, 4 of 32 slots kept for admin. Enforced: `api/ws.py`
+  - I29 At most 8 WebSockets per source below admin, 4 of 32 slots kept for admin. Enforced: `api/ws.py`
     `MAX_CLIENTS_PER_SOURCE`, `ADMIN_RESERVED_SLOTS`.
 - sinks: config store writes, control mode and holds, pump settings writes, archive delete,
   file responses.
@@ -194,8 +194,8 @@ Deployment facts:
 - invariants:
   - I21 Notification HTTP uses only `http` and `https` and never follows a redirect.
     Enforced: `notify/transport.py` `urllib_transport`, `_NoRedirect`.
-  - I34 A notification or dead-man send has a total deadline. Enforced: `notify/transport.py`
-    `SEND_DEADLINE_S`.
+  - I34 A notification or dead-man send has a total deadline and runs on its own two threads,
+    one at a time per channel. Enforced: `notify/transport.py` `SEND_DEADLINE_S`, `RequestRunner`.
 - sinks: outbound requests carrying tokens, forecast values that feed the decision.
 
 ### S7 History, export and archive

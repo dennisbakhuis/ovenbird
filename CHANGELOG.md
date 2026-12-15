@@ -13,8 +13,8 @@ All notable changes to this project are documented here. The format follows
   and the operate token are always counted on their own, so a flood of usernames can no
   longer reset or hide a lockout.
 - **A short admin password is reported**: below 12 characters the service still starts, but
-  it logs a warning and `GET api/v1/system/about` has `admin_password_short`, shown on the
-  System page.
+  it logs a warning and `GET api/v1/system/about` has `admin_password_short` (for the admin
+  only), shown on the System page.
 - **The 64 kB body limit is enforced while the body streams in**, also for chunked bodies
   without `Content-Length` (`413`).
 - **Host check without an admin password**: a loopback-only service answers `400 invalid
@@ -29,10 +29,13 @@ All notable changes to this project are documented here. The format follows
   decision series of at most 1,500 buckets of the step.
 - **Peer input no longer stops the service**: a huge integer in HeishaMon `stats` and a
   malformed Home Assistant message are dropped (and logged) instead of ending the ingest.
-- **WebSocket limits**: at most 8 live connections per source, and 4 of the 32 slots are
-  kept for the admin role.
+- **WebSocket limits**: at most 8 live connections per source for the read and operate
+  roles, and 4 of the 32 slots are kept for the admin role. Admin connections (also all
+  browsers behind ingress or one reverse proxy) are bounded only by the total.
 - **Notifications and the dead-man ping have a total deadline** (transport timeout plus
-  5 s); a timeout counts as a failed send.
+  5 s); a timeout counts as a failed send. Sends run on their own two threads, one at a
+  time per channel, so a slow server cannot tie up the threads the rest of the service
+  uses. The diagnostics bundle reports the history writer's dropped samples and journal rows.
 - **One replay at a time**: a new replay is refused (`409`) while one, also a cancelled
   one, still runs.
 - **Journal rows survive a sample flood**: decisions, commands, alarms, state and forecasts

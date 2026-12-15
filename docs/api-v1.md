@@ -50,9 +50,9 @@ pass: `POST api/v1/live/ticket` (any role, the request rules below apply, body `
 returns `{"ticket": "<random>", "expires_in": 30}` with `Cache-Control: no-store`, and
 `WS api/v1/ws?ticket=<ticket>` is then served with the role of the request that got the
 pass. A pass works for one handshake within 30 s; an unknown, used or expired pass falls
-back to the normal login check. The Origin check applies as well. At most 8 live
-connections per source are served and 32 in all, of which 4 slots are kept for the admin
-role; a handshake over a limit is closed with `1008`.
+back to the normal login check. The Origin check applies as well. At most 32 live
+connections are served in all, of which 4 slots are kept for the admin role; the read and
+operate roles get at most 8 per source. A handshake over a limit is closed with `1008`.
 
 Every non-`GET` request must pass, in this order (also behind ingress):
 
@@ -2450,7 +2450,8 @@ language, rendered from the current safety limits and setpoint register: the tex
 paste on the board's Rules page (see [deploy.md](deploy.md#envelope-rule)); it changes
 when the envelope curve, the band, the minimum setpoint or the maximum supply changes.
 `service_starts` counts starts of this data directory. `admin_password_short` is `true`
-when the admin password is shorter than 12 characters; the service still starts, logs a
+when the admin password is shorter than 12 characters and the caller is the admin (it is
+always `false` for other roles); the service still starts, logs a
 warning, and the System page shows it.
 
 ### `GET api/v1/diagnostics?format=json|zip&items=100` (admin)
@@ -2458,7 +2459,9 @@ warning, and the System page shows it.
 A redacted bundle for issue reports (a download): `version`, `about`, `health`,
 `config` (`effective`: every setting, secrets as `set`/`unset`), `control`, the newest
 `items` (1..1000) `decisions`, `commands` and `alarms`, `notifications`, `release`,
-`trial` and `signals`. `format=zip` puts each part in its own `<part>.json`.
+`trial`, `signals` and `history_writer` (`dropped_overflow`: samples dropped because the
+writer fell behind; `dropped_journal`: journal rows dropped, which needs a very long stall;
+`null` without a history database). `format=zip` puts each part in its own `<part>.json`.
 
 Never in it: passwords, tokens (the Telegram bot token too), the ntfy topic, the
 dead-man URL, the audit trail; any string containing a configured secret value (or the
