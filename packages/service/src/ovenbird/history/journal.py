@@ -564,7 +564,9 @@ def series_step(start: float, end: float) -> int:
     return SERIES_STEPS[-1]
 
 
-def query_decision_series(path: Path, start: float, end: float, step: int) -> dict[str, list[Any]]:
+def query_decision_series(
+    path: Path, start: float, end: float, step: int, *, explicit_step: bool = True
+) -> dict[str, list[Any]]:
     """Return the decision terms in ``[start, end)`` as columns, oldest first.
 
     Parameters
@@ -576,6 +578,9 @@ def query_decision_series(path: Path, start: float, end: float, step: int) -> di
     step
         ``0`` for every tick (the newest 5,000), or 300/900/3600 for the last tick
         of each bucket.
+    explicit_step
+        Whether the caller named the step; only then is a window of more than
+        :data:`MAX_SERIES_POINTS` buckets refused (otherwise the query's ``LIMIT`` caps it).
 
     Returns
     -------
@@ -586,12 +591,12 @@ def query_decision_series(path: Path, start: float, end: float, step: int) -> di
     Raises
     ------
     ValueError
-        For a step that is not one of 0, 300, 900 and 3600, or a window with more than
-        :data:`MAX_SERIES_POINTS` buckets of that step.
+        For a step that is not one of 0, 300, 900 and 3600, or, with ``explicit_step``, a
+        window with more than :data:`MAX_SERIES_POINTS` buckets of that step.
     """
     if step not in SERIES_STEPS:
         raise ValueError(f"step must be one of {', '.join(map(str, SERIES_STEPS))}")
-    if step and (end - start) / step > MAX_SERIES_POINTS:
+    if explicit_step and step and (end - start) / step > MAX_SERIES_POINTS:
         raise ValueError(f"window too long for this step: at most {MAX_SERIES_POINTS} buckets")
     columns: dict[str, list[Any]] = {name: [] for name in SERIES_COLUMNS}
     conn = _open(path, "decision")

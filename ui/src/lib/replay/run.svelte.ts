@@ -8,7 +8,7 @@ import {
   type ReplayJob,
 } from './replay';
 
-export type RunProblem = 'forbidden' | 'invalid' | 'missing' | 'expired' | 'failed';
+export type RunProblem = 'forbidden' | 'invalid' | 'missing' | 'expired' | 'busy' | 'failed';
 
 const POLL_MS = 600;
 
@@ -120,7 +120,9 @@ export class ReplayRun {
           ? 'invalid'
           : kind === 'missing'
             ? 'missing'
-            : 'failed';
+            : kind === 'conflict'
+              ? 'busy'
+              : 'failed';
     const detail = error instanceof ApiError ? (error.body as { detail?: unknown } | null) : null;
     this.detail = typeof detail?.detail === 'string' ? detail.detail : null;
   }

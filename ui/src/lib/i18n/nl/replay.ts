@@ -54,6 +54,8 @@ export const replay = {
   replayProblem_missing:
     'Deze service kan nog niet naspelen. Werk ovenbird bij om het te gebruiken.',
   replayProblem_expired: 'De uitkomst van dit naspelen is verlopen. Speel het opnieuw na.',
+  replayProblem_busy:
+    'Er loopt nog een ander naspelen. Wacht tot het klaar is en speel dan opnieuw na.',
   replayProblem_failed: 'Het naspelen kon niet starten. Probeer het zo opnieuw.',
   replayMissingTitle: 'Nog niet beschikbaar op deze service',
   replayMissingText:

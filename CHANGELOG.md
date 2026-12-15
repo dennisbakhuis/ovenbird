@@ -53,7 +53,8 @@ All notable changes to this project are documented here. The format follows
 - A new replay answers `409` while another still runs.
 - Out-of-range queries answer `400`: a trial or baseline period over 30 days, a history
   request over 200,000 points, and a decision-series window of more than 1,500 buckets of
-  the step (a window over about 62 days, even without a `step`).
+  a `step` the caller named (without a `step` a long window still answers, capped at 1,500
+  points).
 - Recorded envelope rule corrections need an admin's confirmation (Trial page, or
   `POST api/v1/trial/envelope-proof`) before the go-live item turns ok.
 - The config store moves to schema 3. A downgrade to 0.6.x needs the backup taken before

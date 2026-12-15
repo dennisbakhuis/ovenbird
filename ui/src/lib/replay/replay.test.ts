@@ -206,6 +206,14 @@ describe('ReplayRun', () => {
     await forbidden.start({ from: 'a', to: 'b', config: 'active' });
     expect(forbidden.problem).toBe('forbidden');
 
+    const busy = new ReplayRun({
+      start: async () => {
+        throw new ApiError('api/v1/replay', 409, { detail: 'a replay is still running' });
+      },
+    });
+    await busy.start({ from: 'a', to: 'b', config: 'active' });
+    expect(busy.problem).toBe('busy');
+
     const expired = new ReplayRun({
       start: async () => job('running', 0),
       poll: async () => {
