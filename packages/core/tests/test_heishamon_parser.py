@@ -273,3 +273,16 @@ def test_parse_message_matches_parse() -> None:
     """parse_message gives the same result as parse for the same topic and payload."""
     message = MqttMessage(f"{DEFAULT_BASE}/main/Pump_Flow", "12.5", True, NOW)
     assert PARSER.parse_message(message) == parse("main/Pump_Flow", "12.5", retained=True)
+
+
+def test_stats_with_a_huge_integer_uptime_do_not_raise() -> None:
+    """An integer too large for a float gives a Heartbeat without uptime."""
+    result = parse("stats", '{"uptime":' + "9" * 310 + "}")
+    assert result == Heartbeat(NOW, False)
+
+
+@pytest.mark.parametrize("suffix", ["main/Compressor_Freq", "main/Pump_Flow", "main/Heat_Delta"])
+def test_huge_digit_strings_in_main_topics_are_errors(suffix: str) -> None:
+    """A huge digit payload on a numeric topic is a parse error, never an exception."""
+    result = error(suffix, "9" * 5000)
+    assert result.kind is ParseErrorKind.MALFORMED
