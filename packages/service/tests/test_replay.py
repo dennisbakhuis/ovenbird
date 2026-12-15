@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -18,6 +20,8 @@ from ovenbird.configstore import ConfigManager
 from ovenbird.history.database import HistoryDatabase, Sample, SampleKind
 from ovenbird.history.journal import CommandRow, write_journal
 from ovenbird.history.schema import open_history
+from ovenbird.replay import engine as engine_module
+from ovenbird.replay import jobs as jobs_module
 from ovenbird.replay.engine import (
     MAX_DAYS,
     ReplayCancelledError,
@@ -26,6 +30,7 @@ from ovenbird.replay.engine import (
     max_days,
     run_replay,
 )
+from ovenbird.replay.jobs import JobState, ReplayBusyError, ReplayJobs
 from ovenbird.runtime import Runtime
 from ovenbird.testing import RECORD_ROOM, RECORD_START, FakeClock, record_decisions
 
@@ -233,6 +238,74 @@ def test_a_cancelled_replay_stops(tmp_path: Path, settings: Settings) -> None:
         run_replay(path, request(settings, 1200), cancelled=lambda: True)
 
 
+def test_a_cancel_during_the_compare_phase_stops_before_the_next_step(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cancel that arrives while the compare phase runs ends the replay at once."""
+    path = tmp_path / "history.db"
+    record_decisions(path, settings, 300)
+    flag = threading.Event()
+    real_minutes = engine_module.minutes
+    reached: list[str] = []
+
+    def minutes_then_cancel(*args: Any, **kwargs: Any) -> Any:
+        """Run the real minutes query, then raise the cancel flag."""
+        rows = real_minutes(*args, **kwargs)
+        flag.set()
+        return rows
+
+    def sent_spy(*args: Any, **kwargs: Any) -> list[float]:
+        """Record that the compare phase went on after the cancel."""
+        reached.append("sent")
+        return []
+
+    monkeypatch.setattr(engine_module, "minutes", minutes_then_cancel)
+    monkeypatch.setattr(engine_module, "_sent", sent_spy)
+    with pytest.raises(ReplayCancelledError):
+        run_replay(path, request(settings, 300), cancelled=flag.is_set)
+    assert reached == []
+
+
+async def _wait_until(condition: Callable[[], bool]) -> None:
+    """Yield to the loop until ``condition`` holds, for at most five seconds."""
+    for _ in range(500):
+        if condition():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("condition never held")
+
+
+def test_a_new_replay_is_refused_while_a_cancelled_one_still_runs(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A job that was cancelled but has not stopped still blocks a new start."""
+    release = threading.Event()
+
+    def stubborn(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Ignore the cancel flag until released."""
+        release.wait(10.0)
+        return {}
+
+    monkeypatch.setattr(jobs_module, "run_replay", stubborn)
+
+    async def scenario() -> None:
+        """Start, cancel, try again, release, start again."""
+        jobs = ReplayJobs(lambda: tmp_path / "history.db")
+        first = jobs.start(request(settings, 10))
+        jobs.cancel(first.id)
+        assert first.cancel.is_set()
+        with pytest.raises(ReplayBusyError):
+            jobs.start(request(settings, 10))
+        release.set()
+        await _wait_until(lambda: first.state is not JobState.RUNNING)
+        second = jobs.start(request(settings, 10))
+        await _wait_until(lambda: second.state is not JobState.RUNNING)
+        await jobs.close()
+        assert second.state is JobState.DONE
+
+    asyncio.run(scenario())
+
+
 def test_an_empty_history_replays_nothing(tmp_path: Path, settings: Settings) -> None:
     """Replaying a missing database yields zero ticks and no identity verdict."""
     result = run_replay(tmp_path / "missing.db", request(settings, 60))
@@ -380,22 +453,35 @@ def test_the_api_refuses_bad_requests(
     assert response.status_code == status, response.text
 
 
-def test_a_new_replay_cancels_the_running_one(settings: Settings) -> None:
-    """Starting a replay cancels the running one; cancelling and unknown ids answer correctly."""
+def test_the_api_refuses_a_second_replay_while_one_runs(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Starting a replay while another still runs answers 409; cancelling and unknown ids work."""
+    release = threading.Event()
+
+    def stubborn(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Run until released, ignoring the cancel flag, then report as cancelled."""
+        release.wait(10.0)
+        raise ReplayCancelledError
+
+    monkeypatch.setattr(jobs_module, "run_replay", stubborn)
     client, manager = app(settings)
     record_decisions(manager.settings.history_path, manager.settings, 3 * DAY)
     headers = {**BEARER, **MARK, "Content-Type": "application/json"}
     body = json.dumps({"from": "2026-11-10T00:00:00Z", "to": "2026-11-13T00:00:00Z"})
     with client:
         first = client.post("/api/v1/replay", content=body, headers=headers).json()
-        second = client.post("/api/v1/replay", content=body, headers=headers).json()
-        first = wait(client, first)
-        second = wait(client, second)
+        refused = client.post("/api/v1/replay", content=body, headers=headers)
         cancelled = client.post(
-            f"/api/v1/replay/{second['id']}/cancel", content="{}", headers=headers
+            f"/api/v1/replay/{first['id']}/cancel", content="{}", headers=headers
         )
+        refused_again = client.post("/api/v1/replay", content=body, headers=headers)
+        release.set()
+        first = wait(client, first)
         missing = client.get("/api/v1/replay/0000")
-    assert first["state"] in {"cancelled", "done"}
-    assert second["state"] == "done"
+    assert refused.status_code == 409
+    assert "still running" in refused.json()["detail"]
     assert cancelled.status_code == 200
+    assert refused_again.status_code == 409
+    assert first["state"] != "running"
     assert missing.status_code == 404

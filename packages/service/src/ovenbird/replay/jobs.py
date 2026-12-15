@@ -1,9 +1,11 @@
 """Replay jobs: one replay at a time in a worker thread, polled for progress and result.
 
 A replay of 30 days takes several seconds, so ``POST replay`` starts a job and returns at
-once; ``GET replay/{id}`` reports its phase and progress and, when done, the result. A new
-replay cancels the one still running (one at a time, the newest wins). The newest
-finished job is kept until the next one starts, at most :data:`KEEP_S` seconds.
+once; ``GET replay/{id}`` reports its phase and progress and, when done, the result. Only
+one replay runs at a time: a start while a job is still running, even one that was asked
+to cancel and has not stopped yet, is refused with :class:`ReplayBusyError` so cancelled
+work can never pile up in the thread pool. The newest finished job is kept until the next
+one starts, at most :data:`KEEP_S` seconds.
 """
 
 from __future__ import annotations
@@ -25,6 +27,10 @@ from ovenbird.replay.engine import ReplayCancelledError, ReplayRequest, run_repl
 
 LOGGER = logging.getLogger(__name__)
 KEEP_S: Final = 3600.0
+
+
+class ReplayBusyError(RuntimeError):
+    """A replay is still running, so no new one can start."""
 
 
 class JobState(StrEnum):
@@ -114,10 +120,15 @@ class ReplayJobs:
         return job
 
     def start(self, request: ReplayRequest) -> ReplayJob:
-        """Start a replay in a worker thread, cancelling the one still running."""
-        for job in self._jobs.values():
-            if job.state is JobState.RUNNING:
-                job.cancel.set()
+        """Start a replay in a worker thread.
+
+        Raises
+        ------
+        ReplayBusyError
+            While any job, including one asked to cancel, is still running.
+        """
+        if any(job.state is JobState.RUNNING for job in self._jobs.values()):
+            raise ReplayBusyError("a replay is still running; cancel it and wait until it stops")
         self._expire()
         job = ReplayJob(secrets.token_hex(8), request, self._clock())
         self._jobs = {

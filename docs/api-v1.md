@@ -1769,7 +1769,7 @@ had (`main/Z1_Water_Target_Temp`, as in `shadow/divergence`).
 
 A period is at most the decision retention plus a day (`history_decision_days`; at most
 92 days, also when decisions are kept forever). A replay runs as a job in a worker thread,
-one at a time: starting a new one cancels the one still running. On a developer laptop
+one at a time: starting a new one while another still runs, also one that was asked to cancel and has not stopped yet, answers 409. On a developer laptop
 30 days (43,200 decisions) take about 13 s; slower hardware takes proportionally longer,
 hence the job and its progress.
 
