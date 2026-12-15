@@ -50,7 +50,7 @@ export const topic: HelpTopic = {
     {
       id: 'budget',
       q: 'Wat is het dagbudget voor schrijfacties?',
-      a: 'Een maximum aantal opdrachten naar de pomp per dag, standaard 150, waarvan 10 in reserve voor de veiligheid. [Opdrachten](#/activity/commands) laat zien hoeveel er vandaag gebruikt is.',
+      a: 'Een maximum aantal opdrachten naar de pomp per dag, standaard 150, waarvan 10 in reserve voor de veiligheid. [Opdrachten](#/status/commands) laat zien hoeveel er vandaag gebruikt is.',
     },
   ],
   related: ['settings/curve', 'activity/commands', 'setpoint'],

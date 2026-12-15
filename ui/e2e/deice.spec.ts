@@ -31,12 +31,12 @@ test('a mode 2 defrost names its mode on Home, the Pump page and System', async 
   );
   await page.screenshot({ path: 'e2e/shots/deice-home.png' });
 
-  await page.goto('./#/pump');
+  await page.goto('./#/insights/pump');
   await expect(page.getByTestId('loop-deice')).toHaveText(
     'Defrosting · mode 2 (hot gas, water pump off by design)',
   );
 
-  await page.goto('./#/system');
+  await page.goto('./#/advanced/health');
   await expect(page.getByTestId('about-pump-model')).toHaveText(
     'WH-MXC12J9E8 (defrost facts from the Panasonic service manual)',
   );
@@ -53,7 +53,7 @@ test('a defrost of an unknown model stays plain and System says so', async ({
   await expect(page.getByTestId('pump-state')).toHaveAttribute('data-state', 'defrost');
   await expect(pill(page)).toHaveText('Defrosting');
   await expect(page.getByTestId('pump-deice')).toHaveCount(0);
-  await page.goto('./#/system');
+  await page.goto('./#/advanced/health');
   await expect(page.getByTestId('about-pump-model')).toHaveText(
     'not recognised; generic defrost handling',
   );
@@ -73,7 +73,7 @@ test.describe('Dutch phone', () => {
     await page.getByTestId('pump-card').screenshot({ path: 'e2e/shots/deice-home-nl-phone.png' });
     const header = await page.getByTestId('pump-state').boundingBox();
     expect(header?.height ?? 0, 'the state chip stays on one line').toBeLessThanOrEqual(40);
-    await page.goto('./#/pump');
+    await page.goto('./#/insights/pump');
     await expect(page.getByTestId('loop-state')).toHaveText('Ontdooien · modus 2');
     await expect(page.getByTestId('loop-deice')).toHaveText(
       'Ontdooien · modus 2 (heet gas, waterpomp bewust uit)',

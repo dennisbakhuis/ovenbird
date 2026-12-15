@@ -37,7 +37,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Blokkade',
     short:
       'Een periode waarin ovenbird wacht: hij stuurt geen opdrachten naar de pomp, maar blijft wel beslissen.',
-    body: 'Ze begint als iemand anders een pompinstelling wijzigt of een opdracht niet wordt bevestigd. De pomp houdt intussen haar eigen waarde. Standaard duurt de eerste 1 uur en de tweede 4 uur; bij de derde binnen 12 uur wacht ovenbird tot een beheerder haar opheft. Op het scherm staat "ovenbird wacht tot 18:25". Zie [Blokkades](#/activity/holds).',
+    body: 'Ze begint als iemand anders een pompinstelling wijzigt of een opdracht niet wordt bevestigd. De pomp houdt intussen haar eigen waarde. Standaard duurt de eerste 1 uur en de tweede 4 uur; bij de derde binnen 12 uur wacht ovenbird tot een beheerder haar opheft. Op het scherm staat "ovenbird wacht tot 18:25". Zie [Blokkades](#/status/holds).',
     related: ['foreign-writer', 'alarm'],
     aliases: ['wachten', 'hold'],
   },
@@ -63,7 +63,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Automatisch',
     short:
       'De modus waarin ovenbird de pomp uitleest, elke minuut beslist en de aanvoertemperatuur stuurt.',
-    body: 'Alleen mogelijk als de installatie het toestaat. **Uitzetten** op [Systeem](#/system) stopt het sturen tot je hem weer aanzet.',
+    body: 'Alleen mogelijk als de installatie het toestaat. **Uitzetten** op [Status](#/status) stopt het sturen tot je hem weer aanzet.',
     related: ['shadow', 'decision'],
   },
   {
@@ -149,14 +149,14 @@ export const glossary: GlossaryEntry[] = [
     term: 'Logboek',
     short:
       'Het overzicht van wie wat deed: instellingen toegepast, uit- en aanzetten, opgeheven blokkades, pompinstellingen en geweigerde verzoeken.',
-    body: 'Er komen alleen regels bij; ze veranderen nooit. Zie [Logboek](#/activity/audit).',
+    body: 'Er komen alleen regels bij; ze veranderen nooit. Zie [Logboek](#/status/audit).',
     related: ['config-version'],
   },
   {
     id: 'alarm',
     term: 'Alarm',
     short: 'Een melding van de controles van ovenbird dat er iets mis of ongewoon is.',
-    body: 'Drie niveaus: **kritiek** (een veiligheidsgrens; ovenbird laat de watertemperatuur dan alleen nog dalen), **waarschuwing** (even naar kijken) en **info**. Een alarm verdwijnt vanzelf als de oorzaak weg is. Zie [Activiteit](#/activity). ovenbird stuurt nog geen meldingen: alarmen zie je alleen in de app.',
+    body: 'Drie niveaus: **kritiek** (een veiligheidsgrens; ovenbird laat de watertemperatuur dan alleen nog dalen), **waarschuwing** (even naar kijken) en **info**. Een alarm verdwijnt vanzelf als de oorzaak weg is. Zie [Status](#/status). ovenbird stuurt nog geen meldingen: alarmen zie je alleen in de app.',
     related: ['hold'],
     aliases: ['storing', 'melding', 'notificatie', 'foutmelding', 'fout'],
   },
@@ -165,7 +165,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Signaal',
     short:
       'Eén live waarde die ovenbird binnenkrijgt, zoals de buitentemperatuur of de luchtvochtigheid in de kamer, met haar leeftijd.',
-    body: 'Alle signalen staan bij [Signalen](#/system/signals).',
+    body: 'Alle signalen staan bij [Signalen](#/advanced/signals).',
     related: ['stale', 'heishamon'],
   },
   {
@@ -195,7 +195,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Beslissing',
     short:
       'Wat ovenbird elke minuut uitrekent: de aanvoertemperatuur, de delen waaruit die bestaat, en waarom.',
-    body: 'Elke beslissing wordt bewaard met haar invoer, zodat [Aanvoer](#/setpoint) kan laten zien waarom de temperatuur is wat ze is.',
+    body: 'Elke beslissing wordt bewaard met haar invoer, zodat [Inzichten → Waarom](#/insights/why) kan laten zien waarom de temperatuur is wat ze is.',
     related: ['setpoint', 'auto-mode', 'shadow'],
   },
   {
@@ -203,7 +203,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Afwijking',
     short:
       'Het verschil tussen de watertemperatuur die ovenbird zou instellen en die waar de pomp echt op draait.',
-    body: 'Zolang ovenbird alleen meekijkt naast een andere regeling, zoals Node-RED, vergelijkt hij die twee elke minuut. Een verschil van meer dan 1 K dat aanhoudt is een **episode**; bij elke episode zie je de reden van ovenbird, zodat je kunt beoordelen of hij verklaard is. Zie [Vergelijken](#/system/shadow).',
+    body: 'Zolang ovenbird alleen meekijkt naast een andere regeling, zoals Node-RED, vergelijkt hij die twee elke minuut. Een verschil van meer dan 1 K dat aanhoudt is een **episode**; bij elke episode zie je de reden van ovenbird, zodat je kunt beoordelen of hij verklaard is. Zie [Schaduw](#/advanced/shadow).',
     related: ['shadow', 'release-control'],
     aliases: ['shadow', 'schaduw', 'divergence', 'vergelijking', 'baseline'],
   },
@@ -212,7 +212,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Regeling teruggeven',
     short:
       'De pomp teruggeven: ovenbird stopt, zet de pompinstellingen terug die hij bij de overstap aantrof en blijft uitgezet.',
-    body: 'Bij de overstap legt ovenbird de watertemperatuur, de pompsnelheid en het fluisterniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna uitgezet, zodat een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Proef](#/system/trial).',
+    body: 'Bij de overstap legt ovenbird de watertemperatuur, de pompsnelheid en het fluisterniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna uitgezet, zodat een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Overstap](#/advanced/golive).',
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['release control', 'terugzetten', 'rollback', 'teruggeven', 'fallback'],
   },

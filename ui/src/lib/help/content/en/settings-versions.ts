@@ -37,7 +37,7 @@ export const topic: HelpTopic = {
       id: 'kept',
       kind: 'know',
       title: 'History is kept',
-      body: 'Versions are never edited or deleted; a rollback adds a new one. The [Audit](#/activity/audit) tab records who applied, rolled back or acknowledged what.',
+      body: 'Versions are never edited or deleted; a rollback adds a new one. The [Audit](#/status/audit) tab records who applied, rolled back or acknowledged what.',
     },
   ],
   questions: [

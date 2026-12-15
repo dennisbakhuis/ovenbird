@@ -69,7 +69,7 @@ test.describe('hot water', () => {
     await openGlossary(page);
     await expect(drawer(page).getByTestId('help-glossary')).toContainText('Hot water');
 
-    await page.goto('./#/system/signals');
+    await page.goto('./#/advanced/signals');
     await expect(
       page.getByTestId('signal-raw-id').filter({ hasText: 'main/DHW_Temp' }),
     ).toHaveCount(1);
@@ -103,7 +103,7 @@ test.describe('hot water', () => {
       await expect(glossary).not.toContainText(lang === 'en' ? 'Hot water' : 'Warm water');
       await page.keyboard.press('Escape');
 
-      await page.goto('./#/system/signals');
+      await page.goto('./#/advanced/signals');
       await expect(page.getByTestId('signal-raw-id').first()).toBeVisible();
       await expect(page.getByTestId('signal-raw-id').filter({ hasText: /DHW/ })).toHaveCount(0);
 
@@ -134,7 +134,7 @@ test.describe('hot water', () => {
       await expect(readout(page)).toContainText(lang === 'en' ? 'Busy elsewhere' : 'Elders bezig');
       await expect(readout(page)).not.toContainText(lang === 'en' ? 'Hot water' : 'Warm water');
 
-      await page.goto('./#/pump');
+      await page.goto('./#/insights/pump');
       await expect(page.getByTestId('loop-diagram')).toContainText(
         lang === 'en' ? 'Busy elsewhere' : 'Elders bezig',
       );
@@ -167,7 +167,7 @@ test.describe('hot water', () => {
     await home(page);
     await expect(lane(page)).toHaveCount(1);
     await expect(readout(page)).toContainText('Hot water');
-    await page.goto('./#/system/signals');
+    await page.goto('./#/advanced/signals');
     await expect(
       page.getByTestId('signal-raw-id').filter({ hasText: 'main/DHW_Temp' }),
     ).toHaveCount(1);

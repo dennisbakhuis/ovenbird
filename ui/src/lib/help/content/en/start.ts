@@ -34,7 +34,7 @@ export const topic: HelpTopic = {
       id: 'first',
       kind: 'do',
       title: 'Where to look first',
-      body: 'Start on [Home](#/home). The line at the top sums up the house: "The house is at temperature", "Warming up" or "Needs attention: …".\n\nWhen something is wrong, ovenbird raises an [[alarm]]. The status bar counts them, and [Activity](#/activity) lists each one, with what ovenbird does about it now and what you can do.',
+      body: 'Start on [Home](#/home). The line at the top sums up the house: "The house is at temperature", "Warming up" or "Needs attention: …".\n\nWhen something is wrong, ovenbird raises an [[alarm]]. The status bar counts them, and [Status](#/status) lists each one, with what ovenbird does about it now and what you can do.',
     },
     {
       id: 'warmer',
@@ -47,7 +47,7 @@ export const topic: HelpTopic = {
     {
       id: 'notification',
       q: 'Will I get a notification when something is wrong?',
-      a: 'Not yet. ovenbird does not send messages to your phone or to Home Assistant today. Alarms show only in the app: in the status bar, on Home and on [Activity](#/activity). Look there now and then, especially in the first weeks.',
+      a: 'Not yet. ovenbird does not send messages to your phone or to Home Assistant today. Alarms show only in the app: in the status bar, on Home and on [Status](#/status). Look there now and then, especially in the first weeks.',
     },
     {
       id: 'fallback',
@@ -62,7 +62,7 @@ export const topic: HelpTopic = {
     {
       id: 'try',
       q: 'Can I try ovenbird without letting it control the pump?',
-      a: 'Yes, that is what [[shadow|Shadow]] is for. ovenbird decides every minute next to your current controller, such as Node-RED, without writing anything. [Setpoint](#/setpoint) shows what it would send next to what the pump has.',
+      a: 'Yes, that is what [[shadow|Shadow]] is for. ovenbird decides every minute next to your current controller, such as Node-RED, without writing anything. [Insights → Why](#/insights/why) shows what it would send next to what the pump has.',
     },
   ],
   related: ['switching', 'home', 'activity', 'system'],

@@ -23,7 +23,7 @@ function open(at: string | null = null) {
 }
 
 beforeEach(async () => {
-  window.location.hash = '#/pump';
+  window.location.hash = '#/insights/pump';
   await new Promise((resolve) => setTimeout(resolve, 0));
   vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(
     () => [{}] as unknown as DOMRectList,

@@ -34,7 +34,7 @@ export const topic: HelpTopic = {
       id: 'first',
       kind: 'do',
       title: 'Waar je eerst kijkt',
-      body: 'Begin op [Thuis](#/home). De regel bovenaan vat het huis samen: "Het huis is op temperatuur", "Aan het opwarmen" of "Aandacht nodig: …".\n\nIs er iets mis, dan geeft ovenbird een [[alarm]]. De statusbalk telt ze, en [Activiteit](#/activity) toont elk alarm, met wat ovenbird er nu aan doet en wat jij kunt doen.',
+      body: 'Begin op [Thuis](#/home). De regel bovenaan vat het huis samen: "Het huis is op temperatuur", "Aan het opwarmen" of "Aandacht nodig: …".\n\nIs er iets mis, dan geeft ovenbird een [[alarm]]. De statusbalk telt ze, en [Status](#/status) toont elk alarm, met wat ovenbird er nu aan doet en wat jij kunt doen.',
     },
     {
       id: 'warmer',
@@ -47,7 +47,7 @@ export const topic: HelpTopic = {
     {
       id: 'notification',
       q: 'Krijg ik een melding als er iets mis is?',
-      a: 'Nog niet. ovenbird stuurt vandaag geen berichten naar je telefoon of naar Home Assistant. Alarmen zie je alleen in de app: in de statusbalk, op Thuis en bij [Activiteit](#/activity). Kijk daar af en toe, zeker in de eerste weken.',
+      a: 'Nog niet. ovenbird stuurt vandaag geen berichten naar je telefoon of naar Home Assistant. Alarmen zie je alleen in de app: in de statusbalk, op Thuis en bij [Status](#/status). Kijk daar af en toe, zeker in de eerste weken.',
     },
     {
       id: 'fallback',
@@ -62,7 +62,7 @@ export const topic: HelpTopic = {
     {
       id: 'try',
       q: 'Kan ik ovenbird proberen zonder dat hij de pomp aanstuurt?',
-      a: 'Ja, daar is [[shadow|Schaduw]] voor. ovenbird beslist elke minuut naast je huidige regelaar, zoals Node-RED, zonder iets te schrijven. Op [Aanvoer](#/setpoint) zie je wat hij zou sturen naast wat de pomp heeft.',
+      a: 'Ja, daar is [[shadow|Schaduw]] voor. ovenbird beslist elke minuut naast je huidige regelaar, zoals Node-RED, zonder iets te schrijven. Op [Inzichten → Waarom](#/insights/why) zie je wat hij zou sturen naast wat de pomp heeft.',
     },
   ],
   related: ['switching', 'home', 'activity', 'system'],

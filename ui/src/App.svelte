@@ -1,12 +1,13 @@
 <script lang="ts">
-  import Button from '$ui/Button.svelte';
   import type { Component } from 'svelte';
   import Banner from '$ui/Banner.svelte';
   import ControlLine from '$components/shell/ControlLine.svelte';
   import HelpButton from '$components/help/HelpButton.svelte';
   import Icon from '$ui/Icon.svelte';
   import Segmented from '$ui/Segmented.svelte';
+  import Switch from '$ui/Switch.svelte';
   import Logo from '$components/brand/Logo.svelte';
+  import PageLoadFailed from '$components/shell/PageLoadFailed.svelte';
   import VersionLink from '$components/shell/VersionLink.svelte';
   import StatusStrip from '$components/shell/StatusStrip.svelte';
   import Why from '$ui/Why.svelte';
@@ -27,25 +28,26 @@
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
-  type NavRoute = Exclude<Route, 'dev-charts'>;
+  type NavRoute = 'home' | 'insights' | 'status' | 'settings' | 'advanced' | 'more';
 
   const NAV: Record<NavRoute, { key: MessageKey; icon: IconName }> = {
     home: { key: 'navHome', icon: 'home' },
-    setpoint: { key: 'navSetpoint', icon: 'target' },
-    weather: { key: 'navWeather', icon: 'weather' },
-    pump: { key: 'navPump', icon: 'pump' },
+    insights: { key: 'navInsights', icon: 'chart' },
+    status: { key: 'navStatus', icon: 'pulse' },
     settings: { key: 'navSettings', icon: 'settings' },
-    activity: { key: 'navActivity', icon: 'bell' },
-    system: { key: 'navSystem', icon: 'cpu' },
+    advanced: { key: 'navAdvanced', icon: 'cpu' },
     more: { key: 'navMore', icon: 'more' },
-    house: { key: 'navHouse', icon: 'house' },
   };
 
   const LANGUAGE_OPTIONS: LanguagePreference[] = ['auto', ...LANGUAGES];
-  const TOP: NavRoute[] = ['home', 'setpoint', 'weather', 'pump', 'house'];
-  const BOTTOM: NavRoute[] = ['home', 'setpoint', 'weather', 'pump', 'more'];
-  const MORE_GROUP: Route[] = ['more', 'settings', 'activity', 'system', 'house'];
-  const isCurrent = (route: Route, bottom = false) =>
+  const TOP = $derived<NavRoute[]>(
+    settings.expert || router.route === 'advanced'
+      ? ['home', 'insights', 'status', 'settings', 'advanced']
+      : ['home', 'insights', 'status', 'settings'],
+  );
+  const BOTTOM: NavRoute[] = ['home', 'insights', 'status', 'settings', 'more'];
+  const MORE_GROUP: Route[] = ['more', 'setup', 'advanced'];
+  const isCurrent = (route: NavRoute, bottom = false) =>
     bottom && route === 'more' ? MORE_GROUP.includes(router.route) : router.route === route;
 
   const galleries: Record<string, () => Promise<{ default: Component }>> =
@@ -58,16 +60,20 @@
   type Loader = () => Promise<{ default: Component<{ live: LiveStore; ctl: ControlStore }> }>;
   const once = (load: Loader): Loader => retrying(load);
   const lazy = {
-    setpoint: once(() => import('./pages/Setpoint.svelte')),
-    weather: once(() => import('./pages/Weather.svelte')),
-    pump: once(() => import('./pages/Pump.svelte')),
+    insights: once(() => import('./pages/Insights.svelte')),
+    status: once(() => import('./pages/Status.svelte')),
     settings: once(() => import('./pages/Settings.svelte')),
-    activity: once(() => import('./pages/Activity.svelte')),
-    system: once(() => import('./pages/System.svelte')),
+    advanced: once(() => import('./pages/Advanced.svelte')),
+    setup: once(() => import('./pages/Setup.svelte')),
     more: once(() => import('./pages/More.svelte')),
-    house: once(() => import('./pages/House.svelte')),
     draftBar: once(() => import('$components/shell/DraftBar.svelte')),
   };
+  const tabPages = [
+    () => import('./pages/Pump.svelte'),
+    () => import('./pages/Weather.svelte'),
+    () => import('./pages/House.svelte'),
+    () => import('./pages/Setpoint.svelte'),
+  ];
 
   type DrawerProps = {
     store: typeof help;
@@ -83,7 +89,9 @@
 
   $effect(() => {
     const prefetch = () =>
-      [...Object.values(lazy), loadHelp].forEach((load) => void load().catch(() => {}));
+      [...Object.values(lazy), ...tabPages, loadHelp].forEach(
+        (load) => void load().catch(() => {}),
+      );
     const timer = setTimeout(prefetch, 1500);
     return () => clearTimeout(timer);
   });
@@ -102,6 +110,9 @@
       : ctl.control?.alarms.some((a) => a.severity === 'warning')
         ? 'limited'
         : 'manual',
+  );
+  const statusLabel = $derived(
+    alarmCount ? t('navStatusAlarms', { n: alarmCount }) : t('navStatus'),
   );
   const appVersion = $derived(live.health?.version ?? null);
   const simulation = $derived(isSimulation(ctl.config));
@@ -155,10 +166,15 @@
             <a
               href="#/{route}"
               aria-current={isCurrent(route) ? 'page' : undefined}
+              aria-label={route === 'status' ? statusLabel : undefined}
               title={t(NAV[route].key)}
+              data-testid="nav-{route}"
             >
               <Icon name={NAV[route].icon} size={18} />
               <span class="nav-label">{t(NAV[route].key)}</span>
+              {#if route === 'status' && alarmCount}
+                <span class="badge inline {alarmBadgeTone}" aria-hidden="true">{alarmCount}</span>
+              {/if}
             </a>
           </li>
         {/each}
@@ -176,38 +192,6 @@
           <span class="sim-short" aria-hidden="true">{t('simBadgeShort')}</span>
         </span>
       {/if}
-      <a
-        class="tool desk"
-        href="#/settings"
-        aria-current={isCurrent('settings') ? 'page' : undefined}
-        aria-label={t('navSettings')}
-        title={t('navSettings')}
-        data-testid="nav-settings"
-      >
-        <Icon name="settings" size={20} />
-      </a>
-      <a
-        class="tool desk"
-        href="#/activity"
-        aria-current={isCurrent('activity') ? 'page' : undefined}
-        aria-label={alarmCount ? t('navActivityAlarms', { n: alarmCount }) : t('navActivity')}
-        title={t('navActivity')}
-        data-testid="nav-activity"
-      >
-        <Icon name="bell" size={20} />
-        {#if alarmCount}<span class="badge {alarmBadgeTone}" aria-hidden="true">{alarmCount}</span
-          >{/if}
-      </a>
-      <a
-        class="tool desk"
-        href="#/system"
-        aria-current={isCurrent('system') ? 'page' : undefined}
-        aria-label={t('navSystem')}
-        title={t('navSystem')}
-        data-testid="nav-system"
-      >
-        <Icon name="cpu" size={20} />
-      </a>
       <HelpButton />
       <Why
         title={t('menuLabel')}
@@ -255,6 +239,28 @@
             fill
           />
         </fieldset>
+        <div class="choice expert">
+          <label class="expert-label" for="expert-view">
+            <Icon name="cpu" size={16} />{t('expertView')}
+          </label>
+          <Switch
+            id="expert-view"
+            checked={settings.expert}
+            onchange={(event) => settings.setExpert(event.currentTarget.checked)}
+            state={settings.expert ? t('on') : t('off')}
+            aria-describedby="expert-view-hint"
+            data-testid="expert-view"
+          />
+          <p class="hint" id="expert-view-hint">{t('expertViewHint')}</p>
+        </div>
+        <a
+          class="menu-link"
+          href="#/setup"
+          onclick={() => (menuOpen = false)}
+          data-testid="menu-setup"
+        >
+          <Icon name="check" size={16} />{t('navSetup')}
+        </a>
         {#if appVersion}<p class="hint">{t('menuVersion', { version: appVersion })}</p>{/if}
       </Why>
     </div>
@@ -274,40 +280,33 @@
 {/if}
 
 {#snippet failed()}
-  <div class="load-failed" role="alert" data-testid="page-load-failed">
-    <p>{t('pageLoadFailed')}</p>
-    <Button onclick={() => location.reload()}>{t('pageReload')}</Button>
-  </div>
+  <PageLoadFailed />
 {/snippet}
 
 <main id="main" tabindex="-1" class:framed={settings.framed}>
   {#if router.route === 'home'}
     <Home {live} {ctl} />
-  {:else if router.route === 'setpoint'}
-    {#await lazy.setpoint() then page}<page.default
+  {:else if router.route === 'insights'}
+    {#await lazy.insights() then page}<page.default
         {live}
         {ctl}
       />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'weather'}
-    {#await lazy.weather() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
+  {:else if router.route === 'status'}
+    {#await lazy.status() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
   {:else if router.route === 'settings'}
     {#await lazy.settings() then page}<page.default
         {live}
         {ctl}
       />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'pump'}
-    {#await lazy.pump() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'more'}
-    {#await lazy.more() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'activity'}
-    {#await lazy.activity() then page}<page.default
+  {:else if router.route === 'advanced'}
+    {#await lazy.advanced() then page}<page.default
         {live}
         {ctl}
       />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'system'}
-    {#await lazy.system() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'house'}
-    {#await lazy.house() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
+  {:else if router.route === 'setup'}
+    {#await lazy.setup() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
+  {:else if router.route === 'more'}
+    {#await lazy.more() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
   {:else if devCharts && loadGallery}
     {#await loadGallery() then gallery}
       <gallery.default />
@@ -315,6 +314,7 @@
   {:else}
     <Home {live} {ctl} />
   {/if}
+  {#if draft.count > 0}<div class="draft-space" aria-hidden="true"></div>{/if}
 </main>
 
 <nav class="bottom" aria-label={t('navBottom')} data-testid="bottom-nav">
@@ -324,13 +324,12 @@
         <a
           href="#/{route}"
           aria-current={isCurrent(route, true) ? 'page' : undefined}
-          aria-label={route === 'more' && alarmCount
-            ? t('navMoreAlarms', { n: alarmCount })
-            : undefined}
+          aria-label={route === 'status' ? statusLabel : undefined}
+          data-testid="bottom-{route}"
         >
           <span class="glyph">
             <Icon name={NAV[route].icon} size={24} />
-            {#if route === 'more' && alarmCount}
+            {#if route === 'status' && alarmCount}
               <span class="badge {alarmBadgeTone}" aria-hidden="true">{alarmCount}</span>
             {/if}
           </span>
@@ -356,23 +355,6 @@
   .skip:focus {
     left: 0;
   }
-  .load-failed {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin: var(--space-4) 0;
-    padding: var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-  }
-
-  .load-failed p {
-    margin: 0;
-    flex: 1 1 16rem;
-  }
-
   .topbar-box {
     container: topbar / inline-size;
   }
@@ -510,6 +492,11 @@
     border: 1.5px solid var(--surface);
     box-sizing: content-box;
   }
+  .badge.inline {
+    position: static;
+    margin-left: var(--space-1);
+    border: none;
+  }
   .badge.stopped {
     background: var(--cat-stopped);
     color: var(--on-solid);
@@ -538,6 +525,34 @@
     color: var(--muted);
     font-weight: var(--fw-semibold);
     font-size: var(--fs-caption);
+  }
+  .expert {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 var(--space-2);
+  }
+  .expert-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-weight: var(--fw-semibold);
+    font-size: var(--fs-caption);
+  }
+  .expert .hint {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+  .menu-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: var(--space-3);
+    font-weight: var(--fw-semibold);
+  }
+  .draft-space {
+    height: 4.5rem;
   }
   .hint {
     margin: var(--space-2) 0 0;
@@ -622,8 +637,7 @@
       column-gap: var(--space-2);
     }
     .brand-box,
-    nav.top,
-    .tools .desk {
+    nav.top {
       display: none;
     }
     .strip-slot,

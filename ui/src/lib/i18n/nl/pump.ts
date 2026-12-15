@@ -1,7 +1,6 @@
 import type { pump as en } from '$lib/i18n/en/pump';
 
 export const pump: Record<keyof typeof en, string> = {
-  navPump: 'Pomp',
   navSettings: 'Instellingen',
   navMore: 'Meer',
   moreTitle: 'Meer',

@@ -1,5 +1,5 @@
 <!--
-  System → Data: what history.db holds and costs (storage card, with "Free space now"), the
+  Advanced → Data: what history.db holds and costs (storage card, with "Free space now"), the
   downloads (export card: series, journals and the full archive) and the yearly archive of frozen
   months. Each part loads on its own; an older service without the endpoints gets a calm line
   instead.

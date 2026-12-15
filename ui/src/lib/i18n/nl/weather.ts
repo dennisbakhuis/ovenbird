@@ -1,7 +1,6 @@
 import type { weather as en } from '$lib/i18n/en/weather';
 
 export const weather: Record<keyof typeof en, string> = {
-  navWeather: 'Weer',
   weatherTitle: 'Weer',
   weatherFailed: 'Weergegevens konden niet worden geladen.',
   weatherDisabledLink: 'Zet haar aan bij Instellingen → Weer',

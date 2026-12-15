@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       id: 'effect',
       kind: 'know',
       title: 'What it changes',
-      body: 'Nothing in the control: the heating curve, room correction and limits stay as they are. The facts are stored and shown on the [House](#/house) page.',
+      body: 'Nothing in the control: the heating curve, room correction and limits stay as they are. The facts are stored and shown on the [House](#/insights/house) page.',
     },
     {
       id: 'facts',

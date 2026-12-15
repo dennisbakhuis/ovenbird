@@ -1,5 +1,4 @@
 export const pump = {
-  navPump: 'Pump',
   navSettings: 'Settings',
   navMore: 'More',
   moreTitle: 'More',

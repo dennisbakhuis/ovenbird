@@ -4,8 +4,9 @@
   band. Today is a lighter bar (still running). A day without data is a gap; a day with less than
   80 % coverage says so in its read-out.
 
-  Props: none (loads api/v1/insight/daily itself). Renders nothing when the endpoint does not
-  exist (older backend); a failed load shows one muted line.
+  Props: help (the help target of the card); missing (bindable, true once the endpoint turns
+  out not to exist). Loads api/v1/insight/daily itself. Renders nothing when the endpoint does
+  not exist (older backend); a failed load shows one muted line.
   A11y: each chart is a Bars with a text summary and arrow-key read-out; the 7/30 switch is a
   pressed-button group.
 -->
@@ -29,8 +30,13 @@
   import Why from '$ui/Why.svelte';
   import { createInsight } from '$lib/house/useInsight.svelte';
 
+  let { help, missing = $bindable(false) }: { help?: string; missing?: boolean } = $props();
+
   const insight = createInsight(30);
   $effect(() => insight.start());
+  $effect(() => {
+    missing = insight.state.phase === 'missing';
+  });
 
   const PHONE_BLOCKS = ['electric', 'cop'];
 
@@ -125,7 +131,7 @@
 </script>
 
 {#if insight.state.phase !== 'missing'}
-  <Card title={t('insightTitle')} icon="chart" testid="insight-card">
+  <Card title={t('insightTitle')} icon="chart" testid="insight-card" {help}>
     {#snippet actions()}
       <Segmented
         options={spanOptions}

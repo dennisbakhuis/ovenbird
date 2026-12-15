@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'verdict',
       kind: 'see',
       title: 'At a glance',
-      body: 'One line sums up the house: **The house is at temperature**, **Warming up**, **Warmer than the target**, **Needs attention: …**, **Wood stove burning, heating backed off** or **No room temperature**. It follows the [[alarm|alarms]] (warning or critical), a [[hold]], whether ovenbird sends, the trust in the room value and [[wood-stove|wood-stove mode]]. [Activity](#/activity) lists the alarms and holds.\n\nBelow it, from the [[forecast|weather forecast]]: "Tonight: down to −1 °C outside. Heating continues." Without the forecast that line is left out.',
+      body: 'One line sums up the house: **The house is at temperature**, **Warming up**, **Warmer than the target**, **Needs attention: …**, **Wood stove burning, heating backed off** or **No room temperature**. It follows the [[alarm|alarms]] (warning or critical), a [[hold]], whether ovenbird sends, the trust in the room value and [[wood-stove|wood-stove mode]]. [Status](#/status) lists the alarms and holds.\n\nBelow it, from the [[forecast|weather forecast]]: "Tonight: down to −1 °C outside. Heating continues." Without the forecast that line is left out.',
       target: 'home.verdict',
     },
     {
@@ -36,7 +36,7 @@ export const topic: HelpTopic = {
       id: 'why',
       kind: 'see',
       title: 'Why this setpoint',
-      body: 'A short version of the [[setpoint]] calculation: the [[heating-curve|heating curve]] for the current outside temperature, every correction on top of it, and the whole degree that was sent. Rows that add nothing are left out.\n\nIt sits folded inside the Heat pump card, on a phone and on a wide screen alike; open it to see the rows. **Setpoint details** opens the full story on the [Setpoint](#/setpoint) page.',
+      body: 'A short version of the [[setpoint]] calculation: the [[heating-curve|heating curve]] for the current outside temperature, every correction on top of it, and the whole degree that was sent. Rows that add nothing are left out.\n\nIt sits folded inside the Heat pump card, on a phone and on a wide screen alike; open it to see the rows. **Setpoint details** opens the full story on the [Insights → Why](#/insights/why) page.',
       target: 'home.why',
     },
     {
@@ -62,7 +62,7 @@ export const topic: HelpTopic = {
       id: 'tiles',
       kind: 'see',
       title: 'Today and this week',
-      body: '**Energy today** is the electricity used since midnight, with the heat delivered below it. **COP today** is heat divided by electricity. **Starts today** counts compressor starts, with defrosts and the average run. **Next 24 h** shows the forecast range and opens [Weather](#/weather).\n\n"Today" starts at midnight in the service’s time zone, the same day as the daily figures on [Pump](#/pump); a line under the tiles names that zone when it is not yours. **This week** adds up the last 7 days.',
+      body: '**Energy today** is the electricity used since midnight, with the heat delivered below it. **COP today** is heat divided by electricity. **Starts today** counts compressor starts, with defrosts and the average run. **Next 24 h** shows the forecast range and opens [Weather](#/insights/weather).\n\n"Today" starts at midnight in the service’s time zone, the same day as the daily figures on [Pump](#/insights/pump); a line under the tiles names that zone when it is not yours. **This week** adds up the last 7 days.',
       target: 'home.tiles',
     },
   ],

@@ -28,13 +28,13 @@ export const topic: HelpTopic = {
       id: 'different',
       kind: 'know',
       title: 'What ovenbird does differently',
-      body: '- One [[setpoint]] built from named parts, explained for every [[decision]] on [Setpoint](#/setpoint).\n- A [[envelope|safety envelope]] that no setpoint can leave.\n- A [[dead-band|dead band]] and a [[dwell|wait time]], so it does not write for every small change.\n- Every command is checked against what the pump reports.\n- When someone else writes, it [[hold|holds]] instead of fighting.\n- [[wood-stove|Wood-stove mode]] for a stove in the sensor’s room.',
+      body: '- One [[setpoint]] built from named parts, explained for every [[decision]] on [Insights → Why](#/insights/why).\n- A [[envelope|safety envelope]] that no setpoint can leave.\n- A [[dead-band|dead band]] and a [[dwell|wait time]], so it does not write for every small change.\n- Every command is checked against what the pump reports.\n- When someone else writes, it [[hold|holds]] instead of fighting.\n- [[wood-stove|Wood-stove mode]] for a stove in the sensor’s room.',
     },
     {
       id: 'side-by-side',
       kind: 'do',
       title: 'Run it next to Node-RED first',
-      body: 'In [[shadow|Shadow]] ovenbird reads and decides every minute but never writes, so Node-RED keeps control. Node-RED is then the expected writer: no alarm, no hold. Compare **would send** with **pump has** on [Setpoint](#/setpoint).\n\nBefore ovenbird controls in Auto, stop Node-RED from writing to the pump. Otherwise ovenbird sees a [[foreign-writer|foreign writer]] and waits.',
+      body: 'In [[shadow|Shadow]] ovenbird reads and decides every minute but never writes, so Node-RED keeps control. Node-RED is then the expected writer: no alarm, no hold. Compare **would send** with **pump has** on [Insights → Why](#/insights/why).\n\nBefore ovenbird controls in Auto, stop Node-RED from writing to the pump. Otherwise ovenbird sees a [[foreign-writer|foreign writer]] and waits.',
     },
   ],
   questions: [
@@ -46,7 +46,7 @@ export const topic: HelpTopic = {
     {
       id: 'both',
       q: 'Can Node-RED and ovenbird both control the pump?',
-      a: 'No, only one may write. In Shadow ovenbird only watches, so Node-RED can keep control. In Auto ovenbird [[hold|holds]] its commands when it sees another writer; after three holds within 12 hours it waits until you release it on [Holds](#/activity/holds).',
+      a: 'No, only one may write. In Shadow ovenbird only watches, so Node-RED can keep control. In Auto ovenbird [[hold|holds]] its commands when it sees another writer; after three holds within 12 hours it waits until you release it on [Holds](#/status/holds).',
     },
     {
       id: 'timing',

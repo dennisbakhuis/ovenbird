@@ -20,43 +20,48 @@ const ROUTES: RouteSpec[] = [
     hash: '#/home',
     landmarks: ['home-verdict', 'room-hero', 'why-card', 'home-chart'],
   },
+  { name: 'insights', hash: '#/insights', landmarks: ['insight-week', 'insight-card'] },
   {
-    name: 'setpoint',
-    hash: '#/setpoint',
+    name: 'insights-why',
+    hash: '#/insights/why',
     landmarks: ['setpoint-now', 'setpoint-inputs', 'setpoint-history', 'setpoint-table-card'],
   },
   {
-    name: 'setpoint-tick',
+    name: 'insights-why-tick',
     hash: async (page) => {
       const response = await page.request.get('api/v1/decisions?limit=5');
       const body = (await response.json()) as { decisions: { at: string }[] };
       const pick = body.decisions[Math.max(0, body.decisions.length - 3)];
-      return `#/setpoint?range=6&at=${encodeURIComponent(pick?.at ?? '')}`;
+      return `#/insights/why?range=6&at=${encodeURIComponent(pick?.at ?? '')}`;
     },
     landmarks: ['setpoint-now', 'setpoint-history'],
   },
   {
-    name: 'activity',
-    hash: '#/activity',
-    landmarks: ['alarms-active', 'alarms-monitors', 'alarms-journal'],
+    name: 'status',
+    hash: '#/status',
+    landmarks: ['mode-card', 'health-card', 'alarms-active', 'alarms-monitors', 'alarms-journal'],
   },
   {
-    name: 'activity-holds',
-    hash: '#/activity/holds',
+    name: 'status-holds',
+    hash: '#/status/holds',
     landmarks: ['holds-current', 'holds-incidents'],
   },
   {
-    name: 'activity-commands',
-    hash: '#/activity/commands',
+    name: 'status-commands',
+    hash: '#/status/commands',
     landmarks: ['commands-budget', 'commands-journal'],
   },
-  { name: 'activity-audit', hash: '#/activity/audit', landmarks: ['audit-card'] },
+  { name: 'status-audit', hash: '#/status/audit', landmarks: ['audit-card'] },
   {
-    name: 'system',
-    hash: '#/system',
-    landmarks: ['mode-card', 'notify-card', 'safety-net-card', 'about-card'],
+    name: 'advanced-health',
+    hash: '#/advanced/health',
+    landmarks: ['health-card', 'notify-card', 'safety-net-card', 'about-card'],
   },
-  { name: 'weather', hash: '#/weather', landmarks: ['weather-now', 'weather-chart'] },
+  {
+    name: 'insights-weather',
+    hash: '#/insights/weather',
+    landmarks: ['weather-now', 'weather-chart'],
+  },
   { name: 'settings', hash: '#/settings', landmarks: ['settings-overview'] },
   {
     name: 'settings-features',
@@ -79,17 +84,18 @@ const ROUTES: RouteSpec[] = [
     hash: '#/settings/versions',
     landmarks: ['export-import', 'locked-table'],
   },
-  { name: 'pump', hash: '#/pump', landmarks: ['pump-live', 'pump-stats'] },
-  { name: 'more', hash: '#/more', landmarks: ['more-links'] },
-  { name: 'system-signals', hash: '#/system/signals', landmarks: ['signals-table'] },
+  { name: 'insights-pump', hash: '#/insights/pump', landmarks: ['pump-live', 'pump-stats'] },
+  { name: 'more', hash: '#/more', landmarks: ['more-links', 'more-setup', 'more-about'] },
+  { name: 'setup', hash: '#/setup', landmarks: ['setup-lead', 'setup-checklist-card'] },
+  { name: 'advanced-signals', hash: '#/advanced/signals', landmarks: ['signals-table'] },
   {
-    name: 'system-shadow',
-    hash: '#/system/shadow',
+    name: 'advanced-shadow',
+    hash: '#/advanced/shadow',
     landmarks: ['shadow-page', 'shadow-range', 'shadow-summary', 'shadow-chart', 'shadow-episodes'],
   },
   {
-    name: 'system-trial',
-    hash: '#/system/trial',
+    name: 'advanced-golive',
+    hash: '#/advanced/golive',
     landmarks: [
       'trial-checklist-card',
       'trial-criteria-card',
@@ -98,8 +104,8 @@ const ROUTES: RouteSpec[] = [
     ],
   },
   {
-    name: 'house',
-    hash: '#/house',
+    name: 'insights-house',
+    hash: '#/insights/house',
     landmarks: ['house-page', 'house-loss-now', 'house-facts-input'],
   },
   { name: 'settings-house', hash: '#/settings/house', landmarks: ['house-section'] },
@@ -115,29 +121,29 @@ const ROUTES: RouteSpec[] = [
     ],
   },
   {
-    name: 'system-data',
-    hash: '#/system/data',
+    name: 'advanced-data',
+    hash: '#/advanced/data',
     landmarks: ['storage-card', 'storage-resolutions', 'export-card', 'export-estimate'],
   },
   { name: 'settings-data', hash: '#/settings/data', landmarks: ['data-section'] },
   {
-    name: 'system-replay',
-    hash: '#/system/replay',
+    name: 'advanced-replay',
+    hash: '#/advanced/replay',
     landmarks: ['replay-page', 'replay-no-claims', 'replay-coverage', 'replay-run'],
   },
 ];
 
 const PHONE_BUDGET: Record<string, number> = {
   home: 1960,
-  setpoint: 2500,
-  weather: 1600,
-  pump: 2500,
-  'activity-commands': 2000,
-  'system-signals': 1600,
+  'insights-why': 2500,
+  'insights-weather': 1600,
+  'insights-pump': 2500,
+  'status-commands': 2000,
+  'advanced-signals': 1600,
   'settings-room': 1600,
   'settings-features': 4000,
   'settings-emitter': 1800,
-  'system-data': 3600,
+  'advanced-data': 3600,
 };
 const DEFAULT_PHONE_BUDGET = 2500;
 
@@ -198,7 +204,7 @@ for (const viewport of VIEWPORTS) {
             await why.click();
             await expect(page.getByTestId('home-chart').getByTestId('time-chart')).toBeVisible();
           }
-          if (route.name.startsWith('setpoint')) {
+          if (route.name.startsWith('insights-why')) {
             await expect(page.getByTestId('reason-sentence')).toBeVisible();
             await expect(page.getByTestId('waterfall').first()).toBeVisible();
             await expect(
@@ -206,12 +212,12 @@ for (const viewport of VIEWPORTS) {
             ).toBeVisible();
             await expect(page.getByTestId('reason-strip')).toBeVisible();
           }
-          if (route.name === 'setpoint') {
+          if (route.name === 'insights-why') {
             await expect(
               page.getByTestId('decision-table').locator('tbody tr').first(),
             ).toBeVisible();
           }
-          if (route.name === 'activity-audit') {
+          if (route.name === 'status-audit') {
             await expect(
               page
                 .getByTestId('audit-table')
@@ -265,10 +271,11 @@ test.describe('Dutch phone heights', () => {
   test.skip(Boolean(process.env['BASE_URL']), 'budgets are measured on the default mock');
   test.use({ viewport: { width: 400, height: 860 } });
 
-  for (const name of ['home', 'pump'] as const) {
+  const DUTCH = { home: '#/home', 'insights-pump': '#/insights/pump' } as const;
+  for (const name of ['home', 'insights-pump'] as const) {
     test(`${name} stays within its budget in Dutch`, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'nl'));
-      await page.goto(`./#/${name}`);
+      await page.goto(`./${DUTCH[name]}`);
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
       await expect(
         page.getByTestId(name === 'home' ? 'home-chart' : 'pump-settings'),
@@ -285,11 +292,11 @@ test.describe('Dutch phone heights', () => {
 test.describe('shell', () => {
   test.skip(Boolean(process.env['BASE_URL']), 'shell interactions run against the mock only');
 
-  test('strip pills link to Activity and the mode chip opens its sheet', async ({ page }) => {
+  test('strip pills link to Status and the mode chip opens its sheet', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
     await page.goto('./#/home');
-    await expect(page.getByTestId('alarm-count')).toHaveAttribute('href', '#/activity');
-    await expect(page.getByTestId('strip-hold')).toHaveAttribute('href', '#/activity/holds');
+    await expect(page.getByTestId('alarm-count')).toHaveAttribute('href', '#/status');
+    await expect(page.getByTestId('strip-hold')).toHaveAttribute('href', '#/status/holds');
     await expect(page.getByTestId('config-version')).toHaveCount(0);
     await page.getByTestId('mode-chip').click();
     await expect(page.getByTestId('mode-sheet')).toBeVisible();
@@ -299,7 +306,7 @@ test.describe('shell', () => {
     await expect(page.getByTestId('mode-sheet')).toBeHidden();
     await expect(page.getByTestId('mode-chip')).toBeFocused();
     await page.getByTestId('strip-hold').click();
-    await expect(page).toHaveURL(/#\/activity\/holds$/);
+    await expect(page).toHaveURL(/#\/status\/holds$/);
   });
 
   test('the settings menu switches theme and language by keyboard', async ({ page }) => {
@@ -342,8 +349,8 @@ test.describe('shell', () => {
         }),
       )
       .toBeGreaterThan(800);
-    await page.getByTestId('bottom-nav').getByRole('link', { name: 'Setpoint' }).click();
-    await expect(page.getByTestId('setpoint-now')).toBeVisible();
+    await page.getByTestId('bottom-insights').click();
+    await expect(page.getByTestId('insight-card')).toBeVisible();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await page.getByTestId('mode-chip').click();
     await expect(page.getByTestId('mode-sheet')).toHaveAttribute('aria-modal', 'true');
@@ -367,11 +374,11 @@ test.describe('shell', () => {
     await expect(chart.getByTestId('time-chart')).toBeVisible();
     await expect(chart.getByTestId('home-chart-empty')).toHaveCount(0);
     await expect(page.getByTestId('home-tiles')).not.toContainText(/Energy today\s*0\s*kWh/);
-    await page.goto('./#/pump');
+    await page.goto('./#/insights/pump');
     await expect(page.getByTestId('pump-live')).toBeVisible();
     await expect(page.locator('[data-testid=time-chart]').first()).toBeVisible();
     await expect(page.getByTestId('flow-empty')).toHaveCount(0);
-    await page.goto('./#/activity');
+    await page.goto('./#/status');
     await expect(page.getByTestId('activity-timeline')).toBeVisible();
     await expect(page.getByTestId('strip-hold')).toContainText(/until (today|tomorrow) \d/);
   });
@@ -386,7 +393,7 @@ test.describe('shell', () => {
       { name: 'ovenbird_mock', value: 'alarms:critical', url: baseURL ?? 'http://127.0.0.1' },
     ]);
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/activity');
+    await page.goto('./#/status');
     const monitor = page
       .getByTestId('monitor-table')
       .locator('li')
@@ -402,7 +409,7 @@ test.describe('shell', () => {
     const homeValue = page.getByTestId('tile-starts').locator('.value');
     await expect(homeValue).toHaveText(/^\d+$/);
     const home = await homeValue.textContent();
-    await page.goto('./#/pump');
+    await page.goto('./#/insights/pump');
     await expect(page.getByTestId('pump-stats-title')).toHaveText('Today, since 00:00');
     await expect(page.getByTestId('pump-starts').locator('.value')).toHaveText(home ?? '');
     await expect(page.getByTestId('loop-runs')).toContainText(`${home} starts today`);
@@ -416,7 +423,7 @@ test.describe('shell', () => {
       );
       for (const width of [641, 700, 780, 860, 1000]) {
         await page.setViewportSize({ width, height: 900 });
-        await page.goto('./#/house');
+        await page.goto('./#/insights/house');
         const nav = page.getByTestId('top-nav');
         await expect(nav).toBeVisible();
         const fit = await nav.evaluate((element) => {

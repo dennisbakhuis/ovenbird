@@ -1,3 +1,8 @@
+<!--
+  StatusStrip: the strip under the top bar. One status pill (the mode chip, which opens the mode
+  sheet with pause/resume and the stove, and the plain control sentence, which opens Status),
+  then the hold, alarm, failing-notification and draft items as links.
+-->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
   import { draft } from '$lib/core/draft.svelte';
@@ -113,129 +118,139 @@
   data-testid="status-strip"
   data-control={fact.kind}
 >
-  <Why
-    title={t('modeSheetTitle')}
-    ariaLabel={`${t('modeSheetTitle')}: ${t(`mode_${view.key}` as MessageKey)}. ${sentence}`}
-    bind:open={modeSheet.open}
-    triggerClass="mode-chip {TONE_CLASS[fact.tone]}"
-    testid="mode-sheet"
-    width="24rem"
-    triggerAttrs={{ 'data-testid': 'mode-chip', 'data-mode': view.key, 'data-control': fact.kind }}
-  >
-    {#snippet trigger()}
-      <Icon name={MODE_ICON[view.key]} size={16} />
-      <span class="mode-short">{t(`modeShort_${view.key}` as MessageKey)}</span>
-      {#if t(`mode_${view.key}` as MessageKey) !== t(`modeShort_${view.key}` as MessageKey)}
-        <span class="visually-hidden">{t(`mode_${view.key}` as MessageKey)}</span>
-      {/if}
-      <Icon name="chevronDown" size={14} class="caret" />
-    {/snippet}
-    <p class="sheet-mode {TONE_CLASS[fact.tone]}">
-      <Icon name={MODE_ICON[view.key]} size={18} />
-      <strong>{t(`mode_${view.key}` as MessageKey)}</strong>
-    </p>
-    {#if view.key === 'shadow' || view.key === 'paused'}
-      <div class="sheet-art"><Art name="shadow" width="8rem" /></div>
-    {/if}
-    <p class="sheet-control" data-testid="sheet-control">{sentence}.</p>
-    {#if showPair}
-      <p class="sheet-pair">
-        <PumpPair
-          wouldSend={fact.water.wouldSend}
-          pumpHas={fact.water.pumpHas}
-          testid="sheet-pair"
-        />
-      </p>
-    {/if}
-    <p>{t(`modeExplain_${view.key}` as MessageKey)}</p>
-    {#if ctl.control?.stove?.enabled}
-      <div class="sheet-stove">
-        <StoveBanner {ctl} {live} compact testid="sheet-stove" />
-        {#if !ctl.control.stove.active}<p class="caption">{t('stoveSheetOff')}</p>{/if}
-        <StoveStart {ctl} {live} testid="sheet-stove-start" />
-      </div>
-    {/if}
-    {#if fact.kind === 'refused' && fact.refusals.length > 1}
-      <ul class="refusals" data-testid="sheet-refusals">
-        {#each fact.refusals as reason (reason)}<li>
-            {refusalFor(reason, settings.language)}
-          </li>{/each}
-      </ul>
-    {/if}
-    <div class="sheet-actions">
-      {#if view.canPause}
-        <Button onclick={() => run(() => ctl.pause())} disabled={busy} data-testid="pause">
-          <Icon name="pause" size={16} />{t('pause')}
-        </Button>
-      {:else if view.canResume}
-        {#if confirming}
-          <span class="confirm">
-            <span>{t('resumeConfirm')}</span>
-            <span data-testid="resume-first">{resumeText}</span>
-            {#if ctl.control?.adapter?.hold}<span>{t('resumeStillHeld')}</span>{/if}
-            <span class="row">
-              <Button
-                type="button"
-                variant="primary"
-                onclick={() => run(() => ctl.resume())}
-                disabled={busy}
-                data-testid="resume-confirm"
-              >
-                {t('resume')}
-              </Button>
-              <Button onclick={() => (confirming = false)}>{t('cancel')}</Button>
-            </span>
-          </span>
-        {:else}
-          <Button onclick={() => (confirming = true)} disabled={busy} data-testid="resume">
-            <Icon name="play" size={16} />{t('resume')}
-          </Button>
+  <div class="pill {TONE_CLASS[fact.tone]}" data-testid="status-pill">
+    <Why
+      title={t('modeSheetTitle')}
+      ariaLabel={`${t('modeSheetTitle')}: ${t(`mode_${view.key}` as MessageKey)}. ${sentence}`}
+      bind:open={modeSheet.open}
+      triggerClass="mode-chip"
+      testid="mode-sheet"
+      width="24rem"
+      triggerAttrs={{
+        'data-testid': 'mode-chip',
+        'data-mode': view.key,
+        'data-control': fact.kind,
+      }}
+    >
+      {#snippet trigger()}
+        <Icon name={MODE_ICON[view.key]} size={16} />
+        <span class="mode-short">{t(`modeShort_${view.key}` as MessageKey)}</span>
+        {#if t(`mode_${view.key}` as MessageKey) !== t(`modeShort_${view.key}` as MessageKey)}
+          <span class="visually-hidden">{t(`mode_${view.key}` as MessageKey)}</span>
         {/if}
+        <Icon name="chevronDown" size={14} class="caret" />
+      {/snippet}
+      <p class="sheet-mode {TONE_CLASS[fact.tone]}">
+        <Icon name={MODE_ICON[view.key]} size={18} />
+        <strong>{t(`mode_${view.key}` as MessageKey)}</strong>
+      </p>
+      {#if view.key === 'shadow' || view.key === 'paused'}
+        <div class="sheet-art"><Art name="shadow" width="8rem" /></div>
       {/if}
-    </div>
-    {#if failure !== null}
-      <p class="failure" role="alert">{t(actionKey(failure))}</p>
-    {/if}
-    <ul class="sheet-links">
-      {#if version !== null && version !== undefined}
+      <p class="sheet-control" data-testid="sheet-control">{sentence}.</p>
+      {#if showPair}
+        <p class="sheet-pair">
+          <PumpPair
+            wouldSend={fact.water.wouldSend}
+            pumpHas={fact.water.pumpHas}
+            testid="sheet-pair"
+          />
+        </p>
+      {/if}
+      <p>{t(`modeExplain_${view.key}` as MessageKey)}</p>
+      {#if ctl.control?.stove?.enabled}
+        <div class="sheet-stove">
+          <StoveBanner {ctl} {live} compact testid="sheet-stove" />
+          {#if !ctl.control.stove.active}<p class="caption">{t('stoveSheetOff')}</p>{/if}
+          <StoveStart {ctl} {live} testid="sheet-stove-start" />
+        </div>
+      {/if}
+      {#if fact.kind === 'refused' && fact.refusals.length > 1}
+        <ul class="refusals" data-testid="sheet-refusals">
+          {#each fact.refusals as reason (reason)}<li>
+              {refusalFor(reason, settings.language)}
+            </li>{/each}
+        </ul>
+      {/if}
+      <div class="sheet-actions">
+        {#if view.canPause}
+          <Button onclick={() => run(() => ctl.pause())} disabled={busy} data-testid="pause">
+            <Icon name="pause" size={16} />{t('pause')}
+          </Button>
+        {:else if view.canResume}
+          {#if confirming}
+            <span class="confirm">
+              <span>{t('resumeConfirm')}</span>
+              <span data-testid="resume-first">{resumeText}</span>
+              {#if ctl.control?.adapter?.hold}<span>{t('resumeStillHeld')}</span>{/if}
+              <span class="row">
+                <Button
+                  type="button"
+                  variant="primary"
+                  onclick={() => run(() => ctl.resume())}
+                  disabled={busy}
+                  data-testid="resume-confirm"
+                >
+                  {t('resume')}
+                </Button>
+                <Button onclick={() => (confirming = false)}>{t('cancel')}</Button>
+              </span>
+            </span>
+          {:else}
+            <Button onclick={() => (confirming = true)} disabled={busy} data-testid="resume">
+              <Icon name="play" size={16} />{t('resume')}
+            </Button>
+          {/if}
+        {/if}
+      </div>
+      {#if failure !== null}
+        <p class="failure" role="alert">{t(actionKey(failure))}</p>
+      {/if}
+      <ul class="sheet-links">
+        {#if version !== null && version !== undefined}
+          <li>
+            <a
+              href="#/settings/versions"
+              onclick={() => (modeSheet.open = false)}
+              data-testid="config-version"
+            >
+              {t('modeConfigLink', { version })}<Icon name="chevronRight" size={14} />
+            </a>
+          </li>
+        {/if}
         <li>
-          <a
-            href="#/settings/versions"
-            onclick={() => (modeSheet.open = false)}
-            data-testid="config-version"
-          >
-            {t('modeConfigLink', { version })}<Icon name="chevronRight" size={14} />
+          <a href="#/status" onclick={() => (modeSheet.open = false)} data-testid="sheet-status">
+            {t('modeSystemLink')}<Icon name="chevronRight" size={14} />
           </a>
         </li>
-      {/if}
-      <li>
-        <a href="#/system" onclick={() => (modeSheet.open = false)}>
-          {t('modeSystemLink')}<Icon name="chevronRight" size={14} />
-        </a>
-      </li>
-    </ul>
-  </Why>
+      </ul>
+    </Why>
+    {#if fact.kind !== 'held'}
+      <a
+        class="pill-text desk"
+        href="#/status"
+        title={`${t('statusPillTitle')}: ${sentence}`}
+        data-testid="strip-sentence">{sentence}</a
+      >
+    {/if}
+  </div>
 
   <ul class="items">
     {#if fact.kind === 'held'}
       <li class="shrink">
-        <a class="item limited" href="#/activity/holds" title={sentence} data-testid="strip-hold">
+        <a class="item limited" href="#/status/holds" title={sentence} data-testid="strip-hold">
           <Icon name="lock" size={16} />
           <span class="long">{holdText}</span>
           <span class="short" aria-hidden="true">{holdShort}</span>
           <span class="visually-hidden short-label">{sentence}</span>
         </a>
       </li>
-    {:else}
-      <li class="desk shrink">
-        <span class="sentence" title={sentence} data-testid="strip-sentence">{sentence}</span>
-      </li>
     {/if}
     <li>
       <a
         class="item {alarmTone}"
         class:quiet={alarms.length === 0}
-        href="#/activity"
+        href="#/status"
         title={alarmText}
         data-testid="alarm-count"
       >
@@ -249,7 +264,7 @@
       <li>
         <a
           class="item stopped"
-          href="#/system"
+          href="#/advanced/health"
           title={t('stripNotifyFailing')}
           data-testid="strip-notify"
         >
@@ -281,6 +296,13 @@
     min-width: 0;
     flex-wrap: nowrap;
   }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    border-radius: var(--radius-pill);
+  }
   .strip :global(.mode-chip) {
     position: relative;
     display: inline-flex;
@@ -289,30 +311,31 @@
     min-height: 32px;
     padding: 0.2rem 0.55rem 0.2rem 0.65rem;
     border-radius: var(--radius-pill);
+    background: transparent;
+    color: inherit;
     font-weight: var(--fw-semibold);
     font-size: var(--fs-body);
     flex: none;
-    max-width: 50%;
   }
   .strip :global(.mode-chip .caret) {
     opacity: 0.7;
   }
-  .strip :global(.mode-chip.ok),
+  .pill.ok,
   .sheet-mode.ok {
     background: var(--status-ok-bg);
     color: var(--status-ok);
   }
-  .strip :global(.mode-chip.manual),
+  .pill.manual,
   .sheet-mode.manual {
     background: var(--status-manual-bg);
     color: var(--status-manual);
   }
-  .strip :global(.mode-chip.limited),
+  .pill.limited,
   .sheet-mode.limited {
     background: var(--status-limited-bg);
     color: var(--status-limited);
   }
-  .strip :global(.mode-chip.unknown),
+  .pill.unknown,
   .sheet-mode.unknown {
     background: var(--status-unknown-bg);
     color: var(--status-unknown);
@@ -320,6 +343,22 @@
   .strip :global(.mode-chip:hover) {
     color: inherit;
     filter: brightness(0.97);
+  }
+  .pill-text {
+    display: block;
+    min-width: 0;
+    line-height: 32px;
+    padding: 0 0.8rem 0 0.6rem;
+    border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    color: var(--text);
+    font-size: var(--fs-body);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pill-text:hover {
+    text-decoration: underline;
   }
   .mode-short {
     overflow: hidden;
@@ -344,13 +383,6 @@
   }
   .items li.shrink {
     flex-shrink: 1;
-  }
-  .sentence {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text);
-    font-size: var(--fs-body);
   }
   .sheet-stove {
     display: grid;
@@ -490,6 +522,9 @@
     .strip :global(.mode-chip) {
       min-height: var(--tap);
       max-width: 11rem;
+    }
+    .pill {
+      flex: none;
     }
   }
 </style>

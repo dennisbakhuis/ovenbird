@@ -85,6 +85,7 @@ export const ICONS = {
     circle(9.5, 11.5, 3.75) +
     'M9.5 7.75v7.5M5.75 11.5h7.5',
   bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
+  pulse: 'M3.5 12.5h4l2.25-6 4.5 11 2.25-5h4.5',
   cpu: 'M7 7h10v10H7zM10 10h4v4h-4zM10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3',
   more: '',
   gear: gear(),

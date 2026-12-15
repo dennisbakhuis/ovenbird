@@ -136,7 +136,7 @@
     </div>
   {/if}
   {#if spec.threeWay && dayshift && dayshift.mode !== 'off'}
-    <a class="editor" href={buildHash('setpoint')} data-testid="dayshift-see-now">
+    <a class="editor" href={buildHash('insights', ['why'])} data-testid="dayshift-see-now">
       {t('dayshiftSeeNow')}
       <Icon name="chevronRight" size={16} />
     </a>

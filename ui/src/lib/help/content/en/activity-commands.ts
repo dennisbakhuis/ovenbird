@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'activity/commands',
-  title: 'Activity: commands',
+  title: 'Status: commands',
   lead: 'Every command ovenbird sent to the pump in the chosen time range, or decided not to send, and how much of today’s write budget is used.',
   art: 'activity',
   sections: [
@@ -35,7 +35,7 @@ export const topic: HelpTopic = {
       id: 'own',
       kind: 'know',
       title: 'Your own pump settings',
-      body: 'Settings you change on the [Pump](#/pump) page go the same way and count against the same budget. Their explanation names who made them.',
+      body: 'Settings you change on the [Pump](#/insights/pump) page go the same way and count against the same budget. Their explanation names who made them.',
     },
   ],
   questions: [

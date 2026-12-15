@@ -3,7 +3,6 @@ import type { house as en } from '$lib/i18n/en/house';
 export const house: Record<keyof typeof en, string> = {
   section_house: 'Huis',
   houseTitle: 'Huis',
-  navHouse: 'Huis',
   houseLead: 'Hoeveel warmte het huis verliest en hoeveel warmte de warmtepomp erin brengt.',
   houseLoading: 'De huisgegevens worden geladen.',
   houseMissing: 'Deze ovenbird-service is te oud voor de huisgegevens.',
@@ -117,6 +116,5 @@ export const house: Record<keyof typeof en, string> = {
   houseFieldsToggle: 'Instellingen tonen',
   houseSectionText: 'Dezelfde gegevens staan op de pagina Huis.',
   houseSectionLink: 'Open de pagina Huis',
-  moreHouseAbout: 'Wat je van het huis weet en de schatting van het warmteverlies',
   weekHouseLink: 'Je huis',
 };

@@ -1,5 +1,5 @@
 <!--
-  Shadow: "Compare with the other controller" (System → Compare, `#/system/shadow`). What
+  Shadow: "Compare with the other controller" (Advanced → Shadow, `#/advanced/shadow`). What
   ovenbird would send against the pump's own water target over a chosen period: summary figures,
   the two lines with the difference shaded and the writer marked, a per-day table and the
   divergent episodes with ovenbird's reason. The 24 h view follows new decisions (at most once a

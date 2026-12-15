@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       id: 'effect',
       kind: 'know',
       title: 'Wat het verandert',
-      body: 'Niets aan de regeling: stooklijn, ruimtecorrectie en grenzen blijven zoals ze zijn. De gegevens worden bewaard en staan op de pagina [Huis](#/house).',
+      body: 'Niets aan de regeling: stooklijn, ruimtecorrectie en grenzen blijven zoals ze zijn. De gegevens worden bewaard en staan op de pagina [Huis](#/insights/house).',
     },
     {
       id: 'facts',

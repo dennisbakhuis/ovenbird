@@ -37,7 +37,7 @@ export const topic: HelpTopic = {
       id: 'kept',
       kind: 'know',
       title: 'De geschiedenis blijft bewaard',
-      body: 'Versies worden nooit bewerkt of gewist; terugdraaien voegt er een toe. Het tabblad [Logboek](#/activity/audit) houdt bij wie wat toepaste, terugdraaide of bevestigde.',
+      body: 'Versies worden nooit bewerkt of gewist; terugdraaien voegt er een toe. Het tabblad [Logboek](#/status/audit) houdt bij wie wat toepaste, terugdraaide of bevestigde.',
     },
   ],
   questions: [

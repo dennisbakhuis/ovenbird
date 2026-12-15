@@ -358,12 +358,12 @@ export function checkEvidence(check: TrialCheck, fmt: TrialFormat): TextRef | nu
  */
 export function checkLink(id: string): string | null {
   const links: Record<string, string> = {
-    divergence: '#/system/shadow',
-    notifications: '#/system',
-    alarms: '#/activity',
+    divergence: '#/advanced/shadow',
+    notifications: '#/advanced/health',
+    alarms: '#/status',
     room: '#/settings/room',
-    envelope_rule: '#/system',
-    envelope_proof: '#/system',
+    envelope_rule: '#/advanced/health',
+    envelope_proof: '#/advanced/health',
   };
   return links[id] ?? null;
 }

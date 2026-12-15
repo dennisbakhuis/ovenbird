@@ -1,6 +1,5 @@
 <script lang="ts">
   import { poll } from '$lib/core/poll.svelte';
-  import InsightCharts from '$components/insight/InsightCharts.svelte';
   import { createInsight } from '$lib/house/useInsight.svelte';
   import Card from '$ui/Card.svelte';
   import Details from '$ui/Details.svelte';
@@ -334,10 +333,6 @@
     {@render cop()}
   {/if}
 
-  <div class="insight-slot" data-testid="pump-insight-slot" data-help="pump.daily">
-    <InsightCharts />
-  </div>
-
   {#if phase === 'loading'}
     <p class="muted">{t('pumpLoading')}</p>
   {:else if phase === 'missing'}
@@ -408,9 +403,6 @@
     .runs {
       display: none;
     }
-  }
-  .insight-slot:empty {
-    display: none;
   }
   .unavailable {
     display: flex;

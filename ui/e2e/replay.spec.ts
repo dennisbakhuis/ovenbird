@@ -44,7 +44,7 @@ test.describe('System → Replay', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await language(page);
-    await page.goto('./#/system/replay');
+    await page.goto('./#/advanced/replay');
     await expect(page.getByTestId('replay-no-claims')).toContainText(
       'The house followed the recorded control',
     );
@@ -70,8 +70,8 @@ test.describe('System → Replay', () => {
     await expect(page.getByTestId('replay-no-claims')).toBeVisible();
     await expect(page.getByTestId('replay-run')).toHaveText('Replay again');
 
-    await page.goto('./#/system/shadow');
-    await page.goto('./#/system/replay');
+    await page.goto('./#/advanced/shadow');
+    await page.goto('./#/advanced/replay');
     await expect(page.getByTestId('replay-result')).toBeVisible();
   });
 
@@ -79,7 +79,7 @@ test.describe('System → Replay', () => {
     await scenario(context, tag(), baseURL);
     await language(page);
     await withDraft(page, { control_comfort_c: 23.5 });
-    await page.goto('./#/system/replay');
+    await page.goto('./#/advanced/replay');
     await page.getByTestId('replay-config-draft').click();
     await expect(page.getByTestId('replay-config-note')).toContainText('on top of the active');
     await page.getByTestId('replay-preset-7d').click();
@@ -97,7 +97,7 @@ test.describe('System → Replay', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await language(page);
-    await page.goto('./#/system/replay');
+    await page.goto('./#/advanced/replay');
     await page.getByTestId('replay-config-version').click();
     const select = page.getByTestId('replay-version');
     await expect(select).toBeVisible();
@@ -113,7 +113,7 @@ test.describe('System → Replay', () => {
   test('checks a custom period and stops a running replay', async ({ page, context, baseURL }) => {
     await scenario(context, tag(), baseURL);
     await language(page);
-    await page.goto('./#/system/replay');
+    await page.goto('./#/advanced/replay');
     await page.getByTestId('replay-preset-custom').click();
     await page.getByTestId('replay-from').fill('2026-11-20T10:00');
     await page.getByTestId('replay-to').fill('2026-11-19T10:00');
@@ -129,7 +129,7 @@ test.describe('System → Replay', () => {
   test('a viewer sees why it cannot replay', async ({ page, context, baseURL }) => {
     await scenario(context, 'role:viewer', baseURL);
     await language(page);
-    await page.goto('./#/system/replay');
+    await page.goto('./#/advanced/replay');
     await page.getByTestId('replay-run').click();
     await expect(page.getByTestId('replay-problem')).toContainText('operate or admin role');
   });
@@ -137,7 +137,7 @@ test.describe('System → Replay', () => {
   test('an older service says the replay is not there', async ({ page, context, baseURL }) => {
     await scenario(context, 'newapi:missing', baseURL);
     await language(page);
-    await page.goto('./#/system/replay');
+    await page.goto('./#/advanced/replay');
     await expect(page.getByTestId('replay-missing')).toBeVisible();
     await expect(page.getByTestId('replay-no-claims')).toBeVisible();
   });
@@ -159,7 +159,7 @@ test.describe('replay screenshots', () => {
           await page.emulateMedia({ colorScheme: scheme });
           await language(page, lang);
           await withDraft(page, { control_comfort_c: 22.5 });
-          await page.goto('./#/system/replay');
+          await page.goto('./#/advanced/replay');
           await page.getByTestId('replay-config-draft').click();
           await runReplay(page);
           await expect(page.getByTestId('replay-chart')).toBeVisible();

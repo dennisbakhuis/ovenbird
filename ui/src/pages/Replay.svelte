@@ -1,5 +1,5 @@
 <!--
-  Replay: "What would ovenbird have sent?" (System → Replay, `#/system/replay`). Replays the stored
+  Replay: "What would ovenbird have sent?" (Advanced → Replay, `#/advanced/replay`). Replays the stored
   decisions of a period with the active configuration, a stored version or the current draft, and
   lays the result next to what ovenbird recorded and what the pump actually ran on: summary
   figures, the three lines, how it decided and the episodes against the pump. Open loop: a fixed

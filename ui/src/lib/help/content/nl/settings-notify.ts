@@ -16,7 +16,7 @@ export const topic: HelpTopic = {
         'BotFather antwoordt met het **bottoken**. Plak het bij **Bottoken**.',
         'Open je nieuwe bot en stuur hem een willekeurig bericht.',
         'Het **Chat-ID** is het nummer van die chat. Open na je bericht in een browser `https://api.telegram.org/bot<token>/getUpdates`, met jouw token in plaats van `<token>`, en zoek naar "chat" en "id". Voeg bij een groep de bot eerst aan de groep toe; het nummer begint dan met een minteken.',
-        'Druk op **Opslaan** en stuur daarna een test vanaf de pagina [Systeem](#/system).',
+        'Druk op **Opslaan** en stuur daarna een test vanaf de pagina [Geavanceerd → Gezondheid](#/advanced/health).',
       ],
       target: 'settings/notify.telegram',
     },
@@ -44,7 +44,7 @@ export const topic: HelpTopic = {
       id: 'test',
       kind: 'see',
       title: 'Controleren of het aankomt',
-      body: 'Open [Systeem](#/system) en druk op **Test sturen** bij de kaart Meldingen. De test gaat naar elk kanaal en de kaart toont per kanaal de uitkomst. Een kanaal dat mislukt, toont de reden.',
+      body: 'Open [Geavanceerd → Gezondheid](#/advanced/health) en druk op **Test sturen** bij de kaart Meldingen. De test gaat naar elk kanaal en de kaart toont per kanaal de uitkomst. Een kanaal dat mislukt, toont de reden.',
     },
     {
       id: 'locked',
@@ -62,7 +62,7 @@ export const topic: HelpTopic = {
     {
       id: 'nothing-arrives',
       q: 'De test mislukt of er komt niets aan.',
-      a: 'Kijk op de pagina Systeem: de kaart Meldingen noemt het kanaal dat mislukte en waarom. Controleer bij Telegram het token en of je je bot eerst een bericht stuurde. Controleer bij Home Assistant de naam van de dienst en of ovenbird met Home Assistant is verbonden.',
+      a: 'Kijk bij Geavanceerd → Gezondheid: de kaart Meldingen noemt het kanaal dat mislukte en waarom. Controleer bij Telegram het token en of je je bot eerst een bericht stuurde. Controleer bij Home Assistant de naam van de dienst en of ovenbird met Home Assistant is verbonden.',
     },
   ],
   related: ['settings', 'settings/ha', 'system'],

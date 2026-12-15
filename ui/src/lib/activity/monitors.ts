@@ -67,13 +67,13 @@ export function alarmAction(code: string): AlarmAction | null {
 }
 
 export const ACTION_HREF: Record<AlarmAction, string> = {
-  holds: '#/activity/holds',
-  commands: '#/activity/commands',
+  holds: '#/status/holds',
+  commands: '#/status/commands',
   room: '#/settings/room',
   versions: '#/settings/versions',
-  system: '#/system',
-  pump: '#/pump',
-  trial: '#/system/trial',
+  system: '#/advanced/health',
+  pump: '#/insights/pump',
+  trial: '#/advanced/golive',
   stove: '#/settings/stove',
   curve: '#/settings/curve',
 };

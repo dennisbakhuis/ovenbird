@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/shadow',
-  title: 'System: compare with the other controller',
+  title: 'Advanced: compare with the other controller',
   lead: 'While ovenbird only watches, this page sets what it would send next to what the pump really runs on, so you can judge every difference.',
   art: 'system',
   sections: [
@@ -45,7 +45,7 @@ export const topic: HelpTopic = {
       id: 'why',
       kind: 'know',
       title: 'Why compare',
-      body: 'Before ovenbird may drive the pump, it watches in [[shadow]] next to your current controller for at least 14 days. No unexplained divergence in that time is one of the go-live checks on the [Trial](#/system/trial) page.',
+      body: 'Before ovenbird may drive the pump, it watches in [[shadow]] next to your current controller for at least 14 days. No unexplained divergence in that time is one of the go-live checks on the [Go-live](#/advanced/golive) page.',
     },
   ],
   questions: [
@@ -57,7 +57,7 @@ export const topic: HelpTopic = {
     {
       id: 'difference',
       q: 'There is a difference of 2 K. Is that wrong?',
-      a: 'Not by itself. Read ovenbird’s reason on the episode, and see the full explanation of that moment on the [Setpoint](#/setpoint) page. A difference you can explain is fine.',
+      a: 'Not by itself. Read ovenbird’s reason on the episode, and see the full explanation of that moment on the [Insights → Why](#/insights/why) page. A difference you can explain is fine.',
     },
     {
       id: 'empty',

@@ -68,7 +68,7 @@ for (const lang of ['en', 'nl'] as const) {
       .getByTestId('topbar')
       .screenshot({ path: join(SHOTS, `topbar-version-${lang}-1400.png`) });
     await version.click();
-    await expect(page).toHaveURL(/#\/system$/);
+    await expect(page).toHaveURL(/#\/advanced\/health$/);
     await expect(page.getByTestId('about-card')).toBeVisible();
   });
 
@@ -97,7 +97,217 @@ for (const lang of ['en', 'nl'] as const) {
     await settled(page);
     await page.screenshot({ path: join(SHOTS, `more-version-${lang}-400.png`) });
     await version.click();
-    await expect(page).toHaveURL(/#\/system$/);
+    await expect(page).toHaveURL(/#\/advanced\/health$/);
     await expect(page.getByTestId('about-card')).toBeVisible();
   });
 }
+
+test.describe('navigation', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
+  });
+
+  const MOVED = [
+    [
+      '#/setpoint?range=6&at=2026-11-08T01:00:00Z',
+      /#\/insights\/why\?range=6&at=2026-11-08T01%3A00%3A00Z$/,
+    ],
+    ['#/activity/holds', /#\/status\/holds$/],
+    ['#/system/trial', /#\/advanced\/golive$/],
+    ['#/signals', /#\/advanced\/signals$/],
+    ['#/system', /#\/status$/],
+  ] as const;
+
+  for (const [from, to] of MOVED) {
+    test(`the old ${from} opens its new place`, async ({ page }) => {
+      await page.setViewportSize({ width: 1400, height: 1000 });
+      await page.goto(`./${from}`);
+      await expect(page).toHaveURL(to);
+      await expect(page.locator('main h1').first()).toBeAttached();
+    });
+  }
+
+  test('an old hash keeps its query and the Why tab reads it', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto('./#/home');
+    const response = await page.request.get('api/v1/decisions?limit=5');
+    const body = (await response.json()) as { decisions: { at: string }[] };
+    const at = body.decisions[Math.max(0, body.decisions.length - 3)]?.at ?? '';
+    await page.evaluate((value) => (window.location.hash = value), `#/setpoint?at=${at}`);
+    await expect(page).toHaveURL(/#\/insights\/why\?at=/);
+    expect(new URL(page.url()).hash).toBe(`#/insights/why?at=${encodeURIComponent(at)}`);
+    await expect(page.getByTestId('setpoint-now')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to now' }).first()).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/home$/);
+  });
+
+  test('the wide top bar holds the four areas and marks the current one', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto('./#/insights/why');
+    const nav = page.getByTestId('top-nav');
+    await expect(nav.locator('.nav-label')).toHaveText(['Home', 'Insights', 'Status', 'Settings']);
+    await expect(page.getByTestId('nav-advanced')).toHaveCount(0);
+    await expect(page.getByTestId('nav-activity')).toHaveCount(0);
+    await expect(page.getByTestId('nav-system')).toHaveCount(0);
+    await expect(page.getByTestId('nav-insights')).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('nav-status').click();
+    await expect(page).toHaveURL(/#\/status$/);
+    await expect(page.getByTestId('mode-card')).toBeVisible();
+    await page.goto('./#/status/holds');
+    await expect(page.getByTestId('nav-status')).toHaveAttribute('aria-current', 'page');
+    const tabs = page.getByRole('navigation', { name: 'Status sections' });
+    await expect(tabs.getByRole('link')).toHaveText([/Alarms/, /Holds/]);
+    await page.goto('./#/status/audit');
+    await expect(tabs.getByRole('link')).toHaveText([/Alarms/, /Holds/, /Audit/]);
+    await expect(page.getByTestId('audit-card')).toBeVisible();
+    await page.getByTestId('strip-sentence').or(page.getByTestId('strip-hold')).click();
+    await expect(page).toHaveURL(/#\/status(\/holds)?$/);
+  });
+
+  test('the phone bottom bar has five areas and More holds the rest', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 860 });
+    await page.goto('./#/home');
+    const bottom = page.getByTestId('bottom-nav');
+    await expect(bottom.locator('a .label')).toHaveText([
+      'Home',
+      'Insights',
+      'Status',
+      'Settings',
+      'More',
+    ]);
+    await page.getByTestId('bottom-more').click();
+    await expect(page).toHaveURL(/#\/more$/);
+    await expect(page.getByTestId('bottom-more')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('more-setup')).toBeVisible();
+    await expect(page.getByTestId('more-about')).toHaveAttribute('href', '#/advanced/health');
+    await expect(page.getByTestId('more-advanced')).toHaveCount(0);
+    await expect(page.getByTestId('more-signals')).toHaveCount(0);
+    await page.getByTestId('more-help').click();
+    await expect(page.getByTestId('help-drawer')).toBeVisible();
+    await page.getByTestId('help-close').click();
+    await page.getByTestId('more-setup').click();
+    await expect(page.getByTestId('setup-checklist-card')).toBeVisible();
+    await expect(page.getByTestId('bottom-more')).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('bottom-status').click();
+    await expect(page.getByTestId('bottom-status')).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('expert view shows Advanced and the expert tabs, per device', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto('./#/status');
+    const tabs = page.getByRole('navigation', { name: 'Status sections' });
+    await expect(tabs.getByRole('link', { name: /Commands/ })).toHaveCount(0);
+    await page.getByTestId('settings-menu-button').click();
+    const expert = page.getByTestId('expert-view');
+    await expect(expert).not.toBeChecked();
+    await expert.locator('xpath=..').click();
+    await expect(expert).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('nav-advanced')).toBeVisible();
+    await expect(tabs.getByRole('link', { name: /Commands/ })).toBeVisible();
+    await expect(tabs.getByRole('link', { name: /Audit/ })).toBeVisible();
+    await page.getByTestId('nav-advanced').click();
+    await expect(page).toHaveURL(/#\/advanced$/);
+    await expect(page.getByTestId('trial-checklist-card')).toBeVisible();
+    await expect(page.getByTestId('nav-advanced')).toHaveAttribute('aria-current', 'page');
+    await page.reload();
+    await expect(page.getByTestId('nav-advanced')).toBeVisible();
+
+    await page.setViewportSize({ width: 400, height: 860 });
+    await page.goto('./#/more');
+    const advanced = page.getByTestId('more-advanced');
+    await expect(advanced.getByRole('link')).toHaveCount(6);
+    await page.getByTestId('more-advanced-signals').click();
+    await expect(page).toHaveURL(/#\/advanced\/signals$/);
+    await expect(page.getByTestId('signals-table')).toBeVisible();
+    await expect(page.getByTestId('bottom-more')).toHaveAttribute('aria-current', 'page');
+
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.getByTestId('settings-menu-button').click();
+    await page.getByTestId('expert-view').locator('xpath=..').click();
+    await expect(page.getByTestId('expert-view')).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('nav-advanced')).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('nav-home').click();
+    await expect(page.getByTestId('nav-advanced')).toHaveCount(0);
+  });
+
+  test('an Advanced page reached by link marks Advanced even without expert view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto('./#/advanced/health');
+    await expect(page.getByTestId('nav-advanced')).toHaveAttribute('aria-current', 'page');
+    await page.goto('./#/setup');
+    await expect(page.getByTestId('setup-checklist-card')).toBeVisible();
+    await expect(page.getByTestId('nav-advanced')).toHaveCount(0);
+    await expect(page.getByTestId('top-nav').locator('[aria-current="page"]')).toHaveCount(0);
+  });
+
+  test('the setup guide opens from the display menu on a wide screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto('./#/home');
+    await page.getByTestId('settings-menu-button').click();
+    await page.getByTestId('menu-setup').click();
+    await expect(page).toHaveURL(/#\/setup$/);
+    await expect(page.getByTestId('setup-checklist-card')).toBeVisible();
+    await expect(page.getByTestId('menu-setup')).toBeHidden();
+  });
+
+  test('a phone keeps the Status tab in view, by deep link and by tapping a tab', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 400, height: 860 });
+    await page.goto('./#/status/holds');
+    await expect(page.getByTestId('holds-current')).toBeInViewport();
+
+    await page.goto('./#/home');
+    await page.getByTestId('bottom-status').click();
+    await expect(page.getByTestId('alarms-active')).toBeAttached();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    const tabs = page.getByRole('navigation', { name: 'Status sections' });
+    await tabs.scrollIntoViewIfNeeded();
+    await tabs.getByRole('link', { name: /Holds/ }).click();
+    await expect(page).toHaveURL(/#\/status\/holds$/);
+    await expect(page.getByTestId('holds-current')).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
+  test('the Energy tab says so when the service has no insight figures', async ({ page }) => {
+    await page.route('**/api/v1/insight/daily**', (route) =>
+      route.fulfill({ status: 404, body: '{}' }),
+    );
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto('./#/insights');
+    await expect(page.getByTestId('insights-energy-missing')).toHaveText(
+      'Energy figures are not available from this service.',
+    );
+    await expect(page.getByTestId('insight-card')).toHaveCount(0);
+    await expect(page.getByTestId('insight-week')).toHaveCount(0);
+    await expect(page.locator('[data-help="pump.daily"]')).toHaveCount(0);
+  });
+});
+
+test.describe('setup link on Status', () => {
+  test('shows while the controller is not in Auto, not in Auto', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto('./#/status');
+    await expect(page.getByTestId('mode-card')).toHaveAttribute('data-mode', 'auto');
+    await expect(page.getByTestId('status-setup-link')).toHaveCount(0);
+    await context.addCookies([
+      { name: 'ovenbird_mock', value: 'mode:shadow', url: baseURL ?? 'http://127.0.0.1' },
+    ]);
+    await page.reload();
+    await expect(page.getByTestId('mode-card')).toHaveAttribute('data-mode', 'shadow');
+    const link = page.getByTestId('status-setup-link').getByRole('link');
+    await expect(link).toHaveText('Not in Auto yet: open the setup guide');
+    await link.click();
+    await expect(page).toHaveURL(/#\/setup$/);
+  });
+});

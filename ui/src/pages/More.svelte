@@ -1,67 +1,34 @@
+<!--
+  More: the phone's fifth tab. The setup guide, help (opens the drawer) and About (Advanced →
+  Health), then, in expert view only, a link to every Advanced tab.
+-->
 <script lang="ts">
-  import Pill from '$ui/Pill.svelte';
+  import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
   import Icon from '$ui/Icon.svelte';
   import VersionLink from '$components/shell/VersionLink.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
-  import { draft } from '$lib/core/draft.svelte';
-  import { formatDateTime } from '$lib/core/format';
-  import type { MessageKey } from '$lib/i18n';
   import type { IconName } from '$lib/core/icons';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { modeView } from '$lib/core/mode';
-  import { settings, t, tc } from '$lib/core/settings.svelte';
+  import { ADVANCED_TABS, tabHash, type AdvancedTab } from '$lib/core/router.svelte';
+  import { settings, t } from '$lib/core/settings.svelte';
+  import { help } from '$lib/help/store.svelte';
+  import type { MessageKey } from '$lib/i18n';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
-  interface Entry {
-    href: string;
-    icon: IconName;
-    title: string;
-    line: string;
-    badge?: number;
-    badgeTone?: 'stopped' | 'limited' | 'manual';
-    testid: string;
-  }
+  const ADVANCED: Record<AdvancedTab, { icon: IconName; line: MessageKey }> = {
+    golive: { icon: 'play', line: 'moreGoliveLine' },
+    shadow: { icon: 'eye', line: 'moreShadowLine' },
+    replay: { icon: 'undo', line: 'moreReplayLine' },
+    signals: { icon: 'chart', line: 'moreSignalsAbout' },
+    health: { icon: 'check', line: 'moreHealthLine' },
+    data: { icon: 'download', line: 'moreDataLine' },
+  };
 
-  const alarms = $derived(ctl.control?.alarms ?? []);
-  const hold = $derived(ctl.control?.adapter ?? null);
-  const version = $derived(
-    ctl.config?.applied_version ?? ctl.control?.config_version ?? live.configVersion,
-  );
   const view = $derived(modeView(ctl.control, ctl.decision, ctl.config));
-
-  const activityLine = $derived.by(() => {
-    const parts: string[] = [];
-    if (alarms.length === 1) parts.push(t('stripAlarmOne'));
-    else if (alarms.length > 1) parts.push(t('stripAlarms', { n: alarms.length }));
-    if (hold?.hold) {
-      parts.push(
-        hold.hold_until
-          ? t('moreActivityHold', {
-              time: formatDateTime(hold.hold_until, settings.language, live.clock),
-            })
-          : t('stripHold', { reason: tc('holdWhy_', hold.hold) }),
-      );
-    }
-    return parts.length ? parts.join(' · ') : t('moreActivityNone');
-  });
-
-  const settingsLine = $derived(
-    [
-      version === null || version === undefined ? t('moreSettingsAbout') : null,
-      version === null || version === undefined ? null : t('moreSettingsLine', { version }),
-      draft.count === 0
-        ? null
-        : draft.count === 1
-          ? t('stripDraftOne')
-          : t('stripDraftMany', { n: draft.count }),
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  );
-
-  const systemLine = $derived(
+  const aboutLine = $derived(
     t('moreSystemLine', {
       mode: t(`modeShort_${view.key}` as MessageKey),
       state:
@@ -72,75 +39,71 @@
             : t('heishamonOffline'),
     }),
   );
-
   const signalCount = $derived(Object.keys(live.snapshot?.signals ?? {}).length);
-
-  const entries = $derived<Entry[]>([
-    {
-      href: '#/settings',
-      icon: 'settings',
-      title: t('navSettings'),
-      line: settingsLine,
-      testid: 'more-settings',
-    },
-    {
-      href: '#/activity',
-      icon: 'bell',
-      title: t('navActivity'),
-      line: activityLine,
-      badge: alarms.length,
-      badgeTone: alarms.some((a) => a.severity === 'critical')
-        ? 'stopped'
-        : alarms.some((a) => a.severity === 'warning')
-          ? 'limited'
-          : 'manual',
-      testid: 'more-activity',
-    },
-    {
-      href: '#/system',
-      icon: 'cpu',
-      title: t('navSystem'),
-      line: systemLine,
-      testid: 'more-system',
-    },
-    {
-      href: '#/house',
-      icon: 'home',
-      title: t('navHouse'),
-      line: t('moreHouseAbout'),
-      testid: 'more-house',
-    },
-    {
-      href: '#/system/signals',
-      icon: 'chart',
-      title: t('navSignals'),
-      line: signalCount ? t('moreSignalsCount', { n: signalCount }) : t('moreSignalsAbout'),
-      testid: 'more-signals',
-    },
-  ]);
+  const advanced = $derived(
+    ADVANCED_TABS.map((tab) => ({
+      tab,
+      href: tabHash('advanced', ADVANCED_TABS, tab),
+      icon: ADVANCED[tab].icon,
+      title: t(`tab_${tab}`),
+      line:
+        tab === 'signals' && signalCount
+          ? t('moreSignalsCount', { n: signalCount })
+          : t(ADVANCED[tab].line),
+    })),
+  );
 </script>
 
 <header class="head">
   <h1>{t('moreTitle')}</h1>
   <VersionLink version={live.health?.version ?? null} testid="more-version" prefix />
 </header>
+
+{#snippet entry(icon: IconName, title: string, line: string)}
+  <span class="glyph"><Icon name={icon} size={22} /></span>
+  <span class="text">
+    <span class="title">{title}</span>
+    <span class="line">{line}</span>
+  </span>
+  <Icon name="chevronRight" size={18} class="go" />
+{/snippet}
+
 <ul class="links" data-testid="more-links" data-help="more.links">
-  {#each entries as entry (entry.href)}
-    <li>
-      <Card bare as="a" class="more-link" href={entry.href} data-testid={entry.testid}>
-        <span class="glyph"><Icon name={entry.icon} size={22} /></span>
-        <span class="text">
-          <span class="title">{entry.title}</span>
-          <span class="line">{entry.line}</span>
-        </span>
-        {#if entry.badge}
-          <Pill tone={entry.badgeTone} class="more-badge">{entry.badge}</Pill>
-        {/if}
-        <Icon name="chevronRight" size={18} class="go" />
-      </Card>
-    </li>
-  {/each}
+  <li>
+    <Card bare as="a" class="more-link" href="#/setup" data-testid="more-setup">
+      {@render entry('check', t('navSetup'), t('moreSetupLine'))}
+    </Card>
+  </li>
+  <li>
+    <Button
+      variant="bare"
+      class="card-like more-link"
+      onclick={() => help.show()}
+      aria-expanded={help.open}
+      data-testid="more-help"
+    >
+      {@render entry('why', t('helpTitle'), t('moreHelpLine'))}
+    </Button>
+  </li>
+  <li>
+    <Card bare as="a" class="more-link" href="#/advanced/health" data-testid="more-about">
+      {@render entry('info', t('navAbout'), aboutLine)}
+    </Card>
+  </li>
 </ul>
+
+{#if settings.expert}
+  <h2 class="group" id="more-advanced">{t('navAdvanced')}</h2>
+  <ul class="links" aria-labelledby="more-advanced" data-testid="more-advanced">
+    {#each advanced as item (item.tab)}
+      <li>
+        <Card bare as="a" class="more-link" href={item.href} data-testid="more-advanced-{item.tab}">
+          {@render entry(item.icon, item.title, item.line)}
+        </Card>
+      </li>
+    {/each}
+  </ul>
+{/if}
 
 <style>
   .head {
@@ -150,6 +113,10 @@
     justify-content: space-between;
     gap: 0 var(--space-3);
   }
+  .group {
+    margin: var(--space-5) 0 var(--space-3);
+    font-size: var(--fs-emph);
+  }
   .links {
     list-style: none;
     margin: 0;
@@ -157,6 +124,16 @@
     display: grid;
     gap: var(--space-3);
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  }
+  .links :global(.card-like) {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--card-pad);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
   }
   :global(.more-link) {
     display: flex;
@@ -194,14 +171,6 @@
   .line {
     color: var(--muted);
     font-size: var(--fs-body);
-  }
-  :global(.more-badge) {
-    min-width: 1.5rem;
-    padding: 0.05rem 0.45rem;
-    border-radius: var(--radius-pill);
-    font-weight: var(--fw-bold);
-    font-size: var(--fs-caption);
-    text-align: center;
   }
   :global(.more-link) :global(.go) {
     color: var(--muted);

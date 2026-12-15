@@ -28,13 +28,13 @@ export const topic: HelpTopic = {
       id: 'different',
       kind: 'know',
       title: 'Wat ovenbird anders doet',
-      body: '- Eén [[setpoint|aanvoertemperatuur]] uit benoemde delen, uitgelegd bij elke [[decision|beslissing]] op [Aanvoer](#/setpoint).\n- Een [[envelope|veiligheidsband]] waar geen aanvoertemperatuur uit kan.\n- Een [[dead-band|dode band]] en een [[dwell|wachttijd]], zodat hij niet bij elk klein verschil schrijft.\n- Elke opdracht wordt gecontroleerd tegen wat de pomp meldt.\n- Schrijft iemand anders, dan [[hold|wacht]] hij in plaats van te vechten.\n- [[wood-stove|Houtkachelmodus]] voor een kachel in de kamer van de sensor.',
+      body: '- Eén [[setpoint|aanvoertemperatuur]] uit benoemde delen, uitgelegd bij elke [[decision|beslissing]] op [Inzichten → Waarom](#/insights/why).\n- Een [[envelope|veiligheidsband]] waar geen aanvoertemperatuur uit kan.\n- Een [[dead-band|dode band]] en een [[dwell|wachttijd]], zodat hij niet bij elk klein verschil schrijft.\n- Elke opdracht wordt gecontroleerd tegen wat de pomp meldt.\n- Schrijft iemand anders, dan [[hold|wacht]] hij in plaats van te vechten.\n- [[wood-stove|Houtkachelmodus]] voor een kachel in de kamer van de sensor.',
     },
     {
       id: 'side-by-side',
       kind: 'do',
       title: 'Laat hem eerst naast Node-RED draaien',
-      body: 'In [[shadow|Schaduw]] leest en beslist ovenbird elke minuut maar schrijft hij nooit, dus Node-RED houdt de regie. Node-RED is dan de verwachte schrijver: geen alarm, geen blokkade. Vergelijk **zou sturen** met **pomp heeft** op [Aanvoer](#/setpoint).\n\nLaat Node-RED stoppen met schrijven naar de pomp voordat ovenbird op Automatisch stuurt. Anders ziet ovenbird een [[foreign-writer|vreemde schrijver]] en wacht hij.',
+      body: 'In [[shadow|Schaduw]] leest en beslist ovenbird elke minuut maar schrijft hij nooit, dus Node-RED houdt de regie. Node-RED is dan de verwachte schrijver: geen alarm, geen blokkade. Vergelijk **zou sturen** met **pomp heeft** op [Inzichten → Waarom](#/insights/why).\n\nLaat Node-RED stoppen met schrijven naar de pomp voordat ovenbird op Automatisch stuurt. Anders ziet ovenbird een [[foreign-writer|vreemde schrijver]] en wacht hij.',
     },
   ],
   questions: [
@@ -46,7 +46,7 @@ export const topic: HelpTopic = {
     {
       id: 'both',
       q: 'Kunnen Node-RED en ovenbird de pomp allebei aansturen?',
-      a: 'Nee, er mag er maar één schrijven. In Schaduw kijkt ovenbird alleen mee, dus Node-RED kan de regie houden. Op Automatisch [[hold|blokkeert]] ovenbird zijn opdrachten als hij een andere schrijver ziet; na drie blokkades binnen 12 uur wacht hij tot jij vrijgeeft bij [Blokkades](#/activity/holds).',
+      a: 'Nee, er mag er maar één schrijven. In Schaduw kijkt ovenbird alleen mee, dus Node-RED kan de regie houden. Op Automatisch [[hold|blokkeert]] ovenbird zijn opdrachten als hij een andere schrijver ziet; na drie blokkades binnen 12 uur wacht hij tot jij vrijgeeft bij [Blokkades](#/status/holds).',
     },
     {
       id: 'timing',

@@ -35,10 +35,10 @@ export const topic: HelpTopic = {
       id: 'start',
       kind: 'know',
       title: 'Stil rond een start',
-      body: 'Veel warmtepompen laten de compressor de eerste minuten van een run hard draaien, wat de watertemperatuur ook vraagt, en komen pas daarna tot rust. **Stil rond een start** (bij Instellingen → Functies, onder Stille modus) remt dat piekje af met de stille modus.\n\nMet **Instellen vóór de start** aan zet ovenbird het niveau zodra een run stopt, zodat de volgende start al stil is; na de **Stille minuten na een start** gaat hij terug naar je normale niveau (dat van een tijdvak, of uit). Zonder dit volgt de stille modus de start een minuut of meer later.\n\nOnder **Niet onder buitentemperatuur** (standaard −5 °C) wordt hij niet gebruikt, zodat een start in een koude nacht vol vermogen krijgt. Tijdens warm water staat hij uit, en bij ontdooien blijft het niveau zoals het was. Vergelijk de compressorfrequentie in de eerste tien minuten van een run met en zonder op [Signalen](#/system/signals).',
+      body: 'Veel warmtepompen laten de compressor de eerste minuten van een run hard draaien, wat de watertemperatuur ook vraagt, en komen pas daarna tot rust. **Stil rond een start** (bij Instellingen → Functies, onder Stille modus) remt dat piekje af met de stille modus.\n\nMet **Instellen vóór de start** aan zet ovenbird het niveau zodra een run stopt, zodat de volgende start al stil is; na de **Stille minuten na een start** gaat hij terug naar je normale niveau (dat van een tijdvak, of uit). Zonder dit volgt de stille modus de start een minuut of meer later.\n\nOnder **Niet onder buitentemperatuur** (standaard −5 °C) wordt hij niet gebruikt, zodat een start in een koude nacht vol vermogen krijgt. Tijdens warm water staat hij uit, en bij ontdooien blijft het niveau zoals het was. Vergelijk de compressorfrequentie in de eerste tien minuten van een run met en zonder op [Signalen](#/advanced/signals).',
       without: {
         hotWater: {
-          body: 'Veel warmtepompen laten de compressor de eerste minuten van een run hard draaien, wat de watertemperatuur ook vraagt, en komen pas daarna tot rust. **Stil rond een start** (bij Instellingen → Functies, onder Stille modus) remt dat piekje af met de stille modus.\n\nMet **Instellen vóór de start** aan zet ovenbird het niveau zodra een run stopt, zodat de volgende start al stil is; na de **Stille minuten na een start** gaat hij terug naar je normale niveau (dat van een tijdvak, of uit). Zonder dit volgt de stille modus de start een minuut of meer later.\n\nOnder **Niet onder buitentemperatuur** (standaard −5 °C) wordt hij niet gebruikt, zodat een start in een koude nacht vol vermogen krijgt. Bij ontdooien blijft het niveau zoals het was. Vergelijk de compressorfrequentie in de eerste tien minuten van een run met en zonder op [Signalen](#/system/signals).',
+          body: 'Veel warmtepompen laten de compressor de eerste minuten van een run hard draaien, wat de watertemperatuur ook vraagt, en komen pas daarna tot rust. **Stil rond een start** (bij Instellingen → Functies, onder Stille modus) remt dat piekje af met de stille modus.\n\nMet **Instellen vóór de start** aan zet ovenbird het niveau zodra een run stopt, zodat de volgende start al stil is; na de **Stille minuten na een start** gaat hij terug naar je normale niveau (dat van een tijdvak, of uit). Zonder dit volgt de stille modus de start een minuut of meer later.\n\nOnder **Niet onder buitentemperatuur** (standaard −5 °C) wordt hij niet gebruikt, zodat een start in een koude nacht vol vermogen krijgt. Bij ontdooien blijft het niveau zoals het was. Vergelijk de compressorfrequentie in de eerste tien minuten van een run met en zonder op [Signalen](#/advanced/signals).',
         },
       },
     },
@@ -53,7 +53,7 @@ export const topic: HelpTopic = {
     {
       id: 'loud',
       q: 'Waarom is de pomp niet stil tijdens een tijdvak?',
-      a: 'Kijk eerst naar de tijdzone. Stille modus maakt de unit zachter, niet geluidloos; niveau 3 is het stilst. Het signaal **Stille modus** bij [Signalen](#/system/signals) toont wat de pomp meldt.',
+      a: 'Kijk eerst naar de tijdzone. Stille modus maakt de unit zachter, niet geluidloos; niveau 3 is het stilst. Het signaal **Stille modus** bij [Signalen](#/advanced/signals) toont wat de pomp meldt.',
     },
     {
       id: 'stop',

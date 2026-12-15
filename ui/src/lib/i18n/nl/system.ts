@@ -1,12 +1,12 @@
 import type { system as en } from '$lib/i18n/en/system';
 
 export const system: Record<keyof typeof en, string> = {
-  systemTitle: 'Systeem',
-  systemTabs: 'Onderdelen van systeem',
-  tab_overview: 'Overzicht',
+  advancedTitle: 'Geavanceerd',
+  advancedTabs: 'Onderdelen van geavanceerd',
+  tab_golive: 'Overstap',
+  tab_health: 'Gezondheid',
   tab_signals: 'Signalen',
-  tab_shadow: 'Vergelijken',
-  tab_trial: 'Proef',
+  tab_shadow: 'Schaduw',
   modeCardTitle: 'Regelmodus',
   modeName_auto: 'Automatisch',
   modeName_shadow: 'Schaduw',

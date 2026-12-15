@@ -41,7 +41,7 @@ for (const viewport of [
       const problems = watchConsole(page);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await language(page, lang);
-      await page.goto('./#/system/shadow');
+      await page.goto('./#/advanced/shadow');
       await expect(page.getByTestId('shadow-summary')).toBeVisible();
       await expect(page.getByTestId('shadow-chart')).toBeVisible();
       await expect(page.getByTestId('shadow-writer-legend')).toContainText(
@@ -50,7 +50,7 @@ for (const viewport of [
       await expect(page.getByTestId('shadow-days')).toBeVisible();
       await expect(page.getByTestId('shadow-episodes')).toBeVisible();
       await expect(
-        page.locator('[aria-current="page"]', { hasText: /Compare|Vergelijken/ }),
+        page.locator('[aria-current="page"]', { hasText: /Shadow|Schaduw/ }),
       ).toHaveCount(1);
       await settled(page);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -66,9 +66,10 @@ for (const viewport of [
 test.describe('interaction', () => {
   test.use({ viewport: { width: 1400, height: 1000 } });
 
-  test('the #/shadow alias opens the Compare tab', async ({ page }) => {
+  test('the #/shadow alias opens Advanced → Shadow', async ({ page }) => {
     await language(page, 'en');
     await page.goto('./#/shadow');
+    await expect(page).toHaveURL(/#\/advanced\/shadow$/);
     await expect(page.getByTestId('shadow-page')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Compare with the other controller' }),
@@ -77,7 +78,7 @@ test.describe('interaction', () => {
 
   test('switches the period, refuses a bad custom window and shows the table', async ({ page }) => {
     await language(page, 'en');
-    await page.goto('./#/system/shadow');
+    await page.goto('./#/advanced/shadow');
     const rows = page.getByTestId('shadow-days').locator('tbody tr');
     await expect(page.getByTestId('shadow-range-24h')).toHaveAttribute('aria-pressed', 'true');
     await expect(rows.first()).toBeVisible();
@@ -124,7 +125,7 @@ test.describe('interaction', () => {
     page,
   }) => {
     await language(page, 'en');
-    await page.goto('./#/system/shadow');
+    await page.goto('./#/advanced/shadow');
     await page.getByTestId('shadow-range-14d').click();
     const list = page.getByTestId('shadow-episode-list');
     await expect(list.getByTestId('shadow-episode').first()).toBeVisible();
@@ -147,7 +148,7 @@ test.describe('interaction', () => {
     const problems = watchConsole(page);
     await scenario(context, 'newapi:missing', baseURL);
     await language(page, 'en');
-    await page.goto('./#/system/shadow');
+    await page.goto('./#/advanced/shadow');
     await expect(page.getByTestId('shadow-missing')).toContainText(
       'Not available on this service yet',
     );
@@ -164,7 +165,7 @@ test.describe('interaction', () => {
     await link.focus();
     await expect(link).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#\/system\/shadow$/);
+    await expect(page).toHaveURL(/#\/advanced\/shadow$/);
     await expect(page.getByTestId('shadow-summary')).toBeVisible();
     await expect(page.getByTestId('shadow-lean')).toHaveAttribute('data-direction', 'cooler');
   });
@@ -192,7 +193,7 @@ test.describe('shadow screenshots', () => {
           await page.setViewportSize({ width: viewport.width, height: viewport.height });
           await page.emulateMedia({ colorScheme: scheme });
           await language(page, lang);
-          await page.goto('./#/system/shadow');
+          await page.goto('./#/advanced/shadow');
           await expect(page.getByTestId('shadow-chart')).toBeVisible();
           await settled(page);
           await page.screenshot({
@@ -227,7 +228,7 @@ test('an episode can be marked as explained and the mark removed', async ({
   ]);
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
   await page.setViewportSize({ width: 1400, height: 1000 });
-  await page.goto('./#/system/shadow');
+  await page.goto('./#/advanced/shadow');
   const first = page.getByTestId('shadow-episode').first();
   await first.getByTestId('shadow-explain').click();
   await first.getByTestId('shadow-explain-note').fill('Node-RED boost after the defrost');

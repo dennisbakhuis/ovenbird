@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/replay',
-  title: 'System: replay',
+  title: 'Advanced: replay',
   lead: 'What ovenbird would have sent over a past period with another configuration: the active one, a stored version or your current draft, next to what it recorded and what the pump actually ran on.',
   art: 'system',
   sections: [

@@ -150,7 +150,7 @@ test('a day shift that is on says it is experimental', async ({ page, context, b
   await expect(page.getByTestId('feature-ack-input-dayshift')).toBeChecked();
   await expect(page.getByTestId('dayshift-mode-on')).toBeChecked();
   await expect(page.getByTestId('feature-experimental-dayshift')).toBeVisible();
-  await page.goto('./#/setpoint');
+  await page.goto('./#/insights/why');
   await expect(page.getByTestId('dayshift-card')).toHaveAttribute('data-mode', 'on');
   await expect(page.getByTestId('dayshift-experimental')).toHaveText('Experimental');
   await expect(page.getByTestId('dayshift-offset')).toContainText('applied');
@@ -344,7 +344,7 @@ for (const phase of ['boost', 'setback', 'recovery', 'blocked', 'idle'] as const
   test(`the day shift card shows the ${phase} phase`, async ({ page, context, baseURL }) => {
     await scenario(context, `${tag()}.dayshift:${phase}`, baseURL);
     await language(page);
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     const card = page.getByTestId('dayshift-card');
     await expect(card).toHaveAttribute('data-phase', phase);
     await expect(card).toHaveAttribute('data-mode', 'shadow');
@@ -371,7 +371,7 @@ test('the day shift card is absent while the day shift is off', async ({
 }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
-  await page.goto('./#/setpoint');
+  await page.goto('./#/insights/why');
   await expect(page.getByTestId('setpoint-now')).toBeVisible();
   await expect(page.getByTestId('dayshift-card')).toHaveCount(0);
 });
@@ -428,7 +428,7 @@ for (const lang of ['en', 'nl'] as const) {
         path: `${SHOTS}/home-boost-away-${lang}-${width}.png`,
         fullPage: true,
       });
-      await page.goto('./#/setpoint');
+      await page.goto('./#/insights/why');
       await expect(page.getByTestId('dayshift-card')).toBeVisible();
       await settled(page);
       await page

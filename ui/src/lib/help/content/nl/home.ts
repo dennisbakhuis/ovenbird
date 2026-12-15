@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'verdict',
       kind: 'see',
       title: 'In één oogopslag',
-      body: 'Eén regel vat het huis samen: **Het huis is op temperatuur**, **Aan het opwarmen**, **Warmer dan het doel**, **Aandacht nodig: …**, **Houtkachel brandt, verwarming teruggeschakeld** of **Geen kamertemperatuur**. Hij volgt de [[alarm|alarmen]] (waarschuwing of kritiek), een [[hold|blokkade]], of ovenbird stuurt, het vertrouwen in de kamerwaarde en de [[wood-stove|houtkachelmodus]]. [Activiteit](#/activity) toont de alarmen en blokkades.\n\nDaaronder, uit de [[forecast|weersverwachting]]: "Vannacht: buiten tot −1 °C. De verwarming gaat door." Zonder weersverwachting valt die regel weg.',
+      body: 'Eén regel vat het huis samen: **Het huis is op temperatuur**, **Aan het opwarmen**, **Warmer dan het doel**, **Aandacht nodig: …**, **Houtkachel brandt, verwarming teruggeschakeld** of **Geen kamertemperatuur**. Hij volgt de [[alarm|alarmen]] (waarschuwing of kritiek), een [[hold|blokkade]], of ovenbird stuurt, het vertrouwen in de kamerwaarde en de [[wood-stove|houtkachelmodus]]. [Status](#/status) toont de alarmen en blokkades.\n\nDaaronder, uit de [[forecast|weersverwachting]]: "Vannacht: buiten tot −1 °C. De verwarming gaat door." Zonder weersverwachting valt die regel weg.',
       target: 'home.verdict',
     },
     {
@@ -36,7 +36,7 @@ export const topic: HelpTopic = {
       id: 'why',
       kind: 'see',
       title: 'Waarom deze aanvoertemperatuur',
-      body: 'Een korte versie van de berekening van de [[setpoint|aanvoertemperatuur]]: de [[heating-curve|stooklijn]] bij de huidige buitentemperatuur, elke correctie daarbovenop, en de hele graad die is verstuurd. Regels die niets bijdragen vallen weg.\n\nDit zit ingeklapt in de kaart Warmtepomp, op een telefoon en op een breed scherm; klap het open om de regels te zien. **Details van de aanvoertemperatuur** opent het hele verhaal op de pagina [Aanvoer](#/setpoint).',
+      body: 'Een korte versie van de berekening van de [[setpoint|aanvoertemperatuur]]: de [[heating-curve|stooklijn]] bij de huidige buitentemperatuur, elke correctie daarbovenop, en de hele graad die is verstuurd. Regels die niets bijdragen vallen weg.\n\nDit zit ingeklapt in de kaart Warmtepomp, op een telefoon en op een breed scherm; klap het open om de regels te zien. **Details van de aanvoertemperatuur** opent het hele verhaal op de pagina [Inzichten → Waarom](#/insights/why).',
       target: 'home.why',
     },
     {
@@ -62,7 +62,7 @@ export const topic: HelpTopic = {
       id: 'tiles',
       kind: 'see',
       title: 'Vandaag en deze week',
-      body: '**Energie vandaag** is de stroom sinds middernacht, met de geleverde warmte eronder. **COP vandaag** is warmte gedeeld door stroom. **Starts vandaag** telt de compressorstarts, met ontdooiingen en de gemiddelde looptijd. **Komende 24 u** toont de verwachting en opent [Weer](#/weather).\n\n"Vandaag" begint om middernacht in de tijdzone van de service, dezelfde dag als de dagcijfers op [Pomp](#/pump); staat de service in een andere zone dan jij, dan noemt een regel onder de tegels die. **Deze week** telt de laatste 7 dagen op.',
+      body: '**Energie vandaag** is de stroom sinds middernacht, met de geleverde warmte eronder. **COP vandaag** is warmte gedeeld door stroom. **Starts vandaag** telt de compressorstarts, met ontdooiingen en de gemiddelde looptijd. **Komende 24 u** toont de verwachting en opent [Weer](#/insights/weather).\n\n"Vandaag" begint om middernacht in de tijdzone van de service, dezelfde dag als de dagcijfers op [Pomp](#/insights/pump); staat de service in een andere zone dan jij, dan noemt een regel onder de tegels die. **Deze week** telt de laatste 7 dagen op.',
       target: 'home.tiles',
     },
   ],

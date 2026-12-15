@@ -39,6 +39,29 @@ async function goTo(page: Page, hash: string): Promise<void> {
 
 const drawer = (page: Page) => page.getByTestId('help-drawer');
 
+/** The page each topic describes, where it differs from `#/<topic id>`. */
+const TOPIC_HASH: Record<string, string> = {
+  setpoint: '#/insights/why',
+  weather: '#/insights/weather',
+  pump: '#/insights/pump',
+  house: '#/insights/house',
+  activity: '#/status',
+  'activity/holds': '#/status/holds',
+  'activity/commands': '#/status/commands',
+  'activity/audit': '#/status/audit',
+  system: '#/advanced/health',
+  'system/trial': '#/advanced/golive',
+  'system/shadow': '#/advanced/shadow',
+  'system/replay': '#/advanced/replay',
+  'system/signals': '#/advanced/signals',
+  'system/data': '#/advanced/data',
+};
+
+/** Targets that moved to another page with the new navigation; their topics follow later. */
+const MOVED_TARGETS: Record<string, string> = {
+  'pump.daily': '#/insights',
+};
+
 for (const viewport of VIEWPORTS) {
   test.describe(`help ${viewport.label}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
@@ -58,11 +81,11 @@ for (const viewport of VIEWPORTS) {
       await expect(drawer(page)).toHaveAttribute('data-topic', 'home');
       await expect(page.getByTestId('help-dot')).toHaveCount(0);
 
-      await goTo(page, '#/pump');
+      await goTo(page, '#/insights/pump');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'pump');
       await goTo(page, '#/settings/curve');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'settings/curve');
-      await goTo(page, '#/activity/holds');
+      await goTo(page, '#/status/holds');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'activity/holds');
 
       await page.getByTestId('help-search').focus();
@@ -123,7 +146,13 @@ for (const viewport of VIEWPORTS) {
     test('"More in help" in a why? popover opens the drawer at that section', async ({ page }) => {
       const trigger = page.locator('[data-help] button[aria-haspopup="dialog"]:visible').first();
       let found = false;
-      for (const hash of ['#/home', '#/setpoint', '#/pump', '#/weather', '#/settings/room']) {
+      for (const hash of [
+        '#/home',
+        '#/insights/why',
+        '#/insights/pump',
+        '#/insights/weather',
+        '#/settings/room',
+      ]) {
         await boot(page, hash);
         found = await trigger
           .waitFor({ state: 'visible', timeout: 3000 })
@@ -186,16 +215,25 @@ for (const viewport of VIEWPORTS) {
     });
 
     for (const topic of topics.filter((item) => !GUIDES.has(item.id))) {
-      const targets = topic.sections.filter((section) => section.target);
+      const hash = TOPIC_HASH[topic.id] ?? `#/${topic.id}`;
+      const targets = topic.sections.filter(
+        (section) => section.target && !(section.target in MOVED_TARGETS),
+      );
+      const moved = topic.sections.filter(
+        (section) => section.target && section.target in MOVED_TARGETS,
+      );
       test(`topic ${topic.id}: every target is on the page and Show me rings it`, async ({
         page,
       }) => {
-        await boot(page, `#/${topic.id}`);
+        for (const section of moved) {
+          await boot(page, MOVED_TARGETS[section.target!]!);
+          await expect(page.locator(`[data-help="${section.target}"]`).first()).toBeVisible();
+        }
+        await boot(page, hash);
         await page.getByTestId('help-button').click();
         await expect(drawer(page)).toHaveAttribute('data-topic', topic.id);
         await expect(drawer(page).getByTestId('help-title')).toHaveText(topic.title);
         for (const section of targets) {
-          const hash = `#/${topic.id}`;
           if ((await page.evaluate(() => window.location.hash)) !== hash) await goTo(page, hash);
           const element = page.locator(`[data-help="${section.target}"]`).first();
           await expect(element, `${section.target} on the page`).toBeAttached();

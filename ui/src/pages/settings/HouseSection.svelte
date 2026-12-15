@@ -21,7 +21,7 @@
   </section>
   <p class="muted link">
     {t('houseSectionText')}
-    <a href={buildHash('house')} data-testid="house-section-link"
+    <a href={buildHash('insights', ['house'])} data-testid="house-section-link"
       >{t('houseSectionLink')}<Icon name="chevronRight" size={16} /></a
     >
   </p>

@@ -10,15 +10,15 @@ export const advice = {
   alarmNow_write_budget:
     'Sends nothing more today except safety corrections; the pump keeps its last values. The budget starts again at midnight UTC.',
   alarmYou_write_budget:
-    'Nothing urgent. If it happens often, look in Activity → Commands for a value that keeps changing.',
+    'Nothing urgent. If it happens often, look in Status → Commands for a value that keeps changing.',
   alarmNow_foreign_writer:
     'Holds its writes for the hold time, 1 hour at first; the pump keeps the value the other writer set.',
   alarmYou_foreign_writer:
-    'Find out who changed the pump (remote, Node-RED, an app) and stop it. Then wait, or release the hold in Activity → Holds.',
+    'Find out who changed the pump (remote, Node-RED, an app) and stop it. Then wait, or release the hold in Status → Holds.',
   alarmNow_hold_latched:
     'Sends nothing until an administrator releases the hold; the pump keeps its current values.',
   alarmYou_hold_latched:
-    'Find out what keeps changing the pump and stop it, then release the hold in Activity → Holds.',
+    'Find out what keeps changing the pump and stop it, then release the hold in Status → Holds.',
   alarmNow_heishamon_restarted:
     'Sends its own values again; values changed by the restart do not count as someone else writing.',
   alarmYou_heishamon_restarted:
@@ -101,7 +101,7 @@ export const advice = {
   alarmNow_notify_failing:
     'Keeps every alarm on screen and tries to send the waiting messages again; this alarm itself is not sent.',
   alarmYou_notify_failing:
-    'Check the ntfy server, the topic and the internet connection, then use Send test on System.',
+    'Check the ntfy server, the topic and the internet connection, then use Send test on Advanced → Health.',
   alarmNow_release_interrupted:
     'Stays switched off and sends nothing; the pump keeps the values it has now.',
   alarmYou_release_interrupted:
@@ -113,7 +113,7 @@ export const advice = {
   alarmNow_archive_failing:
     'Keeps controlling and recording. Retention waits up to 3 days for the archive, then removes old history even if it is not archived.',
   alarmYou_archive_failing:
-    'Check the free space of the data directory and the archive error under System → Data. The alarm clears at the next successful copy.',
+    'Check the free space of the data directory and the archive error under Advanced → Data. The alarm clears at the next successful copy.',
   alarmNow_archive_rebuilt:
     'Moved the damaged working copy aside (.corrupt file in the archive folder) and rebuilt the month from the history it still keeps. The alarm clears after 24 hours.',
   alarmYou_archive_rebuilt:

@@ -6,8 +6,8 @@ const REFRESH_MS = 5 * 60_000;
 
 /**
  * The notification channels as the whole app sees them, so Home and the status strip can say
- * "alerts are not reaching you" without the System page open. Polled every 5 minutes; the System
- * tile hands over what it loads (and the result of a test) through `set`. Stays null on a service
+ * "alerts are not reaching you" without Advanced → Health open. Polled every 5 minutes; the
+ * Notifications tile hands over what it loads (and the result of a test) through `set`. Stays null on a service
  * without `notifications/status` and after a failed load.
  */
 class NotifyHealth {

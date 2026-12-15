@@ -22,7 +22,7 @@ test.describe('setpoint page', () => {
 
   test('fits the phone budget with details collapsed', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 860 });
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     await expect(page.getByTestId('waterfall')).toBeVisible();
     await expect(page.getByTestId('decision-table').locator('tbody tr').first()).toBeVisible();
     await expect(page.getByTestId('reason-strip')).toBeVisible();
@@ -43,7 +43,7 @@ test.describe('setpoint page', () => {
   }) => {
     await pinCycleMinute(context, baseURL, NORMAL_MINUTE);
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     const table = page.getByTestId('decision-table');
     await expect(table.locator('tbody tr')).toHaveCount(8);
     await expect(table.locator('[data-episode="start"]').first()).toBeVisible();
@@ -65,7 +65,7 @@ test.describe('setpoint page', () => {
     }) => {
       await pinCycleMinute(context, baseURL, minute);
       await page.setViewportSize({ width: 1400, height: 1600 });
-      await page.goto('./#/setpoint');
+      await page.goto('./#/insights/why');
       const title = page.getByTestId('setpoint-now').locator('h2');
       await expect(title).toHaveText('Now');
       const slider = page.getByTestId('setpoint-history').getByRole('slider').first();
@@ -93,7 +93,7 @@ test.describe('setpoint page', () => {
   }) => {
     await pinCycleMinute(context, baseURL, NORMAL_MINUTE);
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     const title = page.getByTestId('setpoint-now').locator('h2');
     await expect(title).toHaveText('Now');
     const slider = page.getByTestId('setpoint-history').getByRole('slider').first();
@@ -104,7 +104,7 @@ test.describe('setpoint page', () => {
     await page.mouse.move(box.x + box.width * 0.3, box.y + 40);
     await expect(title).toContainText('crosshair');
     await page.mouse.click(box.x + box.width * 0.3, box.y + 40);
-    await expect(page).toHaveURL(/#\/setpoint\?at=/);
+    await expect(page).toHaveURL(/#\/insights\/why\?at=/);
     await page.mouse.move(2, 2);
     await expect(title).toHaveText('Selected moment');
     await expect(page.getByTestId('viewing-past')).toContainText('earlier decision');
@@ -112,7 +112,7 @@ test.describe('setpoint page', () => {
 
   test('keyboard: details, the why panel and the chart slider', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     const inputs = page.getByTestId('setpoint-inputs');
     await inputs.locator('summary').focus();
     await page.keyboard.press('Enter');
@@ -136,6 +136,6 @@ test.describe('setpoint page', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByTestId('setpoint-now').locator('h2')).toContainText('crosshair');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#\/setpoint\?at=/);
+    await expect(page).toHaveURL(/#\/insights\/why\?at=/);
   });
 });

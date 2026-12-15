@@ -77,7 +77,7 @@ test('an automatic episode shows on Home, in the mode sheet and on the Setpoint 
   await expect(page.getByTestId('sheet-stove-start')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  await page.goto('./#/setpoint');
+  await page.goto('./#/insights/why');
   await expect(page.getByTestId('decision-facts')).toContainText(
     /Wood-stove mode since \d\d:\d\d \(detected automatically\): the heating curve is lowered by 3 K/,
   );

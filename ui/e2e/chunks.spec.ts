@@ -58,7 +58,11 @@ test('a tab still running an older build reloads itself once', async ({ page, ba
       /* the page reloaded itself while this request was in flight, which is what the test expects */
     }
   });
-  await page.getByTestId('top-nav').getByRole('link', { name: 'Weather' }).click();
+  await page.getByTestId('nav-insights').click();
+  await page
+    .getByRole('navigation', { name: 'Insights sections' })
+    .getByRole('link', { name: 'Weather' })
+    .click();
   await expect.poll(() => loads).toBe(2);
   await page.waitForTimeout(1500);
   expect(loads).toBe(2);

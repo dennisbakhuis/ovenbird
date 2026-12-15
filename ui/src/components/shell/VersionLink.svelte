@@ -25,7 +25,7 @@
   {#if version !== null}
     <a
       class="version"
-      href={buildHash('system')}
+      href={buildHash('advanced', ['health'])}
       title={t('aboutTitle')}
       aria-label={t('menuVersion', { version: label })}
       data-testid={testid}

@@ -1,4 +1,7 @@
 export const trial = {
+  setupTitle: 'Setup guide',
+  setupLead:
+    'What is still needed before ovenbird may take over the pump. Each line links to the page with its facts; work through them in any order.',
   trialLead:
     'What is still needed before ovenbird takes over from the other controller, how the trial compares with before, and how to hand control back.',
   trialLoading: 'Loading the trial checklist…',
@@ -196,7 +199,7 @@ export const trial = {
   trialNextTitle: 'Next steps to hand back to your previous controller',
   trialNext1: 'Enable your previous controller (for example a Node-RED flow) again.',
   trialNext2:
-    'Check its first write: the water target changes in Compare, and Activity shows no foreign-writer alarm from ovenbird.',
+    'Check its first write: the water target changes in Shadow, and Status shows no foreign-writer alarm from ovenbird.',
   trialNext3:
     'Leave ovenbird switched off: it keeps watching without sending and records the difference with your previous controller.',
   trialNext4: 'To take over again later, use Switch on.',

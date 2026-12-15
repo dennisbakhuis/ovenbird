@@ -71,7 +71,7 @@ export const topic: HelpTopic = {
     {
       id: 'curve-differs',
       q: 'Stooklijnwater zegt 33 °C, maar de aanvoertemperatuur is 31 °C. Wie heeft gelijk?',
-      a: 'Allebei. Stooklijnwater is alleen het startpunt. De pagina [Aanvoer](#/setpoint) toont de correcties daarop, zoals de ruimtecorrectie als de kamer al warm genoeg is.',
+      a: 'Allebei. Stooklijnwater is alleen het startpunt. De pagina [Inzichten → Waarom](#/insights/why) toont de correcties daarop, zoals de ruimtecorrectie als de kamer al warm genoeg is.',
     },
   ],
   related: ['settings/weather', 'settings/curve', 'setpoint', 'home'],

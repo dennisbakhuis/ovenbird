@@ -187,8 +187,8 @@ describe('protocol parsing', () => {
   });
 
   it('parses routes', () => {
-    expect(parseRoute('#/signals')).toBe('system');
-    expect(parseRoute('#/health?x=1')).toBe('system');
+    expect(parseRoute('#/signals')).toBe('advanced');
+    expect(parseRoute('#/health?x=1')).toBe('status');
     expect(parseRoute('#/nope')).toBe('home');
     expect(parseRoute('')).toBe('home');
   });

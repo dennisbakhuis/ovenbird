@@ -71,7 +71,7 @@ export const topic: HelpTopic = {
     {
       id: 'curve-differs',
       q: 'Curve water says 33 °C, but the setpoint is 31 °C. Who is right?',
-      a: 'Both. Curve water is the starting point only. The [Setpoint](#/setpoint) page shows the corrections on top of it, such as room feedback when the room is already warm enough.',
+      a: 'Both. Curve water is the starting point only. The [Insights → Why](#/insights/why) page shows the corrections on top of it, such as room feedback when the room is already warm enough.',
     },
   ],
   related: ['settings/weather', 'settings/curve', 'setpoint', 'home'],

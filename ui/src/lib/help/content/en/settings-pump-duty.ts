@@ -37,7 +37,7 @@ export const topic: HelpTopic = {
       id: 'defrost',
       kind: 'know',
       title: 'During a defrost',
-      body: 'During a [[defrost]] the pump drives its own duty and ignores the setting. ovenbird then sends nothing for pump duty and applies its value again once the defrost is over. [Commands](#/activity/commands) shows such a command as not sent.',
+      body: 'During a [[defrost]] the pump drives its own duty and ignores the setting. ovenbird then sends nothing for pump duty and applies its value again once the defrost is over. [Commands](#/status/commands) shows such a command as not sent.',
     },
     {
       id: 'safe',
@@ -50,7 +50,7 @@ export const topic: HelpTopic = {
     {
       id: 'units',
       q: 'What do the numbers mean?',
-      a: 'They are the pump’s own duty scale as HeishaMon reports it, not percentages or litres. Compare them with **Now** and with the flow on the [Pump](#/pump) page.',
+      a: 'They are the pump’s own duty scale as HeishaMon reports it, not percentages or litres. Compare them with **Now** and with the flow on the [Pump](#/insights/pump) page.',
     },
     {
       id: 'why-idle',

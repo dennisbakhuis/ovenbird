@@ -1,5 +1,4 @@
 export const weather = {
-  navWeather: 'Weather',
   weatherTitle: 'Weather',
   weatherFailed: 'Weather data could not be loaded.',
   weatherDisabledLink: 'Turn it on in Settings → Weather',

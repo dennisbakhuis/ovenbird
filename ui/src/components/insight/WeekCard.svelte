@@ -1,11 +1,12 @@
 <!--
   WeekCard: the compact "This week" card on Home: electricity, COP, compressor starts and
   degree-hours below the comfort band over the last 7 days, daily electricity as small bars, and a
-  link to the full set on the Pump page. Hidden while loading, on a failed load and when the
+  link to the full set on Insights → Energy. Hidden while loading, on a failed load and when the
   endpoint does not exist (older backend).
 
-  Props: none (loads api/v1/insight/daily?days=7 itself).
-  On a narrow card only the four figures show (the bars are on Pump).
+  Props: more (default true: link to Insights → Energy; off where the card sits on that tab).
+  Loads api/v1/insight/daily?days=7 itself.
+  On a narrow card only the four figures show (the bars are on Insights → Energy).
   A11y: the bars have a text summary; the four figures are a list.
 -->
 <script lang="ts">
@@ -17,6 +18,8 @@
   import Card from '$ui/Card.svelte';
   import Icon from '$ui/Icon.svelte';
   import { createInsight } from '$lib/house/useInsight.svelte';
+
+  let { more = true }: { more?: boolean } = $props();
 
   const insight = createInsight(7);
   $effect(() => insight.start());
@@ -47,12 +50,12 @@
   <Card
     title={t('insightWeekTitle')}
     icon="chart"
-    href="#/pump"
-    linkLabel={t('insightMore')}
+    href={more ? '#/insights' : undefined}
+    linkLabel={more ? t('insightMore') : undefined}
     testid="insight-week"
   >
     {#snippet actions()}
-      <a class="house" href="#/house" data-testid="week-house-link"
+      <a class="house" href="#/insights/house" data-testid="week-house-link"
         ><Icon name="home" size={16} />{t('weekHouseLink')}</a
       >
     {/snippet}

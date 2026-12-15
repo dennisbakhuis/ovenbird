@@ -37,7 +37,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Hold',
     short:
       'A period in which ovenbird waits: it sends no commands to the pump, while it keeps deciding.',
-    body: 'It starts when someone else changes a pump setting or a command is not confirmed. The pump keeps its own value meanwhile. By default the first lasts 1 hour and the second 4 hours; the third within 12 hours waits until an administrator releases it. The screen says "ovenbird is waiting until 18:25". See [Holds](#/activity/holds).',
+    body: 'It starts when someone else changes a pump setting or a command is not confirmed. The pump keeps its own value meanwhile. By default the first lasts 1 hour and the second 4 hours; the third within 12 hours waits until an administrator releases it. The screen says "ovenbird is waiting until 18:25". See [Holds](#/status/holds).',
     related: ['foreign-writer', 'alarm'],
   },
   {
@@ -62,7 +62,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Auto',
     short:
       'The mode in which ovenbird reads the pump, decides every minute and sends the water setpoint.',
-    body: 'Only possible when the installation allows it. **Switch off** on [System](#/system) stops sending until you switch it on.',
+    body: 'Only possible when the installation allows it. **Switch off** on [Status](#/status) stops sending until you switch it on.',
     related: ['shadow', 'decision'],
   },
   {
@@ -147,14 +147,14 @@ export const glossary: GlossaryEntry[] = [
     term: 'Audit trail',
     short:
       'The record of who did what: settings applied, switching off and on, released holds, pump settings and refused requests.',
-    body: 'Rows are only added, never changed. See [Audit](#/activity/audit).',
+    body: 'Rows are only added, never changed. See [Audit](#/status/audit).',
     related: ['config-version'],
   },
   {
     id: 'alarm',
     term: 'Alarm',
     short: 'A message from ovenbird’s checks that something is wrong or unusual.',
-    body: 'Three levels: **critical** (a safety limit; ovenbird then only lowers the water temperature), **warning** (needs a look) and **info**. An alarm clears by itself when its cause is gone. See [Activity](#/activity). ovenbird sends no notifications yet: alarms show only in the app.',
+    body: 'Three levels: **critical** (a safety limit; ovenbird then only lowers the water temperature), **warning** (needs a look) and **info**. An alarm clears by itself when its cause is gone. See [Status](#/status). ovenbird sends no notifications yet: alarms show only in the app.',
     related: ['hold'],
     aliases: ['fault', 'error', 'notification', 'storing'],
   },
@@ -163,7 +163,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Signal',
     short:
       'One live value ovenbird receives, such as the outside temperature or the room humidity, with its age.',
-    body: 'All signals are on [Signals](#/system/signals).',
+    body: 'All signals are on [Signals](#/advanced/signals).',
     related: ['stale', 'heishamon'],
   },
   {
@@ -193,7 +193,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Decision',
     short:
       'What ovenbird works out every minute: the water setpoint, the parts it is made of, and why.',
-    body: 'Each decision is stored with its inputs, so [Setpoint](#/setpoint) can show why the temperature is what it is.',
+    body: 'Each decision is stored with its inputs, so [Insights → Why](#/insights/why) can show why the temperature is what it is.',
     related: ['setpoint', 'auto-mode', 'shadow'],
   },
   {
@@ -201,7 +201,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Divergence',
     short:
       'The difference between the water temperature ovenbird would set and the one the pump actually runs on.',
-    body: "While ovenbird only watches next to another controller, such as Node-RED, it compares the two every minute. A difference above 1 K that lasts is an **episode**; each one shows ovenbird's reason, so you can judge whether it is explained. See [Compare](#/system/shadow).",
+    body: "While ovenbird only watches next to another controller, such as Node-RED, it compares the two every minute. A difference above 1 K that lasts is an **episode**; each one shows ovenbird's reason, so you can judge whether it is explained. See [Shadow](#/advanced/shadow).",
     related: ['shadow', 'release-control'],
     aliases: ['shadow', 'shadow mode', 'afwijking', 'comparison', 'baseline'],
   },
@@ -210,7 +210,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Release control',
     short:
       'Handing the pump back: ovenbird stops, restores the pump settings it found at go-live and stays switched off.',
-    body: "At go-live ovenbird records the pump's water temperature, pump duty and quiet level. Release control writes back every value that differs, checks each one and then stays switched off, so another controller can take over. A **rehearsal** does the same as a drill. The target is under 5 minutes. See [Trial](#/system/trial).",
+    body: "At go-live ovenbird records the pump's water temperature, pump duty and quiet level. Release control writes back every value that differs, checks each one and then stays switched off, so another controller can take over. A **rehearsal** does the same as a drill. The target is under 5 minutes. See [Go-live](#/advanced/golive).",
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['hand back', 'rollback', 'release', 'teruggeven', 'fallback'],
   },

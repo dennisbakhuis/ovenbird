@@ -104,7 +104,7 @@ test('a small comfort change is applied without preview and rolled back as a rol
   expect(rolled.fields['control_comfort_c']?.value).toBe(original);
   await expect(page.getByTestId(`version-${rolled.version}`)).toContainText('rollback');
 
-  await page.goto('./#/activity/audit');
+  await page.goto('./#/status/audit');
   await expect(page.getByTestId('audit-table')).toContainText('Config rolled back');
   await expect(page.getByTestId('audit-table')).toContainText(`back to version ${before.version}`);
 });

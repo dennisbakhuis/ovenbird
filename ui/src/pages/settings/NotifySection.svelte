@@ -2,7 +2,7 @@
   Notifications section: where alarms go besides this app. Telegram (bot token and chat id) and the
   Home Assistant notify service are connections, each saved with its own `PUT config/notify` (admin);
   what is sent (lowest severity, events, language) are ordinary settings that go into the draft and
-  are applied through review. A pointer to the System page, where the test is sent and each
+  are applied through review. A pointer to Advanced → Health, where the test is sent and each
   channel's state shows. ntfy stays in the environment and is only mentioned.
 -->
 <script lang="ts">
@@ -66,7 +66,7 @@
 
 <Card bare as="div" class="notify-test" data-testid="notify-test-pointer">
   <p class="muted">{t('notifyTestHint')}</p>
-  <a href={buildHash('system')} data-testid="notify-system-link"
+  <a href={buildHash('advanced', ['health'])} data-testid="notify-system-link"
     >{t('notifyTestLink')}<Icon name="chevronRight" size={16} /></a
   >
 </Card>

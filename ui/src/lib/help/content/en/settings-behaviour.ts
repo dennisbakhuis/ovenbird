@@ -50,7 +50,7 @@ export const topic: HelpTopic = {
     {
       id: 'budget',
       q: 'What is the daily write budget?',
-      a: 'A cap on commands to the pump per day, 150 by default with 10 kept for safety. [Commands](#/activity/commands) shows how much is used today.',
+      a: 'A cap on commands to the pump per day, 150 by default with 10 kept for safety. [Commands](#/status/commands) shows how much is used today.',
     },
   ],
   related: ['settings/curve', 'activity/commands', 'setpoint'],

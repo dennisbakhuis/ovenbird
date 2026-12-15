@@ -28,7 +28,7 @@ export const notify: Record<keyof typeof en, string> = {
   'cfg.notify_language.opt.nl': 'Nederlands',
 
   notifyIntro:
-    'ovenbird kan een alarm naar je telefoon sturen, zodat je van een probleem hoort ook als er geen pagina openstaat. Stel hieronder een of meer kanalen in. Stuur een test vanaf de pagina Systeem om te zien dat het aankomt.',
+    'ovenbird kan een alarm naar je telefoon sturen, zodat je van een probleem hoort ook als er geen pagina openstaat. Stel hieronder een of meer kanalen in. Stuur een test vanaf Geavanceerd → Gezondheid om te zien dat het aankomt.',
   notifyNtfyNote:
     'ntfy stel je in bij de add-on-opties of de omgeving, niet hier. Het blijft werken naast de kanalen hieronder.',
   notifyStatusSet: 'Ingesteld',
@@ -60,9 +60,10 @@ export const notify: Record<keyof typeof en, string> = {
   notifyRemoveTelegram: 'Telegram verwijderen',
   notifyRemoveService: 'Dienst verwijderen',
   notifySavedTelegram:
-    'Opgeslagen. ovenbird stuurt alarmen nu naar Telegram. Stuur een test vanaf de pagina Systeem.',
+    'Opgeslagen. ovenbird stuurt alarmen nu naar Telegram. Stuur een test vanaf Geavanceerd → Gezondheid.',
   notifyRemovedTelegram: 'Telegram is verwijderd.',
-  notifySavedService: 'Opgeslagen. De dienst is bewaard. Stuur een test vanaf de pagina Systeem.',
+  notifySavedService:
+    'Opgeslagen. De dienst is bewaard. Stuur een test vanaf Geavanceerd → Gezondheid.',
   notifyRemovedService: 'De dienst is verwijderd.',
   notifyHaTitle: 'Home Assistant',
   notifyHaIntro:
@@ -74,7 +75,8 @@ export const notify: Record<keyof typeof en, string> = {
   notifyHaConnectionLink: 'Open de instellingen van Home Assistant',
   notifyWhatTitle: 'Wat er wordt gestuurd',
   notifyWhatIntro: 'Dit geldt voor elk kanaal.',
-  notifyTestHint: 'Om te zien dat een bericht aankomt, stuur je een test vanaf de pagina Systeem.',
+  notifyTestHint:
+    'Om te zien dat een bericht aankomt, stuur je een test vanaf Geavanceerd → Gezondheid.',
   notifyTestLink: 'Open Systeem',
 
   overviewNotifyLine: 'Sturen vanaf: {severity}',

@@ -1,8 +1,9 @@
 <!--
-  DraftBar: the unsaved-changes bar of the Settings and House pages, fixed at the bottom of the window
-  (above the phone navigation). Shows "1 change", the last validation result without flicker
-  (the previous result stays while a new check runs), Discard and Review. Opens the review
-  dialog and applies; "Version N saved / is now active" goes to the page banner.
+  DraftBar: the unsaved-changes bar, shown on every page while a draft exists, fixed at the bottom
+  of the window (above the phone navigation); the app shell keeps room for it below the page.
+  Shows "1 change", the last validation result without flicker (the previous result stays while a
+  new check runs), Discard and Review. Opens the review dialog and applies; "Version N saved / is
+  now active" goes to the page banner.
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -21,7 +22,6 @@
   import { draft } from '$lib/core/draft.svelte';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { reviewRequest } from '$lib/core/reviewRequest.svelte';
-  import { router } from '$lib/core/router.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
   import type { PreviewResult } from '$lib/core/types';
   import { dismiss, notify } from '$ui/Banner.svelte';
@@ -41,7 +41,6 @@
   let noticeId: number | null = null;
   let status = $state<'pending' | 'ok' | 'bad'>('pending');
 
-  const onSettings = $derived(router.route === 'settings' || router.route === 'house');
   const stale = $derived(draft.isStale(ctl.config));
   const errorCount = $derived(cfg.validation?.errors.length ?? 0);
   const entries = $derived(draft.diff(ctl.config));
@@ -151,7 +150,7 @@
   }
 </script>
 
-{#if draft.count > 0 && onSettings}
+{#if draft.count > 0}
   <div
     class="bar"
     role="region"

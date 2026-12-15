@@ -1,8 +1,8 @@
 <!--
   Settings: overview cards with current values, then one page per section. Desktop (wide main
   container) has a section rail on the left; narrow screens get a section picker instead of a
-  clipped tab row. The draft bar sits fixed at the bottom; a spacer keeps the last field
-  reachable above it.
+  clipped tab row. The draft bar sits fixed at the bottom; the app shell keeps the last
+  field reachable above it.
 -->
 <script lang="ts">
   import Card from '$ui/Card.svelte';
@@ -182,8 +182,6 @@
       </div>
     </div>
   {/if}
-
-  {#if draft.count > 0}<div class="spacer" aria-hidden="true"></div>{/if}
 </div>
 
 <style>
@@ -346,8 +344,5 @@
   }
   .error {
     color: var(--err-text);
-  }
-  .spacer {
-    height: 4.5rem;
   }
 </style>

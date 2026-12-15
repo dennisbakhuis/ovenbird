@@ -111,7 +111,7 @@
       label={t('tileForecast')}
       icon="cloud"
       value={t('tileForecastRange', { min: num(range.min), max: num(range.max) })}
-      href="#/weather"
+      href="#/insights/weather"
       testid="forecast-strip"
     >
       <Sparkline

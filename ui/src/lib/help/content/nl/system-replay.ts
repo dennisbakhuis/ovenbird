@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/replay',
-  title: 'Systeem: naspelen',
+  title: 'Geavanceerd: naspelen',
   lead: 'Wat ovenbird over een voorbije periode had gestuurd met een andere instelling: de actieve, een opgeslagen versie of je huidige concept, naast wat het vastlegde en waar de pomp werkelijk op draaide.',
   art: 'system',
   sections: [

@@ -51,7 +51,7 @@ describe('VerdictCard', () => {
     expect(screen.getByTestId('verdict-text').textContent).toMatch(
       /^Needs attention: .+ and 1 more$/,
     );
-    expect(screen.getByTestId('verdict-link').getAttribute('href')).toBe('#/activity');
+    expect(screen.getByTestId('verdict-link').getAttribute('href')).toBe('#/status');
   });
 
   it('points a hold to the holds tab', () => {
@@ -66,7 +66,7 @@ describe('VerdictCard', () => {
     expect(screen.getByTestId('verdict-text').textContent).toBe(
       'Needs attention: ovenbird waits for a release',
     );
-    expect(screen.getByTestId('verdict-link').getAttribute('href')).toBe('#/activity/holds');
+    expect(screen.getByTestId('verdict-link').getAttribute('href')).toBe('#/status/holds');
   });
 });
 
@@ -139,7 +139,7 @@ describe('RoomCard', () => {
     const line = screen.getByTestId('room-trust');
     expect(line.textContent).toContain('ovenbird trusts it less (40 %)');
     expect(line.textContent).not.toContain('Sensor ok');
-    expect(line.querySelector('a')?.getAttribute('href')).toBe('#/setpoint');
+    expect(line.querySelector('a')?.getAttribute('href')).toBe('#/insights/why');
   });
 
   it('warns that the room value is not trusted at zero authority', () => {

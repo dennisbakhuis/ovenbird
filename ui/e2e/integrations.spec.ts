@@ -260,7 +260,7 @@ test.describe('MQTT connection', () => {
     await expect(page.getByTestId('curve-outside-using')).toContainText(INPUT_NAME, {
       timeout: 15_000,
     });
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     await expect(page.getByTestId('decision-facts')).toContainText(
       `The curve uses the outside temperature of ${INPUT_NAME}`,
     );
@@ -283,7 +283,7 @@ test.describe('MQTT connection', () => {
           ? "the curve uses the pump's sensor now"
           : 'gebruikt nu de sensor van de pomp',
       );
-      await page.goto('./#/setpoint');
+      await page.goto('./#/insights/why');
       await expect(page.getByTestId('decision-facts')).toContainText(
         lang === 'en'
           ? 'The outside sensor Garden temperature is 42 min old'

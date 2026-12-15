@@ -111,7 +111,7 @@
       <p class="caption" class:warn data-testid="room-trust" data-trust={fresh ? trust : 'stale'}>
         {#if warn}<Icon name="warning" size={14} />{/if}
         {sensorText}
-        {#if why}<a class="why" href="#/setpoint">{t('roomSensorWhy')}</a>{/if}
+        {#if why}<a class="why" href="#/insights/why">{t('roomSensorWhy')}</a>{/if}
       </p>
     {/if}
   {:else}

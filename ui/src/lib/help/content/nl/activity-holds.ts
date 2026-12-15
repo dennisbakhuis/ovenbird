@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'activity/holds',
-  title: 'Activiteit: blokkades',
+  title: 'Status: blokkades',
   lead: 'Een blokkade betekent dat ovenbird een tijdje geen opdrachten naar de pomp stuurt, meestal omdat iets anders een pompinstelling wijzigde. Beslissen gaat intussen gewoon door.',
   art: 'activity',
   sections: [
@@ -48,7 +48,7 @@ export const topic: HelpTopic = {
     {
       id: 'heating',
       q: 'Staat de verwarming uit tijdens een blokkade?',
-      a: 'Nee. De pomp verwarmt verder op de waarden die hij heeft. ovenbird blijft beslissen, dus [Aanvoer](#/setpoint) laat zien wat hij zou sturen.',
+      a: 'Nee. De pomp verwarmt verder op de waarden die hij heeft. ovenbird blijft beslissen, dus [Inzichten → Waarom](#/insights/why) laat zien wat hij zou sturen.',
     },
     {
       id: 'remote',

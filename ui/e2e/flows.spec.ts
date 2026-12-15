@@ -40,7 +40,7 @@ test('switching off and on moves between Auto and Switched off', async ({ page }
 });
 
 test('an admin can release the hold', async ({ page }) => {
-  await page.goto('./#/activity/holds');
+  await page.goto('./#/status/holds');
   await expect(page.getByTestId('strip-hold')).toBeVisible();
   await page.getByRole('button', { name: 'Release hold' }).click();
   await page.getByLabel('Reason (optional)').fill('checked the remote');
@@ -49,8 +49,8 @@ test('an admin can release the hold', async ({ page }) => {
   await expect(page.getByTestId('strip-hold')).toBeHidden();
 });
 
-test('the System mode card switches ovenbird off and on', async ({ page }) => {
-  await page.goto('./#/system');
+test('the Status mode card switches ovenbird off and on', async ({ page }) => {
+  await page.goto('./#/status');
   const card = page.getByTestId('mode-card');
   const toggle = page.getByTestId('mode-switch');
   const toggleLabel = toggle.locator('xpath=..');
@@ -184,7 +184,7 @@ test('the activity range picker sets the window of the timeline and the tabs', a
     const url = new URL(request.url());
     if (url.pathname.endsWith('/api/v1/alarms')) windows.push(url.search);
   });
-  await page.goto('./#/activity');
+  await page.goto('./#/status');
   const range = page.getByTestId('activity-range');
   await expect(range).toBeVisible();
   await expect(page.getByTestId('activity-range-24h')).toHaveAttribute('aria-pressed', 'true');
@@ -205,7 +205,7 @@ test('the activity range picker sets the window of the timeline and the tabs', a
   await expect(range.getByRole('alert')).toBeHidden();
   await expect.poll(() => span(windows.at(-1) ?? '')).toBe(24);
 
-  await page.goto('./#/activity/commands');
+  await page.goto('./#/status/commands');
   const counters = page.getByTestId('command-counters');
   await expect(page.getByText('Since the service started')).toBeVisible();
   await expect(counters.locator('[data-counter=failed]')).toBeVisible();
@@ -213,7 +213,7 @@ test('the activity range picker sets the window of the timeline and the tabs', a
 });
 
 test('active alarms say what ovenbird does and what you can do', async ({ page }) => {
-  await page.goto('./#/activity');
+  await page.goto('./#/status');
   const advice = page.locator('[data-testid^=alarm-advice-]').first();
   await expect(advice).toContainText('ovenbird now:');
   await expect(advice).toContainText('You:');
@@ -329,7 +329,7 @@ test.describe('secure context with a mocked position', () => {
 });
 
 test('a pump setting is written with confirmation and verified', async ({ page }) => {
-  await page.goto('./#/pump');
+  await page.goto('./#/insights/pump');
   await page.getByTestId('pump-edit-heat_delta').click();
   await page.getByTestId('pump-input').fill('4');
   await page.getByTestId('pump-confirm-input').fill('4');

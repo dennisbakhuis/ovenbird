@@ -2,7 +2,7 @@
   DecisionTable: what the controller did in the window, as episodes (ticks with the same reason
   merged: "13:18–13:39 · Compressor start · 30 → 32 °C · 22 min"), newest first, with command
   holds and gaps as rows of their own. "Show every decision" switches to one row per tick (the
-  newest decisions). Every row links to the moment (`#/setpoint?at=…`).
+  newest decisions). Every row links to the moment (`#/insights/why?at=…`).
 
   Props: episodes (oldest first, from buildEpisodes); decisions (newest ticks, oldest first);
   selected (ms of the inspected tick, highlights its row); range (hours, kept in the links);
@@ -132,7 +132,7 @@
     ms !== null && episode.kind === 'decisions' && ms >= episode.from && ms < episode.to;
 
   const link = (ms: number) =>
-    buildHash('setpoint', [], { at: new Date(ms).toISOString(), range: String(range) });
+    buildHash('insights', ['why'], { at: new Date(ms).toISOString(), range: String(range) });
 </script>
 
 <div class="decision-view" {@attach measure}>

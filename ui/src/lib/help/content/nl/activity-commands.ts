@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'activity/commands',
-  title: 'Activiteit: opdrachten',
+  title: 'Status: opdrachten',
   lead: 'Elke opdracht die ovenbird in de gekozen periode naar de pomp stuurde of besloot niet te sturen, en hoeveel van het schrijfbudget van vandaag op is.',
   art: 'activity',
   sections: [
@@ -35,7 +35,7 @@ export const topic: HelpTopic = {
       id: 'own',
       kind: 'know',
       title: 'Je eigen pompinstellingen',
-      body: 'Instellingen die je op de pagina [Pomp](#/pump) verandert, gaan dezelfde weg en tellen mee voor hetzelfde budget. Hun uitleg noemt wie ze deed.',
+      body: 'Instellingen die je op de pagina [Pomp](#/insights/pump) verandert, gaan dezelfde weg en tellen mee voor hetzelfde budget. Hun uitleg noemt wie ze deed.',
     },
   ],
   questions: [

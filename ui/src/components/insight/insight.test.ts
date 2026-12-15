@@ -64,14 +64,21 @@ describe('InsightCharts', () => {
 });
 
 describe('WeekCard', () => {
-  it('shows the week figures and links to Pump and House', async () => {
+  it('shows the week figures and links to Insights and House', async () => {
     serve();
     render(WeekCard);
     const card = await screen.findByTestId('insight-week');
-    expect(card.querySelector('a[href="#/pump"]')).not.toBeNull();
-    expect(screen.getByTestId('week-house-link').getAttribute('href')).toBe('#/house');
+    expect(card.querySelector('a[href="#/insights"]')).not.toBeNull();
+    expect(screen.getByTestId('week-house-link').getAttribute('href')).toBe('#/insights/house');
     expect(screen.getByTestId('week-energy').textContent).toMatch(/\d/);
     expect(card.querySelectorAll('[data-bar]').length).toBe(7);
+  });
+
+  it('leaves out the link to Insights where it sits on Insights', async () => {
+    serve();
+    render(WeekCard, { more: false });
+    const card = await screen.findByTestId('insight-week');
+    expect(card.querySelector('a[href="#/insights"]')).toBeNull();
   });
 
   it('is hidden on a 404', async () => {

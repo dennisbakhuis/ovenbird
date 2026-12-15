@@ -1,5 +1,13 @@
+<!--
+  Status: what ovenbird is doing and what needs a look (`#/status[/<tab>]`). The controller mode
+  and the health checks on top, then the range bar, the timeline and the tabs Alarms (default),
+  Holds, Commands and Audit. Commands and Audit show as tabs only in expert view; their URLs work
+  either way. While the controller is not in Auto a small link leads to the setup guide. A link
+  straight to another tab scrolls its tab strip into view once.
+-->
 <script lang="ts">
   import Card from '$ui/Card.svelte';
+  import ModeCard from '$components/system/ModeCard.svelte';
   import TextInput from '$ui/TextInput.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import { DOWNLOAD_PREFIX } from '$lib/core/brand';
@@ -17,6 +25,7 @@
   import Tabs from '$ui/Tabs.svelte';
   import Why from '$ui/Why.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
+  import { modeView } from '$lib/core/mode';
   import ActivityTimeline from '$components/activity/ActivityTimeline.svelte';
   import {
     groupCommands,
@@ -24,26 +33,37 @@
     pairJournal,
     type JournalPair,
   } from '$lib/activity/commandGroups';
+  import { onMount, tick } from 'svelte';
   import { holdIncidentText } from '$lib/activity/serviceText';
   import { auditDetail } from '$lib/activity/audit';
   import { formatDateTime, formatDuration, formatNumber } from '$lib/core/format';
   import type { LiveStore } from '$lib/core/live.svelte';
-  import { buildHash, router } from '$lib/core/router.svelte';
+  import { router, STATUS_TABS, tabHash, tabOf, type StatusTab } from '$lib/core/router.svelte';
   import { settings, t, tc, tOpt } from '$lib/core/settings.svelte';
   import type { AlarmEvent, AuditEvent, CommandEvent } from '$lib/core/types';
+  import Health from './Health.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
-  const TABS = ['alarms', 'holds', 'commands', 'audit'] as const;
-  type Tab = (typeof TABS)[number];
   const TAB_ICON = { alarms: 'bell', holds: 'pause', commands: 'bolt', audit: 'eye' } as const;
+  const EXPERT_TABS: readonly StatusTab[] = ['commands', 'audit'];
 
-  const active = $derived<Tab>(TABS.find((tab) => tab === router.location.sub[0]) ?? 'alarms');
+  const active = $derived(tabOf(STATUS_TABS, router.location.sub));
+  const mode = $derived(modeView(ctl.control, ctl.decision, ctl.config).key);
+  const setupHint = $derived(mode !== 'auto' && mode !== 'unknown');
+
+  let tabStrip = $state<HTMLElement | null>(null);
+  onMount(() => {
+    if (active === STATUS_TABS[0]) return;
+    void tick().then(() => tabStrip?.scrollIntoView?.({ block: 'start' }));
+  });
   const items = $derived(
-    TABS.map((tab) => ({
+    STATUS_TABS.filter(
+      (tab) => settings.expert || tab === active || !EXPERT_TABS.includes(tab),
+    ).map((tab) => ({
       id: tab,
-      label: t(`tab_${tab}` as 'tab_alarms'),
-      href: buildHash('activity', tab === 'alarms' ? [] : [tab]),
+      label: t(`tab_${tab}`),
+      href: tabHash('status', STATUS_TABS, tab),
       icon: TAB_ICON[tab],
       count:
         tab === 'alarms'
@@ -213,7 +233,18 @@
   }
 </script>
 
-<h1>{t('activityTitle')}</h1>
+<h1>{t('statusTitle')}</h1>
+
+{#if setupHint}
+  <p class="setup-hint" data-testid="status-setup-link">
+    <a href="#/setup">{t('statusSetupLink')}</a>
+  </p>
+{/if}
+
+<div class="grid top">
+  <div class="span-6" data-help="activity.mode"><ModeCard {ctl} {live} /></div>
+  <div class="span-6" data-help="system.health"><Health {live} /></div>
+</div>
 
 <div class="range-bar" data-testid="activity-range" data-help="activity.range">
   <Segmented
@@ -260,7 +291,9 @@
   help="activity.timeline"
 />
 
-<Tabs {items} {active} label={t('activityTabs')} />
+<div class="tab-strip" bind:this={tabStrip}>
+  <Tabs {items} {active} label={t('statusTabs')} />
+</div>
 
 {#snippet pairList(pairs: JournalPair[], named: boolean, testid: string)}
   <ul class="events" data-testid={testid}>
@@ -487,6 +520,16 @@
 {/if}
 
 <style>
+  .top {
+    margin-bottom: var(--space-4);
+  }
+  .setup-hint {
+    margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+    font-size: var(--fs-sm);
+  }
+  .tab-strip {
+    scroll-margin-top: var(--space-2);
+  }
   .card-head {
     display: flex;
     flex-wrap: wrap;

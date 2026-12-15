@@ -2,7 +2,7 @@
   Data section: how long the history is kept, as four presets (Short, Standard, Long, Unlimited)
   with the database size each would reach, a fifth "Custom" card when the values match none of
   them, the yearly archive switch, and the five retention fields under "Advanced" (open by
-  default for a custom combination). Sizes and downloads live on System → Data; the link goes
+  default for a custom combination). Sizes and downloads live on Advanced → Data; the link goes
   there.
 -->
 <script lang="ts">
@@ -94,7 +94,7 @@
 
 <p class="intro" data-testid="data-section-intro" data-help="system/data.retention">
   {t('dataSectionText')}
-  <a href={buildHash('system', ['data'])} data-testid="data-section-link"
+  <a href={buildHash('advanced', ['data'])} data-testid="data-section-link"
     >{t('dataSectionLink')}<Icon name="chevronRight" size={16} /></a
   >
 </p>

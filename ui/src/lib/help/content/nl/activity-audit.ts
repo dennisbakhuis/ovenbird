@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'activity/audit',
-  title: 'Activiteit: logboek',
+  title: 'Status: logboek',
   lead: 'Het logboek houdt bij wie wat deed: instellingen toegepast of teruggedraaid, uit- en aanzetten, opgeheven blokkades en geschreven pompinstellingen.',
   art: 'activity',
   sections: [

@@ -171,7 +171,7 @@
       {:else}
         <p class="muted">{t('loading')}</p>
       {/if}
-      <a href="#/setpoint" class="why hit" data-testid="why-more"
+      <a href="#/insights/why" class="why hit" data-testid="why-more"
         >{t('pumpWhy')} <Icon name="arrowRight" size={14} /></a
       >
     </Details>

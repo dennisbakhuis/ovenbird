@@ -10,15 +10,15 @@ export const advice = {
   alarmNow_write_budget:
     'Stuurt vandaag niets meer behalve veiligheidscorrecties; de pomp houdt haar laatste waarden. Om middernacht UTC begint het budget opnieuw.',
   alarmYou_write_budget:
-    'Niet dringend. Gebeurt het vaak, zoek dan bij Activiteit → Opdrachten naar een waarde die steeds verandert.',
+    'Niet dringend. Gebeurt het vaak, zoek dan bij Status → Opdrachten naar een waarde die steeds verandert.',
   alarmNow_foreign_writer:
     'Houdt zijn opdrachten tegen zolang de blokkade duurt, eerst 1 uur; de pomp houdt de waarde van de andere schrijver.',
   alarmYou_foreign_writer:
-    'Zoek uit wie de pomp wijzigde (afstandsbediening, Node-RED, een app) en stop dat. Wacht daarna, of geef vrij bij Activiteit → Blokkades.',
+    'Zoek uit wie de pomp wijzigde (afstandsbediening, Node-RED, een app) en stop dat. Wacht daarna, of geef vrij bij Status → Blokkades.',
   alarmNow_hold_latched:
     'Stuurt niets tot een beheerder de blokkade vrijgeeft; de pomp houdt haar huidige waarden.',
   alarmYou_hold_latched:
-    'Zoek uit wat de pomp steeds wijzigt en stop dat, en geef de blokkade dan vrij bij Activiteit → Blokkades.',
+    'Zoek uit wat de pomp steeds wijzigt en stop dat, en geef de blokkade dan vrij bij Status → Blokkades.',
   alarmNow_heishamon_restarted:
     'Stuurt zijn eigen waarden opnieuw; waarden die door de herstart veranderden, tellen niet als een andere schrijver.',
   alarmYou_heishamon_restarted:
@@ -101,7 +101,7 @@ export const advice = {
   alarmNow_notify_failing:
     'Houdt elk alarm op het scherm en probeert de wachtende meldingen opnieuw te versturen; dit alarm zelf wordt niet verstuurd.',
   alarmYou_notify_failing:
-    'Controleer de ntfy-server, het topic en de internetverbinding en gebruik daarna Test sturen bij Systeem.',
+    'Controleer de ntfy-server, het topic en de internetverbinding en gebruik daarna Test sturen bij Geavanceerd → Gezondheid.',
   alarmNow_release_interrupted:
     'Blijft uitgezet en stuurt niets; de pomp houdt de waarden die ze nu heeft.',
   alarmYou_release_interrupted:
@@ -113,7 +113,7 @@ export const advice = {
   alarmNow_archive_failing:
     'Regelt en registreert door. Het opschonen wacht tot 3 dagen op het archief en verwijdert daarna oude historie, ook als die niet gearchiveerd is.',
   alarmYou_archive_failing:
-    'Controleer de vrije ruimte van de datamap en de archieffout onder Systeem → Data. Het alarm verdwijnt bij de volgende geslaagde kopie.',
+    'Controleer de vrije ruimte van de datamap en de archieffout onder Geavanceerd → Data. Het alarm verdwijnt bij de volgende geslaagde kopie.',
   alarmNow_archive_rebuilt:
     'Zette de beschadigde werkkopie opzij (.corrupt-bestand in de archiefmap) en bouwde de maand opnieuw op uit de historie die nog bewaard is. Het alarm verdwijnt na 24 uur.',
   alarmYou_archive_rebuilt:

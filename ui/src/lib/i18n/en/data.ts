@@ -3,8 +3,8 @@ export const data = {
   dataLead: 'What the history database holds and costs, and every way to take your data with you.',
   section_data: 'Data',
   dataSectionText:
-    'How long ovenbird keeps its history. Shorter keeps the database small; "Keep forever" keeps everything. Sizes, the projection and the downloads are on System → Data.',
-  dataSectionLink: 'Open System → Data',
+    'How long ovenbird keeps its history. Shorter keeps the database small; "Keep forever" keeps everything. Sizes, the projection and the downloads are on Advanced → Data.',
+  dataSectionLink: 'Open Advanced → Data',
   retentionForever: 'Keep forever',
   retentionForeverValue: 'forever',
   retentionDays: '{n} days',
@@ -72,8 +72,7 @@ export const data = {
   exportSeries: 'Download series',
   exportNoSignals: 'Choose at least one signal.',
   exportJournals: 'Journals',
-  exportJournalsText:
-    'Every entry in the range, without the 5,000-row limit of the Activity pages.',
+  exportJournalsText: 'Every entry in the range, without the 5,000-row limit of the Status tabs.',
   journal_decisions: 'Decisions',
   journal_commands: 'Commands',
   journal_alarms: 'Alarms',

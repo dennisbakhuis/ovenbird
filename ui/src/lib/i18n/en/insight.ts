@@ -1,4 +1,12 @@
 export const insight = {
+  insightsTabs: 'Insights sections',
+  insightsEnergyTitle: 'Insights: energy',
+  insightsEnergyMissing: 'Energy figures are not available from this service.',
+  tab_energy: 'Energy',
+  tab_pump: 'Heat pump',
+  tab_weather: 'Weather',
+  tab_house: 'House',
+  tab_why: 'Why',
   insightTitle: 'Daily figures',
   insightWeekTitle: 'This week',
   insightMore: 'More',

@@ -1,10 +1,11 @@
 # ui
 
 Web UI of ovenbird: Svelte 5 (runes) + TypeScript + Vite, no SvelteKit. Hash routing
-(`#/home`, `#/setpoint`, `#/weather`, `#/pump`, `#/settings/<section>`, `#/activity/<tab>`,
-`#/system`, `#/system/signals`, `#/system/shadow`, `#/system/trial`, `#/house`, `#/more`; the
-aliases `#/shadow` and `#/trial` open the System tabs), `base: './'`, and relative API calls (`api/v1/...`)
-so it works behind any path prefix such as Home Assistant ingress. The WebSocket URL is derived
+(`#/home`, `#/insights[/pump|weather|house|why]`, `#/status[/holds|commands|audit]`,
+`#/settings/<section>`, `#/advanced[/shadow|replay|signals|health|data]`, `#/setup`, `#/more`;
+the routes of earlier releases such as `#/setpoint`, `#/activity/holds` and `#/system/trial` are
+rewritten to their new place with their query, see `src/lib/core/location.ts`), `base: './'`, and
+relative API calls (`api/v1/...`) so it works behind any path prefix such as Home Assistant ingress. The WebSocket URL is derived
 from `location`. No CDN assets; system font stack; hand-rolled SVG charts (no chart library).
 
 Architecture: `docs/architecture.md`.

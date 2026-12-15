@@ -170,7 +170,7 @@ test.describe('Settings, Notifications', () => {
     await expect(page.getByTestId('ha-card')).toBeVisible();
   });
 
-  test('a channel can be removed again and drops off the System page', async ({
+  test('a channel can be removed again and drops off Advanced → Health', async ({
     page,
     context,
     baseURL,
@@ -179,7 +179,7 @@ test.describe('Settings, Notifications', () => {
     await language(page, 'en');
     await openSettings(page);
     await saveTelegram(page);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     await expect(page.getByTestId('notify-channel-telegram')).toBeVisible();
 
     await page.goto('./#/settings/notify');
@@ -189,7 +189,7 @@ test.describe('Settings, Notifications', () => {
     await expect(page.getByTestId('notify-token-row')).toContainText('No token is stored');
     await expect(page.getByTestId('notify-chat')).toHaveValue('');
     await expect(page.getByTestId('notify-telegram-remove')).toHaveCount(0);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     await expect(page.getByTestId('notify-channel-telegram')).toHaveCount(0);
     await expect(page.getByTestId('notify-none')).toBeVisible();
   });
@@ -285,7 +285,7 @@ test.describe('System, Notifications', () => {
   }) => {
     await scenario(context, baseURL, 'notify:mixed');
     await language(page, 'en');
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-verdict')).toHaveAttribute('data-tone', 'bad');
     const ntfy = card.getByTestId('notify-channel-ntfy');
@@ -324,7 +324,7 @@ test.describe('System, Notifications', () => {
     await language(page, 'en');
     await openSettings(page);
     await saveTelegram(page);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     const tg = card.getByTestId('notify-channel-telegram');
     await expect(tg).toHaveAttribute('data-state', 'untested');
@@ -347,7 +347,7 @@ test.describe('System, Notifications', () => {
   }) => {
     await scenario(context, baseURL, 'notify:off');
     await language(page, 'en');
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-verdict')).toContainText('only show on this page');
     await expect(card.getByTestId('notify-none')).toContainText('Telegram or Home Assistant');
@@ -373,7 +373,7 @@ test.describe('System, Notifications', () => {
       headers: HEADERS,
       data: { url: null, token: null },
     });
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-channel-home_assistant')).toHaveCount(0);
     await expect(card.getByTestId('notify-ha-waiting')).toContainText(SERVICE);
@@ -393,7 +393,7 @@ test.describe('System, Notifications', () => {
     const body = (await status.json()) as Record<string, unknown>;
     expect(body).not.toHaveProperty('channels');
     expect(body).not.toHaveProperty('configured');
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-channel-ntfy')).toContainText('via ntfy.sh');
     await expect(card.getByTestId('notify-channel-telegram')).toHaveCount(0);
@@ -411,7 +411,7 @@ test.describe('System, Notifications', () => {
   test('the Dutch card has no missing texts', async ({ page, context, baseURL }) => {
     await scenario(context, baseURL, 'notify:mixed');
     await language(page, 'nl');
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-channel-telegram')).toContainText('Mislukt');
     await expect(card.getByTestId('notify-channel-home_assistant')).toContainText(
@@ -427,7 +427,7 @@ test.describe('System, Notifications', () => {
     test('both pages fit the width', async ({ page, context, baseURL }) => {
       await scenario(context, baseURL, 'notify:mixed');
       await language(page, 'nl');
-      for (const hash of ['#/system', '#/settings/notify']) {
+      for (const hash of ['#/advanced/health', '#/settings/notify']) {
         await page.goto(`./${hash}`);
         await expect(page.locator('main h1').first()).toBeVisible();
         await page.waitForTimeout(300);

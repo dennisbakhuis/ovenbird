@@ -35,7 +35,7 @@ for (const viewport of VIEWPORTS) {
             await context.addCookies([
               { name: 'ovenbird_mock', value: scenario.cookie, url: baseURL ?? '' },
             ]);
-          await page.goto('./#/weather');
+          await page.goto('./#/insights/weather');
           await expect(page.getByTestId(scenario.landmark)).toBeVisible();
           if (scenario.name === 'weather') {
             await expect(page.getByTestId('weather-day').first()).toBeVisible();

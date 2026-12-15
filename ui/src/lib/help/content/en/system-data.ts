@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/data',
-  title: 'System: data',
+  title: 'Advanced: data',
   lead: 'How large the history is, how long it is kept, and how to download it: a few signals as a spreadsheet, the journals, everything as one archive, or the yearly archive of frozen months.',
   art: 'system',
   sections: [
@@ -49,7 +49,7 @@ export const topic: HelpTopic = {
       id: 'journals',
       kind: 'see',
       title: 'Journals',
-      body: 'Every decision, command, alarm or weather forecast in the chosen range, in the chosen format. Unlike the Activity pages there is no 5,000-row limit.',
+      body: 'Every decision, command, alarm or weather forecast in the chosen range, in the chosen format. Unlike the Status tabs there is no 5,000-row limit.',
       target: 'system/data.journals',
     },
     {

@@ -57,10 +57,10 @@
   const link = $derived.by(() => {
     const a = verdict.attention;
     if (!a) return null;
-    if (a.kind === 'held') return '#/activity/holds';
-    if (a.kind === 'room') return '#/setpoint';
-    if (a.kind === 'refused' || a.kind === 'notify') return '#/system';
-    return '#/activity';
+    if (a.kind === 'held') return '#/status/holds';
+    if (a.kind === 'room') return '#/insights/why';
+    if (a.kind === 'notify') return '#/advanced/health';
+    return '#/status';
   });
 </script>
 

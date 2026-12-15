@@ -333,11 +333,14 @@
   const category = $derived(shown ? reasonCategory(shown.reason) : 'normal');
 
   function select(ms: number): void {
-    router.navigate('setpoint', [], { at: new Date(ms).toISOString(), range: String(hours) });
+    router.navigate('insights', ['why'], {
+      at: new Date(ms).toISOString(),
+      range: String(hours),
+    });
   }
 
   function setRange(next: number): void {
-    router.navigate('setpoint', [], { at: at ?? undefined, range: String(next) });
+    router.navigate('insights', ['why'], { at: at ?? undefined, range: String(next) });
   }
 
   const nowTitle = $derived(
@@ -355,13 +358,13 @@
   <p class="viewing" role="status" data-testid="viewing-past">
     <Icon name="clock" size={18} />
     <span>{t('viewingPast')}</span>
-    <a class="hit" href="#/setpoint?range={hours}">{t('backToNow')}</a>
+    <a class="hit" href="#/insights/why?range={hours}">{t('backToNow')}</a>
   </p>
 {:else if at && pickedMissing}
   <p class="viewing" role="status">
     <Icon name="info" size={18} />
     <span>{t('tickMissing')}</span>
-    <a class="hit" href="#/setpoint?range={hours}">{t('backToNow')}</a>
+    <a class="hit" href="#/insights/why?range={hours}">{t('backToNow')}</a>
   </p>
 {/if}
 

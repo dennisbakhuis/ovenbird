@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'activity/holds',
-  title: 'Activity: holds',
+  title: 'Status: holds',
   lead: 'A hold means ovenbird sends no commands to the pump for a while, usually because something else changed a pump setting. It keeps deciding meanwhile.',
   art: 'activity',
   sections: [
@@ -48,7 +48,7 @@ export const topic: HelpTopic = {
     {
       id: 'heating',
       q: 'Is the heating off during a hold?',
-      a: 'No. The pump keeps heating on the values it has. ovenbird keeps deciding, so [Setpoint](#/setpoint) shows what it would send.',
+      a: 'No. The pump keeps heating on the values it has. ovenbird keeps deciding, so [Insights → Why](#/insights/why) shows what it would send.',
     },
     {
       id: 'remote',

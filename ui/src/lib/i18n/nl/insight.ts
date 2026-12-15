@@ -1,6 +1,14 @@
 import type { insight as en } from '$lib/i18n/en/insight';
 
 export const insight: Record<keyof typeof en, string> = {
+  insightsTabs: 'Onderdelen van inzichten',
+  insightsEnergyTitle: 'Inzichten: energie',
+  insightsEnergyMissing: 'Deze service levert geen energiecijfers.',
+  tab_energy: 'Energie',
+  tab_pump: 'Warmtepomp',
+  tab_weather: 'Weer',
+  tab_house: 'Huis',
+  tab_why: 'Waarom',
   insightTitle: 'Cijfers per dag',
   insightWeekTitle: 'Deze week',
   insightMore: 'Meer',

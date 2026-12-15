@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'activity/audit',
-  title: 'Activity: audit',
+  title: 'Status: audit',
   lead: 'The audit trail records who did what: settings applied or rolled back, switching off and on, released holds and pump settings written.',
   art: 'activity',
   sections: [
