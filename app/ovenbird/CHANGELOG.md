@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.4 - 2026-12-16
+
+- A light/dark/automatic switch in the top bar.
+- Fixes an unreadable button on the Setup guide and a Why row that opened Replay.
+- Accessibility fixes, a clearer heading scale and Dutch texts loaded only when used.
+
 ## 0.8.3 - 2026-12-16
 
 - The comfort card on Home is white (light) or the normal card colour (dark), as in the

@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-16
+
+### Added
+
+- A colour scheme switch in the top bar: one tap moves automatic → light → dark.
+
+### Fixed
+
+- Primary buttons that open a page (such as Open on the Setup guide) had text in the button's
+  own colour and could not be read; a global link colour overrode them.
+- Clicking a row on Insights → Why opened Replay instead of that period.
+- Accessibility: the go-live counts reach 4.5:1 contrast; no skipped heading levels; visible
+  text is part of every button's name; the top bar is the page header and landmarks are unique;
+  scrolling regions take keyboard focus; the Why time links and Replay day cells are at least
+  24 px; reduced motion keeps highlights and the busy spinner.
+
+### Changed
+
+- Dutch texts load only when Dutch is used, halving the texts on a first visit in English.
+- A clear heading scale (page 24 px, card titles 19.2 px, sub-headings 15 px over 14 px body).
+- Severity and state show as tinted grounds instead of side stripes, and boxes inside cards
+  lost their frames; the phone control line has room above and below.
+- The README has new screenshots and a full list of what ovenbird does.
+
 ## [0.8.3] - 2026-12-16
 
 ### Changed

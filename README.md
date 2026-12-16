@@ -90,21 +90,126 @@ acts only on request (see the [changelog](CHANGELOG.md)).
 ## A tour
 
 All screenshots come from the built-in mock server with invented data, not from a real house.
+The interface has five areas: **Home**, **Insights**, **Status**, **Settings** and, for
+experts, **Advanced**.
 
-| Why: how the water temperature is built, and what would change it | Heat pump: the water loop, the last 24 hours and today's figures |
+| Insights → Energy: electricity, heat, COP and hot water per day | Insights → Why: how the water temperature is built, and what would change it |
 | --- | --- |
-| ![Insights → Why with the setpoint built step by step and the explanation](docs/images/setpoint.png) | ![Insights → Heat pump with the water loop, the timeline and today's starts, runs and COP](docs/images/pump.png) |
+| ![Insights → Energy with the period totals and the daily figures](docs/images/energy.png) | ![Insights → Why with the setpoint built step by step and the explanation](docs/images/setpoint.png) |
 
-| House: heat loss now, and which water temperature balances it | Weather: outside temperature, forecast and the curve water ahead |
+| Insights → Heat pump: the water loop, the last 24 hours and today's figures | Insights → House: heat loss now, and which water temperature balances it |
 | --- | --- |
-| ![The House page with the heat loss and the heat from the heat pump](docs/images/house.png) | ![The Weather page with measured and forecast temperature, sun and cloud](docs/images/weather.png) |
+| ![Insights → Heat pump with the water loop, the timeline and today's starts, runs and COP](docs/images/pump.png) | ![Insights → House with the heat loss and the heat from the heat pump](docs/images/house.png) |
 
-| Dark theme | On a phone |
+| Insights → Weather: outside temperature, forecast and the curve water ahead | Status: each problem with what it means, what ovenbird does and what you can do |
 | --- | --- |
-| ![The Home page in the dark theme](docs/images/home-dark.png) | ![The Home page at phone width](docs/images/home-phone.png) |
+| ![Insights → Weather with measured and forecast temperature, sun and cloud](docs/images/weather.png) | ![Status with a command hold explained and its actions](docs/images/status.png) |
+
+| Advanced → Replay: what ovenbird would have sent with another configuration | Light, dark or automatic, from the top bar |
+| --- | --- |
+| ![Advanced → Replay with the period picker and the stored decisions per day](docs/images/replay.png) | ![The Home page in the dark theme](docs/images/home-dark.png) |
+
+<p align="center"><img src="docs/images/home-phone.png" alt="The Home page at phone width, with the bottom navigation" width="300"></p>
 
 The interface speaks English and Dutch, works on a phone, and has a help drawer on every
 page that explains the terms it uses.
+
+## Everything it does
+
+### Control
+
+- Decides the water setpoint once a minute: heating curve (or a fixed water temperature),
+  room feedback, slow start, smoothing, rounding, a dead band and a wait time.
+- Keeps every setpoint inside a safety envelope that follows the outside temperature, and
+  inside hard minimum and maximum water temperatures.
+- Writes only the water setpoint, and with their features on the maximum pump duty and the
+  quiet-mode level; pump settings on Insights → Heat pump only when you ask.
+- Checks every command it sends, keeps a daily write budget, and holds its commands when
+  someone else changes the pump, when HeishaMon stops answering or inputs go missing.
+- Modes: Shadow (decide, send nothing), Auto, and Pause/Resume from the top bar or Home.
+- Release control: hands the pump back to the previous controller in one step and writes
+  back the pump state recorded at go-live.
+
+### Home
+
+- The room temperature against the comfort band, with one sentence on how the house is
+  doing and what the night brings.
+- Quick actions: comfort −/+, Boost, Away, Stove and Pause. A switched-off feature shows
+  greyed with **Turn on**.
+- The next 24 hours of weather, and the temperatures of the last 6 hours, 24 hours or 7 days
+  with boost, away and quiet periods shaded.
+- Energy today against the last days, and the pump line (power, heat, COP, today's runs).
+
+### Insights
+
+- **Energy:** electricity, heat delivered, COP and hot-water electricity for today, a week
+  or a month, with daily bars and the time spent below the comfort band.
+- **Heat pump:** the water loop live, the last 24 hours, starts and run lengths, COP against
+  outside temperature, the pump settings you can change, and the read-only details.
+- **Weather:** measured and forecast outside temperature, the coming days, the expected curve
+  water temperature, and how good the forecast was per lead time.
+- **House:** heat loss of the house and heat from the heat pump, estimated from the daily
+  figures, and heat production by outside temperature.
+- **Why:** the current setpoint built step by step, the inputs and controller state, what
+  went to the pump, what would change it, the history of each term, recent decisions and
+  what happened in a period; each period opens in Replay.
+
+### Status
+
+- Problem cards for alarms, command holds, connections (MQTT, HeishaMon, Home Assistant,
+  history), alerts that do not arrive and unfinished setup. Each says what it means, what
+  ovenbird is doing and what you can do: release a hold, pause, undo the last settings
+  change, download diagnostics or open help.
+- Tabs for the alarm journal and safety monitors, hold history, and, in expert view, the
+  command journal with the daily command budget and the audit trail.
+- Alarms for about 25 conditions, among them a foreign writer, an unconfirmed command, low
+  flow, an outlet that is too hot, a defrost that takes too long, the backup heater, a room
+  that is too cold and a room sensor that went silent.
+
+### Settings
+
+- Eleven sections: Comfort & away, Quiet hours, Wood stove, Alerts & notifications, My
+  house, Heating, Sensors, Pump protection, Connections, Data & backup and This device.
+- Search over every setting in English and Dutch, by name, synonym or configuration key.
+- The heating curve edited as a picture or as numbers, with the last week's setpoints and the
+  forecast drawn on it, and heating-type presets that show what they change.
+- Changes are drafts, checked against the configuration and previewed before they apply;
+  comfort, away, boost, quiet hours, stove and alert preferences save straight away with an
+  undo. Every change is a version you can compare, export, import or roll back to.
+- Room sensor from Home Assistant or MQTT, extra MQTT sensors, the MQTT broker and Home
+  Assistant connection tested before they are saved.
+- Notifications through ntfy, Telegram or a Home Assistant notify service, with a test
+  button, and a watchdog ping that notices when ovenbird stops.
+- Expert view: the advanced fields, each field's configuration key and default, and the
+  options that only the options file or the environment can set.
+- Language (English or Dutch) and colour scheme (automatic, light or dark) per device.
+
+### Setup guide
+
+- Steps from connections, room sensor, heating type, curve, weather and notifications to
+  comfort, each done when the configuration and health say so, and the way from watching
+  through the trial run to ovenbird in control.
+
+### Advanced (expert view)
+
+- **Go-live:** the checklist, the trial against the controller before, run lengths, the pump
+  state recorded at go-live, a rehearsal of the hand-back and Release control.
+- **Shadow:** what ovenbird asks against what the pump uses, per day and per episode, with the
+  longer differences to review.
+- **Replay:** what ovenbird would have sent over a stored period with a stored version or
+  your unsaved changes, next to what it recorded and what the pump ran on.
+- **Signals:** every input and its age, with a search and a filter for held or stale ones.
+- **Health:** the service, MQTT, HeishaMon, Home Assistant, history, alarms and weather,
+  notifications, and the safety net with the fallback rule for the HeishaMon.
+- **Data:** what the history takes on disk, export, and a yearly archive of the history.
+
+### Around it
+
+- A REST and WebSocket API (v1), documented in [docs/api-v1.md](docs/api-v1.md).
+- Weather forecasts from Open-Meteo for the location you set.
+- A Home Assistant integration with entities, actions and a dashboard card, and an optional
+  Home Assistant app wrapper.
+- A simulated heat pump and HeishaMon for development, and a stack that runs without a pump.
 
 ## Status
 
