@@ -5,7 +5,7 @@
   action then offers "Turn on"). A refusal because away is set is explained in words.
 
   Props: ctl (ControlStore), live (LiveStore, for the service clock), open (the quick action
-  is expanded; the panel also shows while a boost runs).
+  is expanded, also by default while a boost runs).
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -39,7 +39,7 @@
   let failure = $state<string | null>(null);
   const chosenOffset = $derived(offset ?? nearestOffset(boost?.default_k));
   const chosenHours = $derived(hours ?? nearestHours(boost?.default_s));
-  const shown = $derived(open || boost?.active === true || failure !== null);
+  const shown = $derived(open || failure !== null);
   const left = $derived(secondsLeft(boost?.request?.until, live.clock));
 
   async function run(action: () => Promise<string | null>): Promise<void> {

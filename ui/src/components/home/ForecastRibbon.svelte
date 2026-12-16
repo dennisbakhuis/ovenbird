@@ -1,7 +1,7 @@
 <!--
   ForecastRibbon: the next 24 hours from the hourly forecast as one compact horizontal strip. Each
   hour is a cell tinted by its temperature (colder to warmer within the strip), with the hour, the
-  temperature and a sky icon (sun, part cloud, cloud, night). "Show as table" lists every hour
+  temperature and a sky icon (sun, part cloud, cloud, clear or cloudy night). "Show as table" lists every hour
   with temperature, sunshine and cloud cover. While the weather forecast is switched off a calm
   hint links to its switch in Settings → My house; while it is on but has no hours, nothing shows.
 
@@ -16,11 +16,11 @@
   import Icon from '$ui/Icon.svelte';
   import { SERIES } from '$components/charts/palette';
   import { chartText } from '$lib/core/chartSummary';
-  import { formatClock, formatNumber } from '$lib/core/format';
+  import { formatClock, formatNumber, timeLocale } from '$lib/core/format';
   import type { IconName } from '$lib/core/icons';
   import { minus } from '$lib/core/minus';
   import { settings, t } from '$lib/core/settings.svelte';
-  import { ribbonHours, skyOf, tempShare, type SkyKind } from '$lib/home/ribbon';
+  import { hourLabel, ribbonHours, skyOf, tempShare, type SkyKind } from '$lib/home/ribbon';
   import type { ForecastPoint } from '$lib/core/types';
 
   interface Props {
@@ -35,7 +35,8 @@
     sun: 'sun',
     part: 'cloud',
     cloud: 'cloud',
-    night: 'moon',
+    night_clear: 'moon',
+    night_cloudy: 'cloud',
     unknown: null,
   };
 
@@ -82,7 +83,7 @@
           data-testid="ribbon-hour"
           aria-label={`${formatClock(hour.t, locale)}, ${num(hour.tempC)} °C, ${skyText(kind)}`}
         >
-          <span class="hr" aria-hidden="true">{formatClock(hour.t, locale).slice(0, 2)}</span>
+          <span class="hr" aria-hidden="true">{hourLabel(hour.t, timeLocale(locale))}</span>
           <span class="sky" aria-hidden="true"
             >{#if icon}<Icon name={icon} size={16} />{/if}</span
           >

@@ -31,6 +31,7 @@
     customPeriod,
     fetchCoverage,
     periodFromQuery,
+    periodQueryInvalid,
     identityState,
     presetPeriod,
     REPLAY_PRESETS,
@@ -157,10 +158,15 @@
     return () => controller.abort();
   });
 
+  let linkHints = $state<('period' | 'draft')[]>([]);
   $effect(() => {
     const query = router.location.query;
     const wanted = periodFromQuery(query);
+    const hints: ('period' | 'draft')[] = [];
+    if (periodQueryInvalid(query)) hints.push('period');
+    if (query['config'] === 'draft' && draft.count === 0) hints.push('draft');
     untrack(() => {
+      linkHints = hints;
       if (wanted) {
         customFrom = localInput(wanted.from);
         customTo = localInput(wanted.to);
@@ -232,6 +238,12 @@
       {t('replayNoClaims')}
     </InlineMessage>
   </div>
+
+  {#each linkHints as hint (hint)}
+    <InlineMessage tone="info" icon size="md" testid="replay-link-hint-{hint}">
+      {t(hint === 'period' ? 'replayLinkPeriodInvalid' : 'replayLinkDraftEmpty')}
+    </InlineMessage>
+  {/each}
 
   {#if coveragePhase === 'missing'}
     <Card bare as="div" testid="replay-missing">

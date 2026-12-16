@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { fixedBase, numberFormats } from '$lib/setpoint/explain';
-  import { bindingField, termField } from '$lib/setpoint/settingLinks';
+  import { limitField, stageField, termField } from '$lib/setpoint/settingLinks';
   import SettingLink from './SettingLink.svelte';
   import { settings, t, tc } from '$lib/core/settings.svelte';
   import type { Decision } from '$lib/core/types';
@@ -80,9 +80,8 @@
     if (row.kind === 'curve')
       return fixedBase(decision.record) ? 'control_fixed_water_c' : 'control_curve';
     if (row.kind === 'term') return termField(row.id);
-    if (row.kind === 'clamp')
-      return bindingField(row.binding ?? decision.record.binding) ?? termField('safety');
-    if (row.kind === 'stage') return bindingField(row.binding);
+    if (row.kind === 'clamp') return limitField(row.binding ?? decision.record.binding);
+    if (row.kind === 'stage') return stageField(row.binding);
     return null;
   }
 

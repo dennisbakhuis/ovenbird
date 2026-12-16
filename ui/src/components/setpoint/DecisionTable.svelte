@@ -170,6 +170,7 @@
                 <a
                   class="replay"
                   href={replayLink(episode.from, episode.to)}
+                  aria-label={t('epReplayLabel', { span: span(episode) })}
                   data-testid="episode-replay">{t('epReplay')}</a
                 >
               {:else}

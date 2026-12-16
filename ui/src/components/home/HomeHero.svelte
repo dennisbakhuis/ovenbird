@@ -11,7 +11,9 @@
   target (°C | null), halfBand (K), trend (K/h | null), fresh (sensor delivering), changedAgoS
   (seconds since the value last changed | null), configured (room sensor set up), trust
   (RoomTrust), authority (0..1 | null), ontarget (opens the comfort stepper; the goal is always the
-  same button, disabled until ontarget is given), paused (ovenbird is paused by hand).
+  same button, disabled until ontarget is given). While ovenbird is paused, only watches (Shadow)
+  or is switched off, the card never shows the green "at temperature" tone: it takes the info tone
+  and says the mode in a state line.
 -->
 <script lang="ts">
   import BandMeter from '$components/charts/BandMeter.svelte';
@@ -20,6 +22,7 @@
   import Icon from '$ui/Icon.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
   import type { RoomTrust } from '$lib/core/derive';
+  import { modeView } from '$lib/core/mode';
   import { formatAge, formatDateTime, formatNumber } from '$lib/core/format';
   import type { IconName } from '$lib/core/icons';
   import type { LiveStore } from '$lib/core/live.svelte';
@@ -44,7 +47,6 @@
     trust?: RoomTrust;
     authority?: number | null;
     ontarget?: () => void;
-    paused?: boolean;
   }
 
   let {
@@ -63,7 +65,6 @@
     trust = 'ok',
     authority = null,
     ontarget,
-    paused = false,
   }: Props = $props();
 
   const ICON: Record<Verdict['tone'], IconName> = {
@@ -127,7 +128,15 @@
     return t('roomSensorOk', { age });
   });
 
+  const mode = $derived(modeView(ctl.control, ctl.decision, ctl.config).key);
+  const modeLine = $derived(
+    mode === 'paused' || mode === 'shadow' || mode === 'off'
+      ? ({ paused: 'heroPaused', shadow: 'heroShadow', off: 'heroOff' } as const)[mode]
+      : null,
+  );
+  const tone = $derived(verdict.tone === 'good' && modeLine !== null ? 'info' : verdict.tone);
   const summer = $derived(ctl.control?.summer ?? null);
+  const summerLine = $derived(summer?.enabled === true && (summer.active || summer.warming_up));
   const away = $derived(ctl.control?.away ?? null);
   const boost = $derived(ctl.control?.boost ?? null);
   const awayText = $derived.by(() => {
@@ -148,10 +157,10 @@
 </script>
 
 <section
-  class="hero tone-{verdict.tone}"
+  class="hero tone-{tone}"
   data-testid="room-hero"
   data-help="home.verdict"
-  aria-label={t('roomTemperature')}
+  aria-label={t('heroLabel')}
 >
   <div
     class="verdict"
@@ -159,7 +168,7 @@
     data-testid="home-verdict"
     data-verdict={verdict.kind}
   >
-    <Icon name={ICON[verdict.tone]} size={20} />
+    <Icon name={ICON[tone]} size={20} />
     <div class="text">
       {#if link}
         <a class="line" href={link} data-testid="verdict-link"
@@ -215,12 +224,17 @@
     <p class="caption">{configured ? t('roomUnavailable') : t('roomNotConfigured')}</p>
   {/if}
 
-  {#if paused || summer?.active || summer?.warming_up || away?.active || boost?.active}
+  {#if modeLine !== null || summerLine || away?.active || boostText}
     <ul class="states" data-testid="hero-states">
-      {#if paused}
-        <li data-testid="hero-state-paused"><Icon name="pause" size={16} />{t('heroPaused')}</li>
+      {#if modeLine !== null}
+        <li data-testid="hero-state-{mode}">
+          <Icon
+            name={mode === 'paused' ? 'pause' : mode === 'shadow' ? 'eye' : 'power'}
+            size={16}
+          />{t(modeLine)}
+        </li>
       {/if}
-      {#if summer?.enabled && (summer.active || summer.warming_up)}
+      {#if summer && summerLine}
         <li data-testid="home-summer" data-active={summer.active}>
           <Icon name="sun" size={16} />
           {summer.active

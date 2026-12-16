@@ -108,4 +108,6 @@ export const replay = {
   replayEpisodesOlder: 'Show {n} older episodes',
   replayEpisodesCapped: 'The newest {shown} of {total} episodes.',
   replayLimitationsTitle: 'Limits of this replay',
+  replayLinkPeriodInvalid: 'The period in the link is not valid, so the default period is shown.',
+  replayLinkDraftEmpty: 'No unsaved changes to replay; using the active settings.',
 };

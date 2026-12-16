@@ -36,7 +36,6 @@
   import { getSignal, roomTrust, roomView } from '$lib/core/derive';
   import { asWindows } from '$lib/core/fieldFormat';
   import { effectiveAge, formatClock } from '$lib/core/format';
-  import { modeView } from '$lib/core/mode';
   import { buildSpans } from '$lib/home/spans';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { startOfLocalDay } from '$lib/home/energy';
@@ -83,7 +82,6 @@
   );
   let comfortOpen = $state(false);
   let comfortDelta = $state(0);
-  const paused = $derived(modeView(ctl.control, ctl.decision, ctl.config).key === 'paused');
 
   let day = $state<History | null>(null);
   let dayFailed = $state(false);
@@ -292,7 +290,6 @@
           comfortOpen = true;
         }
       : undefined}
-    {paused}
   />
 
   <QuickActions

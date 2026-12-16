@@ -13,7 +13,7 @@
   import { fixedBase } from '$lib/setpoint/explain';
   import { t, tc } from '$lib/core/settings.svelte';
   import Icon from '$ui/Icon.svelte';
-  import { bindingField, termField } from '$lib/setpoint/settingLinks';
+  import { limitField, stageField, termField } from '$lib/setpoint/settingLinks';
   import SettingLink from './SettingLink.svelte';
 
   let { record }: { record: DecisionRecord } = $props();
@@ -71,9 +71,9 @@
             : tc('term_', id);
       const field =
         id === 'stage'
-          ? bindingField(record.binding)
+          ? stageField(record.binding)
           : id === 'safety'
-            ? (bindingField(record.binding) ?? termField('safety'))
+            ? limitField(record.binding)
             : termField(id);
       return { id, state, label, field };
     });

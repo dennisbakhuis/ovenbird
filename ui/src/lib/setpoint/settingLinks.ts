@@ -45,3 +45,23 @@ export function termField(name: string): string | null {
 export function bindingField(name: string | null): string | null {
   return name !== null && Object.hasOwn(BINDING_FIELD, name) ? (BINDING_FIELD[name] ?? null) : null;
 }
+
+const LIMIT_BINDINGS = new Set(['safety_min', 'safety_max', 'envelope_min', 'envelope_max']);
+const STAGE_BINDINGS = new Set(['rounding', 'deadband', 'dwell']);
+
+/**
+ * The setting of the safety clamp: the one behind the limit that binds, the minimum setpoint
+ * when no limit binds, and null when another binding (a dead band, a wait time) is the one.
+ */
+export function limitField(binding: string | null): string | null {
+  if (binding !== null && LIMIT_BINDINGS.has(binding)) return bindingField(binding);
+  return binding === null ? termField('safety') : null;
+}
+
+/**
+ * The setting of the rounding stage: only the stage bindings (rounding, dead band, wait time)
+ * name one.
+ */
+export function stageField(binding: string | null): string | null {
+  return binding !== null && STAGE_BINDINGS.has(binding) ? bindingField(binding) : null;
+}

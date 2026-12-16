@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ForecastPoint } from '$lib/core/types';
-import { ribbonHours, skyOf, tempShare } from './ribbon';
+import { hourLabel, ribbonHours, skyOf, tempShare } from './ribbon';
 
 const NOW = Date.parse('2026-11-15T12:20:00Z');
 const point = (hour: number, temp: number | null, sun = 0, cloud = 20): ForecastPoint => [
@@ -47,11 +47,29 @@ describe('tempShare', () => {
 describe('skyOf', () => {
   const sky = (sun: number | null, cloud: number | null) =>
     skyOf({ t: 0, tempC: 1, sunWm2: sun, cloudPct: cloud });
-  it('tells sun, part, cloud and night apart', () => {
+  it('tells sun, part, cloud and the two nights apart', () => {
     expect(sky(500, 10)).toBe('sun');
     expect(sky(100, 50)).toBe('part');
     expect(sky(50, 95)).toBe('cloud');
-    expect(sky(0, 10)).toBe('night');
+    expect(sky(0, 10)).toBe('night_clear');
+    expect(sky(0, 95)).toBe('night_cloudy');
     expect(sky(null, null)).toBe('unknown');
+  });
+
+  it('never calls an hour night without radiation data', () => {
+    expect(sky(null, 10)).toBe('unknown');
+    expect(sky(null, 90)).toBe('cloud');
+  });
+});
+
+describe('hourLabel', () => {
+  const at = Date.parse('2026-11-15T14:00:00Z');
+  it('writes the hour in the locale, 24 or 12 hour', () => {
+    expect(hourLabel(at, 'nl-NL', 'UTC')).toBe('14');
+    expect(hourLabel(at, 'en-US', 'UTC')).toBe('2 PM');
+  });
+
+  it('keeps the minutes in a half-hour zone', () => {
+    expect(hourLabel(at, 'nl-NL', 'Asia/Kolkata')).toBe('19:30');
   });
 });

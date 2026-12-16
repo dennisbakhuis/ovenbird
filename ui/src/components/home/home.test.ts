@@ -130,10 +130,29 @@ describe('HomeHero', () => {
     expect(screen.getByText('No room sensor is configured')).toBeTruthy();
   });
 
+  it.each([
+    ['paused', { mode: 'auto', paused: true }, 'hero-state-paused'],
+    ['shadow', { mode: 'shadow' }, 'hero-state-shadow'],
+    ['off', { mode: 'off' }, 'hero-state-off'],
+  ])('never keeps the green tone while %s, and says the mode', (_name, control, state) => {
+    const view = hero({}, control);
+    expect(view.container.querySelector('.hero')?.classList.contains('tone-info')).toBe(true);
+    expect(view.container.querySelector('.hero')?.classList.contains('tone-good')).toBe(false);
+    expect(screen.getByTestId(state)).toBeTruthy();
+  });
+
+  it('keeps the green tone and no empty state list while ovenbird controls', () => {
+    const view = hero({}, { mode: 'auto', paused: false });
+    expect(view.container.querySelector('.hero')?.classList.contains('tone-good')).toBe(true);
+    expect(screen.queryByTestId('hero-states')).toBeNull();
+  });
+
   it('shows summer, away, boost and paused as states of the card', () => {
     hero(
-      { paused: true },
+      {},
       {
+        paused: true,
+        mode: 'auto',
         summer: { enabled: true, active: true, warming_up: false, mean_c: 19.4 },
         away: { enabled: true, active: true, phase: 'away', until: '2026-11-20T12:00:00Z' },
         boost: {

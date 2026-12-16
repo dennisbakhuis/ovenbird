@@ -37,10 +37,8 @@ test.describe('Home on a wide screen', () => {
     for (const id of [...order, 'pump-card']) tops.push(await top(page, id));
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
     await expect(page.getByTestId('home-verdict')).toBeVisible();
-    await expect(page.getByTestId('waterfall')).toHaveCount(0);
-    await expect(page.getByTestId('tile-starts')).toHaveCount(0);
-    await expect(page.getByTestId('insight-week')).toHaveCount(0);
     await expect(page.getByTestId('pump-details').locator('summary')).toBeVisible();
+    await expect(page.getByTestId('waterfall')).toHaveCount(0);
     await expect(page.getByTestId('day-strip')).toHaveCount(0);
   });
 
@@ -154,6 +152,33 @@ test.describe('Home on a wide screen', () => {
     await expect(chart.getByTestId('chart-span-legend')).toHaveCount(0);
   });
 
+  test('quiet hours are shaded in the service time zone, not the browser one', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, tag(), baseURL);
+    await english(page);
+    await page.goto('./#/home');
+    await expect(page.getByTestId('home-chart').getByTestId('time-chart')).toBeVisible();
+    const doc = (await (await page.request.get('api/v1/config')).json()) as { version: number };
+    const put = await page.request.put('api/v1/config', {
+      headers: HEADERS,
+      data: {
+        base_version: doc.version,
+        changes: { control_timezone: 'Asia/Tokyo' },
+        comment: 'e2e',
+      },
+    });
+    expect(put.ok()).toBe(true);
+    await page.reload();
+    const chart = page.getByTestId('home-chart');
+    await chart.getByTestId('chart-table-toggle').click();
+    await expect(chart.getByTestId('chart-table-spans')).toContainText(
+      /Quiet hours (14:00–23:00|15:00–00:00)/,
+    );
+  });
+
   test('a running boost is a state of the hero and a shaded span on the chart', async ({
     page,
     context,
@@ -169,6 +194,24 @@ test.describe('Home on a wide screen', () => {
     await expect(
       page.getByTestId('home-chart').locator('[data-testid="chart-span"]:not([data-pattern])'),
     ).toHaveCount(1);
+  });
+
+  test('the Boost button collapses and reopens the panel while a boost runs', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, `${tag()}.boost:active`, baseURL);
+    await english(page);
+    await page.goto('./#/home');
+    const toggle = page.getByTestId('home-boost-toggle');
+    await expect(page.getByTestId('home-boost-active')).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('home-boost-active')).toHaveCount(0);
+    await toggle.click();
+    await expect(page.getByTestId('home-boost-stop')).toBeVisible();
   });
 
   test('away is a state of the hero and a shaded span on the chart', async ({
@@ -338,5 +381,32 @@ test.describe('Why and Replay links', () => {
     await expect(page.getByTestId('preview-dialog')).toBeHidden();
     await expect(page.getByTestId('replay-config-draft')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('replay-preset-custom')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('Replay says so for a draft link with no draft and falls back to the active settings', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, tag(), baseURL);
+    await english(page);
+    await page.goto('./#/advanced/replay?config=draft');
+    await expect(page.getByTestId('replay-link-hint-draft')).toContainText('No unsaved changes');
+    await expect(page.getByTestId('replay-config-active')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('Replay ignores a reversed period in the link, says so and shows the default period', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, tag(), baseURL);
+    await english(page);
+    await page.goto(
+      './#/advanced/replay?from=2026-11-15T12:00:00.000Z&to=2026-11-15T11:00:00.000Z',
+    );
+    await expect(page.getByTestId('replay-link-hint-period')).toContainText('not valid');
+    await expect(page.getByTestId('replay-preset-7d')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('replay-run')).toBeEnabled();
   });
 });

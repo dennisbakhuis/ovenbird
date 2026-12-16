@@ -5,7 +5,7 @@
   quick action then offers "Turn on").
 
   Props: ctl (ControlStore), live (LiveStore, for the service clock), open (the quick action is
-  expanded; the panel also shows while away runs).
+  expanded, also by default while away runs).
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -35,7 +35,7 @@
   let busy = $state(false);
   let failure = $state<string | null>(null);
 
-  const shown = $derived(open || away?.active === true || failure !== null);
+  const shown = $derived(open || failure !== null);
   const chosenTarget = $derived(target ?? away?.default_target_c ?? 16);
   const untilIso = $derived(awayUntil(date, time));
   const leadS = $derived(away?.default_lead_s ?? 0);

@@ -212,19 +212,20 @@ const LINK_MIN_MS = 30 * MINUTE;
 
 /**
  * The link that opens Replay on a period (`#/advanced/replay?from=&to=`), padded by ten minutes
- * on each side and at least half an hour long so a short episode is still a period Replay accepts.
- * With `draft` the draft configuration is preselected.
+ * on each side, at least half an hour long and never reaching past `now`, so a short or ongoing
+ * episode is still a period Replay accepts. With `draft` the draft configuration is preselected.
  */
 export function replayLink(
   fromMs: number,
   toMs: number,
-  options: { draft?: boolean } = {},
+  options: { draft?: boolean; now?: number } = {},
 ): string {
-  const mid = (fromMs + toMs) / 2;
-  const half = Math.max((toMs - fromMs) / 2 + LINK_PADDING_MS, LINK_MIN_MS / 2);
+  const now = options.now ?? Date.now();
+  const to = Math.min(toMs + LINK_PADDING_MS, now);
+  const from = Math.min(fromMs - LINK_PADDING_MS, to - LINK_MIN_MS);
   return buildHash('advanced', ['replay'], {
-    from: new Date(mid - half).toISOString(),
-    to: new Date(mid + half).toISOString(),
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
     config: options.draft ? 'draft' : undefined,
   });
 }
@@ -239,4 +240,13 @@ export function periodFromQuery(
   const from = Date.parse(query['from'] ?? '');
   const to = Date.parse(query['to'] ?? '');
   return Number.isFinite(from) && Number.isFinite(to) && from < to ? { from, to } : null;
+}
+
+/**
+ * Whether a Replay link's query names a period that is not one: a time that does not parse, or
+ * `from` not before `to`. A query without either is fine.
+ */
+export function periodQueryInvalid(query: Record<string, string | undefined>): boolean {
+  const named = query['from'] !== undefined || query['to'] !== undefined;
+  return named && periodFromQuery(query) === null;
 }

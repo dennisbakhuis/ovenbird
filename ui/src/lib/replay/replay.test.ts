@@ -5,7 +5,10 @@ import {
   customPeriod,
   identityState,
   inPeriod,
+  periodFromQuery,
+  periodQueryInvalid,
   presetPeriod,
+  replayLink,
   replayBand,
   replayBody,
   seriesPoints,
@@ -93,6 +96,43 @@ describe('replay periods', () => {
     const draft = replayBody(period, { kind: 'draft', changes: { control_comfort_c: 21.6 } });
     expect(draft.changes).toEqual({ control_comfort_c: 21.6 });
     expect(replayBody(period, { kind: 'draft' }).changes).toEqual({});
+  });
+});
+
+describe('replay links', () => {
+  const NOW = Date.parse('2026-11-15T12:00:00Z');
+  const query = (hash: string) =>
+    Object.fromEntries(new URLSearchParams(hash.split('?')[1]).entries());
+
+  it('pads a short episode to half an hour and keeps the draft flag', () => {
+    const link = replayLink(NOW - 3_600_000, NOW - 3_590_000, { draft: true, now: NOW });
+    const q = query(link);
+    expect(Date.parse(q['to'] ?? '') - Date.parse(q['from'] ?? '')).toBeGreaterThanOrEqual(
+      30 * 60_000,
+    );
+    expect(q['config']).toBe('draft');
+  });
+
+  it('never reaches past now, also for a running episode', () => {
+    const q = query(replayLink(NOW - 3_600_000, NOW, { now: NOW }));
+    expect(Date.parse(q['to'] ?? '')).toBe(NOW);
+    expect(Date.parse(q['from'] ?? '')).toBeLessThan(NOW - 3_000_000);
+  });
+
+  it('reads a period from the query and flags an invalid one', () => {
+    expect(periodFromQuery({ from: '2026-11-15T10:00:00Z', to: '2026-11-15T11:00:00Z' })).toEqual({
+      from: Date.parse('2026-11-15T10:00:00Z'),
+      to: Date.parse('2026-11-15T11:00:00Z'),
+    });
+    expect(periodQueryInvalid({})).toBe(false);
+    expect(periodQueryInvalid({ from: '2026-11-15T10:00:00Z', to: '2026-11-15T11:00:00Z' })).toBe(
+      false,
+    );
+    expect(periodQueryInvalid({ from: '2026-11-15T12:00:00Z', to: '2026-11-15T11:00:00Z' })).toBe(
+      true,
+    );
+    expect(periodQueryInvalid({ from: 'x', to: '2026-11-15T11:00:00Z' })).toBe(true);
+    expect(periodQueryInvalid({ from: '2026-11-15T11:00:00Z' })).toBe(true);
   });
 });
 

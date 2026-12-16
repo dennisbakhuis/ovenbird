@@ -1,6 +1,8 @@
 <!--
   QuickActions: the action row under the hero on Home: comfort − / + (open the comfort sheet with
-  the step applied, which saves quickly), Boost and Away (expand their panel under the row), Stove
+  the step applied, which saves quickly), Boost and Away (expand or collapse their panel under
+  the row, which also stays reachable while they run, the button then carrying the offset and the
+  end time as its title), Stove
   (starts wood-stove mode) and Pause / Resume (with a confirm). A feature that is switched off is
   shown greyed with a "Turn on" link to its switch in the settings, never hidden. Nothing is
   offered for a feature until the control status has loaded.
@@ -17,6 +19,7 @@
   import { actionKey, type ActionError, type ControlStore } from '$lib/core/control.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
   import { firstWriteText } from '$lib/core/controlText';
+  import { formatDateTime, formatNumber } from '$lib/core/format';
   import type { IconName } from '$lib/core/icons';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { modeView } from '$lib/core/mode';
@@ -62,7 +65,19 @@
     if (error !== null) failure = t(actionKey(error));
   }
 
-  const toggle = (panel: 'boost' | 'away') => (openPanel = openPanel === panel ? null : panel);
+  let collapsed = $state({ boost: false, away: false });
+  const running = $derived({ boost: boost?.active === true, away: away?.active === true });
+  const isOpen = (panel: 'boost' | 'away') =>
+    running[panel] ? !collapsed[panel] : openPanel === panel;
+  function toggle(panel: 'boost' | 'away'): void {
+    if (running[panel]) collapsed[panel] = !collapsed[panel];
+    else {
+      collapsed[panel] = false;
+      openPanel = openPanel === panel ? null : panel;
+    }
+  }
+  const untilText = (iso: string | null | undefined) =>
+    iso ? t('quickUntil', { time: formatDateTime(iso, locale, live.clock) }) : undefined;
 </script>
 
 {#snippet greyed(feature: 'boost' | 'away' | 'stove', icon: IconName, label: string)}
@@ -90,7 +105,7 @@
       class="step"
       onclick={() => oncomfort(-STEP_K)}
       disabled={!ctl.config}
-      aria-label={t('quickCooler', { k: STEP_K })}
+      aria-label={t('quickCooler', { k: formatNumber(STEP_K, 1, locale) })}
       data-testid="quick-cooler"><Icon name="minus" size={18} /></Button
     >
     <span class="name"><Icon name="thermometer" size={18} />{t('quickComfort')}</span>
@@ -98,7 +113,7 @@
       class="step"
       onclick={() => oncomfort(STEP_K)}
       disabled={!ctl.config}
-      aria-label={t('quickWarmer', { k: STEP_K })}
+      aria-label={t('quickWarmer', { k: formatNumber(STEP_K, 1, locale) })}
       data-testid="quick-warmer"><Icon name="plus" size={18} /></Button
     >
   </div>
@@ -106,7 +121,8 @@
   {#if boost?.enabled}
     <Button
       class="action"
-      aria-expanded={openPanel === 'boost' || boost.active}
+      aria-expanded={isOpen('boost')}
+      title={boost.active ? untilText(boost.request?.until) : undefined}
       aria-controls="home-boost-panel"
       onclick={() => toggle('boost')}
       data-testid="home-boost-toggle"
@@ -126,7 +142,8 @@
   {#if away?.enabled}
     <Button
       class="action"
-      aria-expanded={openPanel === 'away' || away.active}
+      aria-expanded={isOpen('away')}
+      title={away.active ? untilText(away.until) : undefined}
       aria-controls="home-away-panel"
       onclick={() => toggle('away')}
       data-testid="home-away-toggle"
@@ -201,8 +218,8 @@
 {/if}
 {#if failure}<p class="error" role="alert" data-testid="quick-error">{failure}</p>{/if}
 
-{#if boost?.enabled}<BoostControl {ctl} {live} open={openPanel === 'boost'} />{/if}
-{#if away?.enabled}<AwayControl {ctl} {live} open={openPanel === 'away'} />{/if}
+{#if boost?.enabled}<BoostControl {ctl} {live} open={isOpen('boost')} />{/if}
+{#if away?.enabled}<AwayControl {ctl} {live} open={isOpen('away')} />{/if}
 
 <style>
   .actions {

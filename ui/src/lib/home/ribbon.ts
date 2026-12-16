@@ -51,16 +51,32 @@ export function tempShare(tempC: number | null, hours: RibbonHour[]): number | n
   return max - min < 1e-9 ? 0.5 : (tempC - min) / (max - min);
 }
 
-export type SkyKind = 'sun' | 'part' | 'cloud' | 'night' | 'unknown';
+export type SkyKind = 'sun' | 'part' | 'cloud' | 'night_clear' | 'night_cloudy' | 'unknown';
 
 /**
- * The sky of an hour in one word: sun (radiation clearly present), cloud (overcast), part
- * (in between), night (no radiation and not overcast is read as night), unknown without data.
+ * The sky of an hour: sun (radiation clearly present, little cloud), cloud (overcast), part (in
+ * between), clear or cloudy night (radiation known and near zero), unknown without data. Night
+ * is only claimed when the radiation is known; without it only the cloud cover is read.
  */
 export function skyOf(hour: RibbonHour): SkyKind {
-  if (hour.sunWm2 === null && hour.cloudPct === null) return 'unknown';
-  if ((hour.sunWm2 ?? 0) >= SUNNY_WM2 && (hour.cloudPct ?? 0) < 60) return 'sun';
-  if ((hour.sunWm2 ?? 0) < 5 && (hour.cloudPct ?? 0) < 80) return 'night';
-  if ((hour.cloudPct ?? 0) >= 80) return 'cloud';
-  return 'part';
+  const { sunWm2, cloudPct } = hour;
+  if (sunWm2 === null && cloudPct === null) return 'unknown';
+  if (sunWm2 !== null && sunWm2 < 5) return (cloudPct ?? 0) >= 80 ? 'night_cloudy' : 'night_clear';
+  if ((cloudPct ?? 0) >= 80) return 'cloud';
+  if (sunWm2 === null) return 'unknown';
+  return sunWm2 >= SUNNY_WM2 && (cloudPct ?? 0) < 60 ? 'sun' : 'part';
+}
+
+/**
+ * The label of an hour cell in the user's locale: the hour alone ("14", "2 pm"), with the minutes
+ * when the zone's hours do not start on the hour (half-hour zones).
+ */
+export function hourLabel(ms: number, locale: string | undefined, timeZone?: string): string {
+  const parts = new Intl.DateTimeFormat(locale, { minute: 'numeric', timeZone }).formatToParts(ms);
+  const minutes = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+  return new Intl.DateTimeFormat(locale, {
+    hour: 'numeric',
+    ...(minutes === 0 ? {} : { minute: '2-digit' }),
+    timeZone,
+  }).format(ms);
 }

@@ -113,4 +113,8 @@ export const replay = {
   replayEpisodesOlder: 'Toon {n} oudere episodes',
   replayEpisodesCapped: 'De nieuwste {shown} van {total} episodes.',
   replayLimitationsTitle: 'Grenzen van dit naspelen',
+  replayLinkPeriodInvalid:
+    'De periode in de link is niet geldig, dus de standaardperiode wordt getoond.',
+  replayLinkDraftEmpty:
+    'Geen niet-opgeslagen wijzigingen om na te spelen; de actieve instellingen worden gebruikt.',
 };
