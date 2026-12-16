@@ -347,6 +347,10 @@ body {
   textarea {
     font: inherit;
   }
+
+  a {
+    color: var(--accent);
+  }
 }
 
 :focus-visible {
@@ -405,10 +409,6 @@ h3 {
 
 .stale {
   opacity: 0.55;
-}
-
-a {
-  color: var(--accent);
 }
 
 table {

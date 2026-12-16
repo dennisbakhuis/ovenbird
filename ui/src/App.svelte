@@ -3,6 +3,7 @@
   import Banner from '$ui/Banner.svelte';
   import ControlLine from '$components/shell/ControlLine.svelte';
   import HelpButton from '$components/help/HelpButton.svelte';
+  import ThemeButton from '$components/shell/ThemeButton.svelte';
   import Icon from '$ui/Icon.svelte';
   import Logo from '$components/brand/Logo.svelte';
   import PageLoadFailed from '$components/shell/PageLoadFailed.svelte';
@@ -181,6 +182,7 @@
           <span class="sim-short" aria-hidden="true">{t('simBadgeShort')}</span>
         </span>
       {/if}
+      <ThemeButton />
       <HelpButton />
     </div>
   </div>

@@ -310,3 +310,42 @@ test.describe('setup card on Status', () => {
     await expect(page).toHaveURL(/#\/setup$/);
   });
 });
+
+test.describe('colour scheme switch', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('one tap moves automatic → light → dark → automatic and is remembered', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
+    await page.goto('./#/home');
+    const button = page.getByTestId('theme-button');
+    const html = page.locator('html');
+    await expect(button).toHaveAttribute('data-theme-choice', 'auto');
+    await expect(button).toHaveAccessibleName('Colour scheme: automatic. Switch to light');
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+
+    await button.click();
+    await expect(button).toHaveAttribute('data-theme-choice', 'light');
+    await expect(html).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByTestId('theme-announce')).toHaveText('Colour scheme: light');
+
+    await button.click();
+    await expect(button).toHaveAttribute('data-theme-choice', 'dark');
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+
+    await page.reload();
+    await expect(page.getByTestId('theme-button')).toHaveAttribute('data-theme-choice', 'dark');
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+
+    await page.getByTestId('theme-button').click();
+    await expect(page.getByTestId('theme-button')).toHaveAttribute('data-theme-choice', 'auto');
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+  });
+
+  test('the switch sits in the top bar on the phone too', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('./#/home');
+    const box = await page.getByTestId('theme-button').boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+  });
+});
