@@ -336,6 +336,20 @@ test.describe('Why and Replay links', () => {
     await expect(page.locator('[data-field="control_curve"]').first()).toBeVisible();
   });
 
+  test('clicking a decision row opens that period, not Replay', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, tag(), baseURL);
+    await english(page);
+    await page.goto('./#/insights/why');
+    const row = page.locator('tr.decisions').first();
+    await expect(row).toBeVisible();
+    await row.locator('td.what').click({ force: true });
+    await expect(page).toHaveURL(/#\/insights\/why\?at=/);
+  });
+
   test('"Replay this period" opens Replay on that period', async ({ page, context, baseURL }) => {
     await scenario(context, tag(), baseURL);
     await english(page);

@@ -86,7 +86,7 @@
   }
   .cells {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0.9rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(1.5rem, 1fr));
     gap: var(--space-1);
     margin: 0;
     padding: 0;

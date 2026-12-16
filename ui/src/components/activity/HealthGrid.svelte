@@ -61,8 +61,6 @@
     align-items: flex-start;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius);
-    border: 1px solid var(--border);
-    border-left-width: 3px;
     background: var(--surface-2);
   }
   .text {
@@ -78,20 +76,16 @@
     font-size: var(--fs-caption);
     color: var(--muted);
   }
-  .good {
-    border-left-color: var(--status-ok);
-  }
   .good :global(.icon) {
     color: var(--status-ok);
   }
   .warn {
-    border-left-color: var(--status-limited);
+    background: var(--status-limited-bg);
   }
   .warn :global(.icon) {
     color: var(--status-limited);
   }
   .bad {
-    border-left-color: var(--status-stopped);
     background: var(--status-stopped-bg);
   }
   .bad :global(.icon) {

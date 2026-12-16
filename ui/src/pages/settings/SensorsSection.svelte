@@ -92,6 +92,7 @@
     only={sensorFields}
     collapsed
     title={t('roomSensorBehaviour')}
+    level={2}
     icon="settings"
     testid="room-sensor-behaviour"
     helpTarget="settings/room.behaviour"

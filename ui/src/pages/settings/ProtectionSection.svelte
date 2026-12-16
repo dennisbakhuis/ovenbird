@@ -43,6 +43,7 @@
     {schema}
     {config}
     groups={['limits', 'behaviour']}
+    level={2}
     helpTarget={{
       limits: 'settings/behaviour.limits',
       behaviour: 'settings/behaviour.deadband',

@@ -151,7 +151,6 @@
     gap: var(--space-2) var(--space-3);
     margin-top: var(--space-2);
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--status-limited);
     border-radius: var(--radius);
     background: var(--status-limited-bg);
   }

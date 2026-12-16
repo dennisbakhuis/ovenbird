@@ -166,7 +166,7 @@ test('when the admin role is unknown the comfort temperature on Home goes throug
 }) => {
   await reviewOnly(page);
   await page.goto('./#/home');
-  const target = page.getByRole('button', { name: /Change the comfort temperature/ });
+  const target = page.getByRole('button', { name: /change the comfort temperature/i });
   await expect(target).toHaveText(/Target \d+\.\d °C/);
   await expect(target).toBeEnabled();
   await target.click();

@@ -18,7 +18,7 @@
     linkLabel?: string;
     span?: Span;
     bare?: boolean;
-    as?: 'section' | 'div' | 'a';
+    as?: 'section' | 'article' | 'div' | 'a';
     class?: string;
     tone?: Tone;
     level?: 2 | 3;

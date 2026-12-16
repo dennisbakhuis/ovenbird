@@ -102,7 +102,7 @@
     gap: var(--space-2) var(--space-2);
     width: 100%;
     padding: 0.6rem;
-    border: 1px solid var(--border);
+    background: var(--surface-2);
     border-radius: var(--radius-control);
   }
   label {

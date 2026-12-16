@@ -122,7 +122,9 @@
         : t('storageNoGrowth')}
     </p>
 
-    <div class="scroll">
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+
+    <div class="scroll" role="region" aria-label={t('storageTitle')} tabindex="0">
       <table data-testid="storage-resolutions">
         <caption class="visually-hidden">{t('storageTitle')}</caption>
         <thead>

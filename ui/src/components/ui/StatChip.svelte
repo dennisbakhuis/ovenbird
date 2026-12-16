@@ -87,19 +87,17 @@
     gap: 0.15rem;
     min-width: 0;
     padding: var(--space-3);
-    border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--surface-2);
     color: var(--text);
     text-decoration: none;
   }
   .stat.plain {
     padding: 0;
-    border: 0;
     background: none;
   }
   .stat.link:hover {
-    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
   .label {
     display: flex;
@@ -164,23 +162,23 @@
   .sm {
     padding: var(--space-2) var(--space-3);
   }
-  .tone-ok {
-    border-left: 3px solid var(--cat-normal);
+  .tone-ok:not(.plain) {
+    background: var(--status-ok-bg);
   }
-  .tone-limited {
-    border-left: 3px solid var(--cat-limited);
+  .tone-limited:not(.plain) {
+    background: var(--status-limited-bg);
   }
-  .tone-frozen {
-    border-left: 3px solid var(--cat-frozen);
+  .tone-frozen:not(.plain) {
+    background: var(--status-frozen-bg);
   }
-  .tone-stopped {
-    border-left: 3px solid var(--cat-stopped);
+  .tone-stopped:not(.plain) {
+    background: var(--status-stopped-bg);
   }
-  .tone-manual {
-    border-left: 3px solid var(--cat-manual);
+  .tone-manual:not(.plain) {
+    background: var(--status-manual-bg);
   }
-  .tone-unknown {
-    border-left: 3px solid var(--cat-unknown);
+  .tone-unknown:not(.plain) {
+    background: var(--status-unknown-bg);
   }
   .stale .value,
   .stale .unit {

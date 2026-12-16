@@ -140,6 +140,7 @@
 
 <Card
   bare
+  as="article"
   class="problem sev-{problem.severity}"
   testid="problem-{problem.kind}"
   data-problem={problem.id}
