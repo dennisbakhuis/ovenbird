@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-16
+
+### Fixed
+
+- Buttons that open a page (such as **Setup n/8: continue** on Status) were unreadable in the
+  installed app: the production build lost the order of its style layers, so link colours won
+  over button colours, buttons lost their weight and small buttons their size. Only the built
+  app showed it; the development server did not.
+- Dark theme: the alarm badge and the solid red buttons have dark text on red (5.6:1).
+- The electric power value on Insights → Heat pump is readable (5.3:1).
+- Settings → This device no longer redraws itself when the configuration arrives, which lost a
+  choice made while it loaded.
+- A setting link (⚙) clicked before the settings had loaded now reaches its setting.
+
+### Changed
+
+- The UI end-to-end tests run against the production build, with a text-contrast check on every
+  page and on states such as Shadow, holds, alarms and failing notifications.
+
 ## [0.8.4] - 2026-12-16
 
 ### Added

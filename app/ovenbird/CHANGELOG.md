@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.5 - 2026-12-16
+
+- Fixes unreadable buttons in the installed app (such as the setup card's continue button) and
+  restores the buttons' intended weight and size.
+- Dark theme: readable alarm badge and red buttons; a readable electric power value.
+
 ## 0.8.4 - 2026-12-16
 
 - A light/dark/automatic switch in the top bar.
