@@ -23,7 +23,9 @@ npm run check      # svelte-check (strict TypeScript)
 npm run lint       # eslint + prettier --check
 npm run format     # prettier --write
 npm test           # vitest (unit + jsdom component tests)
-npm run e2e        # Playwright against `vite --mode mock`; BASE_URL=... for another server;
+npm run e2e        # Playwright against the production bundle on the mock API (built into
+                   # dist-mock/, served by `vite preview --mode mock`); E2E_DEV=1 uses the dev
+                   # server for quick iteration; BASE_URL=... for another server;
                    # screenshots in e2e/shots/. With BASE_URL the routes spec and the real-service
                    # flows (e2e/real.spec.ts: validate, apply, rollback, pause/resume) run; the
                    # mock-only flows are skipped.

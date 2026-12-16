@@ -3,7 +3,8 @@
   section. Desktop (wide main container) has a section rail on the left; narrow screens get a
   section picker instead of a clipped tab row. A `?field=<key>` link opens the fold that holds
   the field, scrolls it into view and highlights it briefly; following the same link again
-  highlights it again. For a field the section shows only under a condition (the fixed water
+  highlights it again. A `?field=` link without a section (made before the schema loaded) moves
+  on to the field's section once the schema is known. For a field the section shows only under a condition (the fixed water
   temperature with the heating curve off, say) it says when the field is shown instead. The draft bar sits fixed at the
   bottom; the app shell keeps the last field reachable above it.
 -->
@@ -23,7 +24,12 @@
   import { sectionOf, SECTIONS, type SectionId } from '$lib/core/schema';
   import { t, tOpt } from '$lib/core/settings.svelte';
   import { featureStatus } from '$lib/settings/featureStatus.svelte';
-  import { hiddenField, sectionChanges, type ShownWhen } from '$lib/settings/sections';
+  import {
+    hiddenField,
+    sectionChanges,
+    sectionOfField,
+    type ShownWhen,
+  } from '$lib/settings/sections';
   import AlertsSection from './settings/AlertsSection.svelte';
   import AppSection from './settings/AppSection.svelte';
   import ComfortSection from './settings/ComfortSection.svelte';
@@ -51,6 +57,8 @@
   const changes = (id: SectionId) => sectionChanges(schema, draft.changes, id);
   const field = $derived(router.location.query['field']);
   const backToSetup = $derived(router.location.query['return'] === 'setup');
+  /** This device keeps its preferences in the browser: it shows, and stays mounted, without the configuration. */
+  const ownPrefs = $derived(section?.id === 'app');
 
   $effect(() => {
     void ctl.config?.version;
@@ -107,6 +115,13 @@
       .querySelector<HTMLElement>('input, select, textarea, button:not([aria-haspopup])')
       ?.focus({ preventScroll: true });
   }
+
+  $effect(() => {
+    const id = field;
+    if (section || !id || !schema) return;
+    const target = sectionOfField(schema, id);
+    if (target) window.location.replace(buildHash('settings', [target], { field: id }));
+  });
 
   let revealed = '';
   $effect(() => {
@@ -169,18 +184,16 @@
     {/if}
   </h1>
 
-  {#if section?.id === 'app' && (missing || !schema || !config)}
-    <AppSection />
-  {:else if missing}
+  {#if missing && !ownPrefs}
     <Card bare data-testid="unavailable">
       <p>{t('unavailable')}</p>
     </Card>
-  {:else if !schema || !config}
+  {:else if (!schema || !config) && !ownPrefs}
     <p class="muted" data-testid="settings-loading">
       {cfg.schemaState === 'failed' ? t('settingsFailed') : t('loading')}
     </p>
   {:else}
-    {#if config.reset_pending}
+    {#if config?.reset_pending}
       <Card bare class="settings-reset" data-testid="reset-pending" role="alert">
         <p><Icon name="warning" size={18} />{t('resetPending')}</p>
         <Button type="button" variant="primary" onclick={acknowledge} data-testid="reset-ack">
@@ -244,7 +257,11 @@
             >
           </p>
         {/if}
-        {#if !section}
+        {#if ownPrefs}
+          <AppSection />
+        {:else if !schema || !config}
+          <!-- unreachable: the branches above wait for both -->
+        {:else if !section}
           <Overview {ctl} {schema} {config} />
         {:else if section.id === 'comfort'}
           <ComfortSection {ctl} {schema} {config} />
@@ -266,8 +283,6 @@
           <ConnectionsSection {live} {ctl} {schema} {config} />
         {:else if section.id === 'data'}
           <DataSection {ctl} {schema} {config} />
-        {:else}
-          <AppSection />
         {/if}
       </div>
     </div>
