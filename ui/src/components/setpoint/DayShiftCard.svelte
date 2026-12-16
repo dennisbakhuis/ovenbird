@@ -14,6 +14,7 @@
   import { formatDateTime, formatNumber } from '$lib/core/format';
   import { minus } from '$lib/core/minus';
   import { settings, t } from '$lib/core/settings.svelte';
+  import SettingLink from './SettingLink.svelte';
   import { phaseTone, plainReasons, shadowKind } from '$lib/setpoint/dayshift';
   import type { DayShift } from '$lib/core/types';
 
@@ -39,6 +40,7 @@
   data-mode={shift.mode}
 >
   {#snippet actions()}
+    <SettingLink field="control_dayshift_use" />
     {#if shift.mode === 'on' && shift.experimental}
       <Pill tone="warn" testid="dayshift-experimental">{t('featureExperimental')}</Pill>
     {/if}

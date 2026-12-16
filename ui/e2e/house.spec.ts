@@ -152,9 +152,9 @@ test('Home and Insights lead to the House page', async ({ page, context, baseURL
   await scenario(context, tag(), baseURL);
   await language(page, 'en');
   await page.goto('./#/home');
+  await page.getByTestId('bottom-insights').click();
   const link = page.getByTestId('week-house-link');
   await expect(link).toHaveAttribute('href', '#/insights/house');
-  await page.getByTestId('bottom-insights').click();
   const tabs = page.getByRole('navigation', { name: 'Insights sections' });
   await tabs.getByRole('link', { name: 'House' }).click();
   await expect(page).toHaveURL(/#\/insights\/house$/);

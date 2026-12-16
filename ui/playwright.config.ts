@@ -67,6 +67,7 @@ export default defineConfig({
     { name: 'war', testMatch: 'war.spec.ts', dependencies: ['routes'] },
     { name: 'data', testMatch: 'data.spec.ts', dependencies: ['routes'] },
     { name: 'replay', testMatch: 'replay.spec.ts', dependencies: ['routes'] },
+    { name: 'home', testMatch: 'home.spec.ts', dependencies: ['routes'] },
     { name: 'hotwater', testMatch: 'hotwater.spec.ts', dependencies: ['flows'] },
     { name: 'integrations', testMatch: 'integrations.spec.ts', dependencies: ['hotwater'] },
   ],

@@ -34,10 +34,7 @@ test.describe('who controls the pump', () => {
     const would = await page.getByTestId('line-pair-would').innerText();
     const has = await page.getByTestId('line-pair-has').innerText();
     expect(Number(would.match(/\d+/)?.[0]) + 2).toBe(Number(has.match(/\d+/)?.[0]));
-    await expect(page.getByTestId('setpoint-line')).toHaveAttribute('data-sending', 'false');
-    await expect(page.getByTestId('setpoint-would')).toContainText('Would send');
-    await expect(page.getByTestId('setpoint-has')).toContainText('Pump has');
-    await expect(page.getByTestId('setpoint-line')).not.toContainText('Water setpoint');
+    await expect(page.getByTestId('setpoint-line')).toHaveCount(0);
     await line.getByRole('button').click();
     await expect(page.getByTestId('mode-sheet')).toBeVisible();
     await expect(page.getByTestId('sheet-control')).toContainText('only watches');

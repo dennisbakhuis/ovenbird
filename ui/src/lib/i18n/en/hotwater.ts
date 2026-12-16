@@ -21,4 +21,9 @@ export const hotwater = {
   busy_inputEnum_valve_1: 'other circuit',
   busy_sigval_dhw: 'other circuit',
   busy_pumpRefusal_dhw: 'The pump is busy elsewhere. Try again afterwards.',
+  busy_insightHotWater: 'Electricity, pump busy elsewhere',
+  busy_insightHotWaterWhy:
+    'Electricity the pump used while it was busy elsewhere, next to the space-heating electricity above. The service reports defrost as time only, not as energy.',
+  busy_energySplit:
+    'Space heating {heating} kWh · busy elsewhere {second} kWh ({share} % of the two)',
 };

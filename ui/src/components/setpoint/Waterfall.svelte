@@ -11,6 +11,8 @@
 -->
 <script lang="ts">
   import { fixedBase, numberFormats } from '$lib/setpoint/explain';
+  import { bindingField, termField } from '$lib/setpoint/settingLinks';
+  import SettingLink from './SettingLink.svelte';
   import { settings, t, tc } from '$lib/core/settings.svelte';
   import type { Decision } from '$lib/core/types';
   import {
@@ -71,6 +73,17 @@
     if (row.kind === 'issued' && !sends) return t('wfWouldSend');
     if (row.kind === 'curve' && fixedBase(decision.record)) return t('wf_fixed');
     return t(`wf_${row.kind}` as 'wf_curve');
+  }
+
+  function fieldOf(row: WaterfallRow): string | null {
+    if (compact) return null;
+    if (row.kind === 'curve')
+      return fixedBase(decision.record) ? 'control_fixed_water_c' : 'control_curve';
+    if (row.kind === 'term') return termField(row.id);
+    if (row.kind === 'clamp')
+      return bindingField(row.binding ?? decision.record.binding) ?? termField('safety');
+    if (row.kind === 'stage') return bindingField(row.binding);
+    return null;
   }
 
   function valueText(row: WaterfallRow): string {
@@ -134,7 +147,7 @@
           data-row={row.id}
           style:--term={row.kind === 'term' ? termColour(row.id) : undefined}
         >
-          <span class="label">{label(row)}</span>
+          <span class="label">{label(row)}<SettingLink field={fieldOf(row)} /></span>
           <span class="track" aria-hidden="true">
             {#each ticks as tick (tick)}
               <i class="tick" style="left: {pct(tick)}%"></i>

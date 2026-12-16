@@ -6,7 +6,8 @@
   ("Review change") the usual review opens, with a short note why. Cancel leaves the draft as it
   was.
 
-  Props: ctl (ControlStore), room (°C now | null), onclose.
+  Props: ctl (ControlStore), room (°C now | null), delta (K applied to the goal when the sheet
+  opens, from the quick actions' − and +; default 0), onclose.
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -23,8 +24,9 @@
   let {
     ctl,
     room = null,
+    delta = 0,
     onclose,
-  }: { ctl: ControlStore; room?: number | null; onclose: () => void } = $props();
+  }: { ctl: ControlStore; room?: number | null; delta?: number; onclose: () => void } = $props();
 
   const FIELD = 'control_comfort_c';
   $effect(() => {
@@ -42,7 +44,10 @@
     return typeof value === 'number' ? value : (active ?? 21);
   });
   let picked = $state<number | null>(null);
-  const value = $derived(picked ?? start);
+  const stepped = $derived(
+    Math.min(def?.max ?? 30, Math.max(def?.min ?? 5, Math.round((start + delta) * 10) / 10)),
+  );
+  const value = $derived(picked ?? stepped);
   const changed = $derived(active === null || Math.abs(value - active) > 1e-9);
   const locale = $derived(settings.language);
 

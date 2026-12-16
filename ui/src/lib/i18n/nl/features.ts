@@ -51,7 +51,6 @@ export const features: Record<keyof typeof en, string> = {
     'Experimenteel. In de simulator werden huizen met grote ramen aan de zonkant hierdoor te warm. Ik wil het in mijn huis proberen.',
   featureAckWhy: 'Vink het vakje hierboven aan om Aan te kunnen kiezen.',
 
-  homeBoostTitle: 'Even warmer',
   homeBoostHow: 'Kamerdoel aanpassen met',
   homeBoostFor: 'Duur',
   homeBoostHours: '{n} u',

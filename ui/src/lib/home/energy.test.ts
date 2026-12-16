@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '$lib/core/chart';
-import { dayEnergy, integrateEnergy, startOfLocalDay } from './energy';
+import { compareKwh, dayEnergy, integrateEnergy, startOfLocalDay } from './energy';
 
 const H = 3_600_000;
 const MIN = 60_000;
@@ -89,5 +89,19 @@ describe('startOfLocalDay', () => {
   it('returns local midnight', () => {
     const noon = new Date(2026, 10, 15, 12, 30).getTime();
     expect(startOfLocalDay(noon)).toBe(new Date(2026, 10, 15).getTime());
+  });
+});
+
+describe('compareKwh', () => {
+  it('reads above, below and about equal with a margin of 5 %, at least 0.2 kWh', () => {
+    expect(compareKwh(12, 10)).toBe('up');
+    expect(compareKwh(8, 10)).toBe('down');
+    expect(compareKwh(10.3, 10)).toBe('flat');
+    expect(compareKwh(0.3, 0.1)).toBe('flat');
+  });
+
+  it('is unknown without both days', () => {
+    expect(compareKwh(null, 10)).toBeNull();
+    expect(compareKwh(10, null)).toBeNull();
   });
 });

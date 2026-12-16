@@ -1,17 +1,15 @@
 <!--
-  PumpCard: pump state chip (defrost > hot water > running > idle > off; with hot water hidden a
-  hot-water run reads "Pump busy elsewhere" under a gear; a defrost of a known model reads
-  "Defrosting · mode 2" with the long form as its title and a caption line saying what the mode
-  means for the water pump), power flow with COP,
-  water loop and the water setpoint with a link to its explanation. While ovenbird sends, the line
-  reads "Water setpoint 29 °C"; in every other state "Would send 29 °C · Pump has 31 °C", both at
-  the same weight.
+  PumpCard: the pump line of Home. The card header shows the pump state chip (defrost > hot water
+  > running > idle > off; with hot water hidden a hot-water run reads "Pump busy elsewhere" under
+  a gear; a defrost of a known model reads "Defrosting · mode 2" with the long form as its title
+  and a caption line saying what the mode means for the water pump) and the last run. A folded
+  "Details" holds the power flow with COP, the water loop and the last 24 hours as state lanes,
+  with a link to Insights → Heat pump. What ovenbird asks and what the pump uses is on Insights →
+  Why.
 
-  Props: state (PumpState), electricW, heatW, inletC, outletC, flowLpm (number | null),
-  decision (latest Decision | null), reportedC (what the pump has as target), sending (ovenbird
-  sends to the pump right now; from the control fact), wouldSendC (what ovenbird would send), lastRun (latest
-  compressor run, for the idle card), startsToday, decisionsLoaded (decisions fetched at least
-  once). The setpoint waterfall sits folded in a Details at the bottom, on every width.
+  Props: state (PumpState), electricW, heatW, inletC, outletC, flowLpm (number | null), lastRun
+  (latest compressor run), startsToday, lanes, from, to (the 24 h strip), stripLoading,
+  stripFailed.
 -->
 <script lang="ts">
   import { formatClock, formatDuration, formatNumber } from '$lib/core/format';
@@ -21,13 +19,13 @@
   import type { MessageKey } from '$lib/i18n';
   import type { PumpState, PumpStateKind } from '$lib/pump/pumpState';
   import { settings, t } from '$lib/core/settings.svelte';
-  import type { Decision } from '$lib/core/types';
   import PowerFlow from '$components/charts/PowerFlow.svelte';
   import Card from '$ui/Card.svelte';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
   import Pill from '$ui/Pill.svelte';
-  import Waterfall from '$components/setpoint/Waterfall.svelte';
+  import type { LaneSpec } from '$components/charts/types';
+  import DayStrip from './DayStrip.svelte';
   import type { LastRun } from './model';
 
   interface Props {
@@ -37,13 +35,13 @@
     inletC: number | null;
     outletC: number | null;
     flowLpm: number | null;
-    decision: Decision | null;
-    reportedC: number | null;
-    sending?: boolean;
-    wouldSendC?: number | null;
     lastRun?: LastRun | null;
     startsToday?: number | null;
-    decisionsLoaded?: boolean;
+    lanes?: LaneSpec[];
+    from?: number;
+    to?: number;
+    stripLoading?: boolean;
+    stripFailed?: boolean;
   }
 
   let {
@@ -53,13 +51,13 @@
     inletC,
     outletC,
     flowLpm,
-    decision,
-    reportedC,
-    sending = true,
-    wouldSendC = null,
     lastRun = null,
     startsToday = null,
-    decisionsLoaded = true,
+    lanes = [],
+    from = 0,
+    to = 0,
+    stripLoading = false,
+    stripFailed = false,
   }: Props = $props();
 
   type Tone = 'ok' | 'limited' | 'frozen' | 'stopped' | 'manual' | 'unknown';
@@ -115,7 +113,7 @@
   );
 </script>
 
-<Card title={t('homePumpTitle')} icon="pump" span={7} testid="pump-card" help="home.pump">
+<Card title={t('homePumpTitle')} icon="pump" testid="pump-card" help="home.pump">
   {#snippet actions()}
     <span class="state" data-testid="pump-state" data-state={state.kind}>
       <Pill
@@ -131,10 +129,6 @@
       {#if state.quiet}<Icon name="moon" size={16} label={t('pumpQuiet')} />{/if}
     </span>
   {/snippet}
-  <PowerFlow {electricW} {heatW} compact />
-  {#if loop}
-    <p class="caption loop">{loop}</p>
-  {/if}
   {#if deice !== null}
     <p class="caption deice" data-testid="pump-deice" data-deice={deice}>
       {t(`deiceNote_${deice}`)}
@@ -143,39 +137,16 @@
   {#if runLine && state.kind !== 'defrost' && state.kind !== 'dhw'}
     <p class="caption runs" data-testid="pump-runs">{runLine}</p>
   {/if}
-  <div class="setpoint" data-testid="setpoint-line" data-sending={sending}>
-    {#if sending}
-      <span class="muted">{t('pumpSetpoint')}</span>
-      <strong>{decision?.setpoint != null ? `${num(decision.setpoint)} °C` : '–'}</strong>
-      {#if reportedC !== null && decision?.setpoint != null && reportedC !== decision.setpoint}
-        <span class="muted">→ {t('pumpReports')} {num(reportedC)} °C</span>
-      {/if}
-    {:else}
-      {@const would = wouldSendC ?? decision?.setpoint ?? null}
-      <span class="half" data-testid="setpoint-would">
-        <span class="muted">{t('pumpWouldSend')}</span>
-        <strong>{would !== null ? `${num(would)} °C` : '–'}</strong>
-      </span>
-      <span class="half" data-testid="setpoint-has">
-        <span class="muted">{t('pumpHas')}</span>
-        <strong>{reportedC !== null ? `${num(reportedC)} °C` : '–'}</strong>
-      </span>
+  <Details summary={t('homePumpDetails')} id="home-pump" icon="pump" testid="pump-details">
+    <PowerFlow {electricW} {heatW} compact />
+    {#if loop}
+      <p class="caption loop">{loop}</p>
     {/if}
-  </div>
-  <div data-help="home.why">
-    <Details summary={t('homeWhyTitle')} id="home-why" icon="why" testid="why-card">
-      {#if decision}
-        <Waterfall {decision} compact />
-      {:else if decisionsLoaded}
-        <p class="muted">{t('noDecision')}</p>
-      {:else}
-        <p class="muted">{t('loading')}</p>
-      {/if}
-      <a href="#/insights/why" class="why hit" data-testid="why-more"
-        >{t('pumpWhy')} <Icon name="arrowRight" size={14} /></a
-      >
-    </Details>
-  </div>
+    <DayStrip {lanes} {from} {to} loading={stripLoading} failed={stripFailed} />
+    <a href="#/insights/pump" class="more hit" data-testid="pump-more"
+      >{t('homePumpMore')} <Icon name="arrowRight" size={14} /></a
+    >
+  </Details>
 </Card>
 
 <style>
@@ -199,23 +170,7 @@
       display: none;
     }
   }
-  .setpoint {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-2);
-  }
-  .half {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    margin-right: var(--space-2);
-  }
-  .setpoint strong {
-    font-size: var(--fs-value);
-    font-variant-numeric: tabular-nums;
-  }
-  .why {
+  .more {
     display: inline-flex;
     margin-top: var(--space-2);
     align-items: center;

@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   barItems,
   dayLabel,
+  energyDays,
+  energySummary,
   fetchInsightDaily,
   lastDays,
   partialIndex,
@@ -86,6 +88,46 @@ describe('totals', () => {
     const result = totals([day('a', { coverage: 0.5 }), day('b', { partial: true })]);
     expect(result.lowCoverageDays).toBe(1);
     expect(result.partialIncluded).toBe(true);
+  });
+});
+
+describe('energyDays and energySummary', () => {
+  const days = Array.from({ length: 30 }, (_, i) =>
+    day(`2026-11-${String(i + 1).padStart(2, '0')}`, {
+      dhw_electric_kwh: 2,
+      defrost_s: 3600,
+    }),
+  );
+
+  it('picks today, the last 7 or the last 30 days', () => {
+    expect(energyDays(days, 'today').map((d) => d.date)).toEqual(['2026-11-30']);
+    expect(energyDays(days, 'week')).toHaveLength(7);
+    expect(energyDays(days, 'month')).toHaveLength(30);
+  });
+
+  it('sums energy, splits hot water off space heating and adds up the wear', () => {
+    const week = energySummary(energyDays(days, 'week'));
+    expect(week.electricKwh).toBe(70);
+    expect(week.heatKwh).toBe(280);
+    expect(week.cop).toBe(4);
+    expect(week.hotWaterKwh).toBe(14);
+    expect(week.hotWaterShare).toBeCloseTo(14 / 84);
+    expect(week.starts).toBe(28);
+    expect(week.runH).toBe(14);
+    expect(week.defrostH).toBe(7);
+  });
+
+  it('keeps the split unknown when the service reports no hot-water energy', () => {
+    const summary = energySummary([day('2026-11-01')]);
+    expect(summary.hotWaterKwh).toBeNull();
+    expect(summary.hotWaterShare).toBeNull();
+  });
+
+  it('keeps everything unknown for a day without data', () => {
+    const summary = energySummary([day('2026-11-01', NULLS)]);
+    expect(summary.electricKwh).toBeNull();
+    expect(summary.cop).toBeNull();
+    expect(summary.starts).toBeNull();
   });
 });
 

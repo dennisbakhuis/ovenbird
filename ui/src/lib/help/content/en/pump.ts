@@ -36,14 +36,31 @@ export const topic: HelpTopic = {
       id: 'cop',
       kind: 'see',
       title: 'COP against outside temperature',
-      body: 'Each dot is one hour of the last 7 days in which the pump drew power: the outside temperature against the COP of that hour. The dashed line is the trend.\n\nExpect the dots to rise to the right: the warmer it is outside, the less effort it takes to get heat out of the air. Dots that sit low are often hours with a defrost.',
+      body: 'Each dot is one hour of the last 7 days in which the pump drew power: the outside temperature against the COP of that hour. The dashed line is the trend.\n\nExpect the dots to rise to the right: the warmer it is outside, the less effort it takes to get heat out of the air. Dots that sit low are often hours with a defrost. **Show as table** lists every hour.',
       target: 'pump.cop',
+    },
+    {
+      id: 'energy',
+      kind: 'see',
+      title: 'Energy: today, week, month',
+      body: 'The top of [Insights → Energy](#/insights): **Today**, **Week** and **Month** switch the period. It shows the electricity used for space heating, the heat delivered, the efficiency ([[cop|COP]]) and the electricity of hot-water runs next to them, with the split between the two as a sentence. The service reports defrost as time only, not as energy, so a defrost share in kWh is not shown.',
+      without: {
+        hotWater: {
+          body: 'The top of [Insights → Energy](#/insights): **Today**, **Week** and **Month** switch the period. It shows the electricity used for space heating, the heat delivered and the efficiency ([[cop|COP]]), plus the electricity of the runs where the pump was busy elsewhere. The service reports defrost as time only, not as energy, so a defrost share in kWh is not shown.',
+        },
+      },
+      target: 'pump.energy',
     },
     {
       id: 'daily',
       kind: 'see',
       title: 'Daily figures',
-      body: 'One bar per day for the last **7 days** or **30 days**: electricity, heat delivered, COP, compressor starts, running time, defrosts, and how much the room was below the [[comfort-band|comfort band]] (in [[degree-hours|K·h]]).\n\nThe light bar is today, still running. An empty bar means no data that day. The figures use the pump’s own estimates of power and heat.',
+      body: 'One bar per day for the last **7 days** (Today and Week) or **30 days** (Month): electricity, heat delivered, COP, hot-water electricity, and how much the room was below the [[comfort-band|comfort band]] (in [[degree-hours|K·h]]).\n\nThe light bar is today, still running. An empty bar means no data that day. The figures use the pump’s own estimates of power and heat.\n\nStarts, running time and defrosts are in the folded **Pump wear** card below: a few long runs wear the pump less than many short ones (see [[short-cycling|short cycling]]).',
+      without: {
+        hotWater: {
+          body: 'One bar per day for the last **7 days** (Today and Week) or **30 days** (Month): electricity, heat delivered, COP, the electricity of runs where the pump was busy elsewhere, and how much the room was below the [[comfort-band|comfort band]] (in [[degree-hours|K·h]]).\n\nThe light bar is today, still running. An empty bar means no data that day. The figures use the pump’s own estimates of power and heat.\n\nStarts, running time and defrosts are in the folded **Pump wear** card below: a few long runs wear the pump less than many short ones (see [[short-cycling|short cycling]]).',
+        },
+      },
       target: 'pump.daily',
     },
     {

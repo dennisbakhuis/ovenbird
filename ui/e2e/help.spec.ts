@@ -78,6 +78,7 @@ const SECONDARY = new Set([
 /** Targets that live on another page than their topic's. */
 const TARGET_HASH: Record<string, string> = {
   'pump.daily': '#/insights',
+  'pump.energy': '#/insights',
   'settings/room.sensor': '#/settings/sensors',
   'settings/room.status': '#/settings/sensors',
   'settings/room.behaviour': '#/settings/sensors',

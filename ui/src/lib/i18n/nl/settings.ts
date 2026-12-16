@@ -558,4 +558,5 @@ export const settings: Record<keyof typeof en, string> = {
   quickUndoReview: 'Het ongedaan maken wacht in het concept op de controle.',
   quickReview: 'Controleren',
   quickResumeStale: 'Een snelle wijziging van eerder wacht in het concept op de controle.',
+  previewOpenReplay: 'Openen in Naspelen',
 };

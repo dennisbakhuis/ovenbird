@@ -49,7 +49,6 @@ export const features = {
     'Experimental. In the simulator this made houses with large sun-facing windows too warm. I want to try it on my house.',
   featureAckWhy: 'Tick the box above to make On available.',
 
-  homeBoostTitle: 'Warmer for a while',
   homeBoostHow: 'Change the room target by',
   homeBoostFor: 'For',
   homeBoostHours: '{n} h',

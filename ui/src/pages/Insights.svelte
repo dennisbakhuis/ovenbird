@@ -1,6 +1,6 @@
 <!--
   Insights: what the house and the heat pump did, as tabs (`#/insights[/<tab>]`). Energy (the
-  default) holds the week figures and the daily charts, or one line when the service has no
+  default) holds the energy figures with a Today / Week / Month switch, the daily charts and the pump wear fold, or one line when the service has no
   insight endpoint; Heat pump, Weather, House and Why are the
   earlier Pump, Weather, House and Setpoint pages, loaded when their tab opens. Why keeps its
   `?at=` and `?range=` query.
@@ -8,8 +8,7 @@
 <script lang="ts">
   import type { Component } from 'svelte';
   import Tabs from '$ui/Tabs.svelte';
-  import InsightCharts from '$components/insight/InsightCharts.svelte';
-  import WeekCard from '$components/insight/WeekCard.svelte';
+  import EnergyTab from '$components/insight/EnergyTab.svelte';
   import PageLoadFailed from '$components/shell/PageLoadFailed.svelte';
   import { retrying } from '$lib/core/chunks';
   import type { ControlStore } from '$lib/core/control.svelte';
@@ -45,13 +44,10 @@
 
 {#if active === 'energy'}
   <h1 class="visually-hidden">{t('insightsEnergyTitle')}</h1>
-  <div class="stack">
-    <WeekCard more={false} />
-    <InsightCharts help="pump.daily" bind:missing={chartsMissing} />
-    {#if chartsMissing}
-      <p class="muted" data-testid="insights-energy-missing">{t('insightsEnergyMissing')}</p>
-    {/if}
-  </div>
+  <EnergyTab bind:missing={chartsMissing} />
+  {#if chartsMissing}
+    <p class="muted" data-testid="insights-energy-missing">{t('insightsEnergyMissing')}</p>
+  {/if}
 {:else}
   {#await LOAD[active]() then page}
     <page.default {live} {ctl} />

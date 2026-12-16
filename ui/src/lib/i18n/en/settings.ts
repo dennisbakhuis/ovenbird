@@ -549,4 +549,5 @@ export const settings = {
   quickUndoReview: 'The undo waits in the draft for the review.',
   quickReview: 'Review',
   quickResumeStale: 'A quick change from earlier waits in the draft for the review.',
+  previewOpenReplay: 'Open in Replay',
 };

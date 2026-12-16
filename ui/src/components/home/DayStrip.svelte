@@ -1,6 +1,6 @@
 <!--
   DayStrip: the last 24 hours of pump activity as state lanes (compressor, defrost, hot water,
-  quiet). Replaces the four run numbers of v1.
+  quiet), inside the folded pump card on Home.
 
   Props: lanes (LaneSpec[]), from, to (ms), loading, failed.
 -->
@@ -8,7 +8,6 @@
   import { t } from '$lib/core/settings.svelte';
   import StateStrip from '$components/charts/StateStrip.svelte';
   import type { LaneSpec } from '$components/charts/types';
-  import Card from '$ui/Card.svelte';
 
   interface Props {
     lanes: LaneSpec[];
@@ -21,7 +20,8 @@
   let { lanes, from, to, loading, failed }: Props = $props();
 </script>
 
-<Card title={t('stripTitle')} icon="clock" span={12} testid="day-strip" help="home.day">
+<div data-testid="day-strip">
+  <h3 class="strip-title">{t('stripTitle')}</h3>
   {#if lanes.length > 0 && !failed}
     <StateStrip {from} {to} {lanes} now={to} title={t('stripTitle')} />
   {:else if failed}
@@ -29,4 +29,12 @@
   {:else if loading}
     <p class="muted">{t('chartLoading')}</p>
   {/if}
-</Card>
+</div>
+
+<style>
+  .strip-title {
+    margin: var(--space-2) 0 var(--space-1);
+    font-size: var(--fs-body);
+    font-weight: var(--fw-semibold);
+  }
+</style>

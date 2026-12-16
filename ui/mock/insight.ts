@@ -35,6 +35,7 @@ interface DayTotals {
   defrostMinutes: number;
   dhwRuns: number;
   dhwMinutes: number;
+  dhwWh: number;
   outsideSum: number;
   outsideMin: number;
   roomSum: number;
@@ -59,6 +60,7 @@ function integrate(from: number, to: number): DayTotals {
     defrostMinutes: 0,
     dhwRuns: 0,
     dhwMinutes: 0,
+    dhwWh: 0,
     outsideSum: 0,
     outsideMin: Infinity,
     roomSum: 0,
@@ -77,7 +79,10 @@ function integrate(from: number, to: number): DayTotals {
     if (state.hz > 0 && previous.hz === 0) totals.starts += 1;
     if (state.phase === 'defrost') totals.defrostMinutes += 1;
     if (state.phase === 'defrost' && previous.phase !== 'defrost') totals.defrosts += 1;
-    if (state.phase === 'dhw') totals.dhwMinutes += 1;
+    if (state.phase === 'dhw') {
+      totals.dhwMinutes += 1;
+      totals.dhwWh += state.electricW / 60;
+    }
     if (state.phase === 'dhw' && previous.phase !== 'dhw') totals.dhwRuns += 1;
     totals.outsideSum += outside;
     totals.outsideMin = Math.min(totals.outsideMin, outside);
@@ -161,7 +166,7 @@ export function makeInsightDaily(days: number, now: number) {
       electric_kwh: round(electric, 2),
       heat_kwh: round(heat, 2),
       cop: electric > 0 ? round(heat / electric, 2) : null,
-      dhw_electric_kwh: null,
+      dhw_electric_kwh: totals.dhwMinutes > 0 ? round((totals.dhwWh / 1000) * share, 2) : null,
       dhw_heat_kwh: null,
       compressor_starts: Math.round(totals.starts * share),
       run_s: Math.round(totals.runMinutes * 60 * share),

@@ -295,4 +295,6 @@ export const setpoint: Record<keyof typeof en, string> = {
   epNothingSent: 'niets verstuurd',
   epVersion: 'Instellingen v{from} → v{to}',
   epChanges: '{n} wijzigingen',
+  settingLinkLabel: 'Open de instelling: {name}',
+  epReplay: 'Deze periode naspelen',
 };

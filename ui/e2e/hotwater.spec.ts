@@ -43,6 +43,7 @@ const drawer = (page: Page) => page.getByTestId('help-drawer');
 
 async function home(page: Page): Promise<void> {
   await page.goto('./#/home');
+  await page.getByTestId('pump-details').locator('summary').click();
   await expect(readout(page)).toBeVisible();
 }
 

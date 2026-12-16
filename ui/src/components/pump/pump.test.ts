@@ -95,9 +95,10 @@ describe('CopScatter', () => {
     render(CopScatter, {
       props: { dots, fit: { slope: 0.1, intercept: 3 }, loading: false, failed: false },
     });
-    const plot = screen.getByTestId('cop-plot');
-    expect(plot.getAttribute('data-dots')).toBe('5');
-    expect(plot.getAttribute('aria-label')).toMatch(/5 hours.*Trend 0\.1/);
+    expect(screen.getByTestId('cop-plot').getAttribute('data-dots')).toBe('5');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/5 hours.*Trend 0\.1/);
+    expect(screen.getAllByTestId('scatter-point')).toHaveLength(5);
+    expect(screen.getByTestId('scatter-line')).toBeTruthy();
   });
 
   it('says when there is not enough data', () => {

@@ -1,19 +1,13 @@
 <script lang="ts">
   import { poll } from '$lib/core/poll.svelte';
   import { fetchHistory, fetchSeries, fetchWeather } from '$lib/core/api';
-  import AwayControl from '$components/home/AwayControl.svelte';
-  import BoostControl from '$components/home/BoostControl.svelte';
   import ComfortSheet from '$components/home/ComfortSheet.svelte';
-  import DayStrip from '$components/home/DayStrip.svelte';
-  import HomeTiles from '$components/home/HomeTiles.svelte';
-  import WeekCard from '$components/insight/WeekCard.svelte';
   import { createInsight } from '$lib/house/useInsight.svelte';
   import PumpCard from '$components/home/PumpCard.svelte';
-  import RoomCard from '$components/home/RoomCard.svelte';
-  import SummerNote from '$components/home/SummerNote.svelte';
-  import VerdictCard from '$components/home/VerdictCard.svelte';
-  import StoveBanner from '$components/stove/StoveBanner.svelte';
-  import StoveStart from '$components/stove/StoveStart.svelte';
+  import EnergyToday from '$components/home/EnergyToday.svelte';
+  import ForecastRibbon from '$components/home/ForecastRibbon.svelte';
+  import HomeHero from '$components/home/HomeHero.svelte';
+  import QuickActions from '$components/home/QuickActions.svelte';
   import TodayChart from '$components/home/TodayChart.svelte';
   import {
     buildLanes,
@@ -40,7 +34,10 @@
   import { minus } from '$lib/core/minus';
   import { tonightHeating, tonightOf, verdictOf } from '$lib/home/verdict';
   import { getSignal, roomTrust, roomView } from '$lib/core/derive';
-  import { effectiveAge } from '$lib/core/format';
+  import { asWindows } from '$lib/core/fieldFormat';
+  import { effectiveAge, formatClock } from '$lib/core/format';
+  import { modeView } from '$lib/core/mode';
+  import { buildSpans } from '$lib/home/spans';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { startOfLocalDay } from '$lib/home/energy';
   import { pumpStateOf } from '$lib/pump/pumpState';
@@ -48,12 +45,10 @@
   import { hasNotifyAlarm } from '$lib/notify/notify';
   import { settings, t } from '$lib/core/settings.svelte';
   import type { ForecastPoint, History } from '$lib/core/types';
-  import { reportedTarget } from '$lib/setpoint/waterfall';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
   const room = $derived(roomView(live.snapshot, ctl.control, ctl.decision));
-  const decision = $derived(ctl.decision);
   const roomStatus = $derived(ctl.control?.room ?? null);
   const trust = $derived(roomTrust(ctl.control, ctl.decision));
   const roomFresh = $derived(room.fresh && live.snapshot?.heishamon.alive !== false);
@@ -87,6 +82,8 @@
     }),
   );
   let comfortOpen = $state(false);
+  let comfortDelta = $state(0);
+  const paused = $derived(modeView(ctl.control, ctl.decision, ctl.config).key === 'paused');
 
   let day = $state<History | null>(null);
   let dayFailed = $state(false);
@@ -117,7 +114,7 @@
     ),
   );
   const lastRun = $derived(lastRunOf(day, dayEnd));
-  const daily = createInsight(1);
+  const daily = createInsight(7);
   $effect(() => daily.start());
   const stats = $derived(
     withDaily(
@@ -164,6 +161,34 @@
     return t('tonightLine', {
       min: minus(formatNumber(night.minC, 0, settings.language)),
       heating: t(`tonightHeating_${heating}`),
+    });
+  });
+  const chartTo = $derived(chartHistory ? Date.parse(chartHistory.to) : 0);
+  const chartFrom = $derived(chartTo - RANGE_MS[range]);
+  const spans = $derived.by(() => {
+    if (chartTo === 0) return [];
+    const boost = ctl.control?.boost;
+    const away = ctl.control?.away;
+    const quietOn = ctl.config?.fields['control_quiet_enabled']?.value === true;
+    const windows = asWindows(ctl.config?.fields['control_quiet_windows']?.value);
+    const zone = ctl.config?.fields['control_timezone']?.value;
+    return buildSpans({
+      boost: boost
+        ? { active: boost.active, from: boost.request?.at, until: boost.request?.until }
+        : null,
+      away: away ? { active: away.active, from: away.request?.at, until: away.until } : null,
+      quiet:
+        quietOn && windows && range !== '7d'
+          ? { windows, zone: typeof zone === 'string' ? zone : null }
+          : null,
+      from: chartFrom,
+      to: chartTo,
+      labels: {
+        boost: t('chartSpanBoost'),
+        away: t('chartSpanAway'),
+        quiet: t('chartSpanQuiet'),
+      },
+      clock: (ms) => formatClock(ms, settings.language),
     });
   });
   const chartFailed = $derived(range === '7d' ? weekFailed : dayFailed);
@@ -246,50 +271,40 @@
 <h1 class="visually-hidden">{t('navHome')}</h1>
 
 <div class="stack">
-  <VerdictCard {verdict} {tonight} clock={live.clock} />
-  <StoveBanner {ctl} {live} />
-  <SummerNote {ctl} />
+  <HomeHero
+    {verdict}
+    {tonight}
+    clock={live.clock}
+    {ctl}
+    {live}
+    value={room.value}
+    target={room.target}
+    halfBand={COMFORT_HALF_BAND_K}
+    {trend}
+    fresh={roomFresh}
+    {changedAgoS}
+    configured={!(ctl.control && !ctl.control.room)}
+    trust={trust.trust}
+    authority={trust.authority}
+    ontarget={ctl.config
+      ? () => {
+          comfortDelta = 0;
+          comfortOpen = true;
+        }
+      : undefined}
+    {paused}
+  />
 
-  <div class="grid top">
-    <RoomCard
-      value={room.value}
-      target={room.target}
-      halfBand={COMFORT_HALF_BAND_K}
-      {trend}
-      fresh={roomFresh}
-      {changedAgoS}
-      configured={!(ctl.control && !ctl.control.room)}
-      trust={trust.trust}
-      authority={trust.authority}
-      ontarget={ctl.config ? () => (comfortOpen = true) : undefined}
-    >
-      {#snippet actions()}<StoveStart {ctl} {live} compact />{/snippet}
-    </RoomCard>
-    <PumpCard
-      state={pump}
-      electricW={signalValue('main/Heat_Power_Consumption')}
-      heatW={signalValue('main/Heat_Power_Production')}
-      inletC={signalValue('main/Main_Inlet_Temp')}
-      outletC={signalValue('main/Main_Outlet_Temp')}
-      flowLpm={signalValue('main/Pump_Flow')}
-      {decision}
-      reportedC={fact.sending ? (decision ? reportedTarget(decision) : null) : fact.water.pumpHas}
-      sending={fact.sending || fact.kind === 'unknown'}
-      wouldSendC={fact.water.wouldSend}
-      {lastRun}
-      startsToday={stats?.starts ?? null}
-      decisionsLoaded={ctl.loaded}
-    />
-  </div>
+  <QuickActions
+    {ctl}
+    {live}
+    oncomfort={(delta) => {
+      comfortDelta = delta;
+      comfortOpen = true;
+    }}
+  />
 
-  {#if ctl.control?.boost?.enabled || ctl.control?.away?.enabled}
-    <div class="manual">
-      <BoostControl {ctl} {live} />
-      <AwayControl {ctl} {live} />
-    </div>
-  {/if}
-
-  <DayStrip {lanes} from={dayStart} to={dayEnd} loading={day === null} failed={dayFailed} />
+  <ForecastRibbon {forecast} off={forecastOff} nowMs={live.clock} />
 
   <TodayChart
     history={chartHistory}
@@ -301,35 +316,46 @@
     halfBand={COMFORT_HALF_BAND_K}
     loading={chartHistory === null}
     failed={chartFailed}
+    {spans}
   />
 
-  <HomeTiles {stats} {forecast} {forecastOff} nowMs={dayEnd} {zone} {yesterdayKwh} />
+  <EnergyToday
+    electricKwh={stats ? stats.energy.electricKwh : null}
+    heatKwh={stats ? stats.energy.heatKwh : null}
+    incomplete={stats !== null && stats.energy.coverage < 0.8}
+    {yesterdayKwh}
+    days={daily.state.data?.days ?? []}
+    {zone}
+  />
 
-  <WeekCard />
+  <PumpCard
+    state={pump}
+    electricW={signalValue('main/Heat_Power_Consumption')}
+    heatW={signalValue('main/Heat_Power_Production')}
+    inletC={signalValue('main/Main_Inlet_Temp')}
+    outletC={signalValue('main/Main_Outlet_Temp')}
+    flowLpm={signalValue('main/Pump_Flow')}
+    {lastRun}
+    startsToday={stats?.starts ?? null}
+    {lanes}
+    from={dayStart}
+    to={dayEnd}
+    stripLoading={day === null}
+    stripFailed={dayFailed}
+  />
 </div>
 
 {#if comfortOpen}
-  <ComfortSheet {ctl} room={room.value} onclose={() => (comfortOpen = false)} />
+  <ComfortSheet
+    {ctl}
+    room={room.value}
+    delta={comfortDelta}
+    onclose={() => (comfortOpen = false)}
+  />
 {/if}
 
 <style>
-  .manual {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  .stack {
     gap: var(--space-3);
-    align-items: start;
-  }
-  .top {
-    align-items: stretch;
-  }
-  @media (--narrow) {
-    .manual:has(:global(.panel)) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .stack,
-    .manual,
-    .top {
-      gap: var(--space-3);
-    }
   }
 </style>

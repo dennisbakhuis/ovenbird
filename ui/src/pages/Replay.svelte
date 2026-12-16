@@ -24,11 +24,13 @@
   import { draft } from '$lib/core/draft.svelte';
   import { formatDateTime, formatDuration, formatNumber } from '$lib/core/format';
   import type { LiveStore } from '$lib/core/live.svelte';
+  import { router } from '$lib/core/router.svelte';
   import { settings, t, tc } from '$lib/core/settings.svelte';
   import type { ConfigVersion } from '$lib/core/types';
   import {
     customPeriod,
     fetchCoverage,
+    periodFromQuery,
     identityState,
     presetPeriod,
     REPLAY_PRESETS,
@@ -153,6 +155,19 @@
         if (!controller.signal.aborted) coveragePhase = 'failed';
       });
     return () => controller.abort();
+  });
+
+  $effect(() => {
+    const query = router.location.query;
+    const wanted = periodFromQuery(query);
+    untrack(() => {
+      if (wanted) {
+        customFrom = localInput(wanted.from);
+        customTo = localInput(wanted.to);
+        preset = 'custom';
+      }
+      if (query['config'] === 'draft' && draft.count > 0) kind = 'draft';
+    });
   });
 
   $effect(() => {

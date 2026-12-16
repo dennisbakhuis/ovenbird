@@ -1,4 +1,5 @@
 import { getJson, getOptional, postJson } from '$lib/core/api';
+import { buildHash } from '$lib/core/location';
 import type { Schemas } from '$lib/core/types';
 import { divergenceStep } from '$lib/shadow/shadow';
 
@@ -13,6 +14,7 @@ export type ReplayIdentity = Schemas['ReplayIdentity'];
 export type ReplayKind = Schemas['ReplayKindName'];
 
 const DAY = 86_400_000;
+const MINUTE = 60_000;
 
 export interface ReplayBody {
   from: string;
@@ -203,4 +205,38 @@ export type IdentityState = 'exact' | 'differs' | 'unchecked';
 export function identityState(identity: ReplayIdentity): IdentityState {
   if (identity.ok === null || identity.ticks === 0) return 'unchecked';
   return identity.ok ? 'exact' : 'differs';
+}
+
+const LINK_PADDING_MS = 10 * MINUTE;
+const LINK_MIN_MS = 30 * MINUTE;
+
+/**
+ * The link that opens Replay on a period (`#/advanced/replay?from=&to=`), padded by ten minutes
+ * on each side and at least half an hour long so a short episode is still a period Replay accepts.
+ * With `draft` the draft configuration is preselected.
+ */
+export function replayLink(
+  fromMs: number,
+  toMs: number,
+  options: { draft?: boolean } = {},
+): string {
+  const mid = (fromMs + toMs) / 2;
+  const half = Math.max((toMs - fromMs) / 2 + LINK_PADDING_MS, LINK_MIN_MS / 2);
+  return buildHash('advanced', ['replay'], {
+    from: new Date(mid - half).toISOString(),
+    to: new Date(mid + half).toISOString(),
+    config: options.draft ? 'draft' : undefined,
+  });
+}
+
+/**
+ * The period of a Replay link's query (`from` and `to`, ISO times), or null when it has none or
+ * it is not a period.
+ */
+export function periodFromQuery(
+  query: Record<string, string | undefined>,
+): { from: number; to: number } | null {
+  const from = Date.parse(query['from'] ?? '');
+  const to = Date.parse(query['to'] ?? '');
+  return Number.isFinite(from) && Number.isFinite(to) && from < to ? { from, to } : null;
 }

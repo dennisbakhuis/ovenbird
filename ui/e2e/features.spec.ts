@@ -277,8 +277,8 @@ test('start a boost from Home and stop it', async ({ page, context, baseURL }) =
   await scenario(context, tag(), baseURL);
   await language(page);
   await page.goto('./#/home');
-  await expect(page.getByTestId('home-boost')).toBeVisible();
   await page.getByTestId('home-boost-toggle').click();
+  await expect(page.getByTestId('home-boost')).toBeVisible();
   await page.getByTestId('home-boost-offset-1.5').click();
   await page.getByTestId('home-boost-hours-4').click();
   await page.getByTestId('home-boost-start').click();

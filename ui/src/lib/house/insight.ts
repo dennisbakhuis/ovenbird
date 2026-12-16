@@ -134,3 +134,54 @@ export function partialIndex(days: InsightDay[]): number | null {
  */
 export const runHours = (day: InsightDay): number | null =>
   day.run_s === null ? null : day.run_s / 3600;
+
+export const ENERGY_RANGES = ['today', 'week', 'month'] as const;
+export type EnergyRange = (typeof ENERGY_RANGES)[number];
+
+/**
+ * The days an energy range sums: today (the last day), the last 7 or the last 30.
+ */
+export function energyDays(days: InsightDay[], range: EnergyRange): InsightDay[] {
+  return range === 'today' ? days.slice(-1) : lastDays(days, range === 'week' ? 7 : 30);
+}
+
+export interface EnergySummary {
+  days: number;
+  electricKwh: number | null;
+  heatKwh: number | null;
+  cop: number | null;
+  hotWaterKwh: number | null;
+  hotWaterShare: number | null;
+  starts: number | null;
+  runH: number | null;
+  defrosts: number | null;
+  defrostH: number | null;
+  lowCoverageDays: number;
+}
+
+/**
+ * The energy figures of a set of days: space-heating electricity, heat delivered and COP as in
+ * `totals`, plus the electricity of hot-water runs (`dhw_electric_kwh`), its share of both, and
+ * the wear figures (starts, running time, defrosts and defrost time). The service reports
+ * defrost as time only, never as energy, so there is no defrost kWh.
+ */
+export function energySummary(days: InsightDay[]): EnergySummary {
+  const base = totals(days);
+  const hotWater = sumKnown(days.map((d) => d.dhw_electric_kwh));
+  const heating = base.electricKwh;
+  const both = (heating ?? 0) + (hotWater ?? 0);
+  const defrostS = sumKnown(days.map((d) => d.defrost_s));
+  return {
+    days: base.days,
+    electricKwh: heating,
+    heatKwh: base.heatKwh,
+    cop: base.cop,
+    hotWaterKwh: hotWater,
+    hotWaterShare: hotWater !== null && both > 0 ? hotWater / both : null,
+    starts: base.starts,
+    runH: base.runH,
+    defrosts: base.defrosts,
+    defrostH: defrostS === null ? null : defrostS / 3600,
+    lowCoverageDays: base.lowCoverageDays,
+  };
+}

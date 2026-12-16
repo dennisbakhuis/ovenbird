@@ -18,9 +18,9 @@ const ROUTES: RouteSpec[] = [
   {
     name: 'home',
     hash: '#/home',
-    landmarks: ['home-verdict', 'room-hero', 'why-card', 'home-chart'],
+    landmarks: ['home-verdict', 'room-hero', 'home-actions', 'home-chart', 'home-energy'],
   },
-  { name: 'insights', hash: '#/insights', landmarks: ['insight-week', 'insight-card'] },
+  { name: 'insights', hash: '#/insights', landmarks: ['energy-summary', 'insight-card'] },
   {
     name: 'insights-why',
     hash: '#/insights/why',
@@ -224,11 +224,7 @@ for (const viewport of VIEWPORTS) {
 
           if (route.name === 'home') {
             await expect(page.getByTestId('room-value')).toContainText(/\d/);
-            await expect(page.getByTestId('waterfall')).toBeHidden();
-            const why = page.getByTestId('why-card').locator('summary').first();
-            await why.click();
-            await expect(page.getByTestId('waterfall')).toBeVisible();
-            await why.click();
+            await expect(page.getByTestId('waterfall')).toHaveCount(0);
             await expect(page.getByTestId('home-chart').getByTestId('time-chart')).toBeVisible();
           }
           if (route.name.startsWith('insights-why')) {
@@ -402,7 +398,7 @@ test.describe('shell', () => {
     const chart = page.getByTestId('home-chart');
     await expect(chart.getByTestId('time-chart')).toBeVisible();
     await expect(chart.getByTestId('home-chart-empty')).toHaveCount(0);
-    await expect(page.getByTestId('home-tiles')).not.toContainText(/Energy today\s*0\s*kWh/);
+    await expect(page.getByTestId('home-energy')).not.toContainText(/Energy today\s*0\s*kWh/);
     await page.goto('./#/insights/pump');
     await expect(page.getByTestId('pump-live')).toBeVisible();
     await expect(page.locator('[data-testid=time-chart]').first()).toBeVisible();
@@ -432,12 +428,14 @@ test.describe('shell', () => {
     await expect(monitor).toContainText('45');
   });
 
-  test('Home and Pump count the same compressor starts today', async ({ page }) => {
+  test('Energy and Pump count the same compressor starts today', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/home');
-    const homeValue = page.getByTestId('tile-starts').locator('.value');
-    await expect(homeValue).toHaveText(/^\d+$/);
-    const home = await homeValue.textContent();
+    await page.goto('./#/insights');
+    await page.getByTestId('energy-range-today').click();
+    await page.getByTestId('energy-wear').locator('summary').click();
+    const energyValue = page.getByTestId('wear-starts').locator('.value');
+    await expect(energyValue).toHaveText(/^\d+$/);
+    const home = await energyValue.textContent();
     await page.goto('./#/insights/pump');
     await expect(page.getByTestId('pump-stats-title')).toHaveText('Today, since 00:00');
     await expect(page.getByTestId('pump-starts').locator('.value')).toHaveText(home ?? '');

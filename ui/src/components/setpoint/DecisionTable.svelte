@@ -17,6 +17,7 @@
   import { BUSY_ICON, hotWater } from '$lib/core/hotWater.svelte';
   import type { IconName } from '$lib/core/icons';
   import { buildHash } from '$lib/core/router.svelte';
+  import { replayLink } from '$lib/replay/replay';
   import { settings, t, tc } from '$lib/core/settings.svelte';
   import type { Decision } from '$lib/core/types';
   import Icon from '$ui/Icon.svelte';
@@ -166,6 +167,11 @@
             <th scope="row" class="time">
               {#if episode.kind === 'decisions'}
                 <a href={link(episode.from)}>{span(episode)}</a>
+                <a
+                  class="replay"
+                  href={replayLink(episode.from, episode.to)}
+                  data-testid="episode-replay">{t('epReplay')}</a
+                >
               {:else}
                 {span(episode)}
               {/if}
@@ -300,6 +306,10 @@
     font-weight: var(--fw-regular);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+  .replay {
+    display: block;
+    font-size: var(--fs-caption);
   }
   .what-inner {
     display: flex;

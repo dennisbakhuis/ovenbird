@@ -155,7 +155,7 @@ describe('css tokens in use', () => {
   const DECLARATION =
     /(?<![\w-])(font-size|font-weight|border[a-z-]*-radius|padding[a-z-]*|margin[a-z-]*|(?:row-|column-)?gap)\s*:\s*([^;{}]+)/g;
   const LENGTH = /(?<![\w.#-])-?\d*\.?\d+(?:px|rem|em)\b/g;
-  const ALLOWED_FONT_SIZE_EM = new Set(['home/RoomCard.svelte:0.4em']);
+  const ALLOWED_FONT_SIZE_EM = new Set(['home/HomeHero.svelte:0.4em']);
   const ALLOWED_PIXEL = new Set(['1px']);
   const SPACING_LITERAL_CAP_OUTSIDE_CHARTS = 307;
 

@@ -284,4 +284,6 @@ export const setpoint = {
   epNothingSent: 'nothing sent',
   epVersion: 'Settings v{from} → v{to}',
   epChanges: '{n} changes',
+  settingLinkLabel: 'Open the setting: {name}',
+  epReplay: 'Replay this period',
 };
