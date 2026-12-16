@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'chart',
       kind: 'see',
       title: 'De grafiek lezen',
-      body: '- De donkere lijn is de actieve stooklijn; je concept staat eroverheen.\n- De groene band is de [[envelope|veiligheidsband]]. De stooklijn moet erbinnen blijven.\n- De rode stippellijnen zijn de minimale en de maximale aanvoertemperatuur.\n- De oranje ruit is vandaag; de grijze balken zijn de aanvoertemperaturen van de laatste 7 dagen.\n- De blauwe balk onder de as is de [[forecast|verwachting]] voor de komende 48 uur, als het weer aan staat.',
+      body: '- De donkere lijn is de actieve stooklijn; je niet-opgeslagen wijzigingen staan eroverheen.\n- De groene band is de [[envelope|veiligheidsband]]. De stooklijn moet erbinnen blijven.\n- De rode stippellijnen zijn de minimale en de maximale aanvoertemperatuur.\n- De oranje ruit is vandaag; de grijze balken zijn de aanvoertemperaturen van de laatste 7 dagen.\n- De blauwe balk onder de as is de [[forecast|verwachting]] voor de komende 48 uur, als het weer aan staat.',
       target: 'settings/curve.chart',
     },
     {

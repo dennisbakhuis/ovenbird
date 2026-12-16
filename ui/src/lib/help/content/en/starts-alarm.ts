@@ -10,14 +10,14 @@ export const topic: HelpTopic = {
       id: 'switch',
       kind: 'do',
       title: 'Switch it on and set the limits',
-      body: 'In [Settings → Alerts & notifications](#/settings/alerts) switch on **Start-count alarm**. **Most starts per hour** and **Most starts per day** are the limits: more starts than that raise the alarm.',
+      body: 'In [Settings → Alerts & notifications](#/settings/alerts) switch on **Start-count alarm**. It is on by default. **Most starts per hour** (default 4) and **Most starts per day** (default 30) are the limits: the alarm goes off when the hourly limit is exceeded in two hours in a row, or the daily limit within 24 hours. A restart after a defrost is not counted.',
       target: 'starts-alarm.switch',
     },
     {
       id: 'why',
       kind: 'know',
       title: 'Why starts matter',
-      body: 'Every start costs efficiency and wear. Many starts in a short time is [[short-cycling|short cycling]]: the pump starts, stops early and starts again. The alarm shows on [Status](#/status) and goes to your notification channels like any warning.',
+      body: 'Every start costs efficiency and causes wear. Many starts in a short time is [[short-cycling|short cycling]]: the pump starts, stops early and starts again. The alarm shows on [Status](#/status) and goes to your notification channels like any warning.',
     },
   ],
   questions: [

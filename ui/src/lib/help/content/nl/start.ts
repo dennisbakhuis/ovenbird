@@ -28,7 +28,7 @@ export const topic: HelpTopic = {
       id: 'stops',
       kind: 'know',
       title: 'Als ovenbird stopt',
-      body: 'De pomp houdt de laatste watertemperatuur die ze kreeg en verwarmt daarop door: ze gaat niet uit. Alleen het bijsturen stopt: geen aanpassingen voor het weer of de kamer tot ovenbird weer draait.\n\nNa een herstart stuurt ovenbird niets tot er verse gegevens van de pomp zijn, en gaat hij verder met wat hij geleerd had. Een veiligheidsregel op HeishaMon zelf kan de watertemperatuur binnen een veilige band houden terwijl ovenbird uit is; ovenbird maakt de regeltekst voor je onder [Geavanceerd → Gezondheid](#/advanced/health), in de kaart Vangnet.',
+      body: 'De pomp houdt de laatste watertemperatuur die ze kreeg en verwarmt daarop door: ze gaat niet uit. Alleen het bijsturen stopt: geen aanpassingen voor het weer of de kamer tot ovenbird weer draait.\n\nNa een herstart stuurt ovenbird niets tot er verse gegevens van de pomp zijn, en gaat hij verder met wat hij geleerd had. Een veiligheidsregel op HeishaMon zelf kan de watertemperatuur binnen een veilige band houden terwijl ovenbird uit is; ovenbird maakt de regeltekst voor je onder [Geavanceerd → Gezondheid](#/advanced/health), in de kaart Vangnet (zet eerst de expertweergave aan).',
     },
     {
       id: 'first',
@@ -53,12 +53,12 @@ export const topic: HelpTopic = {
     {
       id: 'notification',
       q: 'Krijg ik een melding als er iets mis is?',
-      a: 'Ja, zodra je een kanaal instelt: Telegram of een notify-dienst van Home Assistant bij [Instellingen → Alarmen & meldingen](#/settings/alerts), of ntfy via de add-on-opties of de omgeving. Waarschuwingen en kritieke alarmen gaan naar elk kanaal, en **Test sturen** bij [Geavanceerd → Gezondheid](#/advanced/health) laat zien dat er een bericht aankomt. Zonder kanaal zie je alarmen alleen in de app: in de statusbalk, op Thuis en bij [Status](#/status).',
+      a: 'Ja, zodra je een kanaal instelt: Telegram of een notify-dienst van Home Assistant bij [Instellingen → Alarmen & meldingen](#/settings/alerts), of ntfy via de add-on-opties of de omgeving. Waarschuwingen en kritieke alarmen gaan standaard naar elk kanaal; dat wijzig je bij Alarmen & meldingen, waar **Test sturen** ook laat zien dat er een bericht aankomt. Zonder kanaal zie je alarmen alleen in de app: in de statusbalk, op Thuis en bij [Status](#/status).',
     },
     {
       id: 'fallback',
       q: 'Is er een terugval als ovenbird of het netwerk uitvalt?',
-      a: 'De pomp houdt de laatste watertemperatuur die ze kreeg, dus het huis blijft verwarmd, alleen zonder bijsturing. Daarbovenop kan een regel op HeishaMon de pomp binnen de [[envelope|veiligheidsband]] houden terwijl ovenbird uitligt. ovenbird maakt de regeltekst voor je onder [Geavanceerd → Gezondheid](#/advanced/health), in de kaart Vangnet; je plakt hem op het bord. Zolang ovenbird draait, blijft elke aanvoertemperatuur binnen die band.',
+      a: 'De pomp houdt de laatste watertemperatuur die ze kreeg, dus het huis blijft verwarmd, alleen zonder bijsturing. Daarbovenop kan een regel op HeishaMon de pomp binnen de [[envelope|veiligheidsband]] houden terwijl ovenbird uitligt. ovenbird maakt de regeltekst voor je onder [Geavanceerd → Gezondheid](#/advanced/health), in de kaart Vangnet (zet eerst de expertweergave aan); je plakt hem op het bord. Zolang ovenbird draait, blijft elke aanvoertemperatuur binnen die band.',
     },
     {
       id: 'home-assistant',

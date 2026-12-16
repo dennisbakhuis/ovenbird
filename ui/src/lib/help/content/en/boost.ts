@@ -28,7 +28,7 @@ export const topic: HelpTopic = {
       id: 'pauses',
       kind: 'know',
       title: 'What pauses or ends a boost',
-      body: 'Away ends a running boost, and while away is set a boost cannot start. [[wood-stove|Wood-stove mode]] and the [summer switch](#/settings/comfort?field=control_summer_enabled) pause it; its clock keeps running, so it may be over when they stop.',
+      body: 'Away, and starting [[wood-stove|wood-stove mode]] by hand, end a running boost; while away is set a boost cannot start. An automatic stove episode and the [summer switch](#/settings/comfort?field=control_summer_enabled) pause it; its clock keeps running, so it may be over when they stop. Switching the boost feature off drops a running boost.',
     },
   ],
   questions: [

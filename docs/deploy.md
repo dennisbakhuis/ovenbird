@@ -526,7 +526,7 @@ the last 6 hours.
 The yearly archive lives in `archive/` in the data directory: one finished
 `YYYY-MM.zip` per month (written atomically, safe to copy at any time) and the working
 copy `YYYY-MM.db` of the current month, which can be left out of a backup (it is rebuilt
-from `history.db`). Plan some 30 MB a month for it, or switch it off in Advanced → Data.
+from `history.db`). Plan some 30 MB a month for it, or switch it off in Settings → Data & backup.
 While the archive cannot copy (an error, the disk too full) history retention waits for
 it, at most 3 days, and the warning `archive_failing` shows; after those 3 days old
 history is removed again even if it never reached the archive. A damaged working copy is

@@ -96,7 +96,7 @@ export const topic: HelpTopic = {
     {
       id: 'busy',
       q: 'Waarom staat er “Te veel wijzigingen kort na elkaar”?',
-      a: 'De service accepteert één keer toepassen per minuut en hooguit 30 keer per dag. Wacht een minuut en probeer het opnieuw.',
+      a: 'De service accepteert één keer toepassen per minuut en hooguit 30 keer per dag. Wacht een minuut en probeer het opnieuw, of morgen als de daggrens van 30 wijzigingen is bereikt.',
     },
   ],
   related: ['settings/curve', 'settings/room', 'data'],

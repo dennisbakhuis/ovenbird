@@ -28,7 +28,7 @@ export const topic: HelpTopic = {
       id: 'stops',
       kind: 'know',
       title: 'If ovenbird stops',
-      body: 'The pump keeps the last water temperature it received and keeps heating on it: it does not switch off. Only the adjusting stops: no changes for the weather or the room until ovenbird runs again.\n\nAfter a restart ovenbird sends nothing until fresh pump data has arrived, and carries on with what it had learned. A safety rule on HeishaMon itself can keep the water temperature inside a safe band while ovenbird is down; ovenbird writes the rule text for you under [Advanced → Health](#/advanced/health), in the safety net card.',
+      body: 'The pump keeps the last water temperature it received and keeps heating on it: it does not switch off. Only the adjusting stops: no changes for the weather or the room until ovenbird runs again.\n\nAfter a restart ovenbird sends nothing until fresh pump data has arrived, and carries on with what it had learned. A safety rule on HeishaMon itself can keep the water temperature inside a safe band while ovenbird is down; ovenbird writes the rule text for you under [Advanced → Health](#/advanced/health), in the safety net card (switch on expert view first).',
     },
     {
       id: 'first',
@@ -53,12 +53,12 @@ export const topic: HelpTopic = {
     {
       id: 'notification',
       q: 'Will I get a notification when something is wrong?',
-      a: 'Yes, once you set up a channel: Telegram or a Home Assistant notify service in [Settings → Alerts & notifications](#/settings/alerts), or ntfy through the add-on options or the environment. Warnings and critical alarms go to every channel, and **Send test** in [Advanced → Health](#/advanced/health) shows that a message arrives. Without a channel alarms show only in the app: in the status bar, on Home and on [Status](#/status).',
+      a: 'Yes, once you set up a channel: Telegram or a Home Assistant notify service in [Settings → Alerts & notifications](#/settings/alerts), or ntfy through the add-on options or the environment. Warnings and critical alarms go to every channel by default; change it under Alerts & notifications, where **Send test** also shows that a message arrives. Without a channel alarms show only in the app: in the status bar, on Home and on [Status](#/status).',
     },
     {
       id: 'fallback',
       q: 'Is there a fallback when ovenbird or the network is down?',
-      a: 'The pump keeps the last water temperature it received, so the house stays heated, only without adjustments. On top of that a rule on HeishaMon can keep the pump inside the [[envelope|safety envelope]] while ovenbird is down. ovenbird renders the rule text for you in [Advanced → Health](#/advanced/health), in the safety net card; you paste it on the board. While ovenbird runs, every setpoint stays inside that envelope.',
+      a: 'The pump keeps the last water temperature it received, so the house stays heated, only without adjustments. On top of that a rule on HeishaMon can keep the pump inside the [[envelope|safety envelope]] while ovenbird is down. ovenbird renders the rule text for you in [Advanced → Health](#/advanced/health), in the safety net card (switch on expert view first); you paste it on the board. While ovenbird runs, every setpoint stays inside that envelope.',
     },
     {
       id: 'home-assistant',

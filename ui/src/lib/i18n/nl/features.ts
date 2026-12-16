@@ -252,7 +252,9 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.safety_starts_alarm_enabled.label': 'Startenalarm',
   'cfg.safety_starts_alarm_enabled.help': 'Geeft een melding als de compressor te vaak start.',
   'cfg.safety_starts_per_hour_max.label': 'Meeste starts per uur',
-  'cfg.safety_starts_per_hour_max.help': 'Meer starts dan dit in een uur geeft de melding.',
+  'cfg.safety_starts_per_hour_max.help':
+    'De melding gaat af als dit twee uren achter elkaar wordt overschreden (standaard 4).',
   'cfg.safety_starts_per_day_max.label': 'Meeste starts per dag',
-  'cfg.safety_starts_per_day_max.help': 'Meer starts dan dit op een dag geeft de melding.',
+  'cfg.safety_starts_per_day_max.help':
+    'De melding gaat af als dit binnen 24 uur wordt overschreden (standaard 30). Een herstart na het ontdooien telt niet mee.',
 };

@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'summer',
   title: 'Summer switch',
-  lead: 'Holds space heating off when it has been warm outside for a while, and brings it back when the weather cools down.',
+  lead: 'Asks for no space heating when it has been warm outside for a while, and brings it back when the weather cools down. The pump itself is never switched off.',
   art: 'settings',
   sections: [
     {
@@ -17,13 +17,13 @@ export const topic: HelpTopic = {
       id: 'home',
       kind: 'see',
       title: 'What you see on Home',
-      body: 'Home says **Summer switch: no space heating** with the outside average, or **collecting the outside mean first** during the first days after you switch it on.',
+      body: 'Home says **Summer switch: no space heating** with the outside average, or **collecting the outside mean first** for one averaging time (a day by default) after you switch it on.',
     },
     {
       id: 'effects',
       kind: 'know',
       title: 'What it does to other things',
-      body: 'While the summer switch holds the heating off, the boost and away targets pause. In the setpoint it shows as the **Summer switch** term: the water stays at its minimum.',
+      body: 'While the summer switch asks for no space heating, the boost and away targets pause. In the setpoint it shows as the **Summer switch** term: ovenbird asks for the water at its minimum.',
     },
   ],
   questions: [

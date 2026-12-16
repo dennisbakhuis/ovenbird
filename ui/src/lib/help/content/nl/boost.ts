@@ -28,7 +28,7 @@ export const topic: HelpTopic = {
       id: 'pauses',
       kind: 'know',
       title: 'Wat een boost pauzeert of beëindigt',
-      body: 'Afwezig beëindigt een lopende boost, en zolang afwezig staat kan er geen starten. De [[wood-stove|houtkachelmodus]] en de [zomerstand](#/settings/comfort?field=control_summer_enabled) pauzeren hem; de klok loopt door, dus hij kan voorbij zijn als zij stoppen.',
+      body: 'Afwezig en het met de hand starten van de [[wood-stove|houtkachelmodus]] beëindigen een lopende boost; zolang Afwezig aan staat kan er geen boost starten. Een automatische kachelperiode en de [zomerstand](#/settings/comfort?field=control_summer_enabled) pauzeren hem; de klok loopt door, dus hij kan voorbij zijn als die voorbij zijn. Zet je de boost-functie uit, dan vervalt een lopende boost.',
     },
   ],
   questions: [

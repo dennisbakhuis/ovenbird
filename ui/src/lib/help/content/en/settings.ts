@@ -96,7 +96,7 @@ export const topic: HelpTopic = {
     {
       id: 'busy',
       q: 'Why does it say “Too many changes in a short time”?',
-      a: 'The service accepts one apply per minute and at most 30 a day. Wait a minute and try again.',
+      a: 'The service accepts one apply per minute and at most 30 a day. Wait a minute and try again, or tomorrow once the daily limit of 30 changes is reached.',
     },
   ],
   related: ['settings/curve', 'settings/room', 'data'],

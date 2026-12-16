@@ -247,7 +247,9 @@ export const features = {
   'cfg.safety_starts_alarm_enabled.label': 'Start-count alarm',
   'cfg.safety_starts_alarm_enabled.help': 'Raises an alarm when the compressor starts too often.',
   'cfg.safety_starts_per_hour_max.label': 'Most starts per hour',
-  'cfg.safety_starts_per_hour_max.help': 'More starts than this in one hour raise the alarm.',
+  'cfg.safety_starts_per_hour_max.help':
+    'The alarm goes off when this is exceeded in two hours in a row (default 4).',
   'cfg.safety_starts_per_day_max.label': 'Most starts per day',
-  'cfg.safety_starts_per_day_max.help': 'More starts than this in one day raise the alarm.',
+  'cfg.safety_starts_per_day_max.help':
+    'The alarm goes off when this is exceeded within 24 hours (default 30). A restart after a defrost does not count.',
 };

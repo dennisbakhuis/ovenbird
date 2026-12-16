@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'tabs',
       kind: 'see',
       title: 'De zes tabbladen',
-      body: '- [Overstap](#/advanced/golive): de checklist voordat ovenbird overneemt, de eerste weken vergeleken met daarvoor, en de regeling teruggeven.\n- [Schaduw](#/advanced/shadow): wat ovenbird vraagt naast wat de pomp gebruikt, terwijl een andere regeling schrijft.\n- [Naspelen](#/advanced/replay): hoe een afgelopen periode eruit had gezien met andere instellingen.\n- [Signalen](#/advanced/signals): elke waarde die ovenbird leest, met haar leeftijd.\n- [Gezondheid](#/advanced/health): verbindingen, meldingen, het vangnet en de installatie.\n- [Data](#/advanced/data): grootte, bewaartermijn en downloads van de historie.',
+      body: '- [Overstap](#/advanced/golive): de checklist voordat ovenbird overneemt, de eerste weken vergeleken met daarvoor, en de regeling teruggeven.\n- [Schaduw](#/advanced/shadow): wat ovenbird vraagt naast wat de pomp gebruikt, terwijl een andere regeling schrijft.\n- [Naspelen](#/advanced/replay): hoe een afgelopen periode eruit had gezien met andere instellingen.\n- [Signalen](#/advanced/signals): elke waarde die ovenbird leest, met hoe oud die is.\n- [Gezondheid](#/advanced/health): verbindingen, meldingen, het vangnet en de installatie.\n- [Data](#/advanced/data): grootte, bewaartermijn en downloads van de historie.',
       target: 'advanced.tabs',
     },
     {

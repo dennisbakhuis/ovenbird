@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'summer',
   title: 'Zomerstand',
-  lead: 'Houdt de ruimteverwarming uit als het een tijd warm is buiten, en zet hem weer aan als het afkoelt.',
+  lead: 'Vraagt geen ruimteverwarming meer als het een tijd warm is buiten, en zet hem weer aan als het afkoelt. De pomp zelf wordt nooit uitgezet.',
   art: 'settings',
   sections: [
     {
@@ -17,13 +17,13 @@ export const topic: HelpTopic = {
       id: 'home',
       kind: 'see',
       title: 'Wat je op Thuis ziet',
-      body: 'Thuis zegt **Zomerstand: geen ruimteverwarming** met het gemiddelde van de buitentemperatuur, of **Zomerstand: de gemiddelde buitentemperatuur wordt nog opgebouwd** in de eerste dagen nadat je hem aanzet.',
+      body: 'Thuis zegt **Zomerstand: geen ruimteverwarming** met het gemiddelde van de buitentemperatuur, of **Zomerstand: de gemiddelde buitentemperatuur wordt nog opgebouwd** gedurende één middelingstijd (standaard een dag) nadat je hem aanzet.',
     },
     {
       id: 'effects',
       kind: 'know',
       title: 'Wat hij met andere dingen doet',
-      body: 'Zolang de zomerstand de verwarming uit houdt, pauzeren de boost en het afwezig-doel. In de aanvoertemperatuur zie je hem als de term **Zomerstand**: het water blijft op zijn minimum.',
+      body: 'Zolang de zomerstand geen ruimteverwarming vraagt, pauzeren de boost en het afwezig-doel. In de aanvoertemperatuur zie je hem als de term **Zomerstand**: ovenbird vraagt het water op zijn minimum.',
     },
   ],
   questions: [
