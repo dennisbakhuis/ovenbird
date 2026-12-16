@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { allowedHeight } from './budget';
 import { settled } from './settle';
 import { pinCycleMinute } from './clock';
 
@@ -32,7 +33,7 @@ test.describe('setpoint page', () => {
       scroll: document.documentElement.scrollWidth,
       inner: window.innerWidth,
     }));
-    expect(size.height, 'phone page height').toBeLessThanOrEqual(2500);
+    expect(size.height, 'phone page height').toBeLessThanOrEqual(allowedHeight(2500));
     expect(size.scroll, 'horizontal overflow').toBeLessThanOrEqual(size.inner);
   });
 

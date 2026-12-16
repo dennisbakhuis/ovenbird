@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { allowedHeight } from './budget';
 import { settled } from './settle';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,7 +57,7 @@ for (const viewport of [
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       if (viewport.label === 'phone') {
         const height = await page.evaluate(() => document.documentElement.scrollHeight);
-        expect(height, `phone height in ${lang}`).toBeLessThanOrEqual(PHONE_BUDGET);
+        expect(height, `phone height in ${lang}`).toBeLessThanOrEqual(allowedHeight(PHONE_BUDGET));
       }
       expect(problems).toEqual([]);
     });

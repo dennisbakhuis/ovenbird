@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pinCycleMinute } from './clock';
+import { allowedHeight } from './budget';
 import { settled } from './settle';
 import { sheetVersion } from './sheet';
 
@@ -273,7 +274,7 @@ test('phone page heights stay within budget', async ({ page }) => {
   await expect(page.getByTestId('comfort-card')).toBeVisible();
   await settled(page);
   const room = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(room, 'Comfort height at 400 px').toBeLessThanOrEqual(COMFORT_PHONE_PX);
+  expect(room, 'Comfort height at 400 px').toBeLessThanOrEqual(allowedHeight(COMFORT_PHONE_PX));
 
   await page.goto('./#/settings/heating');
   await page.getByTestId('emitter-radiators').check();
@@ -285,7 +286,7 @@ test('phone page heights stay within budget', async ({ page }) => {
   await page.screenshot({ path: 'e2e/shots/flow-emitter-switch-phone.png', fullPage: true });
   const emitter = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(emitter, 'Heating height at 400 px with a preset switch').toBeLessThanOrEqual(
-    HEATING_PHONE_PX,
+    allowedHeight(HEATING_PHONE_PX),
   );
   await page.getByTestId('draft-discard').click();
   await expect(page.getByTestId('draft-bar')).toBeHidden();

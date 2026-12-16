@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { allowedHeight } from './budget';
 import { settled } from './settle';
 import { mkdirSync } from 'node:fs';
 
@@ -63,7 +64,7 @@ for (const viewport of VIEWPORTS) {
           }));
           expect(m.scroll).toBeLessThanOrEqual(m.inner);
           if (viewport.label === 'phone') {
-            expect(m.height).toBeLessThanOrEqual(PHONE_HEIGHT_BUDGET);
+            expect(m.height).toBeLessThanOrEqual(allowedHeight(PHONE_HEIGHT_BUDGET));
           }
           expect(problems).toEqual([]);
         });

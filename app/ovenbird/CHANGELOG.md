@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.6 - 2026-12-16
+
+- The published version with the 0.8.5 changes below (0.8.5 was not published).
+
 ## 0.8.5 - 2026-12-16
 
 - Fixes unreadable buttons in the installed app (such as the setup card's continue button) and

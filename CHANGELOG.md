@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-16
+
+The published image with the 0.8.5 changes below. 0.8.5 was tagged, but its image build stopped
+on a phone page-height check that had no margin for the CI runner's taller text.
+
+### Fixed
+
+- Every phone page-height check in the UI tests allows the same rendering margin between macOS
+  and Linux.
+
 ## [0.8.5] - 2026-12-16
 
 ### Fixed
