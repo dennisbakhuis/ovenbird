@@ -6,10 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-16
+
+The first published image with the 0.8.0 changes below. 0.8.0 and 0.8.1 were tagged, but
+their image builds stopped on e2e checks that behaved differently on the CI runners.
+
+### Fixed
+
+- The Replay e2e test reads the chosen time in the browser's time zone, and two Status
+  tests drop their stand-in responses when they end.
+
 ## [0.8.1] - 2026-12-16
 
-The first published image with the 0.8.0 changes below; 0.8.0 itself was tagged but its
-image build stopped on the CI phone page-height checks.
+Not published as an image; use 0.8.2.
 
 ### Fixed
 
@@ -19,7 +28,7 @@ image build stopped on the CI phone page-height checks.
 ## [0.8.0] - 2026-12-16
 
 A reorganised and restyled UI. The service and its API are unchanged. Not published as an
-image; use 0.8.1.
+image; use 0.8.2.
 
 ### Changed
 

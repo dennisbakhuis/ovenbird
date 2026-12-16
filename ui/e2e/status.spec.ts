@@ -194,6 +194,7 @@ test.describe('Status problems', () => {
     await ready;
     await expect(page.locator('[data-problem="alarm:outlet_overshoot"]')).toBeVisible();
     await expect(page.getByTestId('problem-undo')).toHaveCount(0);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
   test('a mode problem is no hold: no release, no raw text, the mode alarm explains', async ({
@@ -233,6 +234,7 @@ test.describe('Status problems', () => {
     ).toContainText('Pump mode mismatch');
     await expect(page.getByTestId('status-headline')).not.toContainText('Operating_Mode_State');
     await expect(page.getByTestId('status-headline')).toHaveText('1 problem: Pump mode mismatch');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
   test('a rollback from the undo button completes and names the version it went back to', async ({

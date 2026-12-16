@@ -349,13 +349,9 @@ test.describe('Why and Replay links', () => {
     const from = page.getByTestId('replay-from');
     await expect(from).toBeVisible();
     await expect(page.getByTestId('replay-preset-custom')).toHaveAttribute('aria-pressed', 'true');
-    const shown = await from.inputValue();
-    expect(new Date(shown).getTime()).toBeLessThanOrEqual(
-      Date.parse(query.get('from') ?? '') + 60_000,
-    );
-    expect(new Date(shown).getTime()).toBeGreaterThanOrEqual(
-      Date.parse(query.get('from') ?? '') - 60_000,
-    );
+    const shown = await from.evaluate((el) => new Date((el as HTMLInputElement).value).getTime());
+    expect(shown).toBeLessThanOrEqual(Date.parse(query.get('from') ?? '') + 60_000);
+    expect(shown).toBeGreaterThanOrEqual(Date.parse(query.get('from') ?? '') - 60_000);
     await expect(page.getByTestId('replay-run')).toBeEnabled();
   });
 
