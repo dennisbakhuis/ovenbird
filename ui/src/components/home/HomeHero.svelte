@@ -5,17 +5,19 @@
   the room temperature as a number with the goal, trend and comfort band meter; the outlook for
   tonight; and the states that change what the house does as lines under it: wood stove, summer
   switch, away, boost and paused. The sensor freshness and trust sit in words under the meter,
-  with a link to Why when the value is trusted less.
+  with a link to Why when the value is trusted less. The card stands on the logo's water line
+  with the clay nest on it; its door glows while the pump heats.
 
   Props: verdict (Verdict), tonight (sentence | null), clock (service clock), ctl, live, value,
   target (°C | null), halfBand (K), trend (K/h | null), fresh (sensor delivering), changedAgoS
   (seconds since the value last changed | null), configured (room sensor set up), trust
   (RoomTrust), authority (0..1 | null), ontarget (opens the comfort stepper; the goal is always the
-  same button, disabled until ontarget is given). While ovenbird is paused, only watches (Shadow)
-  or is switched off, the card never shows the green "at temperature" tone: it takes the info tone
-  and says the mode in a state line.
+  same button, disabled until ontarget is given), heating (the pump runs for the house). While
+  ovenbird is paused, only watches (Shadow) or is switched off, the card never shows the green "at
+  temperature" tone: it takes the info tone and says the mode in a state line.
 -->
 <script lang="ts">
+  import Nest from '$components/art/Nest.svelte';
   import BandMeter from '$components/charts/BandMeter.svelte';
   import StoveBanner from '$components/stove/StoveBanner.svelte';
   import Button from '$ui/Button.svelte';
@@ -47,6 +49,7 @@
     trust?: RoomTrust;
     authority?: number | null;
     ontarget?: () => void;
+    heating?: boolean;
   }
 
   let {
@@ -65,6 +68,7 @@
     trust = 'ok',
     authority = null,
     ontarget,
+    heating = false,
   }: Props = $props();
 
   const ICON: Record<Verdict['tone'], IconName> = {
@@ -168,7 +172,7 @@
     data-testid="home-verdict"
     data-verdict={verdict.kind}
   >
-    <Icon name={ICON[tone]} size={20} />
+    <span class="mark"><Icon name={ICON[tone]} size={16} /></span>
     <div class="text">
       {#if link}
         <a class="line" href={link} data-testid="verdict-link"
@@ -251,54 +255,82 @@
     </ul>
   {/if}
   <StoveBanner {ctl} {live} compact />
+  <svg class="nest" viewBox="0 0 52 30" aria-hidden="true" focusable="false"
+    ><Nest x={26} y={29.5} ember={heating} /></svg
+  >
 </section>
 
 <style>
   .hero {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-3);
+    padding: var(--space-4) var(--space-4) var(--space-6);
     border: 1px solid var(--border);
-    border-left-width: 4px;
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--surface-hero);
+    box-shadow: var(--shadow-card);
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    left: var(--space-4);
+    right: var(--space-4);
+    bottom: var(--space-3);
+    height: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--brand-cobalt);
+  }
+  .nest {
+    position: absolute;
+    right: var(--space-6);
+    bottom: calc(var(--space-3) + 1px);
+    width: 3.25rem;
+    height: auto;
   }
   .verdict {
     display: flex;
     align-items: flex-start;
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
-  .verdict > :global(.icon) {
+  .mark {
     flex: none;
-    margin-top: 0.1rem;
-  }
-  .tone-good {
-    border-left-color: var(--status-ok);
-  }
-  .tone-good .verdict > :global(.icon) {
-    color: var(--status-ok);
-  }
-  .tone-info,
-  .tone-neutral {
-    border-left-color: var(--status-manual);
-  }
-  .tone-info .verdict > :global(.icon),
-  .tone-neutral .verdict > :global(.icon) {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--status-manual-bg);
     color: var(--status-manual);
   }
+  .tone-good .mark {
+    background: var(--status-ok-bg);
+    color: var(--status-ok);
+  }
+  .tone-good .line {
+    color: var(--status-ok);
+  }
   .tone-warn {
-    border-color: var(--status-limited);
+    border-color: var(--cat-limited);
     background: var(--status-limited-bg);
   }
-  .tone-warn .verdict > :global(.icon) {
+  .tone-warn::after {
+    background: var(--cat-limited);
+  }
+  .tone-warn .mark {
+    background: var(--surface);
     color: var(--status-limited);
   }
   .tone-bad {
-    border-color: var(--status-stopped);
+    border-color: var(--cat-stopped);
     background: var(--status-stopped-bg);
   }
-  .tone-bad .verdict > :global(.icon) {
+  .tone-bad::after {
+    background: var(--cat-stopped);
+  }
+  .tone-bad .mark {
+    background: var(--surface);
     color: var(--status-stopped);
   }
   .text {
@@ -309,6 +341,8 @@
     margin: 0;
   }
   .line {
+    padding-top: 0.1rem;
+    font-size: var(--fs-emph);
     font-weight: var(--fw-bold);
     line-height: var(--lh-tight);
   }

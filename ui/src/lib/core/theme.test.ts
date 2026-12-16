@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { NARROW_QUERY, WIDE_QUERY } from './breakpoints';
-import { contrastRatio, cssTokens, resolveTheme, resolveToken } from './theme';
+import { contrastRatio, cssTokens, parseHex, resolveTheme, resolveToken } from './theme';
 
 const css = readFileSync(fileURLToPath(new URL('../../app.css', import.meta.url)), 'utf8');
 const light = cssTokens(css, ':root');
@@ -31,7 +31,28 @@ const TEXT: [string, string][] = [
     [`--status-${s}`, `--status-${s}-bg`],
   ]),
   ['--status-manual', '--status-manual-bg'],
+  ['--text', '--surface-hero'],
+  ['--muted', '--surface-hero'],
+  ['--accent', '--surface-hero'],
+  ['--status-ok', '--surface-hero'],
+  ['--status-manual', '--surface-hero'],
+  ['--status-limited', '--surface-hero'],
+  ['--status-stopped', '--surface-hero'],
+  ['--accent', '--accent-soft'],
+  ['--text', '--accent-soft'],
+  ['--surface', '--text'],
 ];
+
+const RIBBON_SHARES = [0, 0.25, 0.5, 0.75, 1];
+
+function mixHex(a: string, b: string, share: number): string {
+  const [ca, cb] = [parseHex(a), parseHex(b)];
+  if (!ca || !cb) throw new Error(`not hex: ${a}, ${b}`);
+  return `#${ca
+    .map((channel, i) => Math.round(channel * share + (cb[i] as number) * (1 - share)))
+    .map((channel) => channel.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
 
 const GRAPHIC = Object.keys(light).filter(
   (name) =>
@@ -72,6 +93,37 @@ describe('theme', () => {
         pair: `${fg} on ${bg}`,
         ratio: contrastRatio(resolveToken(tokens, fg), resolveToken(tokens, bg)),
       })).filter((entry) => entry.ratio < 4.5);
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it.each(Object.keys(THEMES) as (keyof typeof THEMES)[])(
+    'keeps the forecast ribbon text legible on every temperature tint in %s',
+    (name) => {
+      const tokens = THEMES[name];
+      const cold = resolveToken(tokens, '--ribbon-cold');
+      const warm = resolveToken(tokens, '--ribbon-warm');
+      const failures: string[] = [];
+      for (const share of RIBBON_SHARES) {
+        const tint = mixHex(warm, cold, share);
+        for (const ink of ['--text', '--muted']) {
+          const ratio = contrastRatio(resolveToken(tokens, ink), tint);
+          if (ratio < 4.5) failures.push(`${ink} on ribbon ${share}: ${ratio.toFixed(2)}`);
+        }
+      }
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it.each(Object.keys(THEMES) as (keyof typeof THEMES)[])(
+    'keeps the focus ring and the accent 3:1 against every ground in %s',
+    (name) => {
+      const tokens = THEMES[name];
+      const failures: string[] = [];
+      for (const ground of ['--bg', '--surface', '--surface-2', '--surface-hero']) {
+        const ratio = contrastRatio(resolveToken(tokens, '--accent'), resolveToken(tokens, ground));
+        if (ratio < 3) failures.push(`--accent on ${ground}: ${ratio.toFixed(2)}`);
+      }
       expect(failures).toEqual([]);
     },
   );

@@ -1,6 +1,6 @@
 <!--
   ForecastRibbon: the next 24 hours from the hourly forecast as one compact horizontal strip. Each
-  hour is a cell tinted by its temperature (colder to warmer within the strip), with the hour, the
+  hour is a cell tinted by its temperature (--ribbon-cold to --ribbon-warm within the strip), with the hour, the
   temperature and a sky icon (sun, part cloud, cloud, clear or cloudy night). "Show as table" lists every hour
   with temperature, sunshine and cloud cover. While the weather forecast is switched off a calm
   hint links to its switch in Settings → My house; while it is on but has no hours, nothing shows.
@@ -14,7 +14,6 @@
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
   import Icon from '$ui/Icon.svelte';
-  import { SERIES } from '$components/charts/palette';
   import { chartText } from '$lib/core/chartSummary';
   import { formatClock, formatNumber, timeLocale } from '$lib/core/format';
   import type { IconName } from '$lib/core/icons';
@@ -49,8 +48,8 @@
   const skyText = (kind: SkyKind) => t(`ribbonSky_${kind}`);
   const tint = (share: number | null) =>
     share === null
-      ? 'transparent'
-      : `color-mix(in srgb, color-mix(in srgb, ${SERIES.heat} ${Math.round(share * 100)}%, ${SERIES.outside}) 32%, transparent)`;
+      ? 'var(--surface-2)'
+      : `color-mix(in srgb, var(--ribbon-warm) ${Math.round(share * 100)}%, var(--ribbon-cold))`;
   const known = $derived(hours.flatMap((hour) => (hour.tempC === null ? [] : [hour.tempC])));
   const summary = $derived(
     known.length === 0
@@ -131,19 +130,20 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(2.1rem, 1fr);
-    gap: 2px;
+    gap: 0;
     margin: 0 0 var(--space-1);
     padding: 0;
     list-style: none;
     overflow-x: auto;
+    border-radius: var(--radius-sm);
+    scrollbar-width: thin;
   }
   li {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    padding: var(--space-1) 0;
-    border-radius: var(--radius-sm);
+    padding: var(--space-2) 0 var(--space-1);
     font-variant-numeric: tabular-nums;
   }
   .hr {
@@ -153,7 +153,7 @@
   .sky {
     display: inline-flex;
     min-height: 16px;
-    color: var(--muted);
+    color: var(--text);
   }
   .deg {
     font-weight: var(--fw-semibold);

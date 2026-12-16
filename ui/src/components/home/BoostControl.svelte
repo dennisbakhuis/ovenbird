@@ -153,6 +153,9 @@
     gap: var(--space-2);
     min-width: 0;
   }
+  .control:not(:has(*)) {
+    display: none;
+  }
   .panel {
     display: flex;
     flex-direction: column;

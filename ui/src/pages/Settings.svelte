@@ -418,8 +418,8 @@
     color: var(--text);
   }
   .rail a[aria-current='page'] {
-    background: var(--status-manual-bg);
-    color: var(--status-manual);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   .rail .label {
     flex: 1;

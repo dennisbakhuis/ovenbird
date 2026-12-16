@@ -16,7 +16,10 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
-    color: var(--muted);
+    padding: var(--chart-space-2) var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--warn-bg);
+    color: var(--warn-text);
     font-size: var(--fs-caption);
     font-weight: var(--fw-semibold);
     white-space: nowrap;

@@ -110,7 +110,7 @@
               height={Math.max(Math.abs(sy(item.value) - sy(0)), 1)}
               rx="3"
               fill={item.color ?? color}
-              fill-opacity={dim ? 0.45 : 0.9}
+              fill-opacity={dim ? 0.6 : 0.9}
               class:focus={focus === i}
               data-bar={i}
             />

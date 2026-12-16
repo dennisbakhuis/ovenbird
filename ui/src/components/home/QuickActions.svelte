@@ -127,7 +127,7 @@
       onclick={() => toggle('boost')}
       data-testid="home-boost-toggle"
     >
-      <Icon name="thermometer" size={18} />
+      <Icon name="thermometer" size={18} class="heat" />
       <span class="name">{t('quickBoost')}</span>
       {#if boost.active && boost.request}
         <span class="badge"
@@ -233,11 +233,23 @@
     gap: var(--space-1);
     padding: 0 var(--space-1);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: var(--surface);
+    box-shadow: var(--shadow-card);
   }
   .comfort :global(.step) {
     min-width: var(--control-h);
+    border-color: transparent;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--accent);
+  }
+  .comfort :global(.step:hover:enabled) {
+    border-color: transparent;
+    background: var(--accent-soft);
+  }
+  .comfort .name :global(.icon) {
+    color: var(--accent);
   }
   :global(.qa) {
     display: inline-flex;
@@ -245,18 +257,45 @@
     gap: var(--space-1);
     min-height: var(--control-h);
   }
+  .actions :global(.qa),
+  .actions :global(.stove-trigger) {
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-card);
+  }
+  .actions :global(.qa .icon),
+  .actions :global(.stove-trigger .icon) {
+    color: var(--accent);
+  }
+  .actions :global(.qa .icon.heat) {
+    color: var(--brand-ember);
+  }
+  .actions :global(.qa[aria-expanded='true']) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .actions :global(.qa:disabled .icon) {
+    color: var(--muted);
+  }
   .qa.off {
     padding: 0 var(--space-3);
     border: 1px dashed var(--border);
-    border-radius: var(--radius);
     background: transparent;
+    box-shadow: none;
     color: var(--muted);
     text-decoration: none;
   }
-  .qa.on {
+  .actions .qa.off :global(.icon) {
+    color: var(--muted);
+  }
+  .actions .qa.on {
     padding: 0 var(--space-3);
+    box-shadow: none;
     color: var(--status-limited);
     font-weight: var(--fw-semibold);
+  }
+  .actions .qa.on :global(.icon) {
+    color: var(--brand-ember);
   }
   .turnon {
     color: var(--accent);
@@ -286,6 +325,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
+    box-shadow: var(--shadow-card);
   }
   .confirm p {
     margin: 0;

@@ -327,21 +327,24 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    min-height: var(--control-h);
-    padding: 0 0.7rem;
-    border-radius: var(--radius-control);
+    min-height: 52px;
+    padding: 0 0.8rem;
     color: var(--muted);
     text-decoration: none;
     font-weight: var(--fw-semibold);
     white-space: nowrap;
+    box-shadow: inset 0 -3px 0 transparent;
+  }
+  nav.top a:focus-visible {
+    outline-offset: -3px;
   }
   nav.top a[aria-current='page'] {
-    background: var(--status-manual-bg);
-    color: var(--status-manual);
+    color: var(--accent);
+    box-shadow: inset 0 -3px 0 var(--accent);
   }
   nav.top a:not([aria-current]):hover {
-    background: var(--surface-2);
     color: var(--text);
+    box-shadow: inset 0 -3px 0 var(--border);
   }
   .strip-slot {
     grid-area: strip;
@@ -376,8 +379,8 @@
     border-color: transparent;
   }
   .tools :global(.tool[aria-current='page']) {
-    background: var(--status-manual-bg);
-    color: var(--status-manual);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   .sim {
     display: inline-flex;
@@ -568,13 +571,22 @@
       font-size: var(--fs-caption);
       font-weight: var(--fw-medium);
     }
+    nav.bottom a {
+      position: relative;
+    }
     nav.bottom a[aria-current='page'] {
       color: var(--accent);
       font-weight: var(--fw-bold);
     }
-    nav.bottom a[aria-current='page'] .glyph {
-      background: var(--status-manual-bg);
-      color: var(--status-manual);
+    nav.bottom a[aria-current='page']::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 28%;
+      right: 28%;
+      height: 3px;
+      border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+      background: var(--accent);
     }
     .glyph {
       position: relative;
