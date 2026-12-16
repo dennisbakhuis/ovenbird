@@ -294,13 +294,14 @@ test.describe('setup card on Status', () => {
     baseURL,
   }) => {
     await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
+    const own = `tag:s${Math.random().toString(36).slice(2, 10)}`;
+    const url = baseURL ?? 'http://127.0.0.1';
+    await context.addCookies([{ name: 'ovenbird_mock', value: own, url }]);
     await page.setViewportSize({ width: 1400, height: 1000 });
     await page.goto('./#/status');
     await expect(page.getByTestId('mode-card')).toHaveAttribute('data-mode', 'auto');
     await expect(page.getByTestId('problem-setup')).toHaveCount(0);
-    await context.addCookies([
-      { name: 'ovenbird_mock', value: 'mode:shadow', url: baseURL ?? 'http://127.0.0.1' },
-    ]);
+    await context.addCookies([{ name: 'ovenbird_mock', value: `${own}.mode:shadow`, url }]);
     await page.reload();
     await expect(page.getByTestId('mode-card')).toHaveAttribute('data-mode', 'shadow');
     const link = page.getByTestId('problem-setup-continue');

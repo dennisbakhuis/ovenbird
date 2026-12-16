@@ -82,7 +82,7 @@
 
 {#snippet greyed(feature: 'boost' | 'away' | 'stove', icon: IconName, label: string)}
   <a
-    class="action off"
+    class="qa off"
     href={offHref(feature)}
     data-testid="quick-{feature}-off"
     aria-label={t('quickTurnOnLabel', { name: label })}
@@ -120,7 +120,7 @@
 
   {#if boost?.enabled}
     <Button
-      class="action"
+      class="qa"
       aria-expanded={isOpen('boost')}
       title={boost.active ? untilText(boost.request?.until) : undefined}
       aria-controls="home-boost-panel"
@@ -141,7 +141,7 @@
 
   {#if away?.enabled}
     <Button
-      class="action"
+      class="qa"
       aria-expanded={isOpen('away')}
       title={away.active ? untilText(away.until) : undefined}
       aria-controls="home-away-panel"
@@ -158,7 +158,7 @@
 
   {#if stove?.enabled}
     {#if stove.active}
-      <span class="action on" data-testid="quick-stove-on"
+      <span class="qa on" data-testid="quick-stove-on"
         ><Icon name="flame" size={18} /><span class="name">{t('quickStoveBurning')}</span></span
       >
     {:else}
@@ -170,7 +170,7 @@
 
   {#if view.canResume}
     <Button
-      class="action"
+      class="qa"
       disabled={busy}
       aria-expanded={confirming}
       onclick={() => (confirming = !confirming)}
@@ -180,7 +180,7 @@
     </Button>
   {:else}
     <Button
-      class="action"
+      class="qa"
       disabled={busy || !view.canPause}
       title={view.canPause ? undefined : t('quickPauseNone')}
       aria-expanded={confirming}
@@ -239,14 +239,13 @@
   .comfort :global(.step) {
     min-width: var(--control-h);
   }
-  :global(.action),
-  .action {
+  :global(.qa) {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
     min-height: var(--control-h);
   }
-  .action.off {
+  .qa.off {
     padding: 0 var(--space-3);
     border: 1px dashed var(--border);
     border-radius: var(--radius);
@@ -254,7 +253,7 @@
     color: var(--muted);
     text-decoration: none;
   }
-  .action.on {
+  .qa.on {
     padding: 0 var(--space-3);
     color: var(--status-limited);
     font-weight: var(--fw-semibold);
@@ -311,8 +310,7 @@
       grid-column: 1 / -1;
       justify-content: space-between;
     }
-    :global(.action),
-    .action {
+    :global(.qa) {
       min-height: var(--tap);
       justify-content: center;
     }
