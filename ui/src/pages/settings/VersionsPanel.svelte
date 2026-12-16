@@ -317,7 +317,7 @@
     align-items: center;
     gap: var(--space-1);
     margin: 0 0 var(--space-2);
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
   }
   .row {
     display: flex;
@@ -365,7 +365,7 @@
   }
   h3.group-title {
     margin: var(--space-4) 0 var(--space-1);
-    font-size: var(--fs-xl);
+    font-size: var(--fs-heading-sub);
   }
   .fixed {
     margin-top: var(--space-4);

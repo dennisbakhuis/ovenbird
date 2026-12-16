@@ -136,7 +136,7 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0;
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
   }
   h2 :global(.icon) {
     color: var(--accent);

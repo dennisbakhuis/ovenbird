@@ -269,7 +269,7 @@
   }
   .head h3 {
     margin: 0;
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
     flex: 1;
     min-width: 0;
   }

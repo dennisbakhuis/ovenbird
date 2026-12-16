@@ -169,12 +169,12 @@ const ROUTES: RouteSpec[] = [
 
 const PHONE_BUDGET: Record<string, number> = {
   home: 1960,
-  'insights-why': 2500,
+  'insights-why': 2600,
   'insights-weather': 1600,
   'insights-pump': 2500,
-  status: 4350,
-  'status-holds': 3250,
-  'status-commands': 3700,
+  status: 4500,
+  'status-holds': 3400,
+  'status-commands': 3800,
   'status-audit': 3350,
   setup: 2900,
   'advanced-signals': 1600,

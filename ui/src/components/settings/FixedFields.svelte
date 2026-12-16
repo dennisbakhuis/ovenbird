@@ -77,7 +77,7 @@
     align-items: center;
     gap: var(--space-1);
     margin: 0;
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
   }
   h2 :global(.icon) {
     color: var(--muted);

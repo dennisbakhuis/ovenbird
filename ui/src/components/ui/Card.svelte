@@ -147,9 +147,12 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0;
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
     flex: 1 1 12rem;
     min-width: 0;
+  }
+  h3.title {
+    font-size: var(--fs-heading-sub);
   }
   .title :global(.icon) {
     color: var(--muted);

@@ -266,7 +266,7 @@
     align-items: center;
     gap: var(--space-1) var(--space-2);
     margin: 0;
-    font-size: var(--fs-body);
+    font-size: var(--fs-heading-sub);
   }
   .text p {
     margin: 0;

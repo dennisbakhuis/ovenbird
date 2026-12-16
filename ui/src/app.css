@@ -147,6 +147,9 @@
   --fs-body: 0.875rem;
   --fs-emph: 1rem;
   --fs-value: 1.25rem;
+  --fs-heading-page: 1.5rem;
+  --fs-heading-section: 1.2rem;
+  --fs-heading-sub: 0.9375rem;
   --fs-micro: 11px;
   --fs-3xs: 0.6875rem;
   --fs-2xs: 0.7rem;
@@ -359,19 +362,20 @@ body {
     font-family: var(--font-display);
     font-weight: var(--fw-bold);
     line-height: var(--lh-tight);
+    text-wrap: balance;
   }
 
   h1 {
-    font-size: var(--fs-value);
+    font-size: var(--fs-heading-page);
     margin-bottom: var(--space-3);
   }
 
   h2 {
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
   }
 
   h3 {
-    font-size: var(--fs-body);
+    font-size: var(--fs-heading-sub);
   }
 
   table {
