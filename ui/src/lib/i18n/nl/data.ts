@@ -3,10 +3,10 @@ import type { data as en } from '$lib/i18n/en/data';
 export const data: Record<keyof typeof en, string> = {
   tab_data: 'Data',
   dataLead: 'Wat de historiedatabase bevat en kost, en alle manieren om je data mee te nemen.',
-  section_data: 'Data',
+  section_data: 'Data & back-up',
   dataSectionText:
-    'Hoe lang ovenbird zijn historie bewaart. Korter houdt de database klein; "Altijd bewaren" bewaart alles. Groottes, de verwachting en de downloads staan onder Systeem → Data.',
-  dataSectionLink: 'Open Systeem → Data',
+    'Hoe lang ovenbird zijn historie bewaart. Korter houdt de database klein; "Altijd bewaren" bewaart alles. Groottes, de verwachting en de downloads staan onder Geavanceerd → Data.',
+  dataSectionLink: 'Open Geavanceerd → Data',
   retentionForever: 'Altijd bewaren',
   retentionForeverValue: 'altijd',
   retentionDays: '{n} dagen',
@@ -75,7 +75,7 @@ export const data: Record<keyof typeof en, string> = {
   exportNoSignals: 'Kies minstens één signaal.',
   exportJournals: 'Logboeken',
   exportJournalsText:
-    'Elke regel in de periode, zonder de grens van 5.000 rijen van de Activiteit-pagina’s.',
+    'Elke regel in de periode, zonder de grens van 5.000 rijen van de tabbladen van Status.',
   journal_decisions: 'Beslissingen',
   journal_commands: 'Commando’s',
   journal_alarms: 'Alarmen',
@@ -116,7 +116,6 @@ export const data: Record<keyof typeof en, string> = {
   archiveSwitch: 'Elke maand archiveren',
   archiveOn: 'Aan',
   archiveOff: 'Uit',
-  archiveSwitchForbidden: 'Het archief aan- of uitzetten vraagt de beheerderslogin.',
   archiveOffText:
     'Het archief staat uit: er wordt geen nieuwe maand bevroren. Bewaarde maanden blijven tot je ze verwijdert.',
   archiveBehind: 'Haalt de historie in…',

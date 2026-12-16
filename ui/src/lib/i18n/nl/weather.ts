@@ -1,10 +1,9 @@
 import type { weather as en } from '$lib/i18n/en/weather';
 
 export const weather: Record<keyof typeof en, string> = {
-  navWeather: 'Weer',
   weatherTitle: 'Weer',
   weatherFailed: 'Weergegevens konden niet worden geladen.',
-  weatherDisabledLink: 'Zet haar aan bij Instellingen → Weer',
+  weatherDisabledLink: 'Zet haar aan bij Instellingen → Mijn huis',
   weatherForecast: 'Verwachting',
   weatherChartTitle: 'Buiten: gemeten en verwacht',
   weatherOutlookTitle: 'Verwachte aanvoertemperatuur volgens stooklijn',
@@ -33,7 +32,7 @@ export const weather: Record<keyof typeof en, string> = {
   weatherDisabledWhat:
     'Als ze aan staat, toont deze pagina de buitentemperatuur naast de verwachting, dagkaarten en de te verwachten stooklijn-watertemperatuur.',
   weatherDisabledProvider: 'Aanbieder: {provider}',
-  weatherDisabledAction: 'Open Instellingen → Weer',
+  weatherDisabledAction: 'Open Instellingen → Mijn huis',
   weatherDaysTitle: 'Komende dagen',
   weatherDayCloud: '{pct} % bewolking',
   weatherDaySun: '{h} u zon',
@@ -56,7 +55,7 @@ export const weather: Record<keyof typeof en, string> = {
   weatherSourceLine: 'Bron: {provider} · uitgegeven {issued} · {location}',
   weatherSourceNoLocation: 'geen locatie',
   weatherSourceWhy:
-    'Alleen de afgeronde locatie (ongeveer 1 km) gaat naar de verwachtingsdienst. Wijzig de locatie of zet de verwachting uit bij Instellingen → Weer.',
+    'Alleen de afgeronde locatie (ongeveer 1 km) gaat naar de verwachtingsdienst. Wijzig de locatie of zet de verwachting uit bij Instellingen → Mijn huis.',
   weatherSettingsLink: 'Weerinstellingen',
   errorNone: 'Nog te weinig eerdere verwachtingen om de kwaliteit te beoordelen.',
   errorBiasTitle: 'Afwijking',

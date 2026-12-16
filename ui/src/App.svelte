@@ -1,51 +1,50 @@
 <script lang="ts">
-  import Button from '$ui/Button.svelte';
-  import type { Component } from 'svelte';
+  import { untrack, type Component } from 'svelte';
   import Banner from '$ui/Banner.svelte';
   import ControlLine from '$components/shell/ControlLine.svelte';
   import HelpButton from '$components/help/HelpButton.svelte';
   import Icon from '$ui/Icon.svelte';
-  import Segmented from '$ui/Segmented.svelte';
   import Logo from '$components/brand/Logo.svelte';
+  import PageLoadFailed from '$components/shell/PageLoadFailed.svelte';
   import VersionLink from '$components/shell/VersionLink.svelte';
   import StatusStrip from '$components/shell/StatusStrip.svelte';
-  import Why from '$ui/Why.svelte';
+  import Toast from '$ui/Toast.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
   import { recover, retrying } from '$lib/core/chunks';
   import { draft } from '$lib/core/draft.svelte';
   import { help } from '$lib/help/store.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
-  import { LANGUAGES, type LanguagePreference, type MessageKey } from '$lib/i18n';
+  import type { MessageKey } from '$lib/i18n';
   import { isSimulation } from '$lib/core/mode';
   import { notifyHealth } from '$lib/notify/notifyHealth.svelte';
   import type { IconName } from '$lib/core/icons';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { router, type Route } from '$lib/core/router.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
-  import { THEME_PREFERENCES } from '$lib/core/theme';
+  import { quickSaver } from '$lib/settings/quickSaver.svelte';
   import Home from './pages/Home.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
-  type NavRoute = Exclude<Route, 'dev-charts'>;
+  type NavRoute = 'home' | 'insights' | 'status' | 'settings' | 'advanced' | 'more';
 
   const NAV: Record<NavRoute, { key: MessageKey; icon: IconName }> = {
     home: { key: 'navHome', icon: 'home' },
-    setpoint: { key: 'navSetpoint', icon: 'target' },
-    weather: { key: 'navWeather', icon: 'weather' },
-    pump: { key: 'navPump', icon: 'pump' },
+    insights: { key: 'navInsights', icon: 'chart' },
+    status: { key: 'navStatus', icon: 'pulse' },
     settings: { key: 'navSettings', icon: 'settings' },
-    activity: { key: 'navActivity', icon: 'bell' },
-    system: { key: 'navSystem', icon: 'cpu' },
+    advanced: { key: 'navAdvanced', icon: 'cpu' },
     more: { key: 'navMore', icon: 'more' },
-    house: { key: 'navHouse', icon: 'house' },
   };
 
-  const LANGUAGE_OPTIONS: LanguagePreference[] = ['auto', ...LANGUAGES];
-  const TOP: NavRoute[] = ['home', 'setpoint', 'weather', 'pump', 'house'];
-  const BOTTOM: NavRoute[] = ['home', 'setpoint', 'weather', 'pump', 'more'];
-  const MORE_GROUP: Route[] = ['more', 'settings', 'activity', 'system', 'house'];
-  const isCurrent = (route: Route, bottom = false) =>
+  const TOP = $derived<NavRoute[]>(
+    settings.expert || router.route === 'advanced'
+      ? ['home', 'insights', 'status', 'settings', 'advanced']
+      : ['home', 'insights', 'status', 'settings'],
+  );
+  const BOTTOM: NavRoute[] = ['home', 'insights', 'status', 'settings', 'more'];
+  const MORE_GROUP: Route[] = ['more', 'setup', 'advanced'];
+  const isCurrent = (route: NavRoute, bottom = false) =>
     bottom && route === 'more' ? MORE_GROUP.includes(router.route) : router.route === route;
 
   const galleries: Record<string, () => Promise<{ default: Component }>> =
@@ -58,16 +57,20 @@
   type Loader = () => Promise<{ default: Component<{ live: LiveStore; ctl: ControlStore }> }>;
   const once = (load: Loader): Loader => retrying(load);
   const lazy = {
-    setpoint: once(() => import('./pages/Setpoint.svelte')),
-    weather: once(() => import('./pages/Weather.svelte')),
-    pump: once(() => import('./pages/Pump.svelte')),
+    insights: once(() => import('./pages/Insights.svelte')),
+    status: once(() => import('./pages/Status.svelte')),
     settings: once(() => import('./pages/Settings.svelte')),
-    activity: once(() => import('./pages/Activity.svelte')),
-    system: once(() => import('./pages/System.svelte')),
+    advanced: once(() => import('./pages/Advanced.svelte')),
+    setup: once(() => import('./pages/Setup.svelte')),
     more: once(() => import('./pages/More.svelte')),
-    house: once(() => import('./pages/House.svelte')),
     draftBar: once(() => import('$components/shell/DraftBar.svelte')),
   };
+  const tabPages = [
+    () => import('./pages/Pump.svelte'),
+    () => import('./pages/Weather.svelte'),
+    () => import('./pages/House.svelte'),
+    () => import('./pages/Setpoint.svelte'),
+  ];
 
   type DrawerProps = {
     store: typeof help;
@@ -83,7 +86,9 @@
 
   $effect(() => {
     const prefetch = () =>
-      [...Object.values(lazy), loadHelp].forEach((load) => void load().catch(() => {}));
+      [...Object.values(lazy), ...tabPages, loadHelp].forEach(
+        (load) => void load().catch(() => {}),
+      );
     const timer = setTimeout(prefetch, 1500);
     return () => clearTimeout(timer);
   });
@@ -103,24 +108,11 @@
         ? 'limited'
         : 'manual',
   );
+  const statusLabel = $derived(
+    alarmCount ? t('navStatusAlarms', { n: alarmCount }) : t('navStatus'),
+  );
   const appVersion = $derived(live.health?.version ?? null);
   const simulation = $derived(isSimulation(ctl.config));
-
-  let menuOpen = $state(false);
-  const languageOptions = $derived(
-    LANGUAGE_OPTIONS.map((option) => ({
-      value: option,
-      label: option === 'auto' ? t('langAuto') : t(`langName_${option}` as MessageKey),
-      testid: `language-${option}`,
-    })),
-  );
-  const themeOptions = $derived(
-    THEME_PREFERENCES.map((option) => ({
-      value: option,
-      label: t(`theme_${option}` as MessageKey),
-      testid: `theme-${option}`,
-    })),
-  );
 
   $effect(() => {
     document.documentElement.lang = settings.language;
@@ -128,6 +120,14 @@
 
   $effect(() => {
     cfg.schedule(draft.changes);
+  });
+
+  let resumed = false;
+  $effect(() => {
+    quickSaver.attach(ctl);
+    if (!ctl.config || resumed) return;
+    resumed = true;
+    untrack(() => quickSaver.resume());
   });
 
   $effect(() => {
@@ -155,10 +155,15 @@
             <a
               href="#/{route}"
               aria-current={isCurrent(route) ? 'page' : undefined}
+              aria-label={route === 'status' ? statusLabel : undefined}
               title={t(NAV[route].key)}
+              data-testid="nav-{route}"
             >
               <Icon name={NAV[route].icon} size={18} />
               <span class="nav-label">{t(NAV[route].key)}</span>
+              {#if route === 'status' && alarmCount}
+                <span class="badge inline {alarmBadgeTone}" aria-hidden="true">{alarmCount}</span>
+              {/if}
             </a>
           </li>
         {/each}
@@ -176,87 +181,7 @@
           <span class="sim-short" aria-hidden="true">{t('simBadgeShort')}</span>
         </span>
       {/if}
-      <a
-        class="tool desk"
-        href="#/settings"
-        aria-current={isCurrent('settings') ? 'page' : undefined}
-        aria-label={t('navSettings')}
-        title={t('navSettings')}
-        data-testid="nav-settings"
-      >
-        <Icon name="settings" size={20} />
-      </a>
-      <a
-        class="tool desk"
-        href="#/activity"
-        aria-current={isCurrent('activity') ? 'page' : undefined}
-        aria-label={alarmCount ? t('navActivityAlarms', { n: alarmCount }) : t('navActivity')}
-        title={t('navActivity')}
-        data-testid="nav-activity"
-      >
-        <Icon name="bell" size={20} />
-        {#if alarmCount}<span class="badge {alarmBadgeTone}" aria-hidden="true">{alarmCount}</span
-          >{/if}
-      </a>
-      <a
-        class="tool desk"
-        href="#/system"
-        aria-current={isCurrent('system') ? 'page' : undefined}
-        aria-label={t('navSystem')}
-        title={t('navSystem')}
-        data-testid="nav-system"
-      >
-        <Icon name="cpu" size={20} />
-      </a>
       <HelpButton />
-      <Why
-        title={t('menuLabel')}
-        bind:open={menuOpen}
-        align="end"
-        width="19rem"
-        triggerClass="tool"
-        testid="settings-menu"
-      >
-        {#snippet trigger()}
-          <Icon name="gear" size={20} />
-        {/snippet}
-        <fieldset class="choice">
-          <legend><Icon name="globe" size={16} />{t('language')}</legend>
-          <Segmented
-            options={languageOptions}
-            value={settings.preference}
-            onchange={(option) => settings.setPreference(option)}
-            semantics="radio"
-            appearance="joined"
-            name="ovenbird-language"
-            label={t('language')}
-            tint
-            fill
-          />
-          {#if settings.preference === 'auto'}
-            <p class="hint">
-              {t('langBrowser', {
-                language: t(`langName_${settings.browserLanguage}` as MessageKey),
-              })}
-            </p>
-          {/if}
-        </fieldset>
-        <fieldset class="choice">
-          <legend><Icon name="contrast" size={16} />{t('menuTheme')}</legend>
-          <Segmented
-            options={themeOptions}
-            value={settings.theme}
-            onchange={(option) => settings.setTheme(option)}
-            semantics="radio"
-            appearance="joined"
-            name="ovenbird-theme"
-            label={t('menuTheme')}
-            tint
-            fill
-          />
-        </fieldset>
-        {#if appVersion}<p class="hint">{t('menuVersion', { version: appVersion })}</p>{/if}
-      </Why>
     </div>
   </div>
 </div>
@@ -274,40 +199,33 @@
 {/if}
 
 {#snippet failed()}
-  <div class="load-failed" role="alert" data-testid="page-load-failed">
-    <p>{t('pageLoadFailed')}</p>
-    <Button onclick={() => location.reload()}>{t('pageReload')}</Button>
-  </div>
+  <PageLoadFailed />
 {/snippet}
 
 <main id="main" tabindex="-1" class:framed={settings.framed}>
   {#if router.route === 'home'}
     <Home {live} {ctl} />
-  {:else if router.route === 'setpoint'}
-    {#await lazy.setpoint() then page}<page.default
+  {:else if router.route === 'insights'}
+    {#await lazy.insights() then page}<page.default
         {live}
         {ctl}
       />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'weather'}
-    {#await lazy.weather() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
+  {:else if router.route === 'status'}
+    {#await lazy.status() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
   {:else if router.route === 'settings'}
     {#await lazy.settings() then page}<page.default
         {live}
         {ctl}
       />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'pump'}
-    {#await lazy.pump() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'more'}
-    {#await lazy.more() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'activity'}
-    {#await lazy.activity() then page}<page.default
+  {:else if router.route === 'advanced'}
+    {#await lazy.advanced() then page}<page.default
         {live}
         {ctl}
       />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'system'}
-    {#await lazy.system() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
-  {:else if router.route === 'house'}
-    {#await lazy.house() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
+  {:else if router.route === 'setup'}
+    {#await lazy.setup() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
+  {:else if router.route === 'more'}
+    {#await lazy.more() then page}<page.default {live} {ctl} />{:catch}{@render failed()}{/await}
   {:else if devCharts && loadGallery}
     {#await loadGallery() then gallery}
       <gallery.default />
@@ -315,7 +233,10 @@
   {:else}
     <Home {live} {ctl} />
   {/if}
+  {#if draft.count > 0}<div class="draft-space" aria-hidden="true"></div>{/if}
 </main>
+
+<Toast />
 
 <nav class="bottom" aria-label={t('navBottom')} data-testid="bottom-nav">
   <ul>
@@ -324,13 +245,12 @@
         <a
           href="#/{route}"
           aria-current={isCurrent(route, true) ? 'page' : undefined}
-          aria-label={route === 'more' && alarmCount
-            ? t('navMoreAlarms', { n: alarmCount })
-            : undefined}
+          aria-label={route === 'status' ? statusLabel : undefined}
+          data-testid="bottom-{route}"
         >
           <span class="glyph">
             <Icon name={NAV[route].icon} size={24} />
-            {#if route === 'more' && alarmCount}
+            {#if route === 'status' && alarmCount}
               <span class="badge {alarmBadgeTone}" aria-hidden="true">{alarmCount}</span>
             {/if}
           </span>
@@ -356,23 +276,6 @@
   .skip:focus {
     left: 0;
   }
-  .load-failed {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin: var(--space-4) 0;
-    padding: var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-  }
-
-  .load-failed p {
-    margin: 0;
-    flex: 1 1 16rem;
-  }
-
   .topbar-box {
     container: topbar / inline-size;
   }
@@ -424,21 +327,24 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    min-height: var(--control-h);
-    padding: 0 0.7rem;
-    border-radius: var(--radius-control);
+    min-height: 52px;
+    padding: 0 0.8rem;
     color: var(--muted);
     text-decoration: none;
     font-weight: var(--fw-semibold);
     white-space: nowrap;
+    box-shadow: inset 0 -3px 0 transparent;
+  }
+  nav.top a:focus-visible {
+    outline-offset: -3px;
   }
   nav.top a[aria-current='page'] {
-    background: var(--status-manual-bg);
-    color: var(--status-manual);
+    color: var(--accent);
+    box-shadow: inset 0 -3px 0 var(--accent);
   }
   nav.top a:not([aria-current]):hover {
-    background: var(--surface-2);
     color: var(--text);
+    box-shadow: inset 0 -3px 0 var(--border);
   }
   .strip-slot {
     grid-area: strip;
@@ -473,8 +379,8 @@
     border-color: transparent;
   }
   .tools :global(.tool[aria-current='page']) {
-    background: var(--status-manual-bg);
-    color: var(--status-manual);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   .sim {
     display: inline-flex;
@@ -510,6 +416,11 @@
     border: 1.5px solid var(--surface);
     box-sizing: content-box;
   }
+  .badge.inline {
+    position: static;
+    margin-left: var(--space-1);
+    border: none;
+  }
   .badge.stopped {
     background: var(--cat-stopped);
     color: var(--on-solid);
@@ -523,26 +434,8 @@
     background: var(--status-manual-bg);
     color: var(--status-manual);
   }
-  .choice {
-    border: none;
-    margin: 0 0 var(--space-3);
-    padding: 0;
-    min-width: 0;
-  }
-  legend {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0;
-    margin-bottom: var(--space-2);
-    color: var(--muted);
-    font-weight: var(--fw-semibold);
-    font-size: var(--fs-caption);
-  }
-  .hint {
-    margin: var(--space-2) 0 0;
-    color: var(--muted);
-    font-size: var(--fs-caption);
+  .draft-space {
+    height: 4.5rem;
   }
   main {
     container: main / inline-size;
@@ -622,8 +515,7 @@
       column-gap: var(--space-2);
     }
     .brand-box,
-    nav.top,
-    .tools .desk {
+    nav.top {
       display: none;
     }
     .strip-slot,
@@ -679,13 +571,22 @@
       font-size: var(--fs-caption);
       font-weight: var(--fw-medium);
     }
+    nav.bottom a {
+      position: relative;
+    }
     nav.bottom a[aria-current='page'] {
       color: var(--accent);
       font-weight: var(--fw-bold);
     }
-    nav.bottom a[aria-current='page'] .glyph {
-      background: var(--status-manual-bg);
-      color: var(--status-manual);
+    nav.bottom a[aria-current='page']::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 28%;
+      right: 28%;
+      height: 3px;
+      border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+      background: var(--accent);
     }
     .glyph {
       position: relative;

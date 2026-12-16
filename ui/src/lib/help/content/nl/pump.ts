@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'pump',
-  title: 'Pomp',
+  title: 'Warmtepomp',
   lead: 'De warmtepomp van dichtbij: de waterkring op dit moment, hoe ze vandaag en deze week draaide, en de drie pompinstellingen die je zelf kunt wijzigen.',
   art: 'pump',
   sections: [
@@ -36,15 +36,8 @@ export const topic: HelpTopic = {
       id: 'cop',
       kind: 'see',
       title: 'COP tegen buitentemperatuur',
-      body: 'Elk punt is één uur uit de laatste 7 dagen waarin de pomp stroom gebruikte: de buitentemperatuur tegen de COP van dat uur. De gestippelde lijn is de trend.\n\nVerwacht dat de punten naar rechts stijgen: hoe warmer het buiten is, hoe makkelijker de pomp warmte uit de lucht haalt. Punten die laag liggen zijn vaak uren met een ontdooicyclus.',
+      body: 'Elk punt is één uur uit de laatste 7 dagen waarin de pomp stroom gebruikte: de buitentemperatuur tegen de COP van dat uur. De gestippelde lijn is de trend.\n\nVerwacht dat de punten naar rechts stijgen: hoe warmer het buiten is, hoe makkelijker de pomp warmte uit de lucht haalt. Punten die laag liggen zijn vaak uren met een ontdooicyclus. **Toon als tabel** geeft elk uur.',
       target: 'pump.cop',
-    },
-    {
-      id: 'daily',
-      kind: 'see',
-      title: 'Cijfers per dag',
-      body: 'Eén balk per dag voor de laatste **7 dagen** of **30 dagen**: elektriciteit, geleverde warmte, COP, compressorstarts, looptijd, ontdooiingen, en hoeveel de kamer onder de [[comfort-band|comfortband]] zat (in [[degree-hours|graaduren]]).\n\nDe lichte balk is vandaag, nog bezig. Een lege balk betekent geen gegevens die dag. De cijfers komen uit de eigen schattingen van de pomp voor stroom en warmte.',
-      target: 'pump.daily',
     },
     {
       id: 'settings',
@@ -92,5 +85,5 @@ export const topic: HelpTopic = {
       a: 'Bovenaan de kaart staat een regel die zegt waarom, bijvoorbeeld [[shadow|Schaduw]], een blokkade of ontdooien. Ben je niet als beheerder aangemeld, dan zie je de instellingen wel maar kun je ze niet wijzigen.',
     },
   ],
-  related: ['home', 'settings/pump-duty', 'settings/quiet', 'activity/commands'],
+  related: ['insights', 'home', 'settings/pump-duty', 'settings/quiet', 'status/commands'],
 };

@@ -35,10 +35,10 @@ export const topic: HelpTopic = {
       id: 'start',
       kind: 'know',
       title: 'Quiet around a start',
-      body: 'Many heat pumps run the compressor fast for the first minutes of a run, whatever the water temperature asks for, and only then settle. **Quiet around a start** (in Settings → Features, under Quiet mode) caps that burst with quiet mode.\n\nWith **Set before the start** on, ovenbird sets the level as soon as a run ends, so the next start is already quiet; after the **Quiet minutes after a start** it goes back to your normal level (a window’s level, or off). Without it, quiet mode follows the start by a minute or more.\n\nBelow **Not below outside temperature** (−5 °C by default) it is not used, so a start on a cold night gets full power. During hot water it is off, and a defrost keeps the level it had. Compare the compressor frequency in the first ten minutes of a run with and without it on [Signals](#/system/signals).',
+      body: 'Many heat pumps run the compressor fast for the first minutes of a run, whatever the water temperature asks for, and only then settle. **Quiet around a start** (in Settings → Quiet hours) caps that burst with quiet mode.\n\nWith **Set before the start** on, ovenbird sets the level as soon as a run ends, so the next start is already quiet; after the **Quiet minutes after a start** it goes back to your normal level (a window’s level, or off). Without it, quiet mode follows the start by a minute or more.\n\nBelow **Not below outside temperature** (−5 °C by default) it is not used, so a start on a cold night gets full power. During hot water it is off, and a defrost keeps the level it had. Compare the compressor frequency in the first ten minutes of a run with and without it on [Signals](#/advanced/signals).',
       without: {
         hotWater: {
-          body: 'Many heat pumps run the compressor fast for the first minutes of a run, whatever the water temperature asks for, and only then settle. **Quiet around a start** (in Settings → Features, under Quiet mode) caps that burst with quiet mode.\n\nWith **Set before the start** on, ovenbird sets the level as soon as a run ends, so the next start is already quiet; after the **Quiet minutes after a start** it goes back to your normal level (a window’s level, or off). Without it, quiet mode follows the start by a minute or more.\n\nBelow **Not below outside temperature** (−5 °C by default) it is not used, so a start on a cold night gets full power. A defrost keeps the level it had. Compare the compressor frequency in the first ten minutes of a run with and without it on [Signals](#/system/signals).',
+          body: 'Many heat pumps run the compressor fast for the first minutes of a run, whatever the water temperature asks for, and only then settle. **Quiet around a start** (in Settings → Quiet hours) caps that burst with quiet mode.\n\nWith **Set before the start** on, ovenbird sets the level as soon as a run ends, so the next start is already quiet; after the **Quiet minutes after a start** it goes back to your normal level (a window’s level, or off). Without it, quiet mode follows the start by a minute or more.\n\nBelow **Not below outside temperature** (−5 °C by default) it is not used, so a start on a cold night gets full power. A defrost keeps the level it had. Compare the compressor frequency in the first ten minutes of a run with and without it on [Signals](#/advanced/signals).',
         },
       },
     },
@@ -53,7 +53,7 @@ export const topic: HelpTopic = {
     {
       id: 'loud',
       q: 'Why is the pump not quiet during a window?',
-      a: 'Check the time zone first. Quiet mode lowers the sound but does not silence the unit; level 3 is the quietest. The **Quiet mode** signal on [Signals](#/system/signals) shows what the pump reports.',
+      a: 'Check the time zone first. Quiet mode lowers the sound but does not silence the unit; level 3 is the quietest. The **Quiet mode** signal on [Signals](#/advanced/signals) shows what the pump reports.',
     },
     {
       id: 'stop',

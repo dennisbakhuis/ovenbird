@@ -1001,10 +1001,9 @@
     stroke-linejoin: round;
   }
   .now {
-    stroke: var(--text);
-    stroke-width: 1;
-    stroke-dasharray: 4 3;
-    opacity: 0.6;
+    stroke: var(--brand-ember);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 3;
   }
   .now-label {
     fill: var(--muted);

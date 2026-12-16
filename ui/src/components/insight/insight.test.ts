@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { makeInsightDaily } from '$mock/insight';
 import InsightCharts from './InsightCharts.svelte';
-import WeekCard from './WeekCard.svelte';
+import EnergyTab from './EnergyTab.svelte';
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
@@ -63,22 +63,37 @@ describe('InsightCharts', () => {
   });
 });
 
-describe('WeekCard', () => {
-  it('shows the week figures and links to Pump and House', async () => {
+describe('EnergyTab', () => {
+  it('shows the week figures, the hot-water split and the charts, and switches the range', async () => {
     serve();
-    render(WeekCard);
-    const card = await screen.findByTestId('insight-week');
-    expect(card.querySelector('a[href="#/pump"]')).not.toBeNull();
-    expect(screen.getByTestId('week-house-link').getAttribute('href')).toBe('#/house');
-    expect(screen.getByTestId('week-energy').textContent).toMatch(/\d/);
-    expect(card.querySelectorAll('[data-bar]').length).toBe(7);
+    render(EnergyTab);
+    const figures = await screen.findByTestId('energy-figures');
+    expect(figures.getAttribute('data-range')).toBe('week');
+    expect(figures.getAttribute('data-days')).toBe('7');
+    expect(screen.getByTestId('energy-electric').textContent).toMatch(/\d/);
+    expect(screen.getByTestId('week-house-link').getAttribute('href')).toBe('#/insights/house');
+    await fireEvent.click(screen.getByTestId('energy-range-today'));
+    expect(screen.getByTestId('energy-figures').getAttribute('data-days')).toBe('1');
+    await fireEvent.click(screen.getByTestId('energy-range-month'));
+    expect(screen.getByTestId('energy-figures').getAttribute('data-days')).toBe('30');
+    expect(screen.getByTestId('insight-blocks').getAttribute('data-days')).toBe('30');
   });
 
-  it('is hidden on a 404', async () => {
+  it('keeps starts, run time and defrosts in a folded card', async () => {
+    serve();
+    render(EnergyTab);
+    await screen.findByTestId('energy-figures');
+    expect(screen.queryByTestId('wear-starts')).toBeNull();
+    await fireEvent.click(screen.getByTestId('energy-wear').querySelector('summary') as Element);
+    expect(await screen.findByTestId('wear-starts')).toBeTruthy();
+    expect(screen.getByTestId('insight-wear-blocks')).toBeTruthy();
+  });
+
+  it('says nothing on a 404 and reports it as missing', async () => {
     const fetchMock = serve(404);
-    render(WeekCard);
+    render(EnergyTab);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByTestId('insight-week')).toBeNull();
+    expect(screen.queryByTestId('energy-summary')).toBeNull();
   });
 });

@@ -43,11 +43,15 @@ describe('DecisionTable', () => {
     expect(rows).toHaveLength(5);
     const newest = episodes[episodes.length - 1] as (typeof episodes)[number];
     expect(rows[0]?.getAttribute('data-episode')).toBe(newest.group);
+    const links = within(rows[0] as HTMLElement).getAllByRole('link');
+    expect(links[0]?.getAttribute('href')).toContain(
+      encodeURIComponent(new Date(newest.from).toISOString()),
+    );
     expect(
       within(rows[0] as HTMLElement)
-        .getByRole('link')
+        .getByTestId('episode-replay')
         .getAttribute('href'),
-    ).toContain(encodeURIComponent(new Date(newest.from).toISOString()));
+    ).toMatch(/^#\/advanced\/replay\?from=.+&to=/);
     await fireEvent.click(screen.getByTestId('episodes-more'));
     expect(within(table).getAllByRole('row').length - 1).toBe(episodes.length);
   });

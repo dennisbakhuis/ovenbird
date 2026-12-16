@@ -16,7 +16,7 @@ export const topic: HelpTopic = {
         'BotFather replies with the **bot token**. Paste it into **Bot token**.',
         'Open your new bot and send it any message.',
         'The **Chat ID** is the number of that chat. After your message, open `https://api.telegram.org/bot<token>/getUpdates` in a browser, with your token in place of `<token>`, and look for "chat" and "id". For a group, add the bot to the group first; its number starts with a minus sign.',
-        'Press **Save**, then send a test from the [System](#/system) page.',
+        'Press **Save**, then send a test from the [Advanced → Health](#/advanced/health) page.',
       ],
       target: 'settings/notify.telegram',
     },
@@ -30,7 +30,7 @@ export const topic: HelpTopic = {
       id: 'home-assistant',
       kind: 'do',
       title: 'Send alarms through Home Assistant',
-      body: 'ovenbird asks Home Assistant to send the message, for example to the Home Assistant app on your phone. Enter the name of the notify service, such as `notify.mobile_app_phone`. You find it in Home Assistant under **Developer tools**, then **Actions**: search for "notify".\n\nA notify entity works too. Newer integrations such as Telegram give one entity per recipient, for example `notify.telegram_name`; you find those under **Settings**, then **Entities**. ovenbird asks Home Assistant which of the two the name is each time it sends.\n\nThis channel needs the connection to Home Assistant as well. Without it the service is stored but not used, and the page says so. Set the connection in [Home Assistant](#/settings/ha).',
+      body: 'ovenbird asks Home Assistant to send the message, for example to the Home Assistant app on your phone. Enter the name of the notify service, such as `notify.mobile_app_phone`. You find it in Home Assistant under **Developer tools**, then **Actions**: search for "notify".\n\nA notify entity works too. Newer integrations such as Telegram give one entity per recipient, for example `notify.telegram_name`; you find those under **Settings**, then **Entities**. ovenbird asks Home Assistant which of the two the name is each time it sends.\n\nThis channel needs the connection to Home Assistant as well. Without it the service is stored but not used, and the page says so. Set the connection in [Connections](#/settings/connections).',
       target: 'settings/notify.home-assistant',
     },
     {
@@ -44,7 +44,7 @@ export const topic: HelpTopic = {
       id: 'test',
       kind: 'see',
       title: 'Check that it arrives',
-      body: 'Open [System](#/system) and press **Send test** on the Notifications card. The test goes to every channel, and the card shows the result for each one. A channel that fails shows the reason.',
+      body: 'Open [Advanced → Health](#/advanced/health) and press **Send test** on the Notifications card. The test goes to every channel, and the card shows the result for each one. A channel that fails shows the reason.',
     },
     {
       id: 'locked',
@@ -62,7 +62,7 @@ export const topic: HelpTopic = {
     {
       id: 'nothing-arrives',
       q: 'The test fails or nothing arrives.',
-      a: 'Look at the System page: the Notifications card names the channel that failed and why. For Telegram, check the token and that you sent your bot a message first. For Home Assistant, check the service name and that ovenbird is connected to Home Assistant.',
+      a: 'Look at Advanced → Health: the Notifications card names the channel that failed and why. For Telegram, check the token and that you sent your bot a message first. For Home Assistant, check the service name and that ovenbird is connected to Home Assistant.',
     },
   ],
   related: ['settings', 'settings/ha', 'system'],

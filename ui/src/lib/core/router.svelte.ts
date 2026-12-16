@@ -1,7 +1,35 @@
-import { buildHash, isNewPage, parseLocation, type Location, type Route } from './location';
+import {
+  buildHash,
+  parseLocation,
+  redirectFor,
+  startsAtTop,
+  type Location,
+  type Route,
+} from './location';
 
-export { buildHash, isNewPage, parseLocation, parseRoute, ROUTES } from './location';
-export type { Location, Route } from './location';
+export {
+  ADVANCED_TABS,
+  buildHash,
+  INSIGHT_TABS,
+  isNewPage,
+  parseLocation,
+  parseRoute,
+  redirectFor,
+  ROUTES,
+  startsAtTop,
+  STATUS_TABS,
+  tabHash,
+  tabOf,
+} from './location';
+export type { AdvancedTab, InsightTab, Location, Route, StatusTab } from './location';
+
+/**
+ * Show an old route's new hash in the address bar without adding a history entry.
+ */
+function redirect(): void {
+  const target = redirectFor(window.location.hash);
+  if (target) history.replaceState(history.state, '', target);
+}
 
 class Router {
   location = $state<Location>(parseLocation(typeof window === 'undefined' ? '' : location.hash));
@@ -12,10 +40,12 @@ class Router {
 
   constructor() {
     if (typeof window !== 'undefined') {
+      redirect();
       window.addEventListener('hashchange', () => {
+        redirect();
         const previous = this.location;
         this.location = parseLocation(window.location.hash);
-        if (isNewPage(previous, this.location)) window.scrollTo({ top: 0, left: 0 });
+        if (startsAtTop(previous, this.location)) window.scrollTo({ top: 0, left: 0 });
       });
     }
   }

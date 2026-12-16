@@ -17,58 +17,107 @@ const at = (hash: string, available?: (id: string) => boolean) =>
 
 describe('help topic resolution', () => {
   it('maps pages to their topic', () => {
-    for (const page of ['home', 'setpoint', 'weather', 'pump', 'settings', 'more'])
-      expect(at(`#/${page}`)).toBe(page);
+    for (const page of ['home', 'settings', 'more']) expect(at(`#/${page}`)).toBe(page);
     expect(at('')).toBe('home');
     expect(at('#/dev-charts')).toBe('home');
-    expect(at('#/setpoint?at=2026-11-08T01:00:00Z')).toBe('setpoint');
+    expect(at('#/insights/why?at=2026-11-08T01:00:00Z')).toBe('setpoint');
   });
 
-  it('maps settings sections, activity tabs and system tabs', () => {
-    for (const section of [
-      'curve',
-      'room',
-      'pump-duty',
-      'behaviour',
-      'quiet',
-      'stove',
-      'emitter',
-      'weather',
-      'versions',
-    ])
-      expect(at(`#/settings/${section}`)).toBe(`settings/${section}`);
-    expect(at('#/activity')).toBe('activity');
-    expect(at('#/activity/alarms')).toBe('activity');
-    expect(at('#/activity/holds')).toBe('activity/holds');
-    expect(at('#/activity/commands')).toBe('activity/commands');
-    expect(at('#/activity/audit')).toBe('activity/audit');
-    expect(at('#/system')).toBe('system');
-    expect(at('#/system/overview')).toBe('system');
+  it('maps Insights, Status and Advanced tabs to the topics of the pages they replaced', () => {
+    expect(at('#/insights')).toBe('insights');
+    expect(at('#/insights/energy')).toBe('insights');
+    expect(at('#/insights/pump')).toBe('pump');
+    expect(at('#/insights/weather')).toBe('weather');
+    expect(at('#/insights/house')).toBe('house');
+    expect(at('#/insights/why')).toBe('setpoint');
+    expect(at('#/status')).toBe('status');
+    expect(at('#/status/alarms')).toBe('status');
+    expect(at('#/status/holds')).toBe('status/holds');
+    expect(at('#/status/commands')).toBe('status/commands');
+    expect(at('#/status/audit')).toBe('status/audit');
+    expect(at('#/advanced')).toBe('system/trial');
+    expect(at('#/advanced/golive')).toBe('system/trial');
+    expect(at('#/advanced/shadow')).toBe('system/shadow');
+    expect(at('#/advanced/replay')).toBe('system/replay');
+    expect(at('#/advanced/signals')).toBe('system/signals');
+    expect(at('#/advanced/health')).toBe('system');
+    expect(at('#/advanced/data')).toBe('system/data');
+    expect(at('#/setup')).toBe('setup');
+  });
+
+  it('keeps old hashes on their topics', () => {
+    expect(at('#/setpoint?at=2026-11-08T01:00:00Z')).toBe('setpoint');
+    expect(at('#/pump')).toBe('pump');
+    expect(at('#/status/holds')).toBe('status/holds');
     expect(at('#/system/signals')).toBe('system/signals');
     expect(at('#/signals')).toBe('system/signals');
-    expect(at('#/system/data')).toBe('system/data');
-    expect(at('#/system/replay')).toBe('system/replay');
+    expect(at('#/system/trial')).toBe('system/trial');
+  });
+
+  it('maps settings sections to the topic of their main part', () => {
+    const topics: Record<string, string> = {
+      comfort: 'settings/room',
+      quiet: 'settings/quiet',
+      stove: 'settings/stove',
+      alerts: 'settings/notify',
+      house: 'settings/house',
+      heating: 'settings/curve',
+      sensors: 'settings/room',
+      protection: 'settings/behaviour',
+      connections: 'settings/mqtt',
+      data: 'data',
+      app: 'settings',
+    };
+    for (const [section, topic] of Object.entries(topics))
+      expect(at(`#/settings/${section}`), section).toBe(topic);
+    expect(at('#/settings/curve')).toBe('settings/curve');
+    expect(at('#/settings/emitter')).toBe('settings/curve');
   });
 
   it('falls back to the page for unknown or unavailable sub-topics', () => {
     expect(at('#/settings/unknown')).toBe('settings');
-    expect(at('#/pump/whatever')).toBe('pump');
-    expect(at('#/settings/curve', () => false)).toBe('settings');
-    expect(at('#/activity/holds', (id) => id !== 'activity/holds')).toBe('activity');
+    expect(at('#/insights/whatever')).toBe('insights');
+    expect(at('#/settings/heating', () => false)).toBe('settings');
+    expect(at('#/status/holds', (id) => id !== 'status/holds')).toBe('status');
+    expect(at('#/advanced/data', (id) => id !== 'system/data')).toBe('system');
   });
 
   it('lists every topic once and knows their pages, files and links', () => {
     expect(new Set(HELP_TOPICS).size).toBe(HELP_TOPICS.length);
-    expect(HELP_TOPICS).toHaveLength(32);
+    expect(HELP_TOPICS).toHaveLength(41);
     expect(isHelpTopic('settings/pump-duty')).toBe(true);
     expect(isHelpTopic('toString')).toBe(false);
     expect(pageTopic('settings/pump-duty')).toBe('settings');
     expect(topicFile('settings/pump-duty')).toBe('settings-pump-duty');
+    const secondary = [
+      'settings/emitter',
+      'settings/pump-duty',
+      'settings/ha',
+      'settings/weather',
+      'settings/versions',
+      'boost',
+      'away',
+      'summer',
+      'dayshift',
+      'starts-alarm',
+      'advanced',
+    ];
     for (const id of HELP_TOPICS.filter(isPageTopic)) {
       const href = hrefFor(id);
       expect(href !== null && isAppRoute(href), id).toBe(true);
-      expect(topicFor(parseLocation(href ?? ''))).toBe(id);
+      if (!secondary.includes(id)) expect(topicFor(parseLocation(href ?? '')), id).toBe(id);
     }
+    expect(hrefFor('settings/emitter')).toBe('#/settings/heating');
+    expect(hrefFor('settings/pump-duty')).toBe('#/settings/protection');
+    expect(hrefFor('settings/ha')).toBe('#/settings/connections');
+    expect(hrefFor('settings/weather')).toBe('#/settings/house');
+    expect(hrefFor('boost')).toBe('#/settings/comfort');
+    expect(hrefFor('dayshift')).toBe('#/settings/heating');
+    expect(hrefFor('starts-alarm')).toBe('#/settings/alerts');
+    expect(hrefFor('data')).toBe('#/settings/data');
+    expect(hrefFor('advanced')).toBe('#/advanced');
+    expect(hrefFor('status')).toBe('#/status');
+    expect(at('#/settings/data')).toBe('data');
   });
 
   it('keeps the guides first and off the page routes', () => {
@@ -85,13 +134,20 @@ describe('help topic resolution', () => {
   });
 
   it('accepts only in-app routes as links', () => {
-    expect(isAppRoute('#/pump')).toBe(true);
-    expect(isAppRoute('#/activity/alarms')).toBe(true);
-    expect(isAppRoute('#/setpoint?range=7d')).toBe(true);
+    expect(isAppRoute('#/insights/pump')).toBe(true);
+    expect(isAppRoute('#/status/alarms')).toBe(true);
+    expect(isAppRoute('#/insights/why?range=7d')).toBe(true);
+    expect(isAppRoute('#/advanced/golive')).toBe(true);
+    expect(isAppRoute('#/setup')).toBe(true);
+    expect(isAppRoute('#/pump')).toBe(false);
+    expect(isAppRoute('#/system/signals')).toBe(false);
+    expect(isAppRoute('#/home/x')).toBe(false);
     expect(isAppRoute('#/nowhere')).toBe(false);
     expect(isAppRoute('#/settings/bogus')).toBe(false);
+    expect(isAppRoute('#/settings/curve')).toBe(false);
+    expect(isAppRoute('#/settings/heating?field=control_curve')).toBe(true);
     expect(isAppRoute('#/dev-charts')).toBe(false);
-    expect(isAppRoute('#/pump/a/b')).toBe(false);
+    expect(isAppRoute('#/insights/pump/b')).toBe(false);
     expect(isAppRoute('https://example.com')).toBe(false);
     expect(isAppRoute('javascript:alert(1)')).toBe(false);
   });

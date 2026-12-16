@@ -29,7 +29,7 @@ export const topic: HelpTopic = {
       id: 'sensors',
       kind: 'know',
       title: 'Choosing sensors',
-      body: 'Pick the room sensor in [Comfort temperature](#/settings/room) and the reference room in [Wood stove](#/settings/stove). ovenbird reads exactly the sensors you choose there. A thermostat can be the room sensor too: its measured room temperature is used.',
+      body: 'Pick the room sensor in [Sensors](#/settings/sensors?field=control_room_signal) and the reference room in [Wood stove](#/settings/stove). ovenbird reads exactly the sensors you choose there. A thermostat can be the room sensor too: its measured room temperature is used.',
       target: 'settings/ha.sensors',
     },
     {

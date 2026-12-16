@@ -255,7 +255,7 @@ describe('checkEvidence and checkLink', () => {
   });
 
   it('links the facts behind an item', () => {
-    expect(checkLink('divergence')).toBe('#/system/shadow');
+    expect(checkLink('divergence')).toBe('#/advanced/shadow');
     expect(checkLink('shadow_days')).toBeNull();
   });
 });

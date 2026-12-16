@@ -39,6 +39,81 @@ async function goTo(page: Page, hash: string): Promise<void> {
 
 const drawer = (page: Page) => page.getByTestId('help-drawer');
 
+/** The page each topic describes, where it differs from `#/<topic id>`. */
+const TOPIC_HASH: Record<string, string> = {
+  insights: '#/insights',
+  setpoint: '#/insights/why',
+  weather: '#/insights/weather',
+  pump: '#/insights/pump',
+  house: '#/insights/house',
+  activity: '#/status',
+  'status/holds': '#/status/holds',
+  'status/commands': '#/status/commands',
+  'status/audit': '#/status/audit',
+  advanced: '#/advanced',
+  system: '#/advanced/health',
+  'system/trial': '#/advanced/golive',
+  'system/shadow': '#/advanced/shadow',
+  'system/replay': '#/advanced/replay',
+  'system/signals': '#/advanced/signals',
+  'system/data': '#/advanced/data',
+  'settings/curve': '#/settings/heating',
+  'settings/emitter': '#/settings/heating',
+  'settings/room': '#/settings/comfort',
+  'settings/behaviour': '#/settings/protection',
+  'settings/pump-duty': '#/settings/protection',
+  'settings/notify': '#/settings/alerts',
+  'settings/mqtt': '#/settings/connections',
+  'settings/ha': '#/settings/connections',
+  'settings/weather': '#/settings/house',
+  'settings/versions': '#/settings/data',
+  data: '#/settings/data',
+  boost: '#/settings/comfort',
+  away: '#/settings/comfort',
+  summer: '#/settings/comfort',
+  dayshift: '#/settings/heating',
+  'starts-alarm': '#/settings/alerts',
+};
+
+/** Topics that share a settings section with its main topic: they open from the help index. */
+const SECONDARY = new Set([
+  'settings/emitter',
+  'settings/pump-duty',
+  'settings/ha',
+  'settings/weather',
+  'settings/versions',
+  'boost',
+  'away',
+  'summer',
+  'dayshift',
+  'starts-alarm',
+  'advanced',
+]);
+
+/** Targets that live on another page than their topic's. */
+const TARGET_HASH: Record<string, string> = {
+  'settings.expert': '#/settings/app',
+  'insights.daily': '#/insights',
+  'insights.energy': '#/insights',
+  'settings/room.sensor': '#/settings/sensors',
+  'settings/room.status': '#/settings/sensors',
+  'settings/room.behaviour': '#/settings/sensors',
+  'settings/room.correction': '#/settings/heating',
+  'settings/room.monitor': '#/settings/alerts',
+  'settings/mqtt.inputs': '#/settings/sensors',
+  'settings/ha.sensors': '#/settings/sensors',
+  'settings/pump-duty.hot-water': '#/settings/house',
+};
+
+/** Show a topic in the open drawer, from the help index when the page opened another one. */
+async function openTopic(page: Page, id: string): Promise<void> {
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  if ((await drawer(page).getAttribute('data-topic')) === id) return;
+  await drawer(page).getByTestId('help-all-topics').click();
+  await drawer(page).getByTestId('help-index').locator(`button[data-topic="${id}"]`).click();
+  await expect(drawer(page)).toHaveAttribute('data-topic', id);
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`help ${viewport.label}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
@@ -58,12 +133,12 @@ for (const viewport of VIEWPORTS) {
       await expect(drawer(page)).toHaveAttribute('data-topic', 'home');
       await expect(page.getByTestId('help-dot')).toHaveCount(0);
 
-      await goTo(page, '#/pump');
+      await goTo(page, '#/insights/pump');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'pump');
-      await goTo(page, '#/settings/curve');
+      await goTo(page, '#/settings/heating');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'settings/curve');
-      await goTo(page, '#/activity/holds');
-      await expect(drawer(page)).toHaveAttribute('data-topic', 'activity/holds');
+      await goTo(page, '#/status/holds');
+      await expect(drawer(page)).toHaveAttribute('data-topic', 'status/holds');
 
       await page.getByTestId('help-search').focus();
       await page.keyboard.type('?');
@@ -123,7 +198,13 @@ for (const viewport of VIEWPORTS) {
     test('"More in help" in a why? popover opens the drawer at that section', async ({ page }) => {
       const trigger = page.locator('[data-help] button[aria-haspopup="dialog"]:visible').first();
       let found = false;
-      for (const hash of ['#/home', '#/setpoint', '#/pump', '#/weather', '#/settings/room']) {
+      for (const hash of [
+        '#/home',
+        '#/insights/why',
+        '#/insights/pump',
+        '#/insights/weather',
+        '#/settings/comfort',
+      ]) {
         await boot(page, hash);
         found = await trigger
           .waitFor({ state: 'visible', timeout: 3000 })
@@ -186,17 +267,20 @@ for (const viewport of VIEWPORTS) {
     });
 
     for (const topic of topics.filter((item) => !GUIDES.has(item.id))) {
+      const hash = TOPIC_HASH[topic.id] ?? `#/${topic.id}`;
       const targets = topic.sections.filter((section) => section.target);
       test(`topic ${topic.id}: every target is on the page and Show me rings it`, async ({
         page,
       }) => {
-        await boot(page, `#/${topic.id}`);
+        await boot(page, hash);
         await page.getByTestId('help-button').click();
+        if (SECONDARY.has(topic.id)) await openTopic(page, topic.id);
         await expect(drawer(page)).toHaveAttribute('data-topic', topic.id);
         await expect(drawer(page).getByTestId('help-title')).toHaveText(topic.title);
         for (const section of targets) {
-          const hash = `#/${topic.id}`;
-          if ((await page.evaluate(() => window.location.hash)) !== hash) await goTo(page, hash);
+          const where = TARGET_HASH[section.target!] ?? hash;
+          if ((await page.evaluate(() => window.location.hash)) !== where) await goTo(page, where);
+          await openTopic(page, topic.id);
           const element = page.locator(`[data-help="${section.target}"]`).first();
           await expect(element, `${section.target} on the page`).toBeAttached();
           await expect(element, `${section.target} visible`).toBeVisible();
@@ -298,7 +382,7 @@ test.describe('help screenshots', () => {
             if (viewport.width <= 640) await page.getByTestId('help-return').click();
           }
 
-          await goTo(page, '#/settings/curve');
+          await goTo(page, '#/settings/heating');
           await settled(page);
           await page.screenshot({ path: name('4-curve') });
 

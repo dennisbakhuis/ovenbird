@@ -1,8 +1,8 @@
 <!--
-  HouseFields: the facts about the house (build period, floor area, volume, windows, occupants),
-  shared by the House page and Settings → House. Every field is the schema-driven Field bound to
-  the one settings draft, so an edit here goes through the same review and apply bar as in
-  Settings. Advanced fields sit behind a "More" block unless `flat` shows everything.
+  HouseFields: the facts about the house (build period, floor area, volume, windows, occupants)
+  in Settings → My house. Every field is the schema-driven Field bound to the one settings draft,
+  so an edit goes through the review and apply bar. Advanced fields sit behind a "More" block
+  unless `flat` or expert view shows everything.
 
   Props: schema, config, flat.
 -->
@@ -10,9 +10,9 @@
   import { cfg } from '$lib/core/cfg.svelte';
   import { draft } from '$lib/core/draft.svelte';
   import { fieldsOf } from '$lib/core/schema';
-  import { t, tOpt } from '$lib/core/settings.svelte';
+  import { settings, t, tOpt } from '$lib/core/settings.svelte';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
-  import { FACTS_GROUP } from '$lib/house/settings';
+  import { FACTS_GROUP, FACT_FIELDS } from '$lib/house/settings';
   import Details from '$ui/Details.svelte';
   import Field from '$components/settings/Field.svelte';
 
@@ -25,10 +25,14 @@
   let { schema, config, flat = false }: Props = $props();
 
   const group = FACTS_GROUP;
-  const basic = $derived(fieldsOf(schema, [group], ['basic']));
-  const advanced = $derived(fieldsOf(schema, [group], ['advanced']));
-  const shown = $derived(flat ? [...basic, ...advanced] : basic);
-  const more = $derived(flat ? [] : advanced);
+  const facts: readonly string[] = FACT_FIELDS;
+  const basic = $derived(fieldsOf(schema, [group], ['basic']).filter((id) => facts.includes(id)));
+  const advanced = $derived(
+    fieldsOf(schema, [group], ['advanced']).filter((id) => facts.includes(id)),
+  );
+  const open = $derived(flat || settings.expert);
+  const shown = $derived(open ? [...basic, ...advanced] : basic);
+  const more = $derived(open ? [] : advanced);
   const moreChanged = $derived(more.filter((id) => draft.has(id)).length);
   const moreMeta = $derived(
     moreChanged > 0 ? t('groupChanged', { n: moreChanged }) : t('groupCount', { n: more.length }),
@@ -56,7 +60,7 @@
     </div>
   {/if}
   {#if more.length > 0}
-    <div class="more">
+    <div class="more" data-fields={more.join(' ')}>
       <Details
         summary={shown.length > 0 ? t('groupMore', { group: groupTitle }) : groupTitle}
         meta={moreMeta}

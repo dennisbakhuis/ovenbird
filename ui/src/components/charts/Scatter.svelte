@@ -1,12 +1,15 @@
 <!--
   Scatter: points on two numeric axes with an optional dashed straight line (the look of the COP
-  scatter on the Pump page), for a fit and its data.
+  scatter on Insights → Heat pump), for a fit and its data.
   Marks differ in shape as well as colour (dot, ring, cross), so the kinds stay apart without
   colour vision; a legend below names the kinds that are present.
 
   Props: title, points (x, y, mark, label), marks (id -> label, color, shape), line (from, to),
-  xLabel, yLabel (axis titles with units), digits, height (220), summary (override).
-  A11y: role="img" with the count per mark and the line; each point carries a native tooltip.
+  xLabel, yLabel (axis titles with units), digits, height (220), summary (override), xFromZero
+  (default true: the x axis starts at 0; off for a signed quantity such as a temperature),
+  table (default true: a "Show as table" toggle).
+  A11y: role="img" with the count per mark and the line; each point carries a native tooltip; the
+  table lists every point with its label, x and y.
 -->
 <script lang="ts" module>
   export type MarkShape = 'dot' | 'ring' | 'cross';
@@ -27,7 +30,8 @@
 
 <script lang="ts">
   import { axisFor, linearScale, niceTicks, type Point } from '$lib/core/chart';
-  import { formatNum } from '$lib/core/chartSummary';
+  import Button from '$ui/Button.svelte';
+  import { chartText, formatNum } from '$lib/core/chartSummary';
   import { settings } from '$lib/core/settings.svelte';
 
   interface Props {
@@ -41,6 +45,8 @@
     digits?: number;
     height?: number;
     summary?: string;
+    xFromZero?: boolean;
+    table?: boolean;
   }
 
   let {
@@ -54,7 +60,11 @@
     digits = 1,
     height = 220,
     summary,
+    xFromZero = true,
+    table = true,
   }: Props = $props();
+
+  let showTable = $state(false);
 
   let measured = $state(0);
   const lang = $derived(settings.language);
@@ -68,7 +78,7 @@
 
   const xAxis = $derived(
     axisFor([points.map((p): Point => [0, p.x]), line ? [[0, line.to[0]]] : []], {
-      min: 0,
+      ...(xFromZero ? { min: 0 } : {}),
       pad: 0.04,
     }) ?? { min: 0, max: 1 },
   );
@@ -166,6 +176,38 @@
       </li>
     {/if}
   </ul>
+  {#if table && points.length > 0}
+    <Button
+      variant="link"
+      aria-expanded={showTable}
+      data-testid="scatter-table-toggle"
+      onclick={() => (showTable = !showTable)}
+      >{chartText(lang, showTable ? 'hideTable' : 'showTable')}</Button
+    >
+    {#if showTable}
+      <div class="table-wrap" data-testid="scatter-table">
+        <table>
+          <caption class="visually-hidden">{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{title}</th>
+              <th scope="col" class="num">{xLabel}</th>
+              <th scope="col" class="num">{yLabel}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each points as p, i (i)}
+              <tr>
+                <th scope="row">{p.label}</th>
+                <td class="num">{fmt(p.x)}</td>
+                <td class="num">{fmt(p.y)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  {/if}
 </div>
 
 <style>
@@ -220,6 +262,25 @@
     list-style: none;
     font-size: var(--fs-sm);
     color: var(--muted);
+  }
+  .table-wrap {
+    max-height: 18rem;
+    overflow: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+  th,
+  td {
+    padding: var(--chart-space-2) var(--space-2);
+    text-align: left;
+    font-weight: var(--fw-regular);
+  }
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   .legend li {
     display: inline-flex;

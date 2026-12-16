@@ -19,9 +19,9 @@ export const topic: HelpTopic = {
       title: 'Tell it what you know about the house',
       body: 'Build period, floor area, number of occupants, volume and windows are **starting points** for the estimate. Fill in what you know and leave out what you do not: an empty field is better than a guess.\n\nChanges go through the bar at the bottom, like any other setting.',
       steps: [
-        'Open **What you know about the house**.',
+        'On the card **What you know about the house**, follow the link to Settings → My house.',
         'Fill in a few fields.',
-        'Press **Review and apply** in the bar at the bottom.',
+        'Press **Check and apply** in the bar at the bottom.',
       ],
       target: 'house.inputs',
     },
@@ -30,7 +30,7 @@ export const topic: HelpTopic = {
     {
       id: 'area',
       q: 'Where do I enter the floor area?',
-      a: 'On this page under **What you know about the house**, or in [Settings → House](#/settings/house). Use the heated floor area in m², measured inside the walls.',
+      a: 'In [Settings → My house](#/settings/house); the card **What you know about the house** on this page links there. Use the heated floor area in m², measured inside the walls.',
     },
     {
       id: 'controls',

@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'settings/house',
   title: 'Huis',
-  lead: 'Gegevens over je huis: bouwperiode, verwarmd vloeroppervlak, volume, ramen en bewoners. Ze zijn de beginpunten voor de schatting van het warmteverlies op de pagina Huis.',
+  lead: 'Gegevens over je huis: bouwperiode, verwarmd vloeroppervlak, volume, ramen en bewoners. Ze zijn de beginpunten voor de schatting van het warmteverlies bij [Inzichten → Huis](#/insights/house).',
   art: 'settings',
   sections: [
     {
@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       id: 'effect',
       kind: 'know',
       title: 'Wat het verandert',
-      body: 'Niets aan de regeling: stooklijn, ruimtecorrectie en grenzen blijven zoals ze zijn. De gegevens worden bewaard en staan op de pagina [Huis](#/house).',
+      body: 'Niets aan de regeling: stooklijn, ruimtecorrectie en grenzen blijven zoals ze zijn. De gegevens worden bewaard en staan bij [Inzichten → Huis](#/insights/house).',
     },
     {
       id: 'facts',

@@ -29,7 +29,11 @@
         {t('weatherDisabledProvider', { provider: props.provider })}
       </p>
       {#snippet action()}
-        <Button variant="primary" href="#/settings/weather" data-testid="weather-enable-link">
+        <Button
+          variant="primary"
+          href="#/settings/house?field=weather_enabled"
+          data-testid="weather-enable-link"
+        >
           {t('weatherDisabledAction')}
           <Icon name="arrowRight" size={16} />
         </Button>
@@ -40,7 +44,7 @@
   <Card title={t('weatherStartingTitle')} icon="clock" testid="weather-starting">
     <p>{t('weatherStartingBody')}</p>
     <p>
-      <a class="hit" href="#/settings/weather">{t('weatherSettingsLink')}</a>
+      <a class="hit" href="#/settings/house?field=weather_enabled">{t('weatherSettingsLink')}</a>
     </p>
   </Card>
 {:else}

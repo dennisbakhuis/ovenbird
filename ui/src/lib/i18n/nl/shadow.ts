@@ -1,9 +1,9 @@
 import type { shadow as en } from '$lib/i18n/en/shadow';
 
 export const shadow: Record<keyof typeof en, string> = {
-  shadowTitle: 'Vergelijk met de andere regeling',
+  shadowTitle: 'Schaduw: vergelijk met de andere regeling',
   shadowLead:
-    'Wat ovenbird zou sturen naast de aanvoertemperatuur waarop de pomp echt draait ({signal}), wie die ook schreef. Een minuut zonder beide waarden is een gat: dat telt nooit als overeenstemming.',
+    'Wat ovenbird vraagt naast de aanvoertemperatuur waarop de pomp echt draait ({signal}), wie die ook schreef. Een minuut zonder beide waarden is een gat: dat telt nooit als overeenstemming.',
   shadowRangeLabel: 'Periode',
   shadowRange_24h: '24 u',
   shadowRange_7d: '7 dagen',
@@ -36,9 +36,9 @@ export const shadow: Record<keyof typeof en, string> = {
   shadowLean_cooler: 'Gemiddeld zou ovenbird {k} K kouder draaien dan de pomp.',
   shadowLean_warmer: 'Gemiddeld zou ovenbird {k} K warmer draaien dan de pomp.',
   shadowLean_level: 'Gemiddeld zijn ovenbird en de pomp het eens.',
-  shadowChartTitle: 'Zou sturen tegenover pomp heeft',
-  shadowSeriesWould: 'ovenbird zou sturen',
-  shadowSeriesPump: 'Pomp heeft',
+  shadowChartTitle: 'ovenbird vraagt tegenover pomp gebruikt',
+  shadowSeriesWould: 'ovenbird vraagt',
+  shadowSeriesPump: 'Pomp gebruikt',
   shadowSeriesDifference: 'Verschil',
   shadowWaterPanel: 'Aanvoertemperatuur',
   shadowLaneWriter: 'Schrijver',
@@ -51,7 +51,7 @@ export const shadow: Record<keyof typeof en, string> = {
     'Van {from} tot {to}: {coverage} van de tijd vergeleken. Gemiddeld verschil {mean} K, grootste {max} K; {hours} meer dan {k} K uit elkaar, in {episodes} episodes.',
   shadowChartSummaryEmpty: 'Van {from} tot {to}: geen minuut met beide waarden.',
   shadowDaysTitle: 'Per dag',
-  shadowDaysCaption: 'Verschil per dag tussen wat ovenbird zou sturen en wat de pomp heeft ({tz})',
+  shadowDaysCaption: 'Verschil per dag tussen wat ovenbird vraagt en wat de pomp gebruikt ({tz})',
   shadowColDay: 'Dag',
   shadowColCoverage: 'Vergeleken',
   shadowColMean: 'Gemiddeld',
@@ -79,7 +79,7 @@ export const shadow: Record<keyof typeof en, string> = {
   shadowWriterBy_ovenbird: 'ovenbird',
   shadowWriterBy_other: 'een andere regelaar',
   shadowWriterBy_unknown: 'onbekend',
-  controlCompare: 'Vergelijken',
+  controlCompare: 'Schaduw',
   controlCompareTitle: 'Vergelijk ovenbird met de regelaar die de pomp schrijft',
   shadowExplain: 'Markeren als verklaard…',
   shadowExplainNote: 'Waarom verschilden ze?',

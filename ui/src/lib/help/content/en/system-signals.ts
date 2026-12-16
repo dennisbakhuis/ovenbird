@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/signals',
-  title: 'System: signals',
+  title: 'Advanced: signals',
   lead: 'Every live value ovenbird receives from the pump and Home Assistant, grouped by kind, with how fresh it is.',
   art: 'system',
   sections: [
@@ -42,7 +42,7 @@ export const topic: HelpTopic = {
     {
       id: 'stale',
       q: 'A value is stale. Is that bad?',
-      a: 'For a pump value it means HeishaMon or MQTT stopped delivering; check [System](#/system). For a sensor in Home Assistant, check its battery or connection.',
+      a: 'For a pump value it means HeishaMon or MQTT stopped delivering; check [Status](#/status). For a sensor in Home Assistant, check its battery or connection.',
     },
   ],
   related: ['system', 'settings/room'],

@@ -1,9 +1,11 @@
 <!--
-  AwayControl: "Away" on Home. Pick the room target while away and when you are back (a date and
+  AwayControl: the panel of the Away quick action on Home. Pick the room target while away and when you are back (a date and
   a time), then Set away. While it runs it shows the target, the end, when comfort starts again
-  and "I’m back" to end it now. Hidden while away is switched off in the settings.
+  and "I’m back" to end it now. Renders nothing while away is switched off in the settings (the
+  quick action then offers "Turn on").
 
-  Props: ctl (ControlStore), live (LiveStore, for the service clock).
+  Props: ctl (ControlStore), live (LiveStore, for the service clock), open (the quick action is
+  expanded, also by default while away runs).
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -18,19 +20,22 @@
   import { awayProblem, awayUntil, defaultAwayEnd } from '$lib/home/manual';
   import { untrack } from 'svelte';
 
-  let { ctl, live }: { ctl: ControlStore; live: LiveStore } = $props();
+  let {
+    ctl,
+    live,
+    open = false,
+  }: { ctl: ControlStore; live: LiveStore; open?: boolean } = $props();
 
   const away = $derived(ctl.control?.away ?? null);
   const locale = $derived(settings.language);
   const initial = untrack(() => defaultAwayEnd(live.serviceNow()));
-  let open = $state(false);
   let date = $state(initial.date);
   let time = $state(initial.time);
   let target = $state<number | null>(null);
   let busy = $state(false);
   let failure = $state<string | null>(null);
 
-  const shown = $derived(open || away?.active === true || failure !== null);
+  const shown = $derived(open || failure !== null);
   const chosenTarget = $derived(target ?? away?.default_target_c ?? 16);
   const untilIso = $derived(awayUntil(date, time));
   const leadS = $derived(away?.default_lead_s ?? 0);
@@ -73,20 +78,6 @@
     data-active={away.active}
     data-phase={away.phase ?? undefined}
   >
-    <Button
-      class="toggle"
-      aria-expanded={shown}
-      aria-controls="home-away-panel"
-      onclick={() => (open = !open)}
-      data-testid="home-away-toggle"
-    >
-      <Icon name="home" size={18} />
-      <span class="name">{t('homeAwayTitle')}</span>
-      {#if away.active}
-        <span class="badge">{formatDateTime(away.until, locale, live.clock)}</span>
-      {/if}
-      <Icon name={shown ? 'chevronDown' : 'chevronRight'} size={16} class="chev" />
-    </Button>
     {#if shown}
       <div class="panel" id="home-away-panel">
         {#if away.active}
@@ -173,31 +164,8 @@
     gap: var(--space-2);
     min-width: 0;
   }
-  .control :global(.toggle) {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    justify-content: flex-start;
-    width: 100%;
-    min-height: 3.4rem;
-    padding-inline: var(--space-3);
-  }
-  .control :global(.toggle .chev) {
-    margin-left: auto;
-    color: var(--muted);
-  }
-  .name {
-    font-weight: var(--fw-semibold);
-    text-align: left;
-  }
-  .badge {
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--status-manual-bg);
-    color: var(--status-manual);
-    font-size: var(--fs-caption);
-    font-weight: var(--fw-semibold);
-    white-space: nowrap;
+  .control:not(:has(*)) {
+    display: none;
   }
   .panel {
     display: flex;

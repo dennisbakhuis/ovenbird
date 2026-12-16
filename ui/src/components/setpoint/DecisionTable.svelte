@@ -2,7 +2,7 @@
   DecisionTable: what the controller did in the window, as episodes (ticks with the same reason
   merged: "13:18–13:39 · Compressor start · 30 → 32 °C · 22 min"), newest first, with command
   holds and gaps as rows of their own. "Show every decision" switches to one row per tick (the
-  newest decisions). Every row links to the moment (`#/setpoint?at=…`).
+  newest decisions). Every row links to the moment (`#/insights/why?at=…`).
 
   Props: episodes (oldest first, from buildEpisodes); decisions (newest ticks, oldest first);
   selected (ms of the inspected tick, highlights its row); range (hours, kept in the links);
@@ -17,6 +17,7 @@
   import { BUSY_ICON, hotWater } from '$lib/core/hotWater.svelte';
   import type { IconName } from '$lib/core/icons';
   import { buildHash } from '$lib/core/router.svelte';
+  import { replayLink } from '$lib/replay/replay';
   import { settings, t, tc } from '$lib/core/settings.svelte';
   import type { Decision } from '$lib/core/types';
   import Icon from '$ui/Icon.svelte';
@@ -132,7 +133,7 @@
     ms !== null && episode.kind === 'decisions' && ms >= episode.from && ms < episode.to;
 
   const link = (ms: number) =>
-    buildHash('setpoint', [], { at: new Date(ms).toISOString(), range: String(range) });
+    buildHash('insights', ['why'], { at: new Date(ms).toISOString(), range: String(range) });
 </script>
 
 <div class="decision-view" {@attach measure}>
@@ -166,6 +167,12 @@
             <th scope="row" class="time">
               {#if episode.kind === 'decisions'}
                 <a href={link(episode.from)}>{span(episode)}</a>
+                <a
+                  class="replay"
+                  href={replayLink(episode.from, episode.to)}
+                  aria-label={t('epReplayLabel', { span: span(episode) })}
+                  data-testid="episode-replay">{t('epReplay')}</a
+                >
               {:else}
                 {span(episode)}
               {/if}
@@ -300,6 +307,10 @@
     font-weight: var(--fw-regular);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+  .replay {
+    display: block;
+    font-size: var(--fs-caption);
   }
   .what-inner {
     display: flex;

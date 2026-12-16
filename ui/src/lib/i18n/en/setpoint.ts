@@ -1,5 +1,5 @@
 export const setpoint = {
-  setpointTitle: 'Setpoint',
+  setpointTitle: 'Why this water temperature',
   setpointNow: 'Now',
   setpointAtTick: 'Selected moment',
   viewingPast: 'You are looking at an earlier decision.',
@@ -14,8 +14,8 @@ export const setpoint = {
   wf_clamp: 'Safety limits',
   wf_stage: 'Rounding, dead band, wait time',
   wf_issued: 'Water setpoint',
-  wfWouldSend: 'Would send',
-  wf_reported: 'Pump has',
+  wfWouldSend: 'ovenbird asks',
+  wf_reported: 'Pump uses',
   wfWithinLimits: 'within limits',
   wfNoChange: 'no change',
   wfRawApplied: 'raw {raw}, applied {applied}',
@@ -28,7 +28,7 @@ export const setpoint = {
   inputsTitle: 'Inputs used',
   stateTitle: 'Controller state',
   stateIntegral: 'Integrator',
-  stateRamp: 'Start ramp',
+  stateRamp: 'Slow start',
   stateDwell: 'Wait time left',
   stateMinutes: '{n} min',
   stateOutside: 'Filtered outside',
@@ -39,7 +39,7 @@ export const setpoint = {
   decisionsEmpty: 'No decisions in this window.',
   arbiterTitle: 'What went to the pump',
   arbiterEmpty: 'No intents or commands for this decision.',
-  arbiterIntent: 'wants {intent}, pump has {actual}',
+  arbiterIntent: 'wants {intent}, pump uses {actual}',
   historyTitle: 'History',
   historyHint: 'Click or tap the chart to inspect a moment.',
   historyChartTitle: 'Setpoint terms over time',
@@ -70,7 +70,7 @@ export const setpoint = {
   explain_reason_curve:
     'Following the heating curve: {curve} °C at {outside} °C outside. Water setpoint {setpoint} °C.',
   explain_reason_curve_fixed:
-    'Weather-dependent control is off: fixed water temperature {curve} °C. Water setpoint {setpoint} °C.',
+    'Weather compensation is off: fixed water temperature {curve} °C. Water setpoint {setpoint} °C.',
   explain_reason_room_feedback_fixed:
     'The room is {room} °C against a target of {target} °C, so room feedback adjusts the fixed {curve} °C by {feedback}. Water setpoint {setpoint} °C.',
   explain_reason_room_feedback:
@@ -82,7 +82,7 @@ export const setpoint = {
   explain_reason_start_ramp:
     'The compressor just started, so the start ramp keeps the water {rampAbs} K below the curve while it warms up. Water setpoint {setpoint} °C.',
   explain_reason_cycling_protect:
-    'Cycling protection raises the setpoint by {cycling} so the pump does not stop early in its minimum run time. Water setpoint {setpoint} °C.',
+    'Minimum run raises the setpoint by {cycling} so the pump does not stop early in its minimum run time. Water setpoint {setpoint} °C.',
   explain_reason_defrost_freeze:
     'The pump is defrosting, so the setpoint is not lowered meanwhile. Water setpoint {setpoint} °C.',
   explain_reason_dhw_freeze:
@@ -121,7 +121,7 @@ export const setpoint = {
   explain_binding_envelope_max:
     'The safety envelope allows no more than {high} °C at this outside temperature.',
   explain_binding_cycling_floor:
-    'Cycling protection keeps the setpoint at or above the pump’s stop threshold.',
+    'Minimum run keeps the setpoint at or above the pump’s stop threshold.',
   explain_binding_defrost_hold: 'The setpoint is not lowered during defrost.',
   explain_binding_dhw_hold: 'The setpoint is not lowered while the pump heats hot water.',
   explain_binding_dwell: 'Wait time: {dwellMin} min left before the setpoint may change.',
@@ -222,9 +222,9 @@ export const setpoint = {
   fact_dhw: 'Hot-water run in progress: the integrator is frozen and the setpoint is not lowered.',
   fact_duty_skipped: 'The pump sets its own pump duty during defrost, so no duty command is sent.',
   fact_cycling_raise:
-    'Cycling protection raises the setpoint to {setpoint} °C so the compressor is not stopped early in its minimum run.',
+    'Minimum run raises the setpoint to {setpoint} °C so the compressor is not stopped early in its minimum run.',
   fact_cycling_limit:
-    'Cycling protection limits the decrease: during the minimum run the setpoint stays at or above {floor} °C.',
+    'Minimum run limits the decrease: during the minimum run the setpoint stays at or above {floor} °C.',
   fact_held_clamped:
     'While holding, ovenbird keeps the last setpoint, but the safety band has moved with the outside temperature: the held {held} °C becomes {setpoint} °C.',
   fact_ramp_cap: 'The start ramp caps the water at {cap} °C while the compressor warms up.',
@@ -284,4 +284,6 @@ export const setpoint = {
   epNothingSent: 'nothing sent',
   epVersion: 'Settings v{from} → v{to}',
   epChanges: '{n} changes',
+  settingLinkLabel: 'Open the setting: {name}',
+  epReplay: 'Replay this period',
 };

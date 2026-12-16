@@ -73,7 +73,7 @@ const card = (page: Page) => page.getByTestId('mqtt-card');
 const save = (page: Page) => page.getByTestId('mqtt-save');
 
 async function mqttPage(page: Page): Promise<void> {
-  await page.goto('./#/settings/mqtt');
+  await page.goto('./#/settings/connections');
   await expect(page.getByTestId('mqtt-now')).toBeVisible();
 }
 
@@ -234,7 +234,8 @@ test.describe('MQTT connection', () => {
   }) => {
     await scenario(context, baseURL);
     await language(page, 'en');
-    await mqttPage(page);
+    await page.goto('./#/settings/sensors');
+    await expect(page.getByTestId('mqtt-inputs-card')).toBeVisible();
     const before = await page.getByTestId('mqtt-inputs').locator('fieldset').count();
     await page.getByTestId('mqtt-input-add').click();
     const row = page.getByTestId(`mqtt-input-${before}`);
@@ -246,7 +247,7 @@ test.describe('MQTT connection', () => {
     await expect(row.getByTestId('mqtt-input-caption')).toContainText(INPUT_SIGNAL);
     await applyDraft(page, '1 change');
 
-    await page.goto('./#/settings/curve');
+    await page.goto('./#/settings/heating');
     const outside = page.getByTestId('curve-outside');
     await expect(outside).toBeVisible();
     await expect(page.getByTestId('curve-outside-note')).toContainText("pump's");
@@ -260,7 +261,7 @@ test.describe('MQTT connection', () => {
     await expect(page.getByTestId('curve-outside-using')).toContainText(INPUT_NAME, {
       timeout: 15_000,
     });
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     await expect(page.getByTestId('decision-facts')).toContainText(
       `The curve uses the outside temperature of ${INPUT_NAME}`,
     );
@@ -277,13 +278,13 @@ test.describe('MQTT connection', () => {
     }) => {
       await scenario(context, baseURL, 'outside:stale');
       await language(page, lang);
-      await page.goto('./#/settings/curve');
+      await page.goto('./#/settings/heating');
       await expect(page.getByTestId('curve-outside-fallback')).toContainText(
         lang === 'en'
           ? "the curve uses the pump's sensor now"
           : 'gebruikt nu de sensor van de pomp',
       );
-      await page.goto('./#/setpoint');
+      await page.goto('./#/insights/why');
       await expect(page.getByTestId('decision-facts')).toContainText(
         lang === 'en'
           ? 'The outside sensor Garden temperature is 42 min old'
@@ -304,7 +305,7 @@ test.describe('MQTT connection', () => {
     await page.getByTestId('mqtt-more').click();
     await runTest(page, 'bad.lan');
     await noSideScroll(page, 390);
-    await page.goto('./#/settings/curve');
+    await page.goto('./#/settings/heating');
     await expect(page.getByTestId('curve-outside-fallback')).toBeVisible();
     await noSideScroll(page, 390);
   });
@@ -365,7 +366,7 @@ test.describe('integration screenshots', () => {
           await page.setViewportSize({ width: viewport.width, height: viewport.height });
           await page.emulateMedia({ colorScheme: scheme });
           await language(page, lang);
-          await page.goto('./#/settings/curve');
+          await page.goto('./#/settings/heating');
           const outside = page.getByTestId('curve-outside');
           await expect(page.getByTestId('curve-outside-fallback')).toBeVisible();
           await settled(page);

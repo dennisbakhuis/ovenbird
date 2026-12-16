@@ -23,7 +23,7 @@ function open(at: string | null = null) {
 }
 
 beforeEach(async () => {
-  window.location.hash = '#/pump';
+  window.location.hash = '#/insights/pump';
   await new Promise((resolve) => setTimeout(resolve, 0));
   vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(
     () => [{}] as unknown as DOMRectList,
@@ -105,7 +105,7 @@ describe('HelpDrawer', () => {
       return found!;
     });
     expect(speed.querySelector('ol li strong')?.textContent).toBe('Edit');
-    expect(speed.querySelector('a.help-link')?.getAttribute('href')).toBe('#/settings/pump-duty');
+    expect(speed.querySelector('a.help-link')?.getAttribute('href')).toBe('#/settings/protection');
   });
 
   it('searches and jumps to a question', async () => {

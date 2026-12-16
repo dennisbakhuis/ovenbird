@@ -45,7 +45,7 @@ uses:
 | Topic | Used for |
 | --- | --- |
 | `Max_Pump_Duty` (TOP95) | confirming its pump-duty commands, the pump snapshot and the release plan |
-| `Pump_Flowrate_Mode` (TOP106) | the pump settings shown and changed on the Pump page |
+| `Pump_Flowrate_Mode` (TOP106) | the pump settings shown and changed on Insights → Heat pump |
 
 Without them ovenbird keeps running, but it never sends a pump-duty command (it cannot
 confirm the value), the go-live checklist shows the pump snapshot as incomplete and the
@@ -124,7 +124,7 @@ Two kinds of settings:
 | `OVENBIRD_HA_URL` / `_TOKEN` | optional: Home Assistant base URL and a long-lived token (secret) of a non-admin user. Usually set in the app instead (below); when set here they are locked in the UI and win |
 | `OVENBIRD_HA_ENTITIES` | optional: extra HA entities to read besides the ones the control settings use (the subscription follows the settings by itself) |
 | `OVENBIRD_HTTP_HOST` | `0.0.0.0` inside the container |
-| `OVENBIRD_ADMIN_PASSWORD` | required for a non-loopback bind (secret); use at least 12 characters, a shorter one still starts but logs a warning and shows on the System page |
+| `OVENBIRD_ADMIN_PASSWORD` | required for a non-loopback bind (secret); use at least 12 characters, a shorter one still starts but logs a warning and shows on Advanced → Health |
 | `OVENBIRD_HTTP_ALLOWED_ORIGINS` | the public origin behind a reverse proxy, e.g. `https://ovenbird.example` (the service does not trust `X-Forwarded-*`, so the browser's WebSocket and state-changing requests are checked against this list) |
 | `OVENBIRD_CONFIG_SEED` | path of the seed file (below) |
 | `OVENBIRD_CONTROL_MODE`, `_ALLOW_COMMANDS`, `_COMMAND_BROKERS`, `_SIMULATION` | the shadow values above |
@@ -151,13 +151,13 @@ proxy or a name of your own, for example `https://ovenbird.example`. A service w
 admin password, ingress requests and `/api/v1/health` are not affected.
 
 Choose an admin password of at least 12 characters. A shorter one is accepted and the
-service starts, but it logs a warning and the System page shows it (`admin_password_short`
+service starts, but it logs a warning and Advanced → Health shows it (`admin_password_short`
 in `GET api/v1/system/about`).
 
 ### Home Assistant
 
-Home Assistant is optional and read-only. Set it up in the app: **Settings → Home
-Assistant** takes the address and a long-lived access token, **Test connection** checks
+Home Assistant is optional and read-only. Set it up in the app: **Settings → Connections**
+(Home Assistant) takes the address and a long-lived access token, **Test connection** checks
 them without saving (reachable, token accepted, HA version, response time, unit system,
 and whether the sensors in use exist), and **Save connection** applies them at once: the
 HA input reconnects without a restart.
@@ -201,7 +201,7 @@ migrated at start, and `OVENBIRD_HA_URL`/`_TOKEN`/`_ENTITIES` keep working as be
 
 ### Broker (MQTT)
 
-The broker can be set in the environment (above) or in the app: **Settings → MQTT** takes
+The broker can be set in the environment (above) or in the app: **Settings → Connections** takes
 the host, port, user name, password, TLS, a CA file, the client id and HeishaMon's base
 topic. **Test connection** opens a separate subscribe-only session and reports whether
 HeishaMon values arrive on `<base>/main/#`; **Save connection** is offered only for
@@ -229,7 +229,7 @@ unfinished.
 - **Commands enabled**: the command link and the publish guard keep the broker they
   started with, so the broker cannot be changed in the app then; change it in the
   deployment and restart.
-- **Extra topics**: **Settings → MQTT** also edits `mqtt_inputs` (a plain topic read as a
+- **Extra topics**: **Settings → Connections** also edits `mqtt_inputs` (a plain topic read as a
   numeric signal, e.g. a garden thermometer); they are part of the configuration
   versions and appear in the sensor pickers next to the HA entities.
 
@@ -316,7 +316,7 @@ ovenbird writes (`OVENBIRD_COMMAND_SETPOINT_REGISTER`).
 
 **Install.**
 
-1. Open the System page, Safety net card, "Rule for the HeishaMon" and copy the text
+1. Open Advanced → Health, Safety net card, "Rule for the HeishaMon" and copy the text
    (also `safety_net.rule_text` in `GET api/v1/system/about`). The service renders it
    from the current limits; do not write it by hand.
 2. Open the HeishaMon web page, Rules. Keep rules that are already there and add the
@@ -337,7 +337,7 @@ in control, stop the service and let the outside temperature or a deliberate set
 the value outside the band; after the restart the Safety net card says "Recorded" with the
 correction it saw. The correction is recognised from readings that come over the MQTT
 broker, which any device on it can publish to, so it only counts once an admin checked it:
-on the Trial page, the `envelope_proof` item shows the recorded corrections (first and
+on Advanced → Go-live, the `envelope_proof` item shows the recorded corrections (first and
 last, with their values) and **Confirm as proof** (audited `envelope_proof_confirm`) turns
 it ok and the card "Proven"; **Clear evidence** forgets the corrections and the
 confirmation.
@@ -423,7 +423,7 @@ OVENBIRD_NOTIFY_DEADMAN_ALLOW_HTTP=true
 ```
 
 The webhook id is the only protection of that address, so treat it as a secret; over
-`https` the second line is not needed. The System page shows the ping as healthy after
+`https` the second line is not needed. Advanced → Health shows the ping as healthy after
 the first call.
 
 What this does not cover: when ovenbird and Home Assistant run on the same host and that
@@ -431,7 +431,7 @@ host goes down, neither can warn you.
 
 ## Go-live
 
-Not before the checklist on the Trial page (`GET api/v1/trial/status`, see
+Not before the checklist on Advanced → Go-live (`GET api/v1/trial/status`, see
 [design.md](design.md#shadow-mode-and-the-supervised-trial-service)): 14 shadow days with
 the divergence reviewed, the HeishaMon [envelope rule](#envelope-rule) declared and seen acting,
 notifications live (a dead-man ping is optional and recommended; when set it must be
@@ -444,7 +444,7 @@ trusted room value. Going live is a local change of all three gates
 After that restart ovenbird runs in `auto` but **starts switched off**: it reads and decides,
 sends nothing, and the pump keeps the values of the previous controller. The change can
 therefore go in ahead of the switch day. On the day, switch the previous controller off and
-then ovenbird on (System → Mode, or the Home Assistant integration's Control switch);
+then ovenbird on (Status → mode, or the Home Assistant integration's Control switch);
 the first write is shown before you confirm. Switching off again stops sending at once and
 leaves the pump at its current values; "Release control" also writes back the values the
 pump had at go-live, to hand back to the previous controller. Never leave both
@@ -470,7 +470,7 @@ from step 2 (decisions recorded meanwhile are lost; the pump is unaffected in sh
 
 The first start in `auto` without a recorded mode comes up switched off, and that
 includes the first start after upgrading from 0.6.5 or earlier. ovenbird then sends
-nothing and the pump keeps its values; switch it on once (System → Mode, or the Home
+nothing and the pump keeps its values; switch it on once (Status → mode, or the Home
 Assistant Control switch). Later starts keep the switch where it was.
 
 ### Upgrading from 0.5.0
@@ -490,12 +490,11 @@ House page tabs built on them. Nothing to migrate: the databases are unchanged.
 - Every new feature is off by default: the sun day shift, the summer switch and quiet mode
   after a compressor start. House basics (`house_basics_enabled`) is on, and boost and
   away act only when you ask for them. The `compressor_starts` alarm is on as well. The
-  Features section in Settings lists all of them; `GET api/v1/control/features` shows
+  What’s switched on list in Settings lists all of them; `GET api/v1/control/features` shows
   their state.
 - The sun day shift is experimental: its simulator evaluation did not pass (a house with
   large sun-facing windows got too warm). `shadow` records what it would do; `on` needs
-  `control_dayshift_experimental_ok` as well (the checkbox under the switch in Settings →
-  Features). In the environment or the options file, set both together, or the service
+  `control_dayshift_experimental_ok` as well (the checkbox under the switch in Settings → Heating). In the environment or the options file, set both together, or the service
   refuses the configuration (`dayshift_on_needs_ack`). A client of
   `GET api/v1/control/dayshift` that read `locked` reads `on_available` and
   `experimental` instead.
@@ -509,7 +508,7 @@ House page tabs built on them. Nothing to migrate: the databases are unchanged.
   [notes/house-model-attempt.md](notes/house-model-attempt.md).
 
 After upgrading, check that `GET api/v1/health` shows `live` and `ready` true and that
-decisions keep their one-minute cadence on the Setpoint page.
+decisions keep their one-minute cadence on Insights → Why.
 
 ## Backup and restore
 
@@ -527,7 +526,7 @@ the last 6 hours.
 The yearly archive lives in `archive/` in the data directory: one finished
 `YYYY-MM.zip` per month (written atomically, safe to copy at any time) and the working
 copy `YYYY-MM.db` of the current month, which can be left out of a backup (it is rebuilt
-from `history.db`). Plan some 30 MB a month for it, or switch it off in System → Data.
+from `history.db`). Plan some 30 MB a month for it, or switch it off in Settings → Data & backup.
 While the archive cannot copy (an error, the disk too full) history retention waits for
 it, at most 3 days, and the warning `archive_failing` shows; after those 3 days old
 history is removed again even if it never reached the archive. A damaged working copy is

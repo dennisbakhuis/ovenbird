@@ -247,7 +247,7 @@ The verdict stands: no setting passes the gate, and the numbers above are unchan
 2026-11-28 the owner decided to ship `on` anyway, as an experimental opt-in
 ([decision record](../decisions/2026-11-28-sun-day-shift-after-evaluation.md)):
 
-- `on` is valid only with `control_dayshift_experimental_ok` set (Settings → Features:
+- `on` is valid only with `control_dayshift_experimental_ok` set (Settings → Heating:
   a checkbox under the day shift's switch). Without it the configuration is refused with
   `dayshift_on_needs_ack`, also when the acknowledgement is taken back while `on` is
   set. The default stays `off`.

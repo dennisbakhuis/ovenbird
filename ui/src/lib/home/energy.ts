@@ -81,3 +81,20 @@ export function dayEnergy(
     coverage: Math.min(electric.coveredMs, heat.coveredMs) / window,
   };
 }
+
+/**
+ * Whether today's electricity is above, below or about equal to yesterday's up to the same time
+ * of day (a margin of 5 %, at least 0.2 kWh, counts as equal); null while either is unknown.
+ */
+export function compareKwh(
+  todayKwh: number | null,
+  yesterdayKwh: number | null,
+): 'up' | 'down' | 'flat' | null {
+  if (todayKwh === null || yesterdayKwh === null) return null;
+  const margin = Math.max(0.2, yesterdayKwh * 0.05);
+  return todayKwh > yesterdayKwh + margin
+    ? 'up'
+    : todayKwh < yesterdayKwh - margin
+      ? 'down'
+      : 'flat';
+}

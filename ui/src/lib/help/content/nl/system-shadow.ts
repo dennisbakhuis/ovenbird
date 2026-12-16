@@ -2,8 +2,8 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/shadow',
-  title: 'Systeem: vergelijk met de andere regeling',
-  lead: 'Zolang ovenbird alleen meekijkt, zet deze pagina wat hij zou sturen naast waar de pomp echt op draait, zodat je elk verschil kunt beoordelen.',
+  title: 'Geavanceerd: schaduw',
+  lead: 'Zolang ovenbird alleen meekijkt, zet dit tabblad wat ovenbird vraagt naast wat de pomp echt gebruikt, zodat je elk verschil kunt beoordelen.',
   art: 'system',
   sections: [
     {
@@ -24,7 +24,7 @@ export const topic: HelpTopic = {
       id: 'chart',
       kind: 'see',
       title: 'De grafiek',
-      body: 'De doorgetrokken lijn is wat ovenbird zou sturen, de gestippelde lijn wat de pomp heeft. Het gekleurde vlak ertussen is de [[divergence|afwijking]]. De baan eronder laat zien wie de pomp schreef: ovenbird, een andere regelaar of niemand (geen gegevens). Een gat blijft een gat en telt nooit als overeenstemming.',
+      body: 'De doorgetrokken lijn is wat ovenbird vraagt, de gestippelde lijn wat de pomp gebruikt. Het gekleurde vlak ertussen is de [[divergence|afwijking]]. De baan eronder laat zien wie de pomp schreef: ovenbird, een andere regelaar of niemand (geen gegevens). Een gat blijft een gat en telt nooit als overeenstemming.',
       target: 'system/shadow.chart',
     },
     {
@@ -45,7 +45,7 @@ export const topic: HelpTopic = {
       id: 'why',
       kind: 'know',
       title: 'Waarom vergelijken',
-      body: 'Voordat ovenbird de pomp mag sturen, kijkt hij minstens 14 dagen mee in [[shadow|Schaduw]] naast je huidige regeling. Geen onverklaarde afwijking in die tijd is een van de controles voor de overstap op de pagina [Proef](#/system/trial).',
+      body: 'Voordat ovenbird de pomp mag sturen, kijkt hij minstens 14 dagen mee in [[shadow|Schaduw]] naast je huidige regeling. Geen onverklaarde afwijking in die tijd is een van de controles voor de overstap op het tabblad [Overstap](#/advanced/golive).',
     },
   ],
   questions: [
@@ -57,7 +57,7 @@ export const topic: HelpTopic = {
     {
       id: 'difference',
       q: 'Er zit 2 K verschil tussen. Is dat fout?',
-      a: 'Niet vanzelf. Lees de reden van ovenbird bij de episode, en bekijk de volledige uitleg van dat moment op de pagina [Aanvoer](#/setpoint). Een verschil dat je kunt verklaren is prima.',
+      a: 'Niet vanzelf. Lees de reden van ovenbird bij de episode, en bekijk de volledige uitleg van dat moment op de pagina [Inzichten → Waarom](#/insights/why). Een verschil dat je kunt verklaren is prima.',
     },
     {
       id: 'empty',

@@ -22,7 +22,7 @@ test.describe('System overview tiles', () => {
   test('notifications are working and a test can be sent', async ({ page, context, baseURL }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-verdict')).toHaveAttribute('data-tone', 'good');
     await expect(card.getByTestId('notify-channel-ntfy')).toContainText('ntfy.sh');
@@ -42,7 +42,7 @@ test.describe('System overview tiles', () => {
   }) => {
     await scenario(context, `notify:off.${tag()}`, baseURL);
     await english(page);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-verdict')).toHaveAttribute('data-tone', 'bad');
     await expect(card.getByTestId('notify-verdict')).toContainText('only show on this page');
@@ -57,7 +57,7 @@ test.describe('System overview tiles', () => {
   }) => {
     await scenario(context, `notify:failing.${tag()}`, baseURL);
     await english(page);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const card = page.getByTestId('notify-card');
     await expect(card.getByTestId('notify-verdict')).toHaveAttribute('data-tone', 'bad');
     await expect(card.getByTestId('notify-deadman')).toContainText('failing');
@@ -74,9 +74,9 @@ test.describe('System overview tiles', () => {
     await english(page);
     await page.goto('./#/home');
     await expect(page.getByTestId('strip-notify')).toBeVisible();
-    await expect(page.getByTestId('strip-notify')).toHaveAttribute('href', '#/system');
+    await expect(page.getByTestId('strip-notify')).toHaveAttribute('href', '#/advanced/health');
     await expect(page.getByTestId('verdict-text')).toContainText('alerts do not reach your phone');
-    await page.goto('./#/system/trial');
+    await page.goto('./#/advanced/golive');
     const item = page.getByTestId('trial-checklist').locator('[data-check=notifications]');
     await expect(item).not.toHaveAttribute('data-status', 'ok');
 
@@ -93,7 +93,7 @@ test.describe('System overview tiles', () => {
     baseURL,
   }) => {
     await english(page);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const net = page.getByTestId('safety-net-card');
     await expect(net.getByTestId('envelope-rule')).toHaveAttribute('data-state', 'declared');
     await expect(net.getByTestId('envelope-evidence')).toHaveCount(0);
@@ -111,7 +111,7 @@ test.describe('System overview tiles', () => {
     await scenario(context, 'envelope:recorded', baseURL);
     await page.reload();
     await expect(net.getByTestId('envelope-rule')).toHaveAttribute('data-state', 'recorded');
-    await expect(net.getByTestId('envelope-rule')).toContainText('Trial page');
+    await expect(net.getByTestId('envelope-rule')).toContainText('Go-live tab');
     await expect(net.getByTestId('envelope-confirmed')).toHaveCount(0);
 
     await scenario(context, 'envelope:none', baseURL);
@@ -121,7 +121,7 @@ test.describe('System overview tiles', () => {
 
   test('about lists the installation and downloads diagnostics', async ({ page }) => {
     await english(page);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     const about = page.getByTestId('about-card');
     await expect(about.getByTestId('about-facts')).toContainText(ui.version);
     await about.getByTestId('about-details').locator('summary').click();
@@ -140,7 +140,7 @@ test.describe('System overview tiles', () => {
     page.on('pageerror', (error) => problems.push(error.message));
     await scenario(context, 'newapi:missing', baseURL);
     await english(page);
-    await page.goto('./#/system');
+    await page.goto('./#/advanced/health');
     await expect(page.getByTestId('notify-missing')).toBeVisible();
     await expect(page.getByTestId('safety-net-missing')).toBeVisible();
     await expect(page.getByTestId('about-missing')).toBeVisible();
@@ -155,12 +155,12 @@ test.describe('exports', () => {
 
   test('the activity journals download as CSV for the range on screen', async ({ page }) => {
     await english(page);
-    await page.goto('./#/activity');
+    await page.goto('./#/status');
     let download = page.waitForEvent('download');
     await page.getByTestId('csv-alarms').click();
     expect((await download).suggestedFilename()).toMatch(/^ovenbird-alarms-.*\.csv$/);
 
-    await page.goto('./#/activity/commands');
+    await page.goto('./#/status/commands');
     download = page.waitForEvent('download');
     await page.getByTestId('csv-commands').click();
     const file = await download;
@@ -169,7 +169,7 @@ test.describe('exports', () => {
     const text = (await import('node:fs')).readFileSync(path, 'utf8');
     expect(text.split('\r\n')[0]).toBe('at,kind,value,status,attempt,topic,payload,detail');
 
-    await page.goto('./#/activity/holds');
+    await page.goto('./#/status/holds');
     download = page.waitForEvent('download');
     await page.getByTestId('csv-holds').click();
     const holds = await download;
@@ -179,7 +179,7 @@ test.describe('exports', () => {
       'from,to,duration_s,reason,latched,setting,ovenbird_value,seen_value,message',
     );
 
-    await page.goto('./#/activity/audit');
+    await page.goto('./#/status/audit');
     download = page.waitForEvent('download');
     await page.getByTestId('csv-audit').click();
     expect((await download).suggestedFilename()).toMatch(/^ovenbird-audit-.*\.csv$/);
@@ -187,7 +187,7 @@ test.describe('exports', () => {
 
   test('a chart table downloads as CSV', async ({ page }) => {
     await english(page);
-    await page.goto('./#/pump');
+    await page.goto('./#/insights/pump');
     const toggle = page.getByTestId('chart-table-toggle').first();
     await toggle.click();
     const download = page.waitForEvent('download');
@@ -206,7 +206,7 @@ test.describe('hold forensics', () => {
   }) => {
     await scenario(context, 'hold:timed', baseURL);
     await english(page);
-    await page.goto('./#/activity/holds');
+    await page.goto('./#/status/holds');
     const facts = page.getByTestId('hold-forensics');
     await expect(facts).toContainText('Water setpoint');
     await expect(facts.getByTestId('hold-ovenbird')).toHaveText('33 °C');
@@ -218,7 +218,7 @@ test.describe('hold forensics', () => {
   test('a latched hold waits for an administrator', async ({ page, context, baseURL }) => {
     await scenario(context, 'hold:latched', baseURL);
     await english(page);
-    await page.goto('./#/activity/holds');
+    await page.goto('./#/status/holds');
     await expect(page.getByTestId('hold-end')).toContainText('administrator releases');
   });
 });
@@ -240,7 +240,7 @@ test.describe('small comparisons', () => {
   test('Signals shows the raw id on wide screens only', async ({ page }) => {
     await english(page);
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/system/signals');
+    await page.goto('./#/advanced/signals');
     await expect(page.getByTestId('signal-raw-id').first()).toBeVisible();
     await page.setViewportSize({ width: 400, height: 860 });
     await expect(page.getByTestId('signal-raw-id').first()).toBeHidden();

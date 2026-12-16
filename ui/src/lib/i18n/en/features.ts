@@ -1,12 +1,4 @@
 export const features = {
-  section_features: 'Features',
-  overviewFeaturesOn: '{n} of {total} on',
-  overviewFeaturesLine: 'Switch each feature on or off',
-  settingsFeaturesIntro:
-    'Every feature has its own switch. Switch off what you do not want. The pill shows what each one is doing right now.',
-  featuresLegend:
-    'Off: switched off. Shadow: on, but only recording what it would do. On: switched on. Active now: acting at this moment.',
-  featuresNoStatus: 'The live state of the features is not available right now.',
   feature_weather_compensation: 'Weather compensation',
   feature_room_feedback: 'Room correction',
   feature_slow_start: 'Slow start',
@@ -50,18 +42,13 @@ export const features = {
   featureState_on: 'On',
   featureState_active_now: 'Active now',
   featureMore: 'More options',
-  featureFixed: 'Fixed by the installation',
-  featureFixedHint:
-    'These values are set when ovenbird is installed. They are shown here, not editable.',
   featureNotWorking:
     'Switched on, but not doing anything right now, for example because it has no room sensor to go by.',
-  featureEditor: 'All settings: {section}',
   featureExperimental: 'Experimental',
   featureAck_dayshift:
     'Experimental. In the simulator this made houses with large sun-facing windows too warm. I want to try it on my house.',
   featureAckWhy: 'Tick the box above to make On available.',
 
-  homeBoostTitle: 'Warmer for a while',
   homeBoostHow: 'Change the room target by',
   homeBoostFor: 'For',
   homeBoostHours: '{n} h',
@@ -222,14 +209,14 @@ export const features = {
   'cfg.control_summer_mean_s.label': 'Averaging time',
   'cfg.control_summer_mean_s.help':
     'How slowly the outside average follows the weather. A full day or more means one warm afternoon does not stop the heating.',
-  'cfg.control_boost_enabled.label': 'Allow boost',
+  'cfg.control_boost_enabled.label': 'Boost',
   'cfg.control_boost_enabled.help': 'Shows the boost control on the Home page. Off hides it.',
   'cfg.control_boost_default_k.label': 'Default boost',
   'cfg.control_boost_default_k.help':
     'How much warmer the room target is when a boost is started without a choice, in K.',
   'cfg.control_boost_default_s.label': 'Default boost length',
   'cfg.control_boost_default_s.help': 'How long a boost lasts when no length is chosen.',
-  'cfg.control_away_enabled.label': 'Allow away',
+  'cfg.control_away_enabled.label': 'Away',
   'cfg.control_away_enabled.help': 'Shows the away control on the Home page. Off hides it.',
   'cfg.control_away_target_c.label': 'Room target while away',
   'cfg.control_away_target_c.help':
@@ -260,7 +247,9 @@ export const features = {
   'cfg.safety_starts_alarm_enabled.label': 'Start-count alarm',
   'cfg.safety_starts_alarm_enabled.help': 'Raises an alarm when the compressor starts too often.',
   'cfg.safety_starts_per_hour_max.label': 'Most starts per hour',
-  'cfg.safety_starts_per_hour_max.help': 'More starts than this in one hour raise the alarm.',
+  'cfg.safety_starts_per_hour_max.help':
+    'The alarm goes off when this is exceeded in two hours in a row (default 4).',
   'cfg.safety_starts_per_day_max.label': 'Most starts per day',
-  'cfg.safety_starts_per_day_max.help': 'More starts than this in one day raise the alarm.',
+  'cfg.safety_starts_per_day_max.help':
+    'The alarm goes off when this is exceeded within 24 hours (default 30). A restart after a defrost does not count.',
 };

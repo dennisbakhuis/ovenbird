@@ -1,9 +1,8 @@
 import type { house as en } from '$lib/i18n/en/house';
 
 export const house: Record<keyof typeof en, string> = {
-  section_house: 'Huis',
+  section_house: 'Mijn huis',
   houseTitle: 'Huis',
-  navHouse: 'Huis',
   houseLead: 'Hoeveel warmte het huis verliest en hoeveel warmte de warmtepomp erin brengt.',
   houseLoading: 'De huisgegevens worden geladen.',
   houseMissing: 'Deze ovenbird-service is te oud voor de huisgegevens.',
@@ -111,12 +110,9 @@ export const house: Record<keyof typeof en, string> = {
   houseFactsInputTitle: 'Wat je van het huis weet',
   houseFactsInputSubtitle:
     'Beginpunten voor de schatting van het warmteverlies. Alles is optioneel.',
-  houseFactsSet: '{n} ingevuld',
   houseFactsInputIntro:
     'Vul in wat je weet: het is het beginpunt voor de schatting. Laat leeg wat je niet weet.',
-  houseFieldsToggle: 'Instellingen tonen',
-  houseSectionText: 'Dezelfde gegevens staan op de pagina Huis.',
-  houseSectionLink: 'Open de pagina Huis',
-  moreHouseAbout: 'Wat je van het huis weet en de schatting van het warmteverlies',
+  houseSectionText: 'Wat ovenbird met deze gegevens doet, staat bij Inzichten → Huis.',
+  houseSectionLink: 'Open Inzichten → Huis',
   weekHouseLink: 'Je huis',
 };

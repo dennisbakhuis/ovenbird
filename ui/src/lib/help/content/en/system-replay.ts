@@ -2,8 +2,8 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/replay',
-  title: 'System: replay',
-  lead: 'What ovenbird would have sent over a past period with another configuration: the active one, a stored version or your current draft, next to what it recorded and what the pump actually ran on.',
+  title: 'Advanced: replay',
+  lead: 'What ovenbird would have sent over a past period with another configuration: the active one, a stored version or your unsaved changes, next to what it recorded and what the pump actually ran on.',
   art: 'system',
   sections: [
     {
@@ -24,7 +24,7 @@ export const topic: HelpTopic = {
       id: 'config',
       kind: 'do',
       title: 'Choose a configuration',
-      body: '**Active configuration** replays the configuration that runs now. **A stored version** replays an earlier or later version from Settings → Versions and backup. **The current draft** replays your unsaved changes on top of the active configuration, before you apply them.',
+      body: '**Active configuration** replays the configuration that runs now. **A stored version** replays an earlier or later version from Settings → Data & backup. **Your unsaved changes** replay them on top of the active configuration, before you apply them.',
       target: 'system/replay.config',
     },
     {

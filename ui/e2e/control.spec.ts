@@ -25,7 +25,7 @@ test.describe('who controls the pump', () => {
     await page.goto('./#/home');
     const chip = page.getByTestId('mode-chip');
     await expect(chip).toHaveAttribute('data-control', 'watching');
-    await expect(chip).toHaveClass(/manual/);
+    await expect(page.getByTestId('status-pill')).toHaveClass(/manual/);
     await expect(page.getByTestId('strip-sentence')).toHaveText(
       'ovenbird only watches; another controller writes',
     );
@@ -34,19 +34,17 @@ test.describe('who controls the pump', () => {
     const would = await page.getByTestId('line-pair-would').innerText();
     const has = await page.getByTestId('line-pair-has').innerText();
     expect(Number(would.match(/\d+/)?.[0]) + 2).toBe(Number(has.match(/\d+/)?.[0]));
-    await expect(page.getByTestId('setpoint-line')).toHaveAttribute('data-sending', 'false');
-    await expect(page.getByTestId('setpoint-would')).toContainText('Would send');
-    await expect(page.getByTestId('setpoint-has')).toContainText('Pump has');
-    await expect(page.getByTestId('setpoint-line')).not.toContainText('Water setpoint');
+    await expect(page.getByTestId('line-pair-would')).toContainText(/\d/);
+    await expect(page.getByTestId('line-pair-has')).toContainText(/\d/);
     await line.getByRole('button').click();
     await expect(page.getByTestId('mode-sheet')).toBeVisible();
     await expect(page.getByTestId('sheet-control')).toContainText('only watches');
     await page.keyboard.press('Escape');
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     await expect(page.getByTestId('waterfall').first()).toHaveAttribute('data-sends', 'false');
-    await expect(page.getByTestId('waterfall').first()).toContainText('Would send');
-    await expect(page.getByTestId('waterfall').first()).toContainText('Pump has');
-    await page.goto('./#/system');
+    await expect(page.getByTestId('waterfall').first()).toContainText('ovenbird asks');
+    await expect(page.getByTestId('waterfall').first()).toContainText('Pump uses');
+    await page.goto('./#/status');
     await expect(page.getByTestId('mode-card')).toContainText('the mode is Shadow');
   });
 
@@ -57,13 +55,13 @@ test.describe('who controls the pump', () => {
   }) => {
     await scenario(context, 'hold:latched', baseURL);
     await english(page);
-    await page.goto('./#/activity/holds');
+    await page.goto('./#/status/holds');
     const hold = page.getByTestId('strip-hold');
     await expect(hold).toContainText(
       'ovenbird is waiting until an administrator releases it: someone else changed the pump; the pump keeps 31 °C',
     );
     await expect(page.getByTestId('mode-chip')).toHaveAttribute('data-control', 'held');
-    await expect(page.getByTestId('mode-chip')).toHaveClass(/limited/);
+    await expect(page.getByTestId('status-pill')).toHaveClass(/limited/);
     await expect(page.getByTestId('hold-card')).toContainText('Someone else changed the pump');
     await expect(page.getByTestId('hold-card')).toContainText('3 holds in the last 12 h.');
     await expect(page.getByTestId('control-line')).toHaveAttribute('data-control', 'held');
@@ -85,7 +83,7 @@ test.describe('who controls the pump', () => {
     await page.getByTestId('mode-chip').click();
     await page.getByTestId('resume').click();
     await expect(page.getByTestId('resume-first')).toContainText(
-      /First, ovenbird will set the water temperature to \d+ °C \(the pump has \d+ °C\)\./,
+      /First, ovenbird will set the water temperature to \d+ °C \(the pump uses \d+ °C\)\./,
     );
     await page.getByRole('button', { name: 'Cancel' }).click();
   });
@@ -128,7 +126,7 @@ test.describe('who controls the pump', () => {
       await expect(line).toHaveAttribute('data-trust', trust);
       await expect(line).toContainText(text);
       await expect(line).not.toContainText('Sensor ok');
-      await expect(line.getByRole('link')).toHaveAttribute('href', '#/setpoint');
+      await expect(line.getByRole('link')).toHaveAttribute('href', '#/insights/why');
     });
   }
 
@@ -149,9 +147,9 @@ test.describe('who controls the pump', () => {
     await expect(page.getByTestId('verdict-text')).toContainText(
       'iemand anders heeft de pomp aangepast',
     );
-    await expect(page.getByTestId('line-pair-has')).toContainText('pomp heeft 31 °C');
+    await expect(page.getByTestId('line-pair-has')).toContainText('pomp gebruikt 31 °C');
 
-    await page.goto('./#/pump');
+    await page.goto('./#/insights/pump');
     await expect(page.getByTestId('control-line')).toContainText(
       /ovenbird wacht tot (vandaag|morgen) \d\d:\d\d: iemand anders heeft de pomp aangepast/,
     );
@@ -169,8 +167,8 @@ test.describe('who controls the pump', () => {
     await expect(page.getByTestId('control-line')).toContainText(
       'ovenbird kijkt alleen mee; een andere regelaar stuurt de pomp',
     );
-    await expect(page.getByTestId('line-pair-would')).toContainText('zou sturen');
-    await expect(page.getByTestId('line-pair-has')).toContainText('pomp heeft');
+    await expect(page.getByTestId('line-pair-would')).toContainText('ovenbird vraagt');
+    await expect(page.getByTestId('line-pair-has')).toContainText('pomp gebruikt');
     const strip = await page.getByTestId('topbar').boundingBox();
     expect(strip?.height ?? 0).toBeLessThanOrEqual(60);
   });

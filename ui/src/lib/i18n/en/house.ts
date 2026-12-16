@@ -1,7 +1,6 @@
 export const house = {
-  section_house: 'House',
+  section_house: 'My house',
   houseTitle: 'House',
-  navHouse: 'House',
   houseLead: 'How much heat the house loses, and how much heat the heat pump gives it.',
   houseLoading: 'Loading the house figures.',
   houseMissing: 'This ovenbird service is too old to give the house figures.',
@@ -104,12 +103,9 @@ export const house = {
   houseWeatherEmpty: 'No complete days to show yet.',
   houseFactsInputTitle: 'What you know about the house',
   houseFactsInputSubtitle: 'Starting points for the heat-loss estimate. Everything is optional.',
-  houseFactsSet: '{n} set',
   houseFactsInputIntro:
     'Fill in what you know: it is the starting point for the estimate. Leave out what you do not know.',
-  houseFieldsToggle: 'Show the settings',
-  houseSectionText: 'The same facts are on the House page.',
-  houseSectionLink: 'Open the House page',
-  moreHouseAbout: 'What you know about the house and the heat-loss estimate',
+  houseSectionText: 'What ovenbird makes of these facts is on Insights → House.',
+  houseSectionLink: 'Open Insights → House',
   weekHouseLink: 'House',
 };

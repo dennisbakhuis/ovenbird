@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'settings/pump-duty',
-  title: 'Pump',
+  title: 'Pump duty',
   lead: 'Which parts of the pump the app shows, and how hard the water pump inside your heat pump may run. ovenbird can set the duty higher while heating and lower while the compressor rests.',
   art: 'settings',
   aliases: ['hot water', 'DHW', 'tank', 'pump duty'],
@@ -37,7 +37,7 @@ export const topic: HelpTopic = {
       id: 'defrost',
       kind: 'know',
       title: 'During a defrost',
-      body: 'During a [[defrost]] the pump drives its own duty and ignores the setting. ovenbird then sends nothing for pump duty and applies its value again once the defrost is over. [Commands](#/activity/commands) shows such a command as not sent.',
+      body: 'During a [[defrost]] the pump drives its own duty and ignores the setting. ovenbird then sends nothing for pump duty and applies its value again once the defrost is over. [Commands](#/status/commands) shows such a command as not sent.',
     },
     {
       id: 'safe',
@@ -50,7 +50,7 @@ export const topic: HelpTopic = {
     {
       id: 'units',
       q: 'What do the numbers mean?',
-      a: 'They are the pump’s own duty scale as HeishaMon reports it, not percentages or litres. Compare them with **Now** and with the flow on the [Pump](#/pump) page.',
+      a: 'They are the pump’s own duty scale as HeishaMon reports it, not percentages or litres. Compare them with **Now** and with the flow on [Insights → Heat pump](#/insights/pump).',
     },
     {
       id: 'why-idle',
@@ -63,5 +63,5 @@ export const topic: HelpTopic = {
       a: 'ovenbird stops sending pump duty commands. The pump keeps the last maximum duty it received.',
     },
   ],
-  related: ['pump', 'activity/commands'],
+  related: ['pump', 'status/commands'],
 };

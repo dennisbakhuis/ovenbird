@@ -92,7 +92,8 @@ export class ControlStore {
       this.#busy = false;
     }
     try {
-      this.config = await fetchConfig();
+      const config = await fetchConfig();
+      if (!this.config || config.version >= this.config.version) this.config = config;
       this.configMissing = false;
     } catch (error) {
       if (isMissing(error)) this.configMissing = true;

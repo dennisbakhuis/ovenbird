@@ -16,6 +16,7 @@
   import InlineMessage from '$ui/InlineMessage.svelte';
   import Pill from '$ui/Pill.svelte';
   import SectionHeader from '$ui/SectionHeader.svelte';
+  import SaveNowTag from './SaveNowTag.svelte';
   import Switch from '$ui/Switch.svelte';
   import TextInput from '$ui/TextInput.svelte';
   import {
@@ -203,7 +204,12 @@
 
 {#snippet text(key: Exclude<MqttKey, 'tls'>)}
   {@const problem = problems[key]}
-  <div class="field" class:locked={locked.has(key)} data-testid="mqtt-{key}-row">
+  <div
+    class="field"
+    class:locked={locked.has(key)}
+    data-testid="mqtt-{key}-row"
+    data-field={MQTT_FIELDS[key]}
+  >
     <label for="mqtt-{key}-input"
       >{t(`cfg.${MQTT_FIELDS[key]}.label` as 'cfg.mqtt_host.label')}</label
     >
@@ -231,6 +237,7 @@
 <Card bare class="mqtt-card" data-testid="mqtt-card" data-help="settings/mqtt.connection">
   <SectionHeader title={t('mqttTitle')} level={2} testid="mqtt-card-title">
     {#snippet actions()}
+      <SaveNowTag />
       {#if status?.connected === true}
         <Pill tone="good" icon="check" testid="mqtt-status">{t('mqttStatusConnected')}</Pill>
       {:else if status?.connected === false}
@@ -264,25 +271,32 @@
     <div class="wide">{@render text('base')}</div>
   </div>
 
-  <Details summary={t('mqttMore')} id="mqtt-more" icon="lock" testid="mqtt-more">
-    <div class="grid">
-      <div class="field switch-row" class:locked={locked.has('tls')} data-testid="mqtt-tls-row">
-        <label for="mqtt-tls-input">{t('cfg.mqtt_tls.label')}</label>
-        <Switch
-          id="mqtt-tls-input"
-          aria-describedby="mqtt-tls-hint"
-          checked={form.tls}
-          disabled={locked.has('tls')}
-          state={form.tls ? t('on') : t('off')}
-          onchange={(e) => edit('tls', e.currentTarget.checked)}
-          data-testid="mqtt-tls"
-        />
-        <p class="hint" id="mqtt-tls-hint">{hint('tls')}</p>
+  <div data-fields={[MQTT_FIELDS.tls, MQTT_FIELDS.ca_file, MQTT_FIELDS.client_id].join(' ')}>
+    <Details summary={t('mqttMore')} id="mqtt-more" icon="lock" testid="mqtt-more">
+      <div class="grid">
+        <div
+          class="field switch-row"
+          class:locked={locked.has('tls')}
+          data-testid="mqtt-tls-row"
+          data-field={MQTT_FIELDS.tls}
+        >
+          <label for="mqtt-tls-input">{t('cfg.mqtt_tls.label')}</label>
+          <Switch
+            id="mqtt-tls-input"
+            aria-describedby="mqtt-tls-hint"
+            checked={form.tls}
+            disabled={locked.has('tls')}
+            state={form.tls ? t('on') : t('off')}
+            onchange={(e) => edit('tls', e.currentTarget.checked)}
+            data-testid="mqtt-tls"
+          />
+          <p class="hint" id="mqtt-tls-hint">{hint('tls')}</p>
+        </div>
+        {@render text('ca_file')}
+        {@render text('client_id')}
       </div>
-      {@render text('ca_file')}
-      {@render text('client_id')}
-    </div>
-  </Details>
+    </Details>
+  </div>
 
   <ActionRow>
     <Button

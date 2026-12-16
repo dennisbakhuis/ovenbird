@@ -69,7 +69,7 @@
         {#if fact.kind === 'watching'}
           <a
             class="compare"
-            href="#/system/shadow"
+            href="#/advanced/shadow"
             title={t('controlCompareTitle')}
             data-testid="control-compare"
           >

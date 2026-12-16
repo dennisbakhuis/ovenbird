@@ -1,5 +1,5 @@
 <!--
-  Replay: "What would ovenbird have sent?" (System → Replay, `#/system/replay`). Replays the stored
+  Replay: "What would ovenbird have sent?" (Advanced → Replay, `#/advanced/replay`). Replays the stored
   decisions of a period with the active configuration, a stored version or the current draft, and
   lays the result next to what ovenbird recorded and what the pump actually ran on: summary
   figures, the three lines, how it decided and the episodes against the pump. Open loop: a fixed
@@ -24,11 +24,14 @@
   import { draft } from '$lib/core/draft.svelte';
   import { formatDateTime, formatDuration, formatNumber } from '$lib/core/format';
   import type { LiveStore } from '$lib/core/live.svelte';
+  import { router } from '$lib/core/router.svelte';
   import { settings, t, tc } from '$lib/core/settings.svelte';
   import type { ConfigVersion } from '$lib/core/types';
   import {
     customPeriod,
     fetchCoverage,
+    periodFromQuery,
+    periodQueryInvalid,
     identityState,
     presetPeriod,
     REPLAY_PRESETS,
@@ -155,6 +158,24 @@
     return () => controller.abort();
   });
 
+  let linkHints = $state<('period' | 'draft')[]>([]);
+  $effect(() => {
+    const query = router.location.query;
+    const wanted = periodFromQuery(query);
+    const hints: ('period' | 'draft')[] = [];
+    if (periodQueryInvalid(query)) hints.push('period');
+    if (query['config'] === 'draft' && draft.count === 0) hints.push('draft');
+    untrack(() => {
+      linkHints = hints;
+      if (wanted) {
+        customFrom = localInput(wanted.from);
+        customTo = localInput(wanted.to);
+        preset = 'custom';
+      }
+      if (query['config'] === 'draft' && draft.count > 0) kind = 'draft';
+    });
+  });
+
   $effect(() => {
     untrack(() => replayRun.resume());
     return () => replayRun.pause();
@@ -217,6 +238,12 @@
       {t('replayNoClaims')}
     </InlineMessage>
   </div>
+
+  {#each linkHints as hint (hint)}
+    <InlineMessage tone="info" icon size="md" testid="replay-link-hint-{hint}">
+      {t(hint === 'period' ? 'replayLinkPeriodInvalid' : 'replayLinkDraftEmpty')}
+    </InlineMessage>
+  {/each}
 
   {#if coveragePhase === 'missing'}
     <Card bare as="div" testid="replay-missing">

@@ -15,7 +15,7 @@ async function language(page: Page, lang: 'en' | 'nl' = 'en'): Promise<void> {
 const tag = () => `tag:t${Math.random().toString(36).slice(2, 10)}`;
 
 async function open(page: Page): Promise<void> {
-  await page.goto('./#/system/trial');
+  await page.goto('./#/advanced/golive');
   await expect(page.getByTestId('trial-checklist')).toBeVisible();
   await expect(page.getByTestId('release-rehearse')).toBeVisible();
 }
@@ -72,7 +72,7 @@ test.describe('release control', () => {
     await expect(days).toContainText('9.2 of 14 days in Shadow');
     await expect(page.locator('[data-check="divergence"] a')).toHaveAttribute(
       'href',
-      '#/system/shadow',
+      '#/advanced/shadow',
     );
     await expect(page.locator('[data-check="rollback_rehearsal"]')).toContainText('Missing');
   });

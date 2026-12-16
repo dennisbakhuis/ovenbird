@@ -1,15 +1,18 @@
 <!--
   FieldGroup: the fields of one or more schema groups. Basic fields are listed; advanced fields
-  of each group sit in a collapsed "More: <group>" block. With `collapsed` and a `title`, the
-  whole set (basic and advanced) goes into one collapsed block — groups by topic. `only` picks
-  and orders explicit field ids. Collapsed blocks remember their state per device and show how
-  many of their fields are changed.
+  of each group (and the few the UI treats as advanced, `UI_ADVANCED`) sit in a collapsed
+  "More: <group>" block, or `more` when given. With `collapsed` and a `title`, the whole set
+  (basic and advanced) goes into one collapsed block — groups by topic. `only` picks and orders
+  explicit field ids. Collapsed blocks remember their state per device and show how many of
+  their fields are changed; each names its fields in `data-fields` so a `?field=` link can open
+  it. In expert view nothing is folded: the advanced fields follow under a small heading.
 -->
 <script lang="ts">
   import { cfg } from '$lib/core/cfg.svelte';
   import { draft } from '$lib/core/draft.svelte';
   import { fieldsOf } from '$lib/core/schema';
-  import { t, tOpt } from '$lib/core/settings.svelte';
+  import { settings, t, tOpt } from '$lib/core/settings.svelte';
+  import { UI_ADVANCED } from '$lib/settings/sections';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
   import type { IconName } from '$lib/core/icons';
   import Details from '$ui/Details.svelte';
@@ -26,6 +29,7 @@
     collapsed?: boolean;
     headings?: boolean;
     testid?: string;
+    more?: string;
     helpTarget?: string | Record<string, string>;
   }
 
@@ -40,13 +44,19 @@
     collapsed = false,
     headings = true,
     testid,
+    more,
     helpTarget,
   }: Props = $props();
 
   const pick = (ids: string[]) =>
     (only ? only.filter((id) => ids.includes(id)) : ids).filter((id) => !exclude.includes(id));
-  const basic = (group: string) => pick(fieldsOf(schema, [group], ['basic']));
-  const advanced = (group: string) => pick(fieldsOf(schema, [group], ['advanced']));
+  const basic = (group: string) =>
+    pick(fieldsOf(schema, [group], ['basic'])).filter((id) => !UI_ADVANCED.has(id));
+  const advanced = (group: string) =>
+    pick(fieldsOf(schema, [group], ['basic', 'advanced'])).filter(
+      (id) => schema.fields[id]?.tier === 'advanced' || UI_ADVANCED.has(id),
+    );
+  const expert = $derived(settings.expert);
   const all = $derived(pick(fieldsOf(schema, groups, ['basic', 'advanced'])));
   const changedOf = (ids: string[]) => ids.filter((id) => draft.has(id)).length;
   const meta = (ids: string[]) => {
@@ -72,11 +82,24 @@
 {/snippet}
 
 {#if collapsed && title}
-  {#if all.length > 0}
+  {#if all.length > 0 && expert}
+    <div
+      class="block open"
+      data-testid={testid ?? `group-${groups[0]}`}
+      data-help={typeof helpTarget === 'string' ? helpTarget : undefined}
+      data-fields={all.join(' ')}
+    >
+      <h3 class="inline-title">{title}</h3>
+      <div class="fields">
+        {#each all as id (id)}{@render field(id)}{/each}
+      </div>
+    </div>
+  {:else if all.length > 0}
     <div
       class="block"
       data-testid={testid ?? `group-${groups[0]}`}
       data-help={typeof helpTarget === 'string' ? helpTarget : undefined}
+      data-fields={all.join(' ')}
     >
       <Details
         summary={title}
@@ -105,12 +128,20 @@
             {#each shown as id (id)}{@render field(id)}{/each}
           </div>
         {/if}
-        {#if extra.length > 0}
-          <div class="block">
+        {#if extra.length > 0 && expert}
+          <div class="block open" data-fields={extra.join(' ')} data-testid="advanced-{group}">
+            {#if shown.length > 0}<h3 class="inline-title">{t('groupAdvanced')}</h3>{/if}
+            <div class="fields">
+              {#each extra as id (id)}{@render field(id)}{/each}
+            </div>
+          </div>
+        {:else if extra.length > 0}
+          <div class="block" data-fields={extra.join(' ')}>
             <Details
-              summary={shown.length > 0
-                ? t('groupMore', { group: groupTitle(group) })
-                : groupTitle(group)}
+              summary={more ??
+                (shown.length > 0
+                  ? t('groupMore', { group: groupTitle(group) })
+                  : groupTitle(group))}
               meta={meta(extra)}
               id="settings.adv.{group}"
               testid="advanced-{group}"
@@ -152,10 +183,26 @@
   .block:first-child {
     border-top: none;
   }
+  .inline-title {
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
   .block :global(.details .body) {
     padding-left: 1.6rem;
   }
   @media (--narrow) {
+    .inline-title {
+      margin: var(--space-2) 0 0;
+      font-size: var(--fs-caption);
+      font-weight: var(--fw-semibold);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
     .block :global(.details .body) {
       padding-left: 0;
     }

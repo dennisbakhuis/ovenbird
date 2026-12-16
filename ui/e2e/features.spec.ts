@@ -40,6 +40,26 @@ const SWITCH: Record<string, string> = {
   house_basics: 'house_basics_enabled',
 };
 
+/** The settings section each feature's switch lives in. */
+const SECTION: Record<string, string> = {
+  weather_compensation: 'heating',
+  room_feedback: 'heating',
+  slow_start: 'protection',
+  minimum_run: 'protection',
+  pump_duty: 'protection',
+  quiet: 'quiet',
+  stove: 'stove',
+  dayshift: 'heating',
+  summer: 'comfort',
+  away: 'comfort',
+  boost: 'comfort',
+  starts_alarm: 'alerts',
+  house_basics: 'house',
+};
+
+/** Switches that save straight away for an admin (quick save) instead of going to the draft. */
+const QUICK = new Set(['quiet', 'stove']);
+
 const tag = () => `tag:f${Math.random().toString(36).slice(2, 10)}`;
 
 async function scenario(context: BrowserContext, value: string, baseURL?: string): Promise<void> {
@@ -61,47 +81,59 @@ async function applyDraft(page: Page): Promise<void> {
   await expect(page.getByTestId('draft-bar')).toBeHidden();
 }
 
-test('lists the thirteen features in order, each with a card', async ({
+test('the overview lists the thirteen features in order and links each to its switch', async ({
   page,
   context,
   baseURL,
 }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
-  await page.goto('./#/settings/features');
-  await expect(page.getByTestId('settings-features')).toBeVisible();
-  const cards = await page.locator('[data-testid^="feature-"][data-testid$="' + '"]').all();
-  void cards;
-  const order = await page
-    .locator('section[data-testid^="feature-"]')
+  await page.goto('./#/settings');
+  const list = page.getByTestId('overview-features');
+  await expect(list).toBeVisible();
+  const order = await list
+    .locator('a[data-testid^="switched-"]')
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')));
-  expect(order).toEqual(IDS.map((id) => `feature-${id}`));
-  await expect(page.getByTestId('feature-state-stove')).toHaveText('On');
-  await expect(page.getByTestId('feature-state-dayshift')).toHaveText('Off');
-  await expect(page.getByTestId('feature-state-weather_compensation')).toHaveText('Active now');
+  expect(order).toEqual(IDS.map((id) => `switched-${id}`));
+  await expect(page.getByTestId('switched-stove')).toContainText('On');
+  await expect(page.getByTestId('switched-dayshift')).toContainText('Off');
+  await expect(page.getByTestId('switched-weather_compensation')).toContainText('Active now');
+  for (const id of IDS)
+    await expect(page.getByTestId(`switched-${id}`)).toHaveAttribute(
+      'href',
+      `#/settings/${SECTION[id]}?field=${id === 'dayshift' ? 'control_dayshift_use' : SWITCH[id]}`,
+    );
+  await page.getByTestId('switched-slow_start').click();
+  await expect(page).toHaveURL(/#\/settings\/protection\?field=control_ramp_enabled$/);
+  await expect(page.getByTestId('feature-slow_start')).toBeInViewport();
 });
 
 for (const id of IDS.filter((i) => i !== 'dayshift')) {
-  test(`the ${id} switch toggles, saves and the pill follows`, async ({
+  test(`the ${id} switch sits in the ${SECTION[id]} section header and the pill follows`, async ({
     page,
     context,
     baseURL,
   }) => {
     await scenario(context, tag(), baseURL);
     await language(page);
-    await page.goto('./#/settings/features');
+    await page.goto(`./#/settings/${SECTION[id]}`);
     const card = page.getByTestId(`feature-${id}`);
-    const toggle = card.getByRole('switch').first();
+    const header = card.getByTestId(`feature-switch-${id}`);
+    const toggle = header.getByRole('switch').first();
     const was = await toggle.isChecked();
     await toggle.locator('xpath=..').click();
     await expect(toggle).toBeChecked({ checked: !was });
-    await expect(page.getByTestId('draft-count')).toHaveText('1 change');
-    await applyDraft(page);
+    if (QUICK.has(id)) {
+      await expect(page.getByTestId('quick-toast')).toContainText('Saved');
+      await expect(page.getByTestId('draft-bar')).toBeHidden();
+    } else {
+      await expect(page.getByTestId('draft-count')).toHaveText('1 change');
+      await applyDraft(page);
+    }
     await expect(toggle).toBeChecked({ checked: !was });
     const pill = page.getByTestId(`feature-state-${id}`);
     if (was) await expect(pill).toHaveText('Off');
     else await expect(pill).not.toHaveText('Off');
-    expect(SWITCH[id]).toBeTruthy();
   });
 }
 
@@ -112,7 +144,7 @@ test('the day shift offers on once its experimental side is accepted', async ({
 }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
-  await page.goto('./#/settings/features');
+  await page.goto('./#/settings/heating');
   const card = page.getByTestId('feature-dayshift');
   const ack = page.getByTestId('feature-ack-input-dayshift');
   await expect(page.getByTestId('dayshift-mode-off')).toBeChecked();
@@ -146,11 +178,11 @@ test('the day shift offers on once its experimental side is accepted', async ({
 test('a day shift that is on says it is experimental', async ({ page, context, baseURL }) => {
   await scenario(context, `${tag()}.dayshift:on`, baseURL);
   await language(page);
-  await page.goto('./#/settings/features');
+  await page.goto('./#/settings/heating');
   await expect(page.getByTestId('feature-ack-input-dayshift')).toBeChecked();
   await expect(page.getByTestId('dayshift-mode-on')).toBeChecked();
   await expect(page.getByTestId('feature-experimental-dayshift')).toBeVisible();
-  await page.goto('./#/setpoint');
+  await page.goto('./#/insights/why');
   await expect(page.getByTestId('dayshift-card')).toHaveAttribute('data-mode', 'on');
   await expect(page.getByTestId('dayshift-experimental')).toHaveText('Experimental');
   await expect(page.getByTestId('dayshift-offset')).toContainText('applied');
@@ -162,7 +194,7 @@ for (const lang of ['en', 'nl'] as const) {
       await scenario(context, tag(), baseURL);
       await language(page, lang);
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('./#/settings/features');
+      await page.goto('./#/settings/heating');
       const card = page.getByTestId('feature-dayshift');
       await expect(page.getByTestId('feature-ack-why-dayshift')).toBeVisible();
       await card.scrollIntoViewIfNeeded();
@@ -184,7 +216,7 @@ for (const lang of ['en', 'nl'] as const) {
 test('day shift times use a time input and are validated', async ({ page, context, baseURL }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
-  await page.goto('./#/settings/features');
+  await page.goto('./#/settings/heating');
   const start = page.locator('#field-control_dayshift_day_start');
   await expect(start).toHaveAttribute('type', 'time');
   await expect(start).toHaveValue('09:00');
@@ -196,38 +228,41 @@ test('day shift times use a time input and are validated', async ({ page, contex
   await page.getByTestId('draft-discard').click();
 });
 
-test('advanced settings sit in a closed block, expert ones are read-only', async ({
+test('advanced settings sit in a closed block; expert view opens them and lists the fixed ones', async ({
   page,
   context,
   baseURL,
 }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
-  await page.goto('./#/settings/features');
+  await page.goto('./#/settings/heating');
   await expect(page.locator('#field-control_dayshift_min_sun_wm2')).toHaveCount(0);
-  await page.getByTestId('feature-more-dayshift').locator('summary').click();
+  await page.getByTestId('advanced-dayshift').locator('summary').click();
   await expect(page.locator('#field-control_dayshift_min_sun_wm2')).toBeVisible();
+  await expect(page.getByTestId('fixed-heating')).toHaveCount(0);
+  await expect(page.getByTestId('field-key-control_dayshift_min_sun_wm2')).toHaveCount(0);
 
-  await page.getByTestId('feature-fixed-slow_start').locator('summary').click();
-  await expect(page.getByTestId('feature-fixed-hint-slow_start')).toContainText(
-    'set when ovenbird is installed',
+  await page.evaluate(() => localStorage.setItem('ovenbird.expert', 'on'));
+  await page.goto('./#/settings/protection');
+  await page.reload();
+  await expect(page.locator('#field-control_ramp_hold_s')).toBeVisible();
+  await expect(page.getByTestId('field-key-control_ramp_hold_s')).toContainText(
+    'control_ramp_hold_s',
   );
-  const row = page.getByTestId('fixed-control_ramp_dwell_s');
+  await expect(page.getByTestId('field-key-control_ramp_hold_s')).toContainText('default');
+  const row = page.getByTestId('fixed-protection').getByTestId('fixed-control_ramp_dwell_s');
   await expect(row).toContainText('3 min');
+  await expect(row).toContainText('control_ramp_dwell_s');
   await expect(row.locator('input')).toHaveCount(0);
   await expect(page.getByTestId('draft-bar')).toBeHidden();
-  await expect(page.getByTestId('feature-link-slow_start')).toHaveAttribute(
-    'href',
-    /#\/settings\/behaviour$/,
-  );
 });
 
-test('the features section fits a phone', async ({ page, context, baseURL }) => {
+test('the settings overview fits a phone', async ({ page, context, baseURL }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
   await page.setViewportSize({ width: 400, height: 860 });
-  await page.goto('./#/settings/features');
-  await expect(page.getByTestId('feature-house_basics')).toBeVisible();
+  await page.goto('./#/settings');
+  await expect(page.getByTestId('switched-house_basics')).toBeVisible();
   await settled(page);
   const m = await page.evaluate(() => ({
     h: document.documentElement.scrollHeight,
@@ -235,15 +270,15 @@ test('the features section fits a phone', async ({ page, context, baseURL }) => 
     iw: window.innerWidth,
   }));
   expect(m.w).toBeLessThanOrEqual(m.iw);
-  expect(m.h, `features height at 400 px: ${m.h}`).toBeLessThanOrEqual(allowedHeight(4000));
+  expect(m.h, `overview height at 400 px: ${m.h}`).toBeLessThanOrEqual(allowedHeight(4000));
 });
 
 test('start a boost from Home and stop it', async ({ page, context, baseURL }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
   await page.goto('./#/home');
-  await expect(page.getByTestId('home-boost')).toBeVisible();
   await page.getByTestId('home-boost-toggle').click();
+  await expect(page.getByTestId('home-boost')).toBeVisible();
   await page.getByTestId('home-boost-offset-1.5').click();
   await page.getByTestId('home-boost-hours-4').click();
   await page.getByTestId('home-boost-start').click();
@@ -330,9 +365,14 @@ test('away that is running and the return phase show on Home', async ({
 test('boost and away are hidden when switched off', async ({ page, context, baseURL }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
-  await page.goto('./#/settings/features');
+  await page.goto('./#/settings/comfort');
   for (const id of ['boost', 'away'])
-    await page.getByTestId(`feature-${id}`).getByRole('switch').first().locator('xpath=..').click();
+    await page
+      .getByTestId(`feature-switch-${id}`)
+      .getByRole('switch')
+      .first()
+      .locator('xpath=..')
+      .click();
   await applyDraft(page);
   await page.goto('./#/home');
   await expect(page.getByTestId('home-verdict')).toBeVisible();
@@ -344,7 +384,7 @@ for (const phase of ['boost', 'setback', 'recovery', 'blocked', 'idle'] as const
   test(`the day shift card shows the ${phase} phase`, async ({ page, context, baseURL }) => {
     await scenario(context, `${tag()}.dayshift:${phase}`, baseURL);
     await language(page);
-    await page.goto('./#/setpoint');
+    await page.goto('./#/insights/why');
     const card = page.getByTestId('dayshift-card');
     await expect(card).toHaveAttribute('data-phase', phase);
     await expect(card).toHaveAttribute('data-mode', 'shadow');
@@ -371,18 +411,18 @@ test('the day shift card is absent while the day shift is off', async ({
 }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
-  await page.goto('./#/setpoint');
+  await page.goto('./#/insights/why');
   await expect(page.getByTestId('setpoint-now')).toBeVisible();
   await expect(page.getByTestId('dayshift-card')).toHaveCount(0);
 });
 
-test('the summer switch shows on Home and in the features', async ({ page, context, baseURL }) => {
+test('the summer switch shows on Home and in Comfort', async ({ page, context, baseURL }) => {
   await scenario(context, `${tag()}.summer:on`, baseURL);
   await language(page);
   await page.goto('./#/home');
   await expect(page.getByTestId('home-summer')).toContainText('no space heating');
   await expect(page.getByTestId('home-summer')).toContainText('19.4');
-  await page.goto('./#/settings/features');
+  await page.goto('./#/settings/comfort');
   await expect(page.getByTestId('feature-state-summer')).toHaveText('Active now');
 });
 
@@ -396,8 +436,8 @@ test('the summer switch collecting its mean is named', async ({ page, context, b
 test('the start-count alarm has its own words', async ({ page, context, baseURL }) => {
   await scenario(context, tag(), baseURL);
   await language(page);
-  await page.goto('./#/settings/features');
-  await page.getByTestId('feature-more-starts_alarm').locator('summary').click();
+  await page.goto('./#/settings/alerts');
+  await page.getByTestId('advanced-monitors').locator('summary').click();
   await expect(page.getByTestId('field-safety_starts_per_hour_max')).toContainText(
     'Most starts per hour',
   );
@@ -412,12 +452,12 @@ for (const lang of ['en', 'nl'] as const) {
       await scenario(context, `${tag()}.dayshift:boost.boost:active.summer:on`, baseURL);
       await language(page, lang);
       await page.setViewportSize({ width, height });
-      await page.goto('./#/settings/features');
+      await page.goto('./#/settings/heating');
       await expect(page.getByTestId('feature-state-dayshift')).toHaveText(
         lang === 'en' ? 'Shadow' : 'Schaduw',
       );
       await settled(page);
-      await page.screenshot({ path: `${SHOTS}/features-${lang}-${width}.png`, fullPage: true });
+      await page.screenshot({ path: `${SHOTS}/heating-${lang}-${width}.png`, fullPage: true });
       await page.goto('./#/home');
       await expect(page.getByTestId('home-boost-active')).toBeVisible();
       await settled(page);
@@ -428,7 +468,7 @@ for (const lang of ['en', 'nl'] as const) {
         path: `${SHOTS}/home-boost-away-${lang}-${width}.png`,
         fullPage: true,
       });
-      await page.goto('./#/setpoint');
+      await page.goto('./#/insights/why');
       await expect(page.getByTestId('dayshift-card')).toBeVisible();
       await settled(page);
       await page

@@ -1,12 +1,12 @@
 import type { system as en } from '$lib/i18n/en/system';
 
 export const system: Record<keyof typeof en, string> = {
-  systemTitle: 'Systeem',
-  systemTabs: 'Onderdelen van systeem',
-  tab_overview: 'Overzicht',
+  advancedTitle: 'Geavanceerd',
+  advancedTabs: 'Onderdelen van geavanceerd',
+  tab_golive: 'Overstap',
+  tab_health: 'Gezondheid',
   tab_signals: 'Signalen',
-  tab_shadow: 'Vergelijken',
-  tab_trial: 'Proef',
+  tab_shadow: 'Schaduw',
   modeCardTitle: 'Regelmodus',
   modeName_auto: 'Automatisch',
   modeName_shadow: 'Schaduw',
@@ -213,7 +213,7 @@ export const system: Record<keyof typeof en, string> = {
   envelopeRuleText_declared:
     'De veiligheidsregel op de HeishaMon is als geïnstalleerd opgegeven, maar is nog niet in actie gezien.',
   envelopeRuleText_recorded:
-    'De veiligheidsregel is vastgelegd terwijl hij de watertemperatuur corrigeerde. Een beheerder moet dit nog bevestigen op de pagina Proef.',
+    'De veiligheidsregel is vastgelegd terwijl hij de watertemperatuur corrigeerde. Een beheerder moet dit nog bevestigen op het tabblad Overstap.',
   envelopeRuleText_proven:
     'De veiligheidsregel op de HeishaMon is gezien terwijl hij de watertemperatuur terug binnen zijn band zette.',
   envelopeEvidence:

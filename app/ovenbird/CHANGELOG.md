@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 - 2026-12-16
+
+- Changed: the UI is reorganised into five areas (Home, Insights, Status, Settings,
+  Advanced), with settings in 11 task-based sections, search, a setup guide and plainer
+  names in English and Dutch. Old links keep working.
+- Changed: a lighter, more colourful look with a softer dark theme.
+- Added: quick save with undo for the comfort target and other everyday settings, a Status
+  page with one card per problem and what you can do about it, and an Energy tab.
+
 ## 0.7.0 - 2026-12-15
 
 - Security: a hardening release after a security audit. Failed-login lockout cannot be

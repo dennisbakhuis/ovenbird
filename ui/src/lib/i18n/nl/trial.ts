@@ -1,6 +1,9 @@
 import type { trial as en } from '$lib/i18n/en/trial';
 
 export const trial: Record<keyof typeof en, string> = {
+  setupTitle: 'Installatiegids',
+  setupLead:
+    'Acht korte stappen om ovenbird klaar te maken. Doe ze in elke volgorde: niets is geblokkeerd, en elke knop opent de juiste instelling en brengt je hier terug.',
   trialLead:
     'Wat er nog nodig is voordat ovenbird het overneemt van de andere regeling, hoe de proef zich verhoudt tot daarvoor, en hoe je de regeling teruggeeft.',
   trialLoading: 'Checklist voor de proef laden…',
@@ -206,14 +209,14 @@ export const trial: Record<keyof typeof en, string> = {
   trialNextTitle: 'Volgende stappen terug naar je vorige regeling',
   trialNext1: 'Zet je vorige regeling (bijvoorbeeld een Node-RED-flow) weer aan.',
   trialNext2:
-    'Controleer de eerste schrijfactie: de watertemperatuur verandert in Vergelijken, en Activiteit toont geen alarm voor een vreemde schrijver van ovenbird.',
+    'Controleer de eerste schrijfactie: de watertemperatuur verandert in Schaduw, en Status toont geen alarm voor een vreemde schrijver van ovenbird.',
   trialNext3:
     'Laat ovenbird uitgezet: hij kijkt mee zonder te sturen en legt het verschil met je vorige regeling vast.',
   trialNext4: 'Wil je later weer overstappen, gebruik dan Aanzetten.',
   trialNextRehearsal:
     'Dit was een oefening: wil je dat ovenbird weer regelt, kies dan nu Aanzetten.',
-  trialCompareLink: 'Vergelijken openen',
-  trialActivityLink: 'Activiteit openen',
+  trialCompareLink: 'Schaduw openen',
+  trialActivityLink: 'Status openen',
   trialErrorForbidden: 'Alleen een beheerder kan dit doen.',
   trialErrorFailed: 'Het verzoek is mislukt. Er is niets gestart.',
   envelopeProofLead:

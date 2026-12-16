@@ -31,11 +31,11 @@ export const replay = {
   replayConfigLabel: 'Instelling',
   replayConfig_active: 'Actieve instelling',
   replayConfig_version: 'Een opgeslagen versie',
-  replayConfig_draft: 'Het huidige concept',
+  replayConfig_draft: 'Je niet-opgeslagen wijzigingen',
   replayConfigActiveNote: 'Versie {version}, zoals die nu draait.',
-  replayConfigDraftNote: 'Wijzigingen in het concept, bovenop de actieve instelling: {n}.',
+  replayConfigDraftNote: 'Niet-opgeslagen wijzigingen, bovenop de actieve instelling: {n}.',
   replayConfigDraftEmpty:
-    'Het concept heeft geen wijzigingen: het speelt de actieve instelling na.',
+    'Er zijn geen niet-opgeslagen wijzigingen: het speelt de actieve instelling na.',
   replayVersionLabel: 'Versie',
   replayVersionOption: 'Versie {version} · {date}',
   replayVersionsMissing: 'De opgeslagen versies konden niet worden geladen.',
@@ -66,7 +66,7 @@ export const replay = {
   replayResultConfig_active: 'Actieve instelling (versie {version})',
   replayResultConfig_activePlain: 'Actieve instelling',
   replayResultConfig_version: 'Versie {version}',
-  replayResultConfig_draft: 'Concept ({n} gewijzigd)',
+  replayResultConfig_draft: 'Niet-opgeslagen wijzigingen ({n} gewijzigd)',
   replayIdentity_exact:
     'Exact: elke beslissing opnieuw doorlopen met de instelling waarmee hij draaide gaf alle {n} vastgelegde aanvoertemperaturen terug.',
   replayIdentity_differs:
@@ -113,4 +113,8 @@ export const replay = {
   replayEpisodesOlder: 'Toon {n} oudere episodes',
   replayEpisodesCapped: 'De nieuwste {shown} van {total} episodes.',
   replayLimitationsTitle: 'Grenzen van dit naspelen',
+  replayLinkPeriodInvalid:
+    'De periode in de link is niet geldig, dus de standaardperiode wordt getoond.',
+  replayLinkDraftEmpty:
+    'Geen niet-opgeslagen wijzigingen om na te spelen; de actieve instellingen worden gebruikt.',
 };

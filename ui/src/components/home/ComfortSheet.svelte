@@ -1,9 +1,13 @@
 <!--
-  ComfortSheet: the comfort temperature one tap from Home. A large stepper in 0.1 °C steps; "Review
-  change" puts the new value into the settings draft and opens the usual review (validate,
-  preview, apply). Cancel leaves the draft as it was.
+  ComfortSheet: the comfort temperature one tap from Home. A large stepper in 0.1 °C steps. The
+  new value goes into the settings draft; "Save" hands it to the quick saver, which applies it
+  (with an undo, after a countdown when the service asks to wait) when the user is an
+  administrator, nothing else is in the draft and the value is inside its usual range. Otherwise
+  ("Review change") the usual review opens, with a short note why. Cancel leaves the draft as it
+  was.
 
-  Props: ctl (ControlStore), room (°C now | null), onclose.
+  Props: ctl (ControlStore), room (°C now | null), delta (K applied to the goal when the sheet
+  opens, from the quick actions' − and +; default 0), onclose.
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -13,18 +17,21 @@
   import { formatNumber } from '$lib/core/format';
   import { reviewRequest } from '$lib/core/reviewRequest.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
+  import { quickSaver } from '$lib/settings/quickSaver.svelte';
   import Modal from '$ui/Modal.svelte';
   import Stepper from '$ui/Stepper.svelte';
 
   let {
     ctl,
     room = null,
+    delta = 0,
     onclose,
-  }: { ctl: ControlStore; room?: number | null; onclose: () => void } = $props();
+  }: { ctl: ControlStore; room?: number | null; delta?: number; onclose: () => void } = $props();
 
   const FIELD = 'control_comfort_c';
   $effect(() => {
     void cfg.loadSchema();
+    void quickSaver.probeAdmin();
   });
 
   const def = $derived(cfg.schema?.fields[FIELD]);
@@ -37,13 +44,22 @@
     return typeof value === 'number' ? value : (active ?? 21);
   });
   let picked = $state<number | null>(null);
-  const value = $derived(picked ?? start);
+  const stepped = $derived(
+    Math.min(def?.max ?? 30, Math.max(def?.min ?? 5, Math.round((start + delta) * 10) / 10)),
+  );
+  const value = $derived(picked ?? stepped);
   const changed = $derived(active === null || Math.abs(value - active) > 1e-9);
   const locale = $derived(settings.language);
 
-  function review(): void {
+  const quick = $derived(quickSaver.precheck({ [FIELD]: value }) === null);
+
+  function save(): void {
     draft.set(FIELD, value, ctl.config);
-    reviewRequest.pending = true;
+    const block = quickSaver.offer(FIELD, 'home');
+    if (block !== null) {
+      quickSaver.explain(block);
+      reviewRequest.pending = true;
+    }
     onclose();
   }
 </script>
@@ -77,10 +93,11 @@
       type="button"
       variant="primary"
       disabled={!changed}
-      onclick={review}
+      onclick={save}
       data-testid="comfort-sheet-review"
+      data-quick={quick}
     >
-      {t('comfortSheetReview')}
+      {quick ? t('comfortSheetSave') : t('comfortSheetReview')}
     </Button>
   {/snippet}
 </Modal>

@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/data',
-  title: 'Systeem: data',
+  title: 'Geavanceerd: data',
   lead: 'Hoe groot de historie is, hoe lang die bewaard blijft en hoe je hem downloadt: een paar signalen als spreadsheet, de logboeken, alles als één archief, of het jaararchief met bevroren maanden.',
   art: 'system',
   sections: [
@@ -49,7 +49,7 @@ export const topic: HelpTopic = {
       id: 'journals',
       kind: 'see',
       title: 'Logboeken',
-      body: 'Elke beslissing, elk commando, alarm of elke weersverwachting in de gekozen periode, in het gekozen formaat. Anders dan op de Activiteit-pagina’s is er geen grens van 5.000 rijen.',
+      body: 'Elke beslissing, elk commando, alarm of elke weersverwachting in de gekozen periode, in het gekozen formaat. Anders dan op de tabbladen van Status is er geen grens van 5.000 rijen.',
       target: 'system/data.journals',
     },
     {

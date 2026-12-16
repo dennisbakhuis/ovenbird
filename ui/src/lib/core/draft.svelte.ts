@@ -3,7 +3,9 @@ import { asCurve, sameCurve } from './curve';
 import { CONNECTION_FIELDS } from './schema';
 import type { ConfigDoc, ConfigExport, ConfigSchema } from './types';
 
-const STORAGE_KEY = `${STORAGE_PREFIX}draft`;
+/** The localStorage key of the draft, for a `storage` event from another tab. */
+export const DRAFT_STORAGE_KEY = `${STORAGE_PREFIX}draft`;
+const STORAGE_KEY = DRAFT_STORAGE_KEY;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -26,6 +28,12 @@ export interface DraftOrigin {
   label: string;
   comment: string;
 }
+
+/**
+ * A change to the draft that did not come from editing one field: a field put back, a rebase
+ * that dropped changes, a document or suggestion loaded over it, or the draft cleared.
+ */
+export type DraftEvent = { kind: 'revert'; field: string } | { kind: 'prune' | 'load' | 'clear' };
 
 export interface ImportOutcome {
   imported: string[];
@@ -95,10 +103,36 @@ export class DraftStore {
   base = $state<number | null>(null);
   origin = $state<DraftOrigin | null>(null);
   #storage: StorageLike | null;
+  #listeners: ((event: DraftEvent) => void)[] = [];
 
   constructor(storage: StorageLike | null = browserStorage()) {
     this.#storage = storage;
     this.#load();
+  }
+
+  /**
+   * Call `listener` on every draft event; returns the function that stops it.
+   */
+  listen(listener: (event: DraftEvent) => void): () => void {
+    this.#listeners = [...this.#listeners, listener];
+    return () => {
+      this.#listeners = this.#listeners.filter((known) => known !== listener);
+    };
+  }
+
+  /**
+   * Read the draft again from storage, as another tab left it. Without storage nothing changes.
+   */
+  reload(): void {
+    if (!this.#storage) return;
+    this.changes = {};
+    this.base = null;
+    this.origin = null;
+    this.#load();
+  }
+
+  #emit(event: DraftEvent): void {
+    for (const listener of this.#listeners) listener(event);
   }
 
   get count(): number {
@@ -143,6 +177,7 @@ export class DraftStore {
     delete this.changes[field];
     this.origin = null;
     this.#touch(config);
+    this.#emit({ kind: 'revert', field });
   }
 
   /**
@@ -165,6 +200,7 @@ export class DraftStore {
     }
     this.origin = this.count > 0 ? origin : null;
     this.#touch(config);
+    this.#emit({ kind: 'load' });
     return this.count;
   }
 
@@ -173,6 +209,7 @@ export class DraftStore {
     this.base = null;
     this.origin = null;
     this.#save();
+    this.#emit({ kind: 'clear' });
   }
 
   /**
@@ -191,6 +228,7 @@ export class DraftStore {
     }
     this.base = this.count > 0 ? config.version : null;
     this.#save();
+    this.#emit({ kind: 'prune' });
   }
 
   /**
@@ -242,6 +280,7 @@ export class DraftStore {
     this.changes = next;
     this.origin = null;
     this.#touch(config);
+    this.#emit({ kind: 'load' });
     return outcome;
   }
 

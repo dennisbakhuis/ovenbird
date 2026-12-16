@@ -39,7 +39,7 @@ for (const width of [1400, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await scenario(context, tag(), baseURL);
     await language(page, 'en');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     await expect(page.getByTestId('house-page')).toBeVisible();
     await expect(page.getByTestId('house-loss-now')).toBeVisible();
     await expect(page.getByTestId('house-heat-pump')).toBeVisible();
@@ -64,10 +64,9 @@ for (const lang of ['en', 'nl'] as const) {
       await page.setViewportSize({ width: 400, height: 900 });
       await scenario(context, value ? `${tag()}.${value}` : tag(), baseURL);
       await language(page, lang);
-      await page.goto('./#/house');
+      await page.goto('./#/insights/house');
       await expect(page.getByTestId('house-facts-input')).toBeVisible();
-      await page.getByTestId('house-facts-input-details').locator('summary').click();
-      await expect(page.locator('#field-house_occupants')).toBeVisible();
+      await expect(page.getByTestId('house-facts-link')).toBeVisible();
       const dims = await size(page);
       expect(dims.scroll).toBeLessThanOrEqual(dims.inner);
       expect(dims.height, `phone height ${name} ${lang}`).toBeLessThanOrEqual(
@@ -85,13 +84,13 @@ test('the facts card comes last and the heat-loss cards come first', async ({
   await page.setViewportSize({ width: 1400, height: 900 });
   await scenario(context, tag(), baseURL);
   await language(page, 'en');
-  await page.goto('./#/house');
+  await page.goto('./#/insights/house');
   await expect(page.getByTestId('house-facts-input')).toBeVisible();
   const top = async (id: string) => (await page.getByTestId(id).boundingBox())?.y ?? 0;
   const facts = await top('house-facts-input');
   for (const id of ['house-loss-now', 'house-heat-pump', 'house-loss-fit', 'house-by-weather'])
     expect(await top(id), id).toBeLessThan(facts);
-  await expect(page.getByTestId('house-facts-input-details')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#field-house_occupants')).toHaveCount(0);
 });
 
 test('the House page asks the service for no model data', async ({ page, context, baseURL }) => {
@@ -102,11 +101,11 @@ test('the House page asks the service for no model data', async ({ page, context
     const url = request.url();
     if (/\/api\/v1\/insight\/house/.test(url)) asked.push(url);
   });
-  await page.goto('./#/house');
+  await page.goto('./#/insights/house');
   await expect(page.getByTestId('house-loss-now')).toBeVisible();
   await page.goto('about:blank');
   await page.goto('./#/more');
-  await expect(page.getByTestId('more-house')).toBeVisible();
+  await expect(page.getByTestId('more-links')).toBeVisible();
   expect(asked).toEqual([]);
 });
 
@@ -120,6 +119,7 @@ test('an old deep link to a removed tab still shows the House page', async ({
   for (const hash of ['#/house/model', '#/house/learning', '#/house/what-if']) {
     await page.goto('about:blank');
     await page.goto(`./${hash}`);
+    await expect(page).toHaveURL(/#\/insights\/house\//);
     await expect(page.getByTestId('house-loss-now')).toBeVisible();
     await expect(page.getByTestId('house-facts-input')).toBeVisible();
   }
@@ -128,7 +128,7 @@ test('an old deep link to a removed tab still shows the House page', async ({
 test('the Dutch page uses the Dutch terms', async ({ page, context, baseURL }) => {
   await scenario(context, tag(), baseURL);
   await language(page, 'nl');
-  await page.goto('./#/house');
+  await page.goto('./#/insights/house');
   await expect(page.getByTestId('house-loss-now')).toContainText('Warmteverlies nu');
   await expect(page.getByTestId('house-heat-pump')).toContainText('aanvoertemperatuur');
   await expect(page.getByTestId('house-loss-night')).toContainText('doorgetrokken');
@@ -143,22 +143,22 @@ test('Settings has a House section with the floor area', async ({ page, context,
   const section = page.getByTestId('house-section');
   await expect(section).toBeVisible();
   await expect(page.locator('#field-house_floor_area_m2')).toHaveValue('150');
-  await section.getByTestId('house-section-link').click();
-  await expect(page).toHaveURL(/#\/house$/);
+  await page.getByTestId('house-section-link').click();
+  await expect(page).toHaveURL(/#\/insights\/house$/);
 });
 
-test('Home and More lead to the House page', async ({ page, context, baseURL }) => {
+test('Home and Insights lead to the House page', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 400, height: 900 });
   await scenario(context, tag(), baseURL);
   await language(page, 'en');
   await page.goto('./#/home');
+  await page.getByTestId('bottom-insights').click();
   const link = page.getByTestId('week-house-link');
-  await expect(link).toHaveAttribute('href', '#/house');
-  await page.goto('./#/more');
-  const more = page.getByTestId('more-house');
-  await expect(more).toContainText('What you know about the house');
-  await more.click();
-  await expect(page).toHaveURL(/#\/house$/);
+  await expect(link).toHaveAttribute('href', '#/insights/house');
+  const tabs = page.getByRole('navigation', { name: 'Insights sections' });
+  await tabs.getByRole('link', { name: 'House' }).click();
+  await expect(page).toHaveURL(/#\/insights\/house$/);
+  await expect(page.getByTestId('house-loss-now')).toBeVisible();
 });
 
 test('the desktop navigation reaches House and Settings', async ({ page, context, baseURL }) => {
@@ -167,10 +167,13 @@ test('the desktop navigation reaches House and Settings', async ({ page, context
   await language(page, 'en');
   await page.goto('./#/home');
   const nav = page.getByTestId('top-nav');
-  await expect(nav.getByRole('link', { name: 'Settings' })).toHaveCount(0);
-  await nav.getByRole('link', { name: 'House' }).click();
-  await expect(page).toHaveURL(/#\/house$/);
-  await expect(nav.getByRole('link', { name: 'House' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: 'Insights' }).click();
+  await page
+    .getByRole('navigation', { name: 'Insights sections' })
+    .getByRole('link', { name: 'House' })
+    .click();
+  await expect(page).toHaveURL(/#\/insights\/house$/);
+  await expect(nav.getByRole('link', { name: 'Insights' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('house-loss-now')).toBeVisible();
   await page.getByTestId('nav-settings').click();
   await expect(page).toHaveURL(/#\/settings$/);
@@ -178,32 +181,27 @@ test('the desktop navigation reaches House and Settings', async ({ page, context
   await expect(page.getByTestId('settings-overview')).toBeVisible();
 });
 
-test('a fact edited on the House page goes through the draft bar and applies', async ({
+test('the House page links to Settings → My house, where a fact goes through the draft bar', async ({
   page,
   context,
   baseURL,
 }) => {
   await scenario(context, tag(), baseURL);
   await language(page, 'en');
-  await page.goto('./#/house');
+  await page.goto('./#/insights/house');
   const card = page.getByTestId('house-facts-input');
   await expect(card).toContainText('What you know about the house');
-  await expect(page.getByTestId('house-facts-input-details')).not.toHaveAttribute('open', '');
-  await expect(card).toContainText('1 set');
-  await page.getByTestId('house-facts-input-details').locator('summary').click();
-  await expect(page.getByTestId('field-house_build_period')).toBeVisible();
+  await expect(card.locator('select, input')).toHaveCount(0);
+  await card.getByTestId('house-facts-link').click();
+  await expect(page).toHaveURL(/#\/settings\/house$/);
   await page.locator('select#field-house_build_period').selectOption('1975_1991');
   await expect(page.getByTestId('draft-count')).toHaveText('1 change');
-  await expect(card).toContainText('1 change');
   await applyDraft(page);
   await expect(page.getByTestId('draft-bar')).toHaveCount(0);
-  await expect(card).toContainText('2 set');
-  await expect(page.locator('select#field-house_build_period')).toHaveValue('1975_1991');
-  await page.goto('./#/settings/house');
   await expect(page.locator('select#field-house_build_period')).toHaveValue('1975_1991');
 });
 
-test('Settings → House shows the same fields as the House page', async ({
+test('Settings → My house holds the facts the House page used to edit', async ({
   page,
   context,
   baseURL,
@@ -218,27 +216,24 @@ test('Settings → House shows the same fields as the House page', async ({
   await expect(page.locator('#field-house_occupants')).toHaveValue('3');
   await expect(page.locator('#field-house_floor_heating_share')).toHaveCount(0);
   await expect(page.getByText('Share of floor heating')).toHaveCount(0);
-  await page.goto('./#/house');
+  await page.goto('./#/insights/house');
   await expect(page.locator('select#field-house_build_period')).toHaveCount(0);
-  await page.getByTestId('house-facts-input-details').locator('summary').click();
-  await expect(page.locator('select#field-house_build_period')).toHaveValue('1975_1991');
-  await expect(page.locator('#field-house_occupants')).toHaveValue('3');
 });
 
-test('the facts card counts the facts that are set, in both languages', async ({
+test('the facts card asks for the facts until one is set, in both languages', async ({
   page,
   context,
   baseURL,
 }) => {
   await scenario(context, `${tag()}.house:facts`, baseURL);
   await language(page, 'en');
-  await page.goto('./#/house');
-  await expect(page.getByTestId('house-facts-input-details')).not.toHaveAttribute('open', '');
-  await expect(page.getByTestId('house-facts-input')).toContainText('3 set');
+  await page.goto('./#/insights/house');
+  await expect(page.getByTestId('house-facts-link')).toHaveText(/Edit them in Settings → My house/);
+  await expect(page.getByTestId('house-facts-intro')).toHaveCount(0);
   await language(page, 'nl');
   await page.goto('about:blank');
-  await page.goto('./#/house');
-  await expect(page.getByTestId('house-facts-input')).toContainText('3 ingevuld');
+  await page.goto('./#/insights/house');
+  await expect(page.getByTestId('house-facts-link')).toHaveText(/Instellingen → Mijn huis/);
 });
 
 test('no model settings are left on the House page or in Settings', async ({
@@ -248,7 +243,7 @@ test('no model settings are left on the House page or in Settings', async ({
 }) => {
   await scenario(context, tag(), baseURL);
   await language(page, 'en');
-  for (const hash of ['#/house', '#/settings/house']) {
+  for (const hash of ['#/insights/house', '#/settings/house']) {
     await page.goto('about:blank');
     await page.goto(`./${hash}`);
     await expect(page.locator('#field-house_ua_min_w_per_k')).toHaveCount(0);
@@ -265,7 +260,7 @@ test.describe('house basics states', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await language(page, 'en');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     await expect(page.getByTestId('house-loss-value')).toContainText('2.8');
     await expect(page.getByTestId('house-loss-provisional')).toHaveCount(0);
     await expect(page.getByTestId('house-loss-basis')).toContainText('2 °C outside');
@@ -287,7 +282,7 @@ test.describe('house basics states', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await language(page, 'en');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     const slider = page.getByTestId('house-supply-slider');
     await expect(slider).toBeVisible();
     await expect(page.getByTestId('house-supply-value')).toContainText('30 °C supply');
@@ -310,7 +305,7 @@ test.describe('house basics states', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await language(page, 'en');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     await page.getByTestId('house-loss-fit').locator('summary').click();
     await expect(page.getByTestId('scatter-line')).toBeVisible();
     for (const mark of ['used', 'outlier', 'near_balance'])
@@ -330,7 +325,7 @@ test.describe('house basics states', () => {
   }) => {
     await scenario(context, `${tag()}.basics:provisional`, baseURL);
     await language(page, 'en');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     await expect(page.getByTestId('house-loss-value')).toBeVisible();
     await expect(page.getByTestId('house-loss-provisional')).toHaveText('provisional');
     await expect(page.getByTestId('house-loss-reasons')).toContainText('Fewer than 30 days');
@@ -344,7 +339,7 @@ test.describe('house basics states', () => {
   }) => {
     await scenario(context, `${tag()}.basics:collecting`, baseURL);
     await language(page, 'en');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     const card = page.getByTestId('house-collecting');
     await expect(card).toContainText('6 of 10 qualifying days');
     await expect(page.getByTestId('house-collecting-reasons')).toContainText(
@@ -362,7 +357,7 @@ test.describe('house basics states', () => {
   test('collecting in Dutch uses the Dutch reasons', async ({ page, context, baseURL }) => {
     await scenario(context, `${tag()}.basics:collecting`, baseURL);
     await language(page, 'nl');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     await expect(page.getByTestId('house-collecting')).toContainText('6 van de 10 bruikbare dagen');
     await expect(page.getByTestId('house-collecting-reasons')).toContainText(
       'Nog te weinig bruikbare dagen',
@@ -376,7 +371,7 @@ test.describe('house basics states', () => {
   }) => {
     await scenario(context, `${tag()}.basics:off`, baseURL);
     await language(page, 'en');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     await expect(page.getByTestId('house-disabled')).toContainText('House basics are off');
     await expect(page.getByTestId('house-loss-now')).toHaveCount(0);
     await expect(page.getByTestId('house-heat-pump')).toHaveCount(0);
@@ -393,7 +388,7 @@ test.describe('house basics states', () => {
   }) => {
     await scenario(context, `${tag()}.basics:error`, baseURL);
     await language(page, 'en');
-    await page.goto('./#/house');
+    await page.goto('./#/insights/house');
     await expect(page.getByTestId('house-basics-error')).toContainText('could not be loaded');
     await expect(page.getByTestId('house-loss-now')).toHaveCount(0);
     await expect(page.getByTestId('house-facts-input')).toBeVisible();

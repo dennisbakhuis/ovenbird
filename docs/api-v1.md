@@ -88,7 +88,7 @@ A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.7.0", "api_version": 1,
+{"live": true, "ready": true, "version": "0.8.0", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -192,7 +192,7 @@ Numeric signals are averaged per step; enum/boolean signals take the last value 
 
 The decision log: one entry per controller tick (every 60 s), whatever the mode. Default
 window: the last 24 h; `limit` 1..5000 (default 500) keeps the newest entries, returned
-oldest first. Retention: `history_decision_days` (30 days; Settings → Data or
+oldest first. Retention: `history_decision_days` (30 days; Settings → Data & backup or
 `OVENBIRD_HISTORY_DECISION_DAYS`). The whole journal, without the 5,000 cap, comes from
 `GET api/v1/export/journal/decisions`.
 
@@ -1345,7 +1345,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.7.0", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.8.0", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -2106,7 +2106,7 @@ without its address. Without a notifier the body is `{"configured": false, "ntfy
 {"configured": false}, "home_assistant": {"configured": false}}, "deadman":
 {"configured": false}}`.
 
-`health` is the single verdict the System tile and the checklist's `notifications` item
+`health` is the single verdict the Advanced → Health tile and the checklist's `notifications` item
 both use: `state` `not_configured` (no channel), `failing` (a configured channel's last
 send failed, or the last test failed and nothing was delivered since; `reason` names
 the channels), `untested` (no test and nothing delivered yet, or a configured channel
@@ -2141,7 +2141,7 @@ exports and the yearly archive's list are open to the `read` role, like `history
 the journals (decisions, commands, alarms) and the issued forecasts. A decision row
 keeps its JSON texts deflated in one BLOB with a per-database dictionary (an earlier
 decision; a new one each day), about an eighth of the plain text; the API returns the
-texts unchanged. Retention per resolution is a setting (Settings → Data). Rows freed by
+texts unchanged. Retention per resolution is a setting (Settings → Data & backup). Rows freed by
 retention go back to the file system by incremental vacuum; a database from before this
 format is compacted once at start (when a quarter or more of it is free pages) or with
 `POST api/v1/history/compact`. The backup snapshot `history.snapshot.db` is a full copy,
@@ -2188,7 +2188,7 @@ Sizes in bytes and the projection at the retention in effect.
 - `projected_bytes`: the size once every limited resolution is full (its daily rate ×
   its days) plus what is kept forever at its present size and the indexes and small
   tables; `growth_bytes_per_year` what the forever-kept resolutions add per year.
-- `presets`: the simple retention choices of Settings → Data with their values (`0`
+- `presets`: the simple retention choices of Settings → Data & backup with their values (`0`
   keeps forever) and the same projection at their retention: `short` (a month of
   detail: raw 7, 1 min 31, 15 min 366 days, 1 h forever, decisions 31), `standard` (the
   defaults: raw 14, 1 min 90, 15 min and 1 h forever, decisions 30), `long` (a year of
@@ -2269,7 +2269,7 @@ the data directory (needs twice the database size free, else `507`), one at a ti
 
 ### Yearly archive
 
-With `history_archive_enabled` (on by default; Settings → Data or System → Data) every
+With `history_archive_enabled` (on by default; Settings → Data & backup or Advanced → Data) every
 calendar month, in the installation's time zone (`control_timezone`), is frozen into
 `archive/YYYY-MM.zip` in the data directory, independent of the retention: a zip of the
 export archive's form (`history.db`, `config.json`, `manifest.json`) whose `history.db`
@@ -2402,7 +2402,7 @@ malformed period. Audited as `archive_delete`.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.7.0", "api_version": 1, "service_time": "...",
+{"version": "0.8.0", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",
@@ -2452,7 +2452,7 @@ when the envelope curve, the band, the minimum setpoint or the maximum supply ch
 `service_starts` counts starts of this data directory. `admin_password_short` is `true`
 when the admin password is shorter than 12 characters and the caller is the admin (it is
 always `false` for other roles); the service still starts, logs a
-warning, and the System page shows it.
+warning, and Advanced → Health shows it.
 
 ### `GET api/v1/diagnostics?format=json|zip&items=100` (admin)
 

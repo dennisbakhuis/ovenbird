@@ -1,4 +1,7 @@
 export const trial = {
+  setupTitle: 'Setup guide',
+  setupLead:
+    'Eight short steps to get ovenbird ready. Work through them in any order: nothing is blocked, and each button opens the exact setting and brings you back here.',
   trialLead:
     'What is still needed before ovenbird takes over from the other controller, how the trial compares with before, and how to hand control back.',
   trialLoading: 'Loading the trial checklist…',
@@ -196,14 +199,14 @@ export const trial = {
   trialNextTitle: 'Next steps to hand back to your previous controller',
   trialNext1: 'Enable your previous controller (for example a Node-RED flow) again.',
   trialNext2:
-    'Check its first write: the water target changes in Compare, and Activity shows no foreign-writer alarm from ovenbird.',
+    'Check its first write: the water target changes in Shadow, and Status shows no foreign-writer alarm from ovenbird.',
   trialNext3:
     'Leave ovenbird switched off: it keeps watching without sending and records the difference with your previous controller.',
   trialNext4: 'To take over again later, use Switch on.',
   trialNextRehearsal:
     'This was a rehearsal: if you want ovenbird to control again, choose Switch on now.',
-  trialCompareLink: 'Open Compare',
-  trialActivityLink: 'Open Activity',
+  trialCompareLink: 'Open Shadow',
+  trialActivityLink: 'Open Status',
   trialErrorForbidden: 'Only an administrator can do this.',
   trialErrorFailed: 'The request failed. Nothing was started.',
   envelopeProofLead:

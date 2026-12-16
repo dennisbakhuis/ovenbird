@@ -38,14 +38,14 @@ export const topic: HelpTopic = {
       id: 'correction',
       kind: 'know',
       title: 'Comfort temperature',
-      body: 'With **Room correction** on, ovenbird compares the room with the target and raises or lowers the water temperature, by 3 K at most by default ([[room-feedback|how it works]]). Off means the curve alone.\n\n**More: Room correction** holds the tuning: how strongly and how quickly it reacts, and its limits. The emitter preset sets good values; change them only if the room keeps swinging or stays off target for days.',
+      body: 'With **Room correction** on, ovenbird compares the room with the target and raises or lowers the water temperature, by 3 K at most by default ([[room-feedback|how it works]]). Off means the curve alone.\n\n**More: Room correction** holds the tuning: how strongly and how quickly it reacts, and its limits. The heating type preset sets good values; change them only if the room keeps swinging or stays off target for days.',
       target: 'settings/room.correction',
     },
     {
       id: 'monitor',
       kind: 'know',
       title: 'Monitors',
-      body: 'Raises a warning when the room stays too cold: by default 1.5 K below the target for 30 minutes. Leave the margin empty to switch the monitor off. It only warns; it does not change the heating.\n\n**No flow during defrost**: some heat pumps stop their water pump while defrosting. For a pump model ovenbird knows from its service manual it can tell when that is by design (deice mode 2); **Automatic** only logs that case under Activity → Alarms and raises the warning otherwise. **Log only** also only logs it for an unknown pump model, **Alarm** always raises it.',
+      body: 'Raises a warning when the room stays too cold: by default 1.5 K below the target for 30 minutes. Leave the margin empty to switch the monitor off. It only warns; it does not change the heating.\n\n**No flow during defrost**: some heat pumps stop their water pump while defrosting. For a pump model ovenbird knows from its service manual it can tell when that is by design (deice mode 2); **Automatic** only logs that case under Status → Alarms and raises the warning otherwise. **Log only** also only logs it for an unknown pump model, **Alarm** always raises it.',
       target: 'settings/room.monitor',
     },
   ],
@@ -53,7 +53,7 @@ export const topic: HelpTopic = {
     {
       id: 'silent',
       q: 'What happens when the sensor stops reporting?',
-      a: 'ovenbird stops correcting and runs on the curve. A warming correction it had built up stays and fades out over 24 hours, so the house does not suddenly cool. An [alarm](#/activity) says what happened.',
+      a: 'ovenbird stops correcting and runs on the curve. A warming correction it had built up stays and fades out over 24 hours, so the house does not suddenly cool. An [alarm](#/status) says what happened.',
     },
     {
       id: 'on-change',
@@ -71,5 +71,5 @@ export const topic: HelpTopic = {
       a: 'Switch on [[wood-stove|wood-stove mode]] under [Wood stove](#/settings/stove). ovenbird then lowers the heating curve by a fixed amount while the stove burns, instead of letting room correction cut the water temperature for the whole house.',
     },
   ],
-  related: ['settings/curve', 'settings/stove', 'activity', 'system/signals'],
+  related: ['settings/curve', 'settings/stove', 'status', 'system/signals'],
 };

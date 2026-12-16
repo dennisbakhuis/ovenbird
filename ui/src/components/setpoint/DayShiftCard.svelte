@@ -1,5 +1,5 @@
 <!--
-  DayShiftCard: what the sun day shift is doing on the Setpoint page. The mode and phase (idle,
+  DayShiftCard: what the sun day shift is doing on Insights → Why. The mode and phase (idle,
   warmer by day, cooler at night, warming back up, blocked), the offset and whether it is applied,
   why in words (reasons, and the guards that hold it back), the next planned change and what
   today's forecast looked like. In shadow a line says what it would have done; switched on, an
@@ -14,6 +14,7 @@
   import { formatDateTime, formatNumber } from '$lib/core/format';
   import { minus } from '$lib/core/minus';
   import { settings, t } from '$lib/core/settings.svelte';
+  import SettingLink from './SettingLink.svelte';
   import { phaseTone, plainReasons, shadowKind } from '$lib/setpoint/dayshift';
   import type { DayShift } from '$lib/core/types';
 
@@ -39,6 +40,7 @@
   data-mode={shift.mode}
 >
   {#snippet actions()}
+    <SettingLink field="control_dayshift_use" />
     {#if shift.mode === 'on' && shift.experimental}
       <Pill tone="warn" testid="dayshift-experimental">{t('featureExperimental')}</Pill>
     {/if}

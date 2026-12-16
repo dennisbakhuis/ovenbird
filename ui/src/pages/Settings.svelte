@@ -1,10 +1,14 @@
 <!--
-  Settings: overview cards with current values, then one page per section. Desktop (wide main
-  container) has a section rail on the left; narrow screens get a section picker instead of a
-  clipped tab row. The draft bar sits fixed at the bottom; a spacer keeps the last field
-  reachable above it.
+  Settings: the overview (search, a line per section, what is switched on), then one page per
+  section. Desktop (wide main container) has a section rail on the left; narrow screens get a
+  section picker instead of a clipped tab row. A `?field=<key>` link opens the fold that holds
+  the field, scrolls it into view and highlights it briefly; following the same link again
+  highlights it again. For a field the section shows only under a condition (the fixed water
+  temperature with the heating curve off, say) it says when the field is shown instead. The draft bar sits fixed at the
+  bottom; the app shell keeps the last field reachable above it.
 -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import Card from '$ui/Card.svelte';
   import Select from '$ui/Select.svelte';
   import Button from '$ui/Button.svelte';
@@ -16,25 +20,22 @@
   import { draft } from '$lib/core/draft.svelte';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { buildHash, router } from '$lib/core/router.svelte';
-  import { changesIn, sectionOf, SECTIONS, type SectionId } from '$lib/core/schema';
-  import { changedFeatureFields } from '$lib/settings/features';
-  import { t } from '$lib/core/settings.svelte';
-  import BehaviourSection from './settings/BehaviourSection.svelte';
-  import CurveSection from './settings/CurveSection.svelte';
-  import EmitterSection from './settings/EmitterSection.svelte';
-  import FeaturesSection from './settings/FeaturesSection.svelte';
-  import Overview from './settings/Overview.svelte';
-  import PumpDutySection from './settings/PumpDutySection.svelte';
-  import QuietSection from './settings/QuietSection.svelte';
-  import RoomSection from './settings/RoomSection.svelte';
-  import StoveSection from './settings/StoveSection.svelte';
-  import VersionsSection from './settings/VersionsSection.svelte';
-  import WeatherSection from './settings/WeatherSection.svelte';
-  import HouseSection from './settings/HouseSection.svelte';
-  import HaSection from './settings/HaSection.svelte';
-  import MqttSection from './settings/MqttSection.svelte';
-  import NotifySection from './settings/NotifySection.svelte';
+  import { sectionOf, SECTIONS, type SectionId } from '$lib/core/schema';
+  import { t, tOpt } from '$lib/core/settings.svelte';
+  import { featureStatus } from '$lib/settings/featureStatus.svelte';
+  import { hiddenField, sectionChanges, type ShownWhen } from '$lib/settings/sections';
+  import AlertsSection from './settings/AlertsSection.svelte';
+  import AppSection from './settings/AppSection.svelte';
+  import ComfortSection from './settings/ComfortSection.svelte';
+  import ConnectionsSection from './settings/ConnectionsSection.svelte';
   import DataSection from './settings/DataSection.svelte';
+  import HeatingSection from './settings/HeatingSection.svelte';
+  import HouseSection from './settings/HouseSection.svelte';
+  import Overview from './settings/Overview.svelte';
+  import ProtectionSection from './settings/ProtectionSection.svelte';
+  import QuietSection from './settings/QuietSection.svelte';
+  import SensorsSection from './settings/SensorsSection.svelte';
+  import StoveSection from './settings/StoveSection.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
@@ -46,11 +47,88 @@
   const schema = $derived(cfg.schema);
   const config = $derived(ctl.config);
   const missing = $derived(cfg.schemaState === 'missing' || ctl.configMissing);
-  const sectionName = (id: SectionId) => t(`section_${id}` as 'section_curve');
-  const changes = (id: SectionId) =>
-    id === 'features'
-      ? changedFeatureFields(schema, draft.changes)
-      : changesIn(schema, draft.changes, SECTIONS.find((s) => s.id === id)?.groups ?? []);
+  const sectionName = (id: SectionId) => t(`section_${id}` as 'section_comfort');
+  const changes = (id: SectionId) => sectionChanges(schema, draft.changes, id);
+  const field = $derived(router.location.query['field']);
+  const backToSetup = $derived(router.location.query['return'] === 'setup');
+
+  $effect(() => {
+    void ctl.config?.version;
+    return featureStatus.watch();
+  });
+
+  const HIGHLIGHT_MS = 2400;
+  let content = $state<HTMLElement | null>(null);
+
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+
+  function find(id: string): HTMLElement | null {
+    return content?.querySelector<HTMLElement>(`[data-field="${CSS.escape(id)}"]`) ?? null;
+  }
+
+  async function open(details: Iterable<HTMLDetailsElement>): Promise<void> {
+    let opened = false;
+    for (const node of details) {
+      if (!node.open) {
+        node.open = true;
+        opened = true;
+      }
+    }
+    if (opened) {
+      await frame();
+      await tick();
+    }
+  }
+
+  let hidden = $state<{ id: string; when: ShownWhen } | null>(null);
+
+  async function reveal(id: string): Promise<void> {
+    hidden = null;
+    const when = config ? hiddenField(id, (other) => draft.value(other, config)) : null;
+    if (when) {
+      hidden = { id, when };
+      return;
+    }
+    for (let i = 0; i < 40 && !find(id); i += 1) {
+      const holder = content?.querySelector<HTMLElement>(`[data-fields~="${CSS.escape(id)}"]`);
+      if (holder) await open(holder.querySelectorAll('details'));
+      if (find(id)) break;
+      await frame();
+    }
+    const target = find(id);
+    if (!target) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+    target.classList.remove('field-highlight');
+    void target.offsetWidth;
+    target.classList.add('field-highlight');
+    setTimeout(() => target.classList.remove('field-highlight'), HIGHLIGHT_MS);
+    target
+      .querySelector<HTMLElement>('input, select, textarea, button:not([aria-haspopup])')
+      ?.focus({ preventScroll: true });
+  }
+
+  let revealed = '';
+  $effect(() => {
+    const id = field;
+    const key = `${section?.id ?? ''}?${id ?? ''}`;
+    if (!id || !section || !schema || !config || !content) {
+      revealed = '';
+      hidden = null;
+      return;
+    }
+    if (key === revealed) return;
+    revealed = key;
+    void tick().then(() => reveal(id));
+  });
+
+  function again(event: MouseEvent): void {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+    const link = (event.target as Element | null)?.closest?.('a[href]');
+    const id = field;
+    if (!link || !id || link.getAttribute('href') !== window.location.hash) return;
+    void tick().then(() => reveal(id));
+  }
 
   function pick(event: Event): void {
     const id = (event.currentTarget as HTMLSelectElement).value;
@@ -70,7 +148,16 @@
   }
 </script>
 
+<svelte:window onclick={again} />
+
 <div class="page">
+  {#if backToSetup}
+    <p class="back-setup">
+      <a href="#/setup" data-testid="settings-back-setup">
+        <Icon name="chevronRight" size={16} class="flip" />{t('settingsBackToSetup')}
+      </a>
+    </p>
+  {/if}
   <h1>
     {#if section}
       <a class="crumb" href={buildHash('settings')}>{t('settingsPageTitle')}</a>
@@ -82,7 +169,9 @@
     {/if}
   </h1>
 
-  {#if missing}
+  {#if section?.id === 'app' && (missing || !schema || !config)}
+    <AppSection />
+  {:else if missing}
     <Card bare data-testid="unavailable">
       <p>{t('unavailable')}</p>
     </Card>
@@ -128,7 +217,7 @@
         </ul>
       </nav>
 
-      <div class="content">
+      <div class="content" bind:this={content}>
         {#if section}
           <label class="picker" data-testid="settings-picker">
             <span class="visually-hidden">{t('settingsPicker')}</span>
@@ -146,47 +235,58 @@
           </label>
         {/if}
 
+        {#if hidden && section}
+          <p class="hidden-hint" role="status" data-testid="field-hidden-hint">
+            <Icon name="info" size={18} />
+            <span
+              >{t('fieldHiddenHint', { name: tOpt(`cfg.${hidden.id}.label`) ?? hidden.id })}
+              {t(hidden.when)}</span
+            >
+          </p>
+        {/if}
         {#if !section}
           <Overview {ctl} {schema} {config} />
-        {:else if section.id === 'features'}
-          <FeaturesSection {schema} {config} />
-        {:else if section.id === 'curve'}
-          <CurveSection {live} {ctl} {schema} {config} />
-        {:else if section.id === 'room'}
-          <RoomSection {ctl} {schema} {config} />
-        {:else if section.id === 'pump-duty'}
-          <PumpDutySection {live} {schema} {config} />
-        {:else if section.id === 'stove'}
-          <StoveSection {ctl} {schema} {config} />
-        {:else if section.id === 'behaviour'}
-          <BehaviourSection {schema} {config} />
+        {:else if section.id === 'comfort'}
+          <ComfortSection {ctl} {schema} {config} />
         {:else if section.id === 'quiet'}
           <QuietSection {schema} {config} />
-        {:else if section.id === 'emitter'}
-          <EmitterSection {schema} {config} />
-        {:else if section.id === 'weather'}
-          <WeatherSection {schema} {config} />
+        {:else if section.id === 'stove'}
+          <StoveSection {ctl} {schema} {config} />
+        {:else if section.id === 'alerts'}
+          <AlertsSection {ctl} {schema} {config} />
         {:else if section.id === 'house'}
-          <HouseSection {schema} {config} />
-        {:else if section.id === 'ha'}
-          <HaSection {live} {ctl} {schema} {config} />
-        {:else if section.id === 'mqtt'}
-          <MqttSection {ctl} {schema} {config} />
-        {:else if section.id === 'notify'}
-          <NotifySection {ctl} {schema} {config} />
+          <HouseSection {live} {schema} {config} />
+        {:else if section.id === 'heating'}
+          <HeatingSection {live} {ctl} {schema} {config} />
+        {:else if section.id === 'sensors'}
+          <SensorsSection {ctl} {schema} {config} />
+        {:else if section.id === 'protection'}
+          <ProtectionSection {live} {schema} {config} />
+        {:else if section.id === 'connections'}
+          <ConnectionsSection {live} {ctl} {schema} {config} />
         {:else if section.id === 'data'}
-          <DataSection {schema} {config} />
+          <DataSection {ctl} {schema} {config} />
         {:else}
-          <VersionsSection {ctl} {schema} {config} />
+          <AppSection />
         {/if}
       </div>
     </div>
   {/if}
-
-  {#if draft.count > 0}<div class="spacer" aria-hidden="true"></div>{/if}
 </div>
 
 <style>
+  .back-setup {
+    margin: 0 0 var(--space-2);
+  }
+  .back-setup :global(.flip) {
+    transform: rotate(180deg);
+  }
+  .back-setup a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: var(--tap);
+  }
   h1 {
     display: flex;
     align-items: center;
@@ -318,8 +418,8 @@
     color: var(--text);
   }
   .rail a[aria-current='page'] {
-    background: var(--status-manual-bg);
-    color: var(--status-manual);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   .rail .label {
     flex: 1;
@@ -347,7 +447,37 @@
   .error {
     color: var(--err-text);
   }
-  .spacer {
-    height: 4.5rem;
+  .hidden-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .hidden-hint :global(.icon) {
+    flex: none;
+    margin-top: 0.1rem;
+    color: var(--muted);
+  }
+  .content :global(.field-highlight) {
+    border-radius: var(--radius-sm);
+    animation: field-highlight 2.4s ease-out;
+  }
+  @keyframes field-highlight {
+    0%,
+    40% {
+      background: var(--status-manual-bg);
+      box-shadow: 0 0 0 4px var(--status-manual-bg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .content :global(.field-highlight) {
+      animation: none;
+      background: var(--status-manual-bg);
+      box-shadow: 0 0 0 4px var(--status-manual-bg);
+    }
   }
 </style>

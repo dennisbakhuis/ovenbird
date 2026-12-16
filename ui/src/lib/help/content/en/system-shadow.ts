@@ -2,8 +2,8 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/shadow',
-  title: 'System: compare with the other controller',
-  lead: 'While ovenbird only watches, this page sets what it would send next to what the pump really runs on, so you can judge every difference.',
+  title: 'Advanced: shadow',
+  lead: 'While ovenbird only watches, this tab sets what ovenbird asks next to what the pump really uses, so you can judge every difference.',
   art: 'system',
   sections: [
     {
@@ -24,7 +24,7 @@ export const topic: HelpTopic = {
       id: 'chart',
       kind: 'see',
       title: 'The chart',
-      body: 'The solid line is what ovenbird would send, the dashed line what the pump has. The shaded area between them is the [[divergence]]. The lane below shows who wrote the pump: ovenbird, another controller, or no data. A gap is drawn as a gap and never counts as agreement.',
+      body: 'The solid line is what ovenbird asks, the dashed line what the pump uses. The shaded area between them is the [[divergence]]. The lane below shows who wrote the pump: ovenbird, another controller, or no data. A gap is drawn as a gap and never counts as agreement.',
       target: 'system/shadow.chart',
     },
     {
@@ -45,7 +45,7 @@ export const topic: HelpTopic = {
       id: 'why',
       kind: 'know',
       title: 'Why compare',
-      body: 'Before ovenbird may drive the pump, it watches in [[shadow]] next to your current controller for at least 14 days. No unexplained divergence in that time is one of the go-live checks on the [Trial](#/system/trial) page.',
+      body: 'Before ovenbird may drive the pump, it watches in [[shadow]] next to your current controller for at least 14 days. No unexplained divergence in that time is one of the go-live checks on the [Go-live](#/advanced/golive) page.',
     },
   ],
   questions: [
@@ -57,7 +57,7 @@ export const topic: HelpTopic = {
     {
       id: 'difference',
       q: 'There is a difference of 2 K. Is that wrong?',
-      a: 'Not by itself. Read ovenbird’s reason on the episode, and see the full explanation of that moment on the [Setpoint](#/setpoint) page. A difference you can explain is fine.',
+      a: 'Not by itself. Read ovenbird’s reason on the episode, and see the full explanation of that moment on [Insights → Why](#/insights/why). A difference you can explain is fine.',
     },
     {
       id: 'empty',

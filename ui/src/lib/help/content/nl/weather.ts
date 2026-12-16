@@ -46,7 +46,7 @@ export const topic: HelpTopic = {
       title: 'De verwachting aan- of uitzetten',
       body: 'De verwachting is opt-in. Staat ze aan, dan gaat alleen je locatie, afgerond op ongeveer 1 km, één keer per uur naar de aanbieder (Open-Meteo). Staat ze uit, dan gaat er niets het huis uit.',
       steps: [
-        'Open [Instellingen → Weer](#/settings/weather).',
+        'Open [Instellingen → Mijn huis](#/settings/house?field=weather_enabled).',
         'Zet **Weersverwachting** aan of uit en kies de locatie.',
         'Kies **Bekijken en toepassen** en daarna **Toepassen**.',
       ],
@@ -71,7 +71,7 @@ export const topic: HelpTopic = {
     {
       id: 'curve-differs',
       q: 'Stooklijnwater zegt 33 °C, maar de aanvoertemperatuur is 31 °C. Wie heeft gelijk?',
-      a: 'Allebei. Stooklijnwater is alleen het startpunt. De pagina [Aanvoer](#/setpoint) toont de correcties daarop, zoals de ruimtecorrectie als de kamer al warm genoeg is.',
+      a: 'Allebei. Stooklijnwater is alleen het startpunt. De pagina [Inzichten → Waarom](#/insights/why) toont de correcties daarop, zoals de ruimtecorrectie als de kamer al warm genoeg is.',
     },
   ],
   related: ['settings/weather', 'settings/curve', 'setpoint', 'home'],

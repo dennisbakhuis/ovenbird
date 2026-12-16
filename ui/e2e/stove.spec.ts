@@ -28,7 +28,7 @@ test('start the stove by hand from the room card and stop it from the banner', a
   await english(page);
   await page.goto('./#/home');
   await expect(page.getByTestId('stove-banner')).toHaveCount(0);
-  const start = page.getByTestId('room-hero').getByTestId('stove-start');
+  const start = page.getByTestId('home-actions').getByTestId('stove-start');
   await expect(start).toHaveText(/Stove on…/);
   await start.click();
   await expect(start).toHaveAttribute('aria-expanded', 'true');
@@ -51,15 +51,15 @@ test('start the stove by hand from the room card and stop it from the banner', a
     'No other room is watched',
   );
   await expect(banner).toContainText(/Started by hand · since \d\d:\d\d · until/);
-  await expect(page.getByTestId('room-hero').getByTestId('stove-start')).toHaveCount(0);
+  await expect(page.getByTestId('home-actions').getByTestId('stove-start')).toHaveCount(0);
   await page.screenshot({ path: 'e2e/shots/stove-manual.png' });
 
   await page.getByTestId('stove-banner-stop').click();
   await expect(banner).toHaveCount(0);
-  await expect(page.getByTestId('room-hero').getByTestId('stove-start')).toBeVisible();
+  await expect(page.getByTestId('home-actions').getByTestId('stove-start')).toBeVisible();
 });
 
-test('an automatic episode shows on Home, in the mode sheet and on the Setpoint page', async ({
+test('an automatic episode shows on Home, in the mode sheet and on Insights → Why', async ({
   page,
   context,
   baseURL,
@@ -77,7 +77,7 @@ test('an automatic episode shows on Home, in the mode sheet and on the Setpoint 
   await expect(page.getByTestId('sheet-stove-start')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  await page.goto('./#/setpoint');
+  await page.goto('./#/insights/why');
   await expect(page.getByTestId('decision-facts')).toContainText(
     /Wood-stove mode since \d\d:\d\d \(detected automatically\): the heating curve is lowered by 3 K/,
   );

@@ -15,6 +15,7 @@ import { applyTheme, resolveTheme, type Theme, type ThemePreference } from './th
 
 const LANGUAGE_KEY = `${STORAGE_PREFIX}language`;
 const THEME_KEY = `${STORAGE_PREFIX}theme`;
+const EXPERT_KEY = `${STORAGE_PREFIX}expert`;
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 function load<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
@@ -43,6 +44,7 @@ function darkQuery(): MediaQueryList | null {
 class Settings {
   preference = $state<LanguagePreference>(load(LANGUAGE_KEY, ['auto', 'en', 'nl'], 'auto'));
   theme = $state<ThemePreference>(load(THEME_KEY, ['auto', 'light', 'dark'], 'auto'));
+  expert = $state(load(EXPERT_KEY, ['on', 'off'], 'off') === 'on');
   prefersDark = $state(darkQuery()?.matches ?? false);
   readonly framed: boolean = isFramed();
 
@@ -76,6 +78,11 @@ class Settings {
     this.theme = value;
     store(THEME_KEY, value);
     this.#apply();
+  }
+
+  setExpert(value: boolean): void {
+    this.expert = value;
+    store(EXPERT_KEY, value ? 'on' : 'off');
   }
 
   #apply(): void {

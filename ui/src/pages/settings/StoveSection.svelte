@@ -1,13 +1,15 @@
 <!--
   Wood-stove section: what wood-stove mode does right now (on or off, the applied back-off, the
   start and end thresholds, why the detection waits) as stat chips and one sentence, then the
-  wood-stove settings. Pump-duty section as template. The reference room is picked from the same
-  list as the room sensor; an amber line says when it is set but ovenbird has no fresh reading of
-  it (the guard cannot work), and a quiet line when none is set (no other room is watched).
+  wood-stove block: its switch in the header (it saves straight away when nothing else is in the
+  draft), the settings below with the detection thresholds in the "more" fold. The reference
+  room is picked from the same list as the room sensor; an amber line says when it is set but
+  ovenbird has no fresh reading of it (the guard cannot work), and a quiet line when none is set
+  (no other room is watched).
 -->
 <script lang="ts">
-  import Card from '$ui/Card.svelte';
-  import FieldGroup from '$components/settings/FieldGroup.svelte';
+  import FeatureCard from '$components/settings/FeatureCard.svelte';
+  import FixedFields from '$components/settings/FixedFields.svelte';
   import Icon from '$ui/Icon.svelte';
   import StatChip from '$ui/StatChip.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
@@ -16,6 +18,7 @@
   import { stoveReference, stoveWaiting } from '$lib/stove/stove';
   import { settings, t, tOpt } from '$lib/core/settings.svelte';
   import { signalName } from '$lib/core/signalView';
+  import { featureSpec } from '$lib/settings/features';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
 
   interface Props {
@@ -109,9 +112,14 @@
     {t('stoveRefSettingsNone')}
   </p>
 {/if}
-<Card bare as="div" data-help="settings/stove.settings">
-  <FieldGroup {schema} {config} groups={['stove']} />
-</Card>
+<FeatureCard
+  spec={featureSpec('stove')}
+  {schema}
+  {config}
+  group="stove"
+  help="settings/stove.settings"
+/>
+<FixedFields {schema} {config} section="stove" />
 
 <style>
   .chips {

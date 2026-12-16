@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'pump',
-  title: 'Pump',
+  title: 'Heat pump',
   lead: 'The heat pump up close: the water loop right now, how it ran today and this week, and the three pump settings you can change yourself.',
   art: 'pump',
   sections: [
@@ -36,15 +36,8 @@ export const topic: HelpTopic = {
       id: 'cop',
       kind: 'see',
       title: 'COP against outside temperature',
-      body: 'Each dot is one hour of the last 7 days in which the pump drew power: the outside temperature against the COP of that hour. The dashed line is the trend.\n\nExpect the dots to rise to the right: the warmer it is outside, the less effort it takes to get heat out of the air. Dots that sit low are often hours with a defrost.',
+      body: 'Each dot is one hour of the last 7 days in which the pump drew power: the outside temperature against the COP of that hour. The dashed line is the trend.\n\nExpect the dots to rise to the right: the warmer it is outside, the less effort it takes to get heat out of the air. Dots that sit low are often hours with a defrost. **Show as table** lists every hour.',
       target: 'pump.cop',
-    },
-    {
-      id: 'daily',
-      kind: 'see',
-      title: 'Daily figures',
-      body: 'One bar per day for the last **7 days** or **30 days**: electricity, heat delivered, COP, compressor starts, running time, defrosts, and how much the room was below the [[comfort-band|comfort band]] (in [[degree-hours|K·h]]).\n\nThe light bar is today, still running. An empty bar means no data that day. The figures use the pump’s own estimates of power and heat.',
-      target: 'pump.daily',
     },
     {
       id: 'settings',
@@ -92,5 +85,5 @@ export const topic: HelpTopic = {
       a: 'A line at the top of the card says why, for example [[shadow|Shadow]], a hold or a defrost. When you are not signed in as an administrator, the settings show but cannot be changed.',
     },
   ],
-  related: ['home', 'settings/pump-duty', 'settings/quiet', 'activity/commands'],
+  related: ['insights', 'home', 'settings/pump-duty', 'settings/quiet', 'status/commands'],
 };

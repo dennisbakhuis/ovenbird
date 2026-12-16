@@ -18,7 +18,7 @@ describe('VersionLink', () => {
     render(VersionLink, { version: '0.6.0', testid: 'app-version' });
     const link = screen.getByTestId('app-version');
     expect(link.textContent).toBe('v0.6.0');
-    expect(link.getAttribute('href')).toBe('#/system');
+    expect(link.getAttribute('href')).toBe('#/advanced/health');
     expect(link.getAttribute('aria-label')).toBe('ovenbird v0.6.0');
   });
 

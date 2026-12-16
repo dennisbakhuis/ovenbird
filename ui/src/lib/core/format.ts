@@ -93,10 +93,12 @@ export function formatDuration(
 }
 
 /**
- * Format a number with at most `digits` decimals, using the given locale.
+ * Format a number with at most `digits` decimals, using the given locale. A value that rounds to
+ * zero reads "0", never "-0".
  */
 export function formatNumber(value: number, digits = 1, locale?: string): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  const zero = Math.abs(value) < 0.5 / 10 ** digits;
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(zero ? 0 : value);
 }
 
 /**

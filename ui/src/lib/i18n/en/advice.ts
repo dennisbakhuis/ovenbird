@@ -10,15 +10,15 @@ export const advice = {
   alarmNow_write_budget:
     'Sends nothing more today except safety corrections; the pump keeps its last values. The budget starts again at midnight UTC.',
   alarmYou_write_budget:
-    'Nothing urgent. If it happens often, look in Activity → Commands for a value that keeps changing.',
+    'Nothing urgent. If it happens often, look in Status → Commands for a value that keeps changing.',
   alarmNow_foreign_writer:
     'Holds its writes for the hold time, 1 hour at first; the pump keeps the value the other writer set.',
   alarmYou_foreign_writer:
-    'Find out who changed the pump (remote, Node-RED, an app) and stop it. Then wait, or release the hold in Activity → Holds.',
+    'Find out who changed the pump (remote, Node-RED, an app) and stop it. Then wait, or release the hold in Status → Holds.',
   alarmNow_hold_latched:
     'Sends nothing until an administrator releases the hold; the pump keeps its current values.',
   alarmYou_hold_latched:
-    'Find out what keeps changing the pump and stop it, then release the hold in Activity → Holds.',
+    'Find out what keeps changing the pump and stop it, then release the hold in Status → Holds.',
   alarmNow_heishamon_restarted:
     'Sends its own values again; values changed by the restart do not count as someone else writing.',
   alarmYou_heishamon_restarted:
@@ -42,7 +42,7 @@ export const advice = {
   alarmNow_low_flow_defrost:
     'Nothing to correct: the pump runs its own defrost and ovenbird never writes during a defrost. The normal low-flow protection resumes when the defrost ends.',
   alarmYou_low_flow_defrost:
-    'If the message names deice mode 2, the pump stops its water pump by design (return water below 27 °C) and the defrost lasts longer than a normal one; if that happens often, a slightly higher minimum water temperature in frosty weather avoids it. Otherwise the pump should keep running: have the water pump, flow sensor and filter checked. Settings → Comfort temperature → Monitors → “No flow during defrost” decides whether this is an alarm or only logged.',
+    'If the message names deice mode 2, the pump stops its water pump by design (return water below 27 °C) and the defrost lasts longer than a normal one; if that happens often, a slightly higher minimum water temperature in frosty weather avoids it. Otherwise the pump should keep running: have the water pump, flow sensor and filter checked. Settings → Comfort & away → Monitors → “No flow during defrost” decides whether this is an alarm or only logged.',
   alarmNow_pump_error: 'Releases only lower water temperatures while the pump reports an error.',
   alarmYou_pump_error:
     'Read the error code on the Panasonic remote and look it up in the manual, or call your installer.',
@@ -57,7 +57,7 @@ export const advice = {
   alarmNow_heating_off_outdoor:
     'Keeps deciding and sending, but the pump itself does not heat above this outdoor temperature.',
   alarmYou_heating_off_outdoor:
-    'Nothing to do in mild weather. If the house gets cold, raise Heating off above outdoor temperature on the Pump page.',
+    'Nothing to do in mild weather. If the house gets cold, raise Heating off above outdoor temperature on Insights → Heat pump.',
   alarmNow_defrost_stuck:
     'As in every defrost: room correction is frozen and the setpoint is not lowered until the defrost ends.',
   alarmYou_defrost_stuck:
@@ -101,11 +101,11 @@ export const advice = {
   alarmNow_notify_failing:
     'Keeps every alarm on screen and tries to send the waiting messages again; this alarm itself is not sent.',
   alarmYou_notify_failing:
-    'Check the ntfy server, the topic and the internet connection, then use Send test on System.',
+    'Check the ntfy server, the topic and the internet connection, then use Send test on Advanced → Health.',
   alarmNow_release_interrupted:
     'Stays switched off and sends nothing; the pump keeps the values it has now.',
   alarmYou_release_interrupted:
-    'Open Trial, check which values are back, and use Release control now again, or set the rest by hand.',
+    'Open Go-live, check which values are back, and use Release control now again, or set the rest by hand.',
   alarmNow_stove_reference_missing:
     'Keeps only part of the back-off until the reference room reports again, so the rest of the house cools less.',
   alarmYou_stove_reference_missing:
@@ -113,7 +113,7 @@ export const advice = {
   alarmNow_archive_failing:
     'Keeps controlling and recording. Retention waits up to 3 days for the archive, then removes old history even if it is not archived.',
   alarmYou_archive_failing:
-    'Check the free space of the data directory and the archive error under System → Data. The alarm clears at the next successful copy.',
+    'Check the free space of the data directory and the archive error under Advanced → Data. The alarm clears at the next successful copy.',
   alarmNow_archive_rebuilt:
     'Moved the damaged working copy aside (.corrupt file in the archive folder) and rebuilt the month from the history it still keeps. The alarm clears after 24 hours.',
   alarmYou_archive_rebuilt:

@@ -14,13 +14,13 @@ globalThis.ResizeObserver ??= class {
 };
 
 describe('weather components', () => {
-  it('shows the opt-in explanation and a link to Settings → Weather when disabled', () => {
+  it('shows the opt-in explanation and a link to Settings → My house when disabled', () => {
     render(WeatherStates, {
       props: { kind: 'disabled', reason: 'weather_enabled is off', provider: 'open-meteo' },
     });
     expect(screen.getByTestId('weather-disabled')).toBeTruthy();
     expect(screen.getByTestId('weather-enable-link').getAttribute('href')).toBe(
-      '#/settings/weather',
+      '#/settings/house?field=weather_enabled',
     );
   });
 

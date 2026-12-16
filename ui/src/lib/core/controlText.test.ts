@@ -15,10 +15,10 @@ const decision = (water: [number, number | null], duty: [number, number]): Decis
 describe('firstWriteText', () => {
   it('names each value the resume would write next to what the pump has', () => {
     expect(firstWriteText(decision([26, 31], [159, 120]), 'en')).toBe(
-      'First, ovenbird will set the water temperature to 26 °C (the pump has 31 °C) and the pump duty to 159 (the pump has 120).',
+      'First, ovenbird will set the water temperature to 26 °C (the pump uses 31 °C) and the pump duty to 159 (the pump uses 120).',
     );
     expect(firstWriteText(decision([26, 31], [159, 159]), 'nl')).toBe(
-      'Eerst zet ovenbird de watertemperatuur op 26 °C (de pomp heeft 31 °C).',
+      'Eerst zet ovenbird de watertemperatuur op 26 °C (de pomp gebruikt 31 °C).',
     );
   });
 

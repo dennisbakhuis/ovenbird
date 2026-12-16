@@ -61,6 +61,7 @@
             <li>
               <Button
                 class="help-index-entry"
+                data-topic={child.id}
                 aria-current={child.id === current ? 'true' : undefined}
                 onclick={() => onTopic(child.id)}
               >

@@ -85,6 +85,7 @@ export const ICONS = {
     circle(9.5, 11.5, 3.75) +
     'M9.5 7.75v7.5M5.75 11.5h7.5',
   bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
+  pulse: 'M3.5 12.5h4l2.25-6 4.5 11 2.25-5h4.5',
   cpu: 'M7 7h10v10H7zM10 10h4v4h-4zM10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3',
   more: '',
   gear: gear(),
@@ -133,6 +134,8 @@ export const ICONS = {
   trendUp: 'M4 16.5l6-6 4 4 6-6.5M15 8h5v5',
   trendDown: 'M4 7.5l6 6 4-4 6 6.5M15 16h5v-5',
   trendFlat: 'M4 12h15.5M15 7.5l4.5 4.5-4.5 4.5',
+  plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0zM12 16v4.5',
+  search: circle(10.5, 10.5, 6) + 'M15 15l5 5',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 } as const;
 

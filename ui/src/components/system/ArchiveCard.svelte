@@ -1,12 +1,12 @@
 <!--
   Yearly archive: every finished month frozen into a zip in the data directory, independent of
-  the retention. The switch turns it on or off (a configuration change, admin); downloads per
-  calendar year, heating season (August to July) or month, and delete per month or year with a
-  confirmation (admin). The occupancy notice stays in view above the downloads.
+  the retention. Whether it runs is a setting: the card says on or off and links to Settings →
+  Data & backup, where it is changed through the review. Downloads per calendar year, heating
+  season (August to July) or month, and delete per month or year with a confirmation (admin).
+  The occupancy notice stays in view above the downloads.
 
   Props: archive (GET archive, null for an older service), phase, now (service clock, ms),
-  onchange (a newer archive status after a delete), onrefresh (reload after the switch),
-  onapplied (the configuration the switch produced, so other pages show it at once).
+  onchange (a newer archive status after a delete).
 -->
 <script lang="ts">
   import ActionRow from '$ui/ActionRow.svelte';
@@ -19,12 +19,12 @@
   import Pill from '$ui/Pill.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import StatChip from '$ui/StatChip.svelte';
-  import Switch from '$ui/Switch.svelte';
-  import { applyConfig, deleteArchive, failureKind, fetchConfig } from '$lib/core/api';
+  import { deleteArchive, failureKind } from '$lib/core/api';
   import { DOWNLOAD_PREFIX } from '$lib/core/brand';
   import { formatDateTime } from '$lib/core/format';
   import { settings, t } from '$lib/core/settings.svelte';
-  import type { ArchiveGroup, ArchiveMonth, ArchiveStatus, ConfigDoc } from '$lib/core/types';
+  import type { ArchiveGroup, ArchiveMonth, ArchiveStatus } from '$lib/core/types';
+  import { buildHash } from '$lib/core/router.svelte';
   import {
     frozenOfYear,
     groupPath,
@@ -41,12 +41,10 @@
     phase: 'loading' | 'failed' | 'ok';
     now: number;
     onchange: (next: ArchiveStatus) => void;
-    onrefresh: () => void;
-    onapplied?: (config: ConfigDoc) => void;
     showMonths?: boolean;
   }
 
-  let { archive, phase, now, onchange, onrefresh, onapplied, showMonths = false }: Props = $props();
+  let { archive, phase, now, onchange, showMonths = false }: Props = $props();
 
   interface Pending {
     period: string;
@@ -67,16 +65,10 @@
   const when = (iso: string | null | undefined) => (iso ? formatDateTime(iso, lang, now) : '–');
 
   let grouping = $state<GroupKind>('year');
-  let enabled = $state(true);
-  let switching = $state(false);
   let busy = $state<string | null>(null);
   let pending = $state<Pending | null>(null);
   let deleting = $state(false);
   let message = $state<{ tone: 'ok' | 'error'; text: string } | null>(null);
-
-  $effect(() => {
-    if (archive && !switching) enabled = archive.enabled;
-  });
 
   const groups = $derived(
     archive ? (grouping === 'year' ? archive.years : archive.seasons) : ([] as ArchiveGroup[]),
@@ -86,35 +78,6 @@
     (archive?.months ?? []).some(
       (month) => group.months.includes(month.period) && month.complete === false,
     );
-
-  async function toggle(next: boolean): Promise<void> {
-    switching = true;
-    message = null;
-    try {
-      const doc = await fetchConfig();
-      const done = await applyConfig({
-        base_version: doc.version,
-        changes: { history_archive_enabled: next },
-        comment: '',
-        acknowledge: [],
-      });
-      enabled = next;
-      onapplied?.(done.config);
-      onrefresh();
-    } catch (error) {
-      enabled = !next;
-      const kind = failureKind(error);
-      message = {
-        tone: 'error',
-        text:
-          kind === 'forbidden' || kind === 'unauthorized'
-            ? t('archiveSwitchForbidden')
-            : t('actionFailed'),
-      };
-    } finally {
-      switching = false;
-    }
-  }
 
   async function download(key: string, path: string, fallback: string): Promise<void> {
     busy = key;
@@ -185,15 +148,15 @@
     <InlineMessage tone="warn" icon testid="archive-privacy">{t('archiveNotice')}</InlineMessage>
 
     <div class="switch-row" data-help="system/data.yearly-switch">
-      <span class="switch-label" id="archive-switch-label">{t('archiveSwitch')}</span>
-      <Switch
-        bind:checked={enabled}
-        state={enabled ? t('archiveOn') : t('archiveOff')}
-        disabled={switching}
-        aria-labelledby="archive-switch-label"
-        onchange={(event) => void toggle(event.currentTarget.checked)}
-        data-testid="archive-switch"
-      />
+      <span class="switch-label">{t('archiveSwitch')}</span>
+      <span class="switch-state" data-testid="archive-state" data-on={archive.enabled}
+        >{archive.enabled ? t('archiveOn') : t('archiveOff')}</span
+      >
+      <a
+        href={buildHash('settings', ['data'], { field: 'history_archive_enabled' })}
+        data-testid="archive-settings-link"
+        >{t('archiveSettingsLink')}<Icon name="chevronRight" size={16} /></a
+      >
     </div>
 
     <div class="status" aria-live="polite" data-testid="archive-status">
@@ -403,7 +366,14 @@
     margin-top: var(--space-2);
   }
   .switch-label {
+    flex: 1;
     font-weight: var(--fw-semibold);
+  }
+  .switch-row a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--fw-medium);
   }
   .status p {
     margin: 0 0 var(--space-2);

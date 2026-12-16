@@ -1,10 +1,10 @@
 export const data = {
   tab_data: 'Data',
   dataLead: 'What the history database holds and costs, and every way to take your data with you.',
-  section_data: 'Data',
+  section_data: 'Data & backup',
   dataSectionText:
-    'How long ovenbird keeps its history. Shorter keeps the database small; "Keep forever" keeps everything. Sizes, the projection and the downloads are on System → Data.',
-  dataSectionLink: 'Open System → Data',
+    'How long ovenbird keeps its history. Shorter keeps the database small; "Keep forever" keeps everything. Sizes, the projection and the downloads are on Advanced → Data.',
+  dataSectionLink: 'Open Advanced → Data',
   retentionForever: 'Keep forever',
   retentionForeverValue: 'forever',
   retentionDays: '{n} days',
@@ -72,8 +72,7 @@ export const data = {
   exportSeries: 'Download series',
   exportNoSignals: 'Choose at least one signal.',
   exportJournals: 'Journals',
-  exportJournalsText:
-    'Every entry in the range, without the 5,000-row limit of the Activity pages.',
+  exportJournalsText: 'Every entry in the range, without the 5,000-row limit of the Status tabs.',
   journal_decisions: 'Decisions',
   journal_commands: 'Commands',
   journal_alarms: 'Alarms',
@@ -112,7 +111,6 @@ export const data = {
   archiveSwitch: 'Archive every month',
   archiveOn: 'On',
   archiveOff: 'Off',
-  archiveSwitchForbidden: 'Switching the archive needs the admin login.',
   archiveOffText:
     'The archive is off: no new month is frozen. Stored months stay until you delete them.',
   archiveBehind: 'Catching up with the history…',

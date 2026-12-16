@@ -13,7 +13,7 @@ export const topic: HelpTopic = {
       body: 'Fill in the heated floor area in m², the rooms the heat pump warms. A rough figure is fine.',
       steps: [
         'Type the area in **Heated floor area**.',
-        'Press **Review and apply** in the bar at the bottom.',
+        'Press **Check and apply** in the bar at the bottom.',
       ],
       target: 'settings/house.area',
     },
@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       id: 'effect',
       kind: 'know',
       title: 'What it changes',
-      body: 'Nothing in the control: the heating curve, room correction and limits stay as they are. The facts are stored and shown on the [House](#/house) page.',
+      body: 'Nothing in the control: the heating curve, room correction and limits stay as they are. The facts are stored and shown on the [House](#/insights/house) page.',
     },
     {
       id: 'facts',

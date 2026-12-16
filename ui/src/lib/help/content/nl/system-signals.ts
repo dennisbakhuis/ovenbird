@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/signals',
-  title: 'Systeem: signalen',
+  title: 'Geavanceerd: signalen',
   lead: 'Elke live waarde die ovenbird van de warmtepomp en Home Assistant krijgt, per soort gegroepeerd, met hoe vers ze is.',
   art: 'system',
   sections: [
@@ -42,7 +42,7 @@ export const topic: HelpTopic = {
     {
       id: 'stale',
       q: 'Een waarde is verouderd. Is dat erg?',
-      a: 'Bij een pompwaarde betekent het dat HeishaMon of MQTT niets meer levert; kijk bij [Systeem](#/system). Bij een sensor in Home Assistant: kijk naar de batterij of de verbinding.',
+      a: 'Bij een pompwaarde betekent het dat HeishaMon of MQTT niets meer levert; kijk bij [Status](#/status). Bij een sensor in Home Assistant: kijk naar de batterij of de verbinding.',
     },
   ],
   related: ['system', 'settings/room'],

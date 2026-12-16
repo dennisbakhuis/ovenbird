@@ -1,9 +1,15 @@
 import type { insight as en } from '$lib/i18n/en/insight';
 
 export const insight: Record<keyof typeof en, string> = {
+  insightsTabs: 'Onderdelen van inzichten',
+  insightsEnergyTitle: 'Inzichten: energie',
+  insightsEnergyMissing: 'Deze service levert geen energiecijfers.',
+  tab_energy: 'Energie',
+  tab_pump: 'Warmtepomp',
+  tab_weather: 'Weer',
+  tab_house: 'Huis',
+  tab_why: 'Waarom',
   insightTitle: 'Cijfers per dag',
-  insightWeekTitle: 'Deze week',
-  insightMore: 'Meer',
   insightLoading: 'Laden…',
   insightFailed: 'De dagcijfers konden niet worden geladen.',
   insightEmpty: 'Nog geen dagcijfers.',
@@ -29,9 +35,17 @@ export const insight: Record<keyof typeof en, string> = {
     'Graaduren dat de kamer kouder was dan het comfortdoel min de band. Nul betekent dat het comfortabel bleef.',
   insightCopWhy:
     'Geleverde warmte gedeeld door verbruikte elektriciteit, uit de eigen schattingen van de pomp.',
-  insightWeekEnergy: 'Elektriciteit',
-  insightWeekCop: 'COP',
-  insightWeekStarts: 'Starts',
-  insightWeekBelow: 'Te koud',
   insightWeekDays: 'laatste {n} dagen',
+  energyRange_today: 'Vandaag',
+  energyRange_week: 'Week',
+  energyRange_month: 'Maand',
+  energyRangeLabel: 'Periode',
+  energyTitle: 'Energie',
+  energyCop: 'Rendement (COP)',
+  insightHotWater: 'Elektriciteit warm water',
+  insightHotWaterWhy:
+    'Elektriciteit die de pomp voor warmwaterruns gebruikte, naast de elektriciteit voor ruimteverwarming hierboven. De service meldt ontdooien alleen als tijd, niet als energie.',
+  energySplit: 'Ruimteverwarming {heating} kWh · warm water {second} kWh ({share} % van de twee)',
+  energyWear: 'Slijtage van de pomp',
+  energyDefrostTime: 'Ontdooitijd',
 };

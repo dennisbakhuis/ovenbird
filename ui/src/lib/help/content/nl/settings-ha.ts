@@ -29,7 +29,7 @@ export const topic: HelpTopic = {
       id: 'sensors',
       kind: 'know',
       title: 'Sensoren kiezen',
-      body: 'Kies de kamersensor bij [Comforttemperatuur](#/settings/room) en de referentieruimte bij [Houtkachel](#/settings/stove). ovenbird leest precies de sensoren die je daar kiest. Ook een thermostaat kan de kamersensor zijn: dan telt de gemeten kamertemperatuur.',
+      body: 'Kies de kamersensor bij [Sensoren](#/settings/sensors?field=control_room_signal) en de referentieruimte bij [Houtkachel](#/settings/stove). ovenbird leest precies de sensoren die je daar kiest. Ook een thermostaat kan de kamersensor zijn: dan telt de gemeten kamertemperatuur.',
       target: 'settings/ha.sensors',
     },
     {

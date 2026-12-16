@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'settings/pump-duty',
-  title: 'Pomp',
+  title: 'Pomptoerental',
   lead: 'Welke delen van de pomp de app toont, en hoe hard de waterpomp in je warmtepomp mag draaien. ovenbird kan het vermogen hoger zetten tijdens verwarmen en lager als de compressor rust.',
   art: 'settings',
   aliases: ['tapwater', 'warm water', 'boiler', 'pompvermogen'],
@@ -37,7 +37,7 @@ export const topic: HelpTopic = {
       id: 'defrost',
       kind: 'know',
       title: 'Tijdens het ontdooien',
-      body: 'Tijdens het [[defrost|ontdooien]] regelt de pomp zijn eigen vermogen en negeert hij de instelling. ovenbird stuurt dan niets voor het pompvermogen en zet zijn waarde terug zodra het ontdooien klaar is. [Opdrachten](#/activity/commands) toont zo’n opdracht als niet verstuurd.',
+      body: 'Tijdens het [[defrost|ontdooien]] regelt de pomp zijn eigen vermogen en negeert hij de instelling. ovenbird stuurt dan niets voor het pompvermogen en zet zijn waarde terug zodra het ontdooien klaar is. [Opdrachten](#/status/commands) toont zo’n opdracht als niet verstuurd.',
     },
     {
       id: 'safe',
@@ -50,7 +50,7 @@ export const topic: HelpTopic = {
     {
       id: 'units',
       q: 'Wat betekenen de getallen?',
-      a: 'Het is de eigen schaal van de pomp zoals HeishaMon die meldt, geen procenten of liters. Vergelijk ze met **Nu** en met het debiet op de pagina [Pomp](#/pump).',
+      a: 'Het is de eigen schaal van de pomp zoals HeishaMon die meldt, geen procenten of liters. Vergelijk ze met **Nu** en met het debiet bij [Inzichten → Warmtepomp](#/insights/pump).',
     },
     {
       id: 'why-idle',
@@ -63,5 +63,5 @@ export const topic: HelpTopic = {
       a: 'ovenbird stuurt dan geen opdrachten meer voor het pompvermogen. De pomp houdt het laatste maximale vermogen dat hij kreeg.',
     },
   ],
-  related: ['pump', 'activity/commands'],
+  related: ['pump', 'status/commands'],
 };

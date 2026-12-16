@@ -1,10 +1,13 @@
 <!--
   TodayChart: room, water and outside temperatures as stacked panels on one time axis (never one
   shared y axis), with the comfort band on the room panel and the issued setpoint on the water
-  panel. A range switch (6 h / 24 h / 7 d) sits in the card header.
+  panel. A range switch (6 h / 24 h / 7 d) sits in the card header. Boost, away and quiet-hour
+  spans are shaded across all panels (boost and away as tints, quiet hours dotted); a legend under
+  the header names the kinds that are present, and the chart's table lists them.
 
   Props: history (History | null), setpoint (Point[]), range, onrange, roomId (signal | null),
-  target (°C | null), halfBand (K), loading, failed.
+  target (°C | null), halfBand (K), loading, failed, spans (KindSpan[]: boost, away and quiet
+  intervals in the chart's window).
 -->
 <script lang="ts">
   import Segmented from '$ui/Segmented.svelte';
@@ -17,6 +20,7 @@
   import TimeChart, { type PanelSpec } from '$components/charts/TimeChart.svelte';
   import { RANGE_MS, seriesPoints, SIGNAL, type RangeKey } from './model';
   import { NARROW_QUERY } from '$lib/core/breakpoints';
+  import type { KindSpan } from '$lib/home/spans';
 
   interface Props {
     history: History | null;
@@ -28,10 +32,30 @@
     halfBand: number;
     loading: boolean;
     failed: boolean;
+    spans?: KindSpan[];
   }
 
-  let { history, setpoint, range, onrange, roomId, target, halfBand, loading, failed }: Props =
-    $props();
+  let {
+    history,
+    setpoint,
+    range,
+    onrange,
+    roomId,
+    target,
+    halfBand,
+    loading,
+    failed,
+    spans = [],
+  }: Props = $props();
+
+  const KIND_LABEL = {
+    boost: 'chartSpanBoost',
+    away: 'chartSpanAway',
+    quiet: 'chartSpanQuiet',
+  } as const;
+  const kinds = $derived(
+    (['boost', 'away', 'quiet'] as const).filter((kind) => spans.some((s) => s.kind === kind)),
+  );
 
   const RANGES: RangeKey[] = ['6h', '24h', '7d'];
   const RANGE_LABEL = { '6h': 'range6h', '24h': 'range24h', '7d': 'range7d' } as const;
@@ -155,6 +179,27 @@
   {#if history && empty}
     <EmptyState art="noData" size="small" text={t('chartEmpty')} testid="home-chart-empty" />
   {:else if history}
+    {#if kinds.length > 0}
+      <ul class="legend" data-testid="chart-span-legend">
+        {#each kinds as kind (kind)}
+          {@const span = spans.find((s) => s.kind === kind)}
+          <li data-kind={kind}>
+            <svg width="16" height="10" aria-hidden="true">
+              <rect
+                width="16"
+                height="10"
+                rx="2"
+                fill={span?.color}
+                fill-opacity={kind === 'quiet' ? 0.55 : 0.4}
+                stroke={span?.color}
+                stroke-dasharray={kind === 'quiet' ? '2 2' : undefined}
+              />
+            </svg>
+            {t(KIND_LABEL[kind])}
+          </li>
+        {/each}
+      </ul>
+    {/if}
     <TimeChart
       {from}
       {to}
@@ -163,6 +208,8 @@
       nowLabel={t('homeChartNow')}
       title={t('chartTitleRange', { range: t(RANGE_LABEL[range]) })}
       night={nightByHours(from, to)}
+      {spans}
+      spansTitle={t('chartSpansTitle')}
     />
   {:else if failed}
     <p class="muted">{t('chartError')}</p>
@@ -172,4 +219,19 @@
 </Card>
 
 <style>
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0 0 var(--space-2);
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: var(--fs-caption);
+  }
+  .legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
 </style>

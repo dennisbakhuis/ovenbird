@@ -6,7 +6,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Stooklijn',
     short:
       'De regel die bij elke buitentemperatuur een watertemperatuur geeft: hoe kouder het buiten is, hoe warmer het water.',
-    body: 'Ook wel weersafhankelijke regeling of WAR genoemd. Het is het startpunt van elke aanvoertemperatuur; ovenbird zet er correcties bovenop. Je past hem aan bij [Instellingen → Stooklijn](#/settings/curve), met 2 tot 6 punten. Daar kun je de weersafhankelijke regeling ook uitzetten; ovenbird gebruikt dan één vaste watertemperatuur. Ruimtecorrectie is een aparte schakelaar.',
+    body: 'Ook wel weersafhankelijke regeling (WAR) genoemd. Het is het startpunt van elke aanvoertemperatuur; ovenbird zet er correcties bovenop. Je past hem aan bij [Instellingen → Verwarming](#/settings/heating?field=control_curve), met 2 tot 6 punten. Daar kun je de weersafhankelijke regeling ook uitzetten; ovenbird gebruikt dan één vaste watertemperatuur. Ruimtecorrectie is een aparte schakelaar.',
     related: ['setpoint', 'filtered-outside', 'room-feedback'],
     aliases: ['WAR', 'weersafhankelijk', 'weersafhankelijke regeling', 'heating curve'],
   },
@@ -67,7 +67,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Ontdooien',
     short:
       'Een paar minuten waarin de pomp ijs van haar buitenunit smelt, met warmte uit het water.',
-    body: 'IJs ontstaat bij koud, vochtig weer. Tijdens het ontdooien koelt het water even af en stuurt de pomp haar circulatiepomp zelf aan. ovenbird zet dan de ruimtecorrectie stil en verlaagt de aanvoertemperatuur niet, zodat de dip geen overreactie geeft.\n\nBij een warmtepompmodel dat ovenbird herkent (Systeem → Over deze installatie) noemt het ook de **ontdooimodus** die de pomp kiest. **Modus 1** is een omgekeerde cyclus: het koudemiddel stroomt andersom en de waterpomp blijft draaien. **Modus 2** ontdooit met heet gas: de waterpomp staat bewust stil, het debiet zakt naar nul en het ontdooien kan tot 30 minuten duren. Volgens de servicehandleiding kiest de pomp modus 2 bij koud retourwater: onder 27 °C, of onder 60 °C bij vorst onder −10 °C.',
+    body: 'IJs ontstaat bij koud, vochtig weer. Tijdens het ontdooien koelt het water even af en stuurt de pomp haar circulatiepomp zelf aan. ovenbird zet dan de ruimtecorrectie stil en verlaagt de aanvoertemperatuur niet, zodat de dip geen overreactie geeft.\n\nBij een warmtepompmodel dat ovenbird herkent (Geavanceerd → Gezondheid → Over deze installatie) noemt het ook de **ontdooimodus** die de pomp kiest. **Modus 1** is een omgekeerde cyclus: het koudemiddel stroomt andersom en de waterpomp blijft draaien. **Modus 2** ontdooit met heet gas: de waterpomp staat bewust stil, het debiet zakt naar nul en het ontdooien kan tot 30 minuten duren. Volgens de servicehandleiding kiest de pomp modus 2 bij koud retourwater: onder 27 °C, of onder 60 °C bij vorst onder −10 °C.',
     related: ['pump-duty', 'cop', 'dhw'],
   },
   {
@@ -83,7 +83,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Pompvermogen',
     short:
       'De snelheid van de circulatiepomp die het water door de verwarming stuwt, als een getal van de pomp.',
-    body: 'De instelling **Maximaal pompvermogen** begrenst het. ovenbird kan een maximum aanhouden terwijl de compressor draait en een lager maximum in rust, voor minder stroom en geluid (zie [Instellingen → Pomp](#/settings/pump-duty)). Tijdens ontdooien negeert de pomp het maximum, dus dan stuurt ovenbird niets.',
+    body: 'De instelling **Maximaal pompvermogen** begrenst het. ovenbird kan een maximum aanhouden terwijl de compressor draait en een lager maximum in rust, voor minder stroom en geluid (zie [Instellingen → Pompbescherming](#/settings/protection?field=control_pump_duty)). Tijdens ontdooien negeert de pomp het maximum, dus dan stuurt ovenbird niets.',
     related: ['flow', 'defrost'],
   },
   {
@@ -91,7 +91,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Stille modus',
     short:
       'Een stand van de pomp die compressor en ventilator afremt, zodat de buitenunit minder geluid maakt.',
-    body: "Ook wel fluistermodus genoemd. Er zijn niveaus 1 tot 3; een hoger niveau is stiller maar geeft ook minder warmte. ovenbird kan hem op vaste tijden aanzetten, bijvoorbeeld 's nachts, en rond een start van de compressor om de eerste minuten van een run af te remmen (zie [Instellingen → Stille modus](#/settings/quiet)). Het gaat om geluid, niet om nachtverlaging zoals NightReduction in Node-RED: die heeft ovenbird nog niet.",
+    body: "Ook wel fluistermodus genoemd. Er zijn niveaus 1 tot 3; een hoger niveau is stiller maar geeft ook minder warmte. ovenbird kan hem op vaste tijden aanzetten, bijvoorbeeld 's nachts, en rond een start van de compressor om de eerste minuten van een run af te remmen (zie [Instellingen → Stille uren](#/settings/quiet)). Het gaat om geluid, niet om nachtverlaging zoals NightReduction in Node-RED: die heeft ovenbird nog niet.",
     related: ['compressor'],
     aliases: ['NightReduction', 'nachtverlaging', 'fluistermodus'],
   },
@@ -100,7 +100,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Verwarming uit boven buitentemperatuur',
     short:
       'Boven deze buitentemperatuur stopt de pomp zelf met verwarmen, wat ovenbird ook vraagt.',
-    body: 'Een zomerschakelaar in de pomp, in te stellen van 10 tot 35 °C op de pagina [Pomp](#/pump). ovenbird toont een info-alarm zolang het buiten zo warm is. Te laag ingesteld blijft het huis op milde dagen misschien koud.',
+    body: 'Een zomerschakelaar in de pomp, in te stellen van 10 tot 35 °C bij [Inzichten → Warmtepomp](#/insights/pump). ovenbird toont een info-alarm zolang het buiten zo warm is. Te laag ingesteld blijft het huis op milde dagen misschien koud.',
     related: ['setpoint'],
   },
   {
@@ -116,9 +116,9 @@ export const glossary: GlossaryEntry[] = [
     term: 'Zachte start',
     short:
       'Na een compressorstart houdt ovenbird de aanvoertemperatuur iets onder de stooklijn en laat hem langzaam oplopen.',
-    body: 'Een pomp die start tegen een hoge aanvoertemperatuur draait hard, schiet door en stopt misschien snel weer. Een rustige start geeft langere, kalmere runs. Je zet hem uit bij [Instellingen → Gedrag](#/settings/behaviour).',
+    body: 'Een pomp die start tegen een hoge aanvoertemperatuur draait hard, schiet door en stopt misschien snel weer. Een rustige start geeft langere, kalmere runs. Je zet hem uit bij [Instellingen → Pompbescherming](#/settings/protection).',
     related: ['short-cycling', 'setpoint'],
-    aliases: ['SoftStart', 'soft start', 'softstart'],
+    aliases: ['SoftStart', 'soft start', 'softstart', 'start ramp', 'opstartramp'],
   },
   {
     id: 'short-cycling',
@@ -139,7 +139,7 @@ export const glossary: GlossaryEntry[] = [
     id: 'dwell',
     term: 'Wachttijd',
     short: 'De minimale tijd tussen twee wijzigingen van de aanvoertemperatuur.',
-    body: 'Hij houdt de pomp rustig en beschermt het aantal schrijfacties per dag. Je stelt hem in bij [Instellingen → Gedrag](#/settings/behaviour); een wijziging die nodig is wacht tot de tijd voorbij is.',
+    body: 'Hij houdt de pomp rustig en beschermt het aantal schrijfacties per dag. Je stelt hem in bij [Instellingen → Pompbescherming](#/settings/protection); een wijziging die nodig is wacht tot de tijd voorbij is.',
     related: ['dead-band', 'setpoint'],
   },
   {

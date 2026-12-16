@@ -29,7 +29,7 @@ describe('Waterfall', () => {
     const issued = container.querySelector('[data-row="issued"]') as HTMLElement;
     expect(within(issued).getByText(`${decision.setpoint} °C`)).toBeTruthy();
     expect(screen.getByTestId('waterfall-collapsed').textContent).toMatch(
-      /Plan, Start ramp, Cycling protection/,
+      /Plan, Slow start, Minimum run/,
     );
   });
 

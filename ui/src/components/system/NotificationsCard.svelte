@@ -3,13 +3,13 @@
   then each configured channel (ntfy, Telegram, Home Assistant) with its state (working, failing
   with the error the service redacted, not tested yet), server and target, last alert and, after
   "Send test", the result on that channel; the external watchdog ping (optional) and "Send test"
-  (operate role). Without a channel the card says so and links to Settings → Notifications. A
+  (operate role). Without a channel the card says so and links to Settings → Alerts. A
   service older than the channels reports only ntfy: it shows as one channel.
   Telegram and Home Assistant are set in Settings; ntfy and the watchdog in the environment.
 
   Props: status (NotificationStatus; null when the service does not offer it, undefined while
   loading), failed (the last load failed), ontest() -> null or the failure (kind, seconds to wait
-  after a 429).
+  after a 429), settingsLink (false on the Alerts section itself, which needs no link to itself).
 -->
 <script lang="ts">
   import ActionRow from '$ui/ActionRow.svelte';
@@ -35,9 +35,10 @@
     status: NotificationStatus | null | undefined;
     failed?: boolean;
     ontest: () => Promise<TestFailure | null>;
+    settingsLink?: boolean;
   }
 
-  let { status, failed = false, ontest }: Props = $props();
+  let { status, failed = false, ontest, settingsLink = true }: Props = $props();
 
   let busy = $state(false);
   let outcome = $state<'sent' | 'failed' | FailureKind | null>(null);
@@ -179,16 +180,18 @@
     {:else if !configured}
       <p class="empty" data-testid="notify-none">
         {t('notifyNoChannel')}
-        <a href={buildHash('settings', ['notify'])} data-testid="notify-settings-link"
-          >{t('notifySettingsLink')}</a
-        >
+        {#if settingsLink}
+          <a href={buildHash('settings', ['alerts'])} data-testid="notify-settings-link"
+            >{t('notifySettingsLink')}</a
+          >
+        {/if}
       </p>
     {/if}
 
     {#if waitingService}
       <p class="line" data-testid="notify-ha-waiting">
         {t('notifyHaWaiting', { service: waitingService })}
-        <a href={buildHash('settings', ['ha'])}>{t('notifyHaWaitingLink')}</a>
+        <a href={buildHash('settings', ['connections'])}>{t('notifyHaWaitingLink')}</a>
       </p>
     {/if}
 
@@ -246,10 +249,10 @@
         </p>
       {/if}
     </ActionRow>
-    {#if configured}
+    {#if configured && settingsLink}
       <p class="caption muted">
         {t('notifyWhere')}
-        <a href={buildHash('settings', ['notify'])} data-testid="notify-settings-link"
+        <a href={buildHash('settings', ['alerts'])} data-testid="notify-settings-link"
           >{t('notifySettingsLink')}</a
         >
       </p>

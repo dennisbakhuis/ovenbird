@@ -1,5 +1,5 @@
 <!--
-  VersionLink: the service version as a small muted link ("v0.6.0") to System → Overview, where
+  VersionLink: the service version as a small muted link ("v0.6.0") to Advanced → Health, where
   the About card is. The slot keeps its width while the version is still unknown, so the link
   fades in without moving anything; nothing is shown until the version arrives.
 
@@ -25,7 +25,7 @@
   {#if version !== null}
     <a
       class="version"
-      href={buildHash('system')}
+      href={buildHash('advanced', ['health'])}
       title={t('aboutTitle')}
       aria-label={t('menuVersion', { version: label })}
       data-testid={testid}

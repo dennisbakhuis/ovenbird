@@ -1,9 +1,8 @@
 export const pump = {
-  navPump: 'Pump',
   navSettings: 'Settings',
   navMore: 'More',
   moreTitle: 'More',
-  pumpTitle: 'Pump',
+  pumpTitle: 'Heat pump',
   pumpFailed: 'Pump settings could not be loaded.',
   pumpUnavailable: 'Pump settings are not available from this version of the service.',
   pumpLoading: 'Loading…',
@@ -154,4 +153,5 @@ export const pump = {
     'Delta-T keeps the delta-T target, Maximum flow runs the pump at maximum flow. The pump may ignore this on older models.',
   pumpEffect_heating_off_outdoor:
     'Above this outdoor temperature the pump stops heating by itself. Set it too low and the house may not be heated on mild days.',
+  copMarkHour: 'Hour',
 };

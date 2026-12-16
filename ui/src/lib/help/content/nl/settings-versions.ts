@@ -17,13 +17,13 @@ export const topic: HelpTopic = {
       id: 'rollback',
       kind: 'do',
       title: 'Terug naar een versie',
-      body: '**Deze versie herstellen** bewaart een nieuwe versie met de instellingen van die versie, na dezelfde controles als elke wijziging. Instellingen die door de installatie vastliggen blijven zoals ze zijn.\n\n**Laden als concept** zet die instellingen in plaats daarvan in je [[draft|concept]], zodat je ze kunt aanpassen voordat je bekijkt en toepast.',
+      body: '**Deze versie herstellen** bewaart een nieuwe versie met de instellingen van die versie, na dezelfde controles als elke wijziging. Instellingen die door de installatie vastliggen blijven zoals ze zijn.\n\n**Laden als niet-opgeslagen wijzigingen** zet die instellingen in plaats daarvan in je [[draft|niet-opgeslagen wijzigingen]], zodat je ze kunt aanpassen voordat je bekijkt en toepast.',
     },
     {
       id: 'export',
       kind: 'do',
       title: 'Exporteren en importeren',
-      body: '**Instellingen exporteren** downloadt je opgeslagen instellingen als bestand: een back-up, of een manier om ze naar een andere installatie te brengen. **Importeren uit bestand…** vult alleen je concept; er verandert niets totdat je bekijkt en toepast. Vergrendelde en onbekende instellingen uit het bestand worden overgeslagen.',
+      body: '**Instellingen exporteren** downloadt je opgeslagen instellingen als bestand: een back-up, of een manier om ze naar een andere installatie te brengen. **Importeren uit bestand…** vult alleen je niet-opgeslagen wijzigingen; er verandert niets totdat je controleert en toepast. Vergrendelde en onbekende instellingen uit het bestand worden overgeslagen.',
       target: 'settings/versions.export',
     },
     {
@@ -37,7 +37,7 @@ export const topic: HelpTopic = {
       id: 'kept',
       kind: 'know',
       title: 'De geschiedenis blijft bewaard',
-      body: 'Versies worden nooit bewerkt of gewist; terugdraaien voegt er een toe. Het tabblad [Logboek](#/activity/audit) houdt bij wie wat toepaste, terugdraaide of bevestigde.',
+      body: 'Versies worden nooit bewerkt of gewist; terugdraaien voegt er een toe. Het tabblad [Logboek](#/status/audit) houdt bij wie wat toepaste, terugdraaide of bevestigde.',
     },
   ],
   questions: [
@@ -57,5 +57,5 @@ export const topic: HelpTopic = {
       a: 'Alleen een beheerder kan dat, en bij de huidige versie staan geen knoppen. Zijn de instellingen al gelijk, dan meldt het venster dat.',
     },
   ],
-  related: ['settings', 'activity/audit'],
+  related: ['settings', 'status/audit'],
 };

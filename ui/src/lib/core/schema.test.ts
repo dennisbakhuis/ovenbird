@@ -1,32 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import schema from '$mock/fixtures/schema.json';
-import {
-  changesIn,
-  displayUnit,
-  fieldsOf,
-  fromDisplay,
-  sectionOf,
-  SECTIONS,
-  toDisplay,
-} from './schema';
+import { displayUnit, fieldsOf, fromDisplay, sectionOf, SECTIONS, toDisplay } from './schema';
 import type { ConfigSchema, FieldDef } from './types';
 
 const sch = schema as unknown as ConfigSchema;
 
 describe('settings sections', () => {
   it('finds sections by id and nothing for the overview', () => {
-    expect(sectionOf('room')?.groups).toContain('feedback');
+    expect(sectionOf('heating')?.icon).toBe('chart');
     expect(sectionOf(undefined)).toBeUndefined();
     expect(sectionOf('nope')).toBeUndefined();
-    expect(SECTIONS.map((s) => s.id)).toContain('versions');
-  });
-
-  it('counts draft changes per section', () => {
-    const changes = { control_comfort_c: 22, control_feedback_kp: 1.5, control_curve: [] };
-    expect(changesIn(sch, changes, sectionOf('room')?.groups ?? [])).toBe(2);
-    expect(changesIn(sch, changes, sectionOf('curve')?.groups ?? [])).toBe(1);
-    expect(changesIn(sch, changes, [])).toBe(0);
-    expect(changesIn(null, changes, ['room'])).toBe(0);
+    expect(sectionOf('curve')).toBeUndefined();
+    expect(SECTIONS.map((s) => s.id)).toEqual([
+      'comfort',
+      'quiet',
+      'stove',
+      'alerts',
+      'house',
+      'heating',
+      'sensors',
+      'protection',
+      'connections',
+      'data',
+      'app',
+    ]);
   });
 
   it('lists fields of groups by tier in schema order', () => {
@@ -51,12 +48,6 @@ describe('settings sections', () => {
 });
 
 describe('house settings in the schema', () => {
-  it('keeps the house facts as the only group of the House section', () => {
-    expect(sectionOf('house')?.groups).toEqual(['house']);
-    const changes = { house_occupants: 3, house_volume_m3: 400 };
-    expect(changesIn(sch, changes, sectionOf('house')?.groups ?? [])).toBe(2);
-  });
-
   it('shows a share as a percentage', () => {
     const def = { unit: 'ratio', display: '%' } as unknown as FieldDef;
     expect(displayUnit(def)).toBe('%');

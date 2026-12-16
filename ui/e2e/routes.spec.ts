@@ -18,78 +18,121 @@ const ROUTES: RouteSpec[] = [
   {
     name: 'home',
     hash: '#/home',
-    landmarks: ['home-verdict', 'room-hero', 'why-card', 'home-chart'],
+    landmarks: ['home-verdict', 'room-hero', 'home-actions', 'home-chart', 'home-energy'],
   },
+  { name: 'insights', hash: '#/insights', landmarks: ['energy-summary', 'insight-card'] },
   {
-    name: 'setpoint',
-    hash: '#/setpoint',
+    name: 'insights-why',
+    hash: '#/insights/why',
     landmarks: ['setpoint-now', 'setpoint-inputs', 'setpoint-history', 'setpoint-table-card'],
   },
   {
-    name: 'setpoint-tick',
+    name: 'insights-why-tick',
     hash: async (page) => {
       const response = await page.request.get('api/v1/decisions?limit=5');
       const body = (await response.json()) as { decisions: { at: string }[] };
       const pick = body.decisions[Math.max(0, body.decisions.length - 3)];
-      return `#/setpoint?range=6&at=${encodeURIComponent(pick?.at ?? '')}`;
+      return `#/insights/why?range=6&at=${encodeURIComponent(pick?.at ?? '')}`;
     },
     landmarks: ['setpoint-now', 'setpoint-history'],
   },
   {
-    name: 'activity',
-    hash: '#/activity',
-    landmarks: ['alarms-active', 'alarms-monitors', 'alarms-journal'],
+    name: 'status',
+    hash: '#/status',
+    landmarks: [
+      'status-headline',
+      'status-connections',
+      'mode-card',
+      'alarms-active',
+      'alarms-monitors',
+      'alarms-journal',
+    ],
   },
   {
-    name: 'activity-holds',
-    hash: '#/activity/holds',
+    name: 'status-holds',
+    hash: '#/status/holds',
     landmarks: ['holds-current', 'holds-incidents'],
   },
   {
-    name: 'activity-commands',
-    hash: '#/activity/commands',
+    name: 'status-commands',
+    hash: '#/status/commands',
     landmarks: ['commands-budget', 'commands-journal'],
   },
-  { name: 'activity-audit', hash: '#/activity/audit', landmarks: ['audit-card'] },
+  { name: 'status-audit', hash: '#/status/audit', landmarks: ['audit-card'] },
   {
-    name: 'system',
-    hash: '#/system',
-    landmarks: ['mode-card', 'notify-card', 'safety-net-card', 'about-card'],
+    name: 'advanced-health',
+    hash: '#/advanced/health',
+    landmarks: ['health-card', 'notify-card', 'safety-net-card', 'about-card'],
   },
-  { name: 'weather', hash: '#/weather', landmarks: ['weather-now', 'weather-chart'] },
-  { name: 'settings', hash: '#/settings', landmarks: ['settings-overview'] },
   {
-    name: 'settings-features',
-    hash: '#/settings/features',
-    landmarks: ['settings-features', 'feature-dayshift'],
+    name: 'insights-weather',
+    hash: '#/insights/weather',
+    landmarks: ['weather-now', 'weather-chart'],
   },
-  { name: 'settings-curve', hash: '#/settings/curve', landmarks: ['curve-editor', 'curve-table'] },
   {
-    name: 'settings-room',
-    hash: '#/settings/room',
-    landmarks: ['room-status', 'field-control_comfort_c'],
+    name: 'settings',
+    hash: '#/settings',
+    landmarks: ['settings-overview', 'settings-search-input', 'overview-features'],
   },
-  { name: 'settings-pump-duty', hash: '#/settings/pump-duty', landmarks: ['group-pump_duty'] },
-  { name: 'settings-behaviour', hash: '#/settings/behaviour', landmarks: ['group-limits'] },
-  { name: 'settings-quiet', hash: '#/settings/quiet', landmarks: ['quiet-editor'] },
-  { name: 'settings-emitter', hash: '#/settings/emitter', landmarks: ['preset-diff'] },
-  { name: 'settings-weather', hash: '#/settings/weather', landmarks: ['weather-location'] },
   {
-    name: 'settings-versions',
-    hash: '#/settings/versions',
-    landmarks: ['export-import', 'locked-table'],
+    name: 'settings-comfort',
+    hash: '#/settings/comfort',
+    landmarks: ['field-control_comfort_c', 'feature-boost', 'feature-away', 'feature-summer'],
   },
-  { name: 'pump', hash: '#/pump', landmarks: ['pump-live', 'pump-stats'] },
-  { name: 'more', hash: '#/more', landmarks: ['more-links'] },
-  { name: 'system-signals', hash: '#/system/signals', landmarks: ['signals-table'] },
   {
-    name: 'system-shadow',
-    hash: '#/system/shadow',
+    name: 'settings-quiet',
+    hash: '#/settings/quiet',
+    landmarks: ['feature-quiet', 'quiet-editor'],
+  },
+  {
+    name: 'settings-stove',
+    hash: '#/settings/stove',
+    landmarks: ['stove-status', 'feature-stove'],
+  },
+  {
+    name: 'settings-alerts',
+    hash: '#/settings/alerts',
+    landmarks: [
+      'notify-telegram-card',
+      'notify-home_assistant-card',
+      'notify-what',
+      'notify-card',
+      'alerts-monitors',
+    ],
+  },
+  {
+    name: 'settings-heating',
+    hash: '#/settings/heating',
+    landmarks: ['preset-diff', 'curve-editor', 'curve-table', 'feature-room_feedback'],
+  },
+  {
+    name: 'settings-sensors',
+    hash: '#/settings/sensors',
+    landmarks: ['room-sensor-card', 'room-status', 'mqtt-inputs-card', 'ha-sensors'],
+  },
+  {
+    name: 'settings-protection',
+    hash: '#/settings/protection',
+    landmarks: ['protection-banner', 'group-limits', 'feature-pump_duty'],
+  },
+  { name: 'settings-connections', hash: '#/settings/connections', landmarks: ['ha-card'] },
+  { name: 'settings-app', hash: '#/settings/app', landmarks: ['app-prefs', 'app-links'] },
+  { name: 'insights-pump', hash: '#/insights/pump', landmarks: ['pump-live', 'pump-stats'] },
+  { name: 'more', hash: '#/more', landmarks: ['more-links', 'more-setup', 'more-about'] },
+  {
+    name: 'setup',
+    hash: '#/setup',
+    landmarks: ['setup-lead', 'setup-steps', 'setup-phases', 'setup-checklist-card'],
+  },
+  { name: 'advanced-signals', hash: '#/advanced/signals', landmarks: ['signals-table'] },
+  {
+    name: 'advanced-shadow',
+    hash: '#/advanced/shadow',
     landmarks: ['shadow-page', 'shadow-range', 'shadow-summary', 'shadow-chart', 'shadow-episodes'],
   },
   {
-    name: 'system-trial',
-    hash: '#/system/trial',
+    name: 'advanced-golive',
+    hash: '#/advanced/golive',
     landmarks: [
       'trial-checklist-card',
       'trial-criteria-card',
@@ -98,46 +141,51 @@ const ROUTES: RouteSpec[] = [
     ],
   },
   {
-    name: 'house',
-    hash: '#/house',
+    name: 'insights-house',
+    hash: '#/insights/house',
     landmarks: ['house-page', 'house-loss-now', 'house-facts-input'],
   },
-  { name: 'settings-house', hash: '#/settings/house', landmarks: ['house-section'] },
-  { name: 'settings-ha', hash: '#/settings/ha', landmarks: ['ha-card', 'ha-sensors'] },
   {
-    name: 'settings-notify',
-    hash: '#/settings/notify',
-    landmarks: [
-      'notify-telegram-card',
-      'notify-home_assistant-card',
-      'notify-what',
-      'notify-test-pointer',
-    ],
+    name: 'settings-house',
+    hash: '#/settings/house',
+    landmarks: ['house-section', 'weather-location'],
   },
   {
-    name: 'system-data',
-    hash: '#/system/data',
+    name: 'advanced-data',
+    hash: '#/advanced/data',
     landmarks: ['storage-card', 'storage-resolutions', 'export-card', 'export-estimate'],
   },
-  { name: 'settings-data', hash: '#/settings/data', landmarks: ['data-section'] },
   {
-    name: 'system-replay',
-    hash: '#/system/replay',
+    name: 'settings-data',
+    hash: '#/settings/data',
+    landmarks: ['data-section', 'export-import', 'locked-table'],
+  },
+  {
+    name: 'advanced-replay',
+    hash: '#/advanced/replay',
     landmarks: ['replay-page', 'replay-no-claims', 'replay-coverage', 'replay-run'],
   },
 ];
 
 const PHONE_BUDGET: Record<string, number> = {
   home: 1960,
-  setpoint: 2500,
-  weather: 1600,
-  pump: 2500,
-  'activity-commands': 2000,
-  'system-signals': 1600,
-  'settings-room': 1600,
-  'settings-features': 4000,
-  'settings-emitter': 1800,
-  'system-data': 3600,
+  'insights-why': 2500,
+  'insights-weather': 1600,
+  'insights-pump': 2500,
+  status: 4200,
+  'status-holds': 3150,
+  'status-commands': 3600,
+  'status-audit': 3150,
+  setup: 2700,
+  'advanced-signals': 1600,
+  'settings-comfort': 3000,
+  'settings-alerts': 4000,
+  'settings-heating': 4500,
+  'settings-sensors': 3000,
+  'settings-protection': 3600,
+  'settings-house': 4000,
+  'settings-data': 4000,
+  'advanced-data': 3600,
 };
 const DEFAULT_PHONE_BUDGET = 2500;
 
@@ -191,14 +239,10 @@ for (const viewport of VIEWPORTS) {
 
           if (route.name === 'home') {
             await expect(page.getByTestId('room-value')).toContainText(/\d/);
-            await expect(page.getByTestId('waterfall')).toBeHidden();
-            const why = page.getByTestId('why-card').locator('summary').first();
-            await why.click();
-            await expect(page.getByTestId('waterfall')).toBeVisible();
-            await why.click();
+            await expect(page.getByTestId('waterfall')).toHaveCount(0);
             await expect(page.getByTestId('home-chart').getByTestId('time-chart')).toBeVisible();
           }
-          if (route.name.startsWith('setpoint')) {
+          if (route.name.startsWith('insights-why')) {
             await expect(page.getByTestId('reason-sentence')).toBeVisible();
             await expect(page.getByTestId('waterfall').first()).toBeVisible();
             await expect(
@@ -206,12 +250,12 @@ for (const viewport of VIEWPORTS) {
             ).toBeVisible();
             await expect(page.getByTestId('reason-strip')).toBeVisible();
           }
-          if (route.name === 'setpoint') {
+          if (route.name === 'insights-why') {
             await expect(
               page.getByTestId('decision-table').locator('tbody tr').first(),
             ).toBeVisible();
           }
-          if (route.name === 'activity-audit') {
+          if (route.name === 'status-audit') {
             await expect(
               page
                 .getByTestId('audit-table')
@@ -265,10 +309,11 @@ test.describe('Dutch phone heights', () => {
   test.skip(Boolean(process.env['BASE_URL']), 'budgets are measured on the default mock');
   test.use({ viewport: { width: 400, height: 860 } });
 
-  for (const name of ['home', 'pump'] as const) {
+  const DUTCH = { home: '#/home', 'insights-pump': '#/insights/pump' } as const;
+  for (const name of ['home', 'insights-pump'] as const) {
     test(`${name} stays within its budget in Dutch`, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'nl'));
-      await page.goto(`./#/${name}`);
+      await page.goto(`./${DUTCH[name]}`);
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
       await expect(
         page.getByTestId(name === 'home' ? 'home-chart' : 'pump-settings'),
@@ -285,48 +330,50 @@ test.describe('Dutch phone heights', () => {
 test.describe('shell', () => {
   test.skip(Boolean(process.env['BASE_URL']), 'shell interactions run against the mock only');
 
-  test('strip pills link to Activity and the mode chip opens its sheet', async ({ page }) => {
+  test('strip pills link to Status and the mode chip opens its sheet', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
     await page.goto('./#/home');
-    await expect(page.getByTestId('alarm-count')).toHaveAttribute('href', '#/activity');
-    await expect(page.getByTestId('strip-hold')).toHaveAttribute('href', '#/activity/holds');
+    await expect(page.getByTestId('alarm-count')).toHaveAttribute('href', '#/status');
+    await expect(page.getByTestId('strip-hold')).toHaveAttribute('href', '#/status/holds');
     await expect(page.getByTestId('config-version')).toHaveCount(0);
     await page.getByTestId('mode-chip').click();
     await expect(page.getByTestId('mode-sheet')).toBeVisible();
-    await expect(page.getByTestId('config-version')).toHaveAttribute('href', '#/settings/versions');
+    await expect(page.getByTestId('config-version')).toHaveAttribute('href', '#/settings/data');
     await expect(page.getByTestId('pause')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('mode-sheet')).toBeHidden();
     await expect(page.getByTestId('mode-chip')).toBeFocused();
     await page.getByTestId('strip-hold').click();
-    await expect(page).toHaveURL(/#\/activity\/holds$/);
+    await expect(page).toHaveURL(/#\/status\/holds$/);
   });
 
-  test('the settings menu switches theme and language by keyboard', async ({ page }) => {
+  test('This device switches theme and language at once, by keyboard too', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto('./#/home');
+    await page.goto('./#/settings/app');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await page.getByTestId('settings-menu-button').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await expect(page.getByTestId('app-prefs')).toBeVisible();
     await page.getByTestId('theme-dark').focus();
-    await page.waitForFunction(() => new Promise((resolve) => requestAnimationFrame(resolve)));
-    await expect(page.getByTestId('theme-dark')).toBeFocused();
     await page.keyboard.press('Space');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByTestId('language-nl').check();
     await expect(page.getByTestId('top-nav')).toContainText('Thuis');
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('settings-menu')).toBeHidden();
-    await expect(page.getByTestId('settings-menu-button')).toBeFocused();
+    await expect(page.getByTestId('app-prefs')).toContainText('Taal');
+    await expect(page.getByTestId('app-setup')).toHaveAttribute('href', '#/setup');
+    await expect(page.getByTestId('app-about')).toHaveAttribute('href', '#/advanced/health');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByTestId('top-nav')).toContainText('Thuis');
-    await page.getByTestId('settings-menu-button').click();
     await page.getByTestId('theme-auto').check();
     await page.getByTestId('language-auto').check();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByTestId('top-nav')).toContainText('Home');
+    await page.getByTestId('expert-view').locator('xpath=..').click();
+    await expect(page.getByTestId('expert-view')).toBeChecked();
+    await page.goto('./#/settings/comfort');
+    await expect(page.getByTestId('field-key-control_comfort_c')).toContainText(
+      'control_comfort_c',
+    );
   });
 
   test('a new page starts at the top and a sheet locks the page scroll', async ({ page }) => {
@@ -342,8 +389,8 @@ test.describe('shell', () => {
         }),
       )
       .toBeGreaterThan(800);
-    await page.getByTestId('bottom-nav').getByRole('link', { name: 'Setpoint' }).click();
-    await expect(page.getByTestId('setpoint-now')).toBeVisible();
+    await page.getByTestId('bottom-insights').click();
+    await expect(page.getByTestId('insight-card')).toBeVisible();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await page.getByTestId('mode-chip').click();
     await expect(page.getByTestId('mode-sheet')).toHaveAttribute('aria-modal', 'true');
@@ -366,12 +413,12 @@ test.describe('shell', () => {
     const chart = page.getByTestId('home-chart');
     await expect(chart.getByTestId('time-chart')).toBeVisible();
     await expect(chart.getByTestId('home-chart-empty')).toHaveCount(0);
-    await expect(page.getByTestId('home-tiles')).not.toContainText(/Energy today\s*0\s*kWh/);
-    await page.goto('./#/pump');
+    await expect(page.getByTestId('home-energy')).not.toContainText(/Energy today\s*0\s*kWh/);
+    await page.goto('./#/insights/pump');
     await expect(page.getByTestId('pump-live')).toBeVisible();
     await expect(page.locator('[data-testid=time-chart]').first()).toBeVisible();
     await expect(page.getByTestId('flow-empty')).toHaveCount(0);
-    await page.goto('./#/activity');
+    await page.goto('./#/status');
     await expect(page.getByTestId('activity-timeline')).toBeVisible();
     await expect(page.getByTestId('strip-hold')).toContainText(/until (today|tomorrow) \d/);
   });
@@ -386,7 +433,7 @@ test.describe('shell', () => {
       { name: 'ovenbird_mock', value: 'alarms:critical', url: baseURL ?? 'http://127.0.0.1' },
     ]);
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/activity');
+    await page.goto('./#/status');
     const monitor = page
       .getByTestId('monitor-table')
       .locator('li')
@@ -396,13 +443,15 @@ test.describe('shell', () => {
     await expect(monitor).toContainText('45');
   });
 
-  test('Home and Pump count the same compressor starts today', async ({ page }) => {
+  test('Energy and Pump count the same compressor starts today', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 1000 });
-    await page.goto('./#/home');
-    const homeValue = page.getByTestId('tile-starts').locator('.value');
-    await expect(homeValue).toHaveText(/^\d+$/);
-    const home = await homeValue.textContent();
-    await page.goto('./#/pump');
+    await page.goto('./#/insights');
+    await page.getByTestId('energy-range-today').click();
+    await page.getByTestId('energy-wear').locator('summary').click();
+    const energyValue = page.getByTestId('wear-starts').locator('.value');
+    await expect(energyValue).toHaveText(/^\d+$/);
+    const home = await energyValue.textContent();
+    await page.goto('./#/insights/pump');
     await expect(page.getByTestId('pump-stats-title')).toHaveText('Today, since 00:00');
     await expect(page.getByTestId('pump-starts').locator('.value')).toHaveText(home ?? '');
     await expect(page.getByTestId('loop-runs')).toContainText(`${home} starts today`);
@@ -416,7 +465,7 @@ test.describe('shell', () => {
       );
       for (const width of [641, 700, 780, 860, 1000]) {
         await page.setViewportSize({ width, height: 900 });
-        await page.goto('./#/house');
+        await page.goto('./#/insights/house');
         const nav = page.getByTestId('top-nav');
         await expect(nav).toBeVisible();
         const fit = await nav.evaluate((element) => {

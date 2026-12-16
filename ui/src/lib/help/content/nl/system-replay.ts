@@ -2,8 +2,8 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/replay',
-  title: 'Systeem: naspelen',
-  lead: 'Wat ovenbird over een voorbije periode had gestuurd met een andere instelling: de actieve, een opgeslagen versie of je huidige concept, naast wat het vastlegde en waar de pomp werkelijk op draaide.',
+  title: 'Geavanceerd: naspelen',
+  lead: 'Wat ovenbird over een voorbije periode had gestuurd met een andere instelling: de actieve, een opgeslagen versie of je niet-opgeslagen wijzigingen, naast wat het vastlegde en waar de pomp werkelijk op draaide.',
   art: 'system',
   sections: [
     {
@@ -24,7 +24,7 @@ export const topic: HelpTopic = {
       id: 'config',
       kind: 'do',
       title: 'Kies een instelling',
-      body: '**Actieve instelling** speelt de instelling na die nu draait. **Een opgeslagen versie** speelt een eerdere of latere versie uit Instellingen → Versies en back-up na. **Het huidige concept** speelt je niet-opgeslagen wijzigingen bovenop de actieve instelling na, voordat je ze toepast.',
+      body: '**Actieve instelling** speelt de instelling na die nu draait. **Een opgeslagen versie** speelt een eerdere of latere versie uit Instellingen → Data & back-up na. **Je niet-opgeslagen wijzigingen** spelen ze bovenop de actieve instelling na, voordat je ze toepast.',
       target: 'system/replay.config',
     },
     {

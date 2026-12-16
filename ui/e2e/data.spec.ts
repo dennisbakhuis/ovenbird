@@ -25,7 +25,7 @@ function monthsAgo(n: number): string {
 
 const tag = () => `tag:d${Math.random().toString(36).slice(2, 10)}`;
 
-test.describe('System → Data', () => {
+test.describe('Advanced → Data', () => {
   test.use({ viewport: { width: 1400, height: 1000 } });
 
   test('shows sizes, the projection and frees space on request', async ({
@@ -35,7 +35,7 @@ test.describe('System → Data', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     const storage = page.getByTestId('storage-card');
     await expect(storage.getByTestId('storage-database')).toContainText('MB');
     await expect(storage.getByTestId('storage-projected')).toContainText('MB');
@@ -59,7 +59,7 @@ test.describe('System → Data', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     const card = page.getByTestId('export-card');
     await expect(card.getByTestId('export-privacy')).toContainText('lived in');
     const all = card.getByTestId('export-signal');
@@ -108,7 +108,7 @@ test.describe('System → Data', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     const card = page.getByTestId('export-card');
     await card.getByTestId('range-custom').click();
     await card.getByTestId('export-from').fill('2026-11-10');
@@ -129,7 +129,7 @@ test.describe('System → Data', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     const card = page.getByTestId('export-card');
     let download = page.waitForEvent('download');
     await card.getByTestId('export-journal-commands').click();
@@ -162,7 +162,7 @@ test.describe('System → Data', () => {
   }) => {
     await scenario(context, `newapi:missing.${tag()}`, baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     await expect(page.getByTestId('storage-missing')).toBeVisible();
     await expect(page.getByTestId('export-missing')).toBeVisible();
     await expect(page.getByTestId('archive-missing')).toBeVisible();
@@ -180,7 +180,7 @@ test.describe('Settings → Data', () => {
     await scenario(context, tag(), baseURL);
     await english(page);
     await page.goto('./#/settings');
-    await expect(page.getByTestId('overview-data')).toHaveText('14 d');
+    await expect(page.getByTestId('overview-data')).toContainText('14 d');
     await page.getByTestId('section-data').click();
     await expect(page).toHaveURL(/#\/settings\/data$/);
     const section = page.getByTestId('data-section');
@@ -216,7 +216,7 @@ test.describe('Settings → Data', () => {
     await expect(page.getByTestId('draft-bar')).toBeHidden();
 
     await page.getByTestId('data-section-link').click();
-    await expect(page).toHaveURL(/#\/system\/data$/);
+    await expect(page).toHaveURL(/#\/advanced\/data$/);
     await page.getByTestId('storage-settings').click();
     await expect(page).toHaveURL(/#\/settings\/data$/);
   });
@@ -269,7 +269,7 @@ test.describe('Yearly archive', () => {
   test('lists months, years and seasons and downloads them', async ({ page, context, baseURL }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     const card = page.getByTestId('archive-card');
     await expect(card.getByTestId('archive-privacy')).toContainText('Share it with care');
     const months = card.getByTestId('archive-month');
@@ -308,7 +308,7 @@ test.describe('Yearly archive', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     const card = page.getByTestId('archive-card');
     const period = monthsAgo(2);
     await card.getByTestId('archive-months-details').locator('summary').click();
@@ -337,30 +337,35 @@ test.describe('Yearly archive', () => {
     );
   });
 
-  test('the switch turns the archive off as a configuration change', async ({
+  test('the archive card says on or off and leaves switching to Settings → Data & backup', async ({
     page,
     context,
     baseURL,
   }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     const card = page.getByTestId('archive-card');
-    await card.getByTestId('archive-switch').locator('xpath=..').click();
+    await expect(card.getByTestId('archive-switch')).toHaveCount(0);
+    await expect(card.getByTestId('archive-state')).toHaveText('On');
+    await card.getByTestId('archive-settings-link').click();
+    await expect(page).toHaveURL(/#\/settings\/data\?field=history_archive_enabled$/);
+    const field = page.getByTestId('field-history_archive_enabled');
+    await expect(field).toBeInViewport();
+    await field.locator('input[type=checkbox]').locator('xpath=..').click();
+    await expect(page.getByTestId('draft-count')).toHaveText('1 change');
+    await page.getByTestId('draft-review').click();
+    await page.getByTestId('preview-apply').click();
+    await expect(page.getByTestId('preview-dialog')).toBeHidden();
+    await page.goto('./#/advanced/data');
+    await expect(card.getByTestId('archive-state')).toHaveText('Off');
     await expect(card.getByTestId('archive-off')).toContainText('The archive is off');
-    await page.goto('./#/settings/data');
-    await expect(
-      page.getByTestId('field-history_archive_enabled').locator('input[type=checkbox]'),
-    ).not.toBeChecked();
-    await page.goto('./#/system/data');
-    await card.getByTestId('archive-switch').locator('xpath=..').click();
-    await expect(card.getByTestId('archive-off')).toHaveCount(0);
   });
 
   test('an empty archive and a failed step are named', async ({ page, context, baseURL }) => {
     await scenario(context, `archive:empty.${tag()}`, baseURL);
     await english(page);
-    await page.goto('./#/system/data');
+    await page.goto('./#/advanced/data');
     await expect(page.getByTestId('archive-empty')).toBeVisible();
     await scenario(context, `archive:error.${tag()}`, baseURL);
     await page.reload();
@@ -383,7 +388,7 @@ test.describe('archive screenshots', () => {
           await page.setViewportSize({ width: viewport.width, height: viewport.height });
           await page.emulateMedia({ colorScheme: scheme });
           await english(page, lang);
-          await page.goto('./#/system/data');
+          await page.goto('./#/advanced/data');
           const card = page.getByTestId('archive-card');
           await card.getByTestId('archive-months-details').locator('summary').click();
           await expect(card.getByTestId('archive-month').first()).toBeVisible();

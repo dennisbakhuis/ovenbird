@@ -10,14 +10,14 @@ export const topic: HelpTopic = {
       id: 'readout',
       kind: 'see',
       title: 'Vandaag op de stooklijn',
-      body: 'De regel boven de grafiek leest het punt van vandaag af: bij de huidige, afgevlakte buitentemperatuur geeft de actieve stooklijn deze watertemperatuur, en ovenbird stuurde die [[setpoint|aanvoertemperatuur]] ("zou sturen" als hij niet stuurt). Ze verschillen als de ruimtecorrectie, de zachte start of een grens meedoet.\n\nTerwijl je een punt versleept, toont de regel dat punt.',
+      body: 'De regel boven de grafiek leest het punt van vandaag af: bij de huidige, afgevlakte buitentemperatuur geeft de actieve stooklijn deze watertemperatuur, en ovenbird stuurde die [[setpoint|aanvoertemperatuur]] ("ovenbird vraagt" als hij niet stuurt). Ze verschillen als de ruimtecorrectie, de zachte start of een grens meedoet.\n\nTerwijl je een punt versleept, toont de regel dat punt.',
       target: 'settings/curve.readout',
     },
     {
       id: 'chart',
       kind: 'see',
       title: 'De grafiek lezen',
-      body: '- De donkere lijn is de actieve stooklijn; je concept staat eroverheen.\n- De groene band is de [[envelope|veiligheidsband]]. De stooklijn moet erbinnen blijven.\n- De rode stippellijnen zijn de minimale en de maximale aanvoertemperatuur.\n- De oranje ruit is vandaag; de grijze balken zijn de aanvoertemperaturen van de laatste 7 dagen.\n- De blauwe balk onder de as is de [[forecast|verwachting]] voor de komende 48 uur, als het weer aan staat.',
+      body: '- De donkere lijn is de actieve stooklijn; je niet-opgeslagen wijzigingen staan eroverheen.\n- De groene band is de [[envelope|veiligheidsband]]. De stooklijn moet erbinnen blijven.\n- De rode stippellijnen zijn de minimale en de maximale aanvoertemperatuur.\n- De oranje ruit is vandaag; de grijze balken zijn de aanvoertemperaturen van de laatste 7 dagen.\n- De blauwe balk onder de as is de [[forecast|verwachting]] voor de komende 48 uur, als het weer aan staat.',
       target: 'settings/curve.chart',
     },
     {
@@ -42,28 +42,28 @@ export const topic: HelpTopic = {
       id: 'filter',
       kind: 'know',
       title: 'Filter op de buitentemperatuur',
-      body: 'Onder **Geavanceerd: filter buitentemperatuur** zit de afvlakking van de buitentemperatuur. De warmtepomp meldt hele graden, dus de ruwe waarde springt; het filter strijkt dat glad. Een langere tijd reageert trager op het weer.\n\nDe voorinstelling van de afgifte bepaalt hem (4 uur bij Gemengd). Korter dan 30 minuten wordt afgeraden.',
+      body: 'Onder **Geavanceerd: filter buitentemperatuur** zit de afvlakking van de buitentemperatuur. De warmtepomp meldt hele graden, dus de ruwe waarde springt; het filter strijkt dat glad. Een langere tijd reageert trager op het weer.\n\nDe voorinstelling van het soort verwarming bepaalt hem (4 uur bij Gemengd). Korter dan 30 minuten wordt afgeraden.',
       target: 'settings/curve.filter',
     },
     {
       id: 'outside',
       kind: 'know',
       title: 'Je eigen buitensensor',
-      body: 'De pomp meet de buitentemperatuur bij de buitenunit, waar zon, wind en ontdooien hem kunnen vertekenen. Bij **Buitensensor voor de stooklijn** kies je in plaats daarvan een andere thermometer: een sensor uit Home Assistant of een [extra MQTT-sensor](#/settings/mqtt), in °C.\n\n- **Gebruikt hem:** alleen de stooklijn (de afgevlakte buitentemperatuur, en daarmee de aanvoertemperatuur en het plan).\n- **Houdt de pompsensor:** de [[envelope|veiligheidsband]], de veiligheidsbewaking, de gemeten lijn op [Weer](#/weather) en de samenvattingen van de proef.\n- **Als hij stilvalt:** ouder dan **Buitensensor geldt als vers tot** (standaard 30 minuten), en de stooklijn gebruikt weer de pompsensor tot de gekozen sensor meldt. De waarschuwing **Buitensensor niet vers** zegt dat, en hier verschijnt een label.',
+      body: 'De pomp meet de buitentemperatuur bij de buitenunit, waar zon, wind en ontdooien hem kunnen vertekenen. Bij **Buitensensor voor de stooklijn** kies je in plaats daarvan een andere thermometer: een sensor uit Home Assistant of een [extra MQTT-sensor](#/settings/sensors?field=mqtt_inputs), in °C.\n\n- **Gebruikt hem:** alleen de stooklijn (de afgevlakte buitentemperatuur, en daarmee de aanvoertemperatuur en het plan).\n- **Houdt de pompsensor:** de [[envelope|veiligheidsband]], de veiligheidsbewaking, de gemeten lijn op [Weer](#/insights/weather) en de samenvattingen van de proef.\n- **Als hij stilvalt:** ouder dan **Buitensensor geldt als vers tot** (standaard 30 minuten), en de stooklijn gebruikt weer de pompsensor tot de gekozen sensor meldt. De waarschuwing **Buitensensor niet vers** zegt dat, en hier verschijnt een label.',
       target: 'settings/curve.outside',
     },
     {
       id: 'tips',
       kind: 'know',
       title: 'Kleine stappen werken het best',
-      body: 'Bij elk weer te koud of te warm? Pas dan eerst het comfortdoel aan bij [Comforttemperatuur](#/settings/room); met een kamersensor past ovenbird het water dan zelf aan.\n\nVerander de stooklijn als het probleem van het weer afhangt, bijvoorbeeld alleen bij vorst. Verschuif één punt ongeveer 1 K en geef het huis een dag om te reageren.',
+      body: 'Bij elk weer te koud of te warm? Pas dan eerst het comfortdoel aan bij [Comfort & afwezig](#/settings/comfort); met een kamersensor past ovenbird het water dan zelf aan.\n\nVerander de stooklijn als het probleem van het weer afhangt, bijvoorbeeld alleen bij vorst. Verschuif één punt ongeveer 1 K en geef het huis een dag om te reageren.',
     },
   ],
   questions: [
     {
       id: 'differs',
       q: 'Waarom is de gestuurde aanvoertemperatuur niet wat de stooklijn zegt?',
-      a: 'De stooklijn is het vertrekpunt. Ruimtecorrectie, zachte start, pendelbeveiliging en de veiligheidsgrenzen tellen erbij op, en de aanvoertemperatuur verandert in hele graden. [Aanvoer](#/setpoint) laat elk deel zien.',
+      a: 'De stooklijn is het vertrekpunt. Ruimtecorrectie, zachte start, pendelbeveiliging en de veiligheidsgrenzen tellen erbij op, en de aanvoertemperatuur verandert in hele graden. [Inzichten → Waarom](#/insights/why) laat elk deel zien.',
     },
     {
       id: 'harm',
@@ -73,7 +73,7 @@ export const topic: HelpTopic = {
     {
       id: 'preset',
       q: 'Hoe ga ik terug naar de stooklijn van de voorinstelling?',
-      a: 'Als jouw stooklijn afwijkt van de voorinstelling, staat er een **?** boven de grafiek met **Terug naar voorinstelling**. Dat verandert je concept; bekijk en pas toe zoals altijd.',
+      a: 'Als jouw stooklijn afwijkt van de voorinstelling, staat er een **?** boven de grafiek met **Terug naar voorinstelling**. Dat is een niet-opgeslagen wijziging; controleer en pas toe zoals altijd.',
     },
   ],
   related: ['settings/room', 'settings/emitter', 'setpoint'],

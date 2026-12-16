@@ -46,9 +46,9 @@ export const topic: HelpTopic = {
       title: 'Switch the forecast on or off',
       body: 'The forecast is opt-in. While it is on, only your location rounded to about 1 km goes to the provider (Open-Meteo), once an hour. While it is off, nothing leaves the house.',
       steps: [
-        'Open [Settings → Weather](#/settings/weather).',
+        'Open [Settings → My house](#/settings/house?field=weather_enabled).',
         'Switch **Weather forecast** on or off and choose the location.',
-        'Choose **Review and apply**, then **Apply**.',
+        'Choose **Check and apply**, then **Apply**.',
       ],
     },
   ],
@@ -71,7 +71,7 @@ export const topic: HelpTopic = {
     {
       id: 'curve-differs',
       q: 'Curve water says 33 °C, but the setpoint is 31 °C. Who is right?',
-      a: 'Both. Curve water is the starting point only. The [Setpoint](#/setpoint) page shows the corrections on top of it, such as room feedback when the room is already warm enough.',
+      a: 'Both. Curve water is the starting point only. The [Insights → Why](#/insights/why) page shows the corrections on top of it, such as room feedback when the room is already warm enough.',
     },
   ],
   related: ['settings/weather', 'settings/curve', 'setpoint', 'home'],

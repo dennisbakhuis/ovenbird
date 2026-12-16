@@ -382,8 +382,8 @@
             <li>{t('trialNext1')}</li>
             <li>
               {t('trialNext2')}
-              <a href="#/system/shadow">{t('trialCompareLink')}</a> ·
-              <a href="#/activity">{t('trialActivityLink')}</a>
+              <a href="#/advanced/shadow">{t('trialCompareLink')}</a> ·
+              <a href="#/status">{t('trialActivityLink')}</a>
             </li>
             <li>{t('trialNext3')}</li>
             <li>{t('trialNext4')}</li>

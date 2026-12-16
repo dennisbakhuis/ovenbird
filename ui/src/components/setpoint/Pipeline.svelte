@@ -13,6 +13,8 @@
   import { fixedBase } from '$lib/setpoint/explain';
   import { t, tc } from '$lib/core/settings.svelte';
   import Icon from '$ui/Icon.svelte';
+  import { limitField, stageField, termField } from '$lib/setpoint/settingLinks';
+  import SettingLink from './SettingLink.svelte';
 
   let { record }: { record: DecisionRecord } = $props();
 
@@ -67,7 +69,13 @@
           : id === 'curve' && fixedBase(record)
             ? t('wf_fixed')
             : tc('term_', id);
-      return { id, state, label };
+      const field =
+        id === 'stage'
+          ? stageField(record.binding)
+          : id === 'safety'
+            ? limitField(record.binding)
+            : termField(id);
+      return { id, state, label, field };
     });
   });
 </script>
@@ -79,6 +87,7 @@
       {#if stage.state === 'binding'}<Icon name="warning" size={12} />{/if}
       <span>{stage.label}</span>
       <span class="visually-hidden">({t(`stage_${stage.state}` as 'stage_active')})</span>
+      <SettingLink field={stage.field} />
     </li>
     {#if index < stages.length - 1}<li class="arrow" aria-hidden="true">›</li>{/if}
   {/each}

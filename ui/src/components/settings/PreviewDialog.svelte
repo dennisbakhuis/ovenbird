@@ -23,6 +23,7 @@
     ValidationIssue,
   } from '$lib/core/types';
   import { limitationKind, replayLines } from '$lib/settings/replay';
+  import { replayLink } from '$lib/replay/replay';
   import Details from '$ui/Details.svelte';
   import DiffTable from './DiffTable.svelte';
   import Icon from '$ui/Icon.svelte';
@@ -496,6 +497,14 @@
         >{t(blockedReason as 'previewNeedsAck')}</span
       >
     {/if}
+    {#if openLoop}
+      <a
+        class="open-replay"
+        href={replayLink(Date.parse(openLoop.from), Date.parse(openLoop.to), { draft: true })}
+        onclick={onclose}
+        data-testid="preview-open-replay">{t('previewOpenReplay')}</a
+      >
+    {/if}
     <Button onclick={onclose}>{t('cancel')}</Button>
     <Button
       type="button"
@@ -510,6 +519,9 @@
 </Modal>
 
 <style>
+  .open-replay {
+    margin-right: auto;
+  }
   .comfort-line {
     margin: 0;
     font-size: var(--fs-emph);

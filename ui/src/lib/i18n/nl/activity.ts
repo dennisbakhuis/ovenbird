@@ -1,8 +1,8 @@
 import type { activity as en } from '$lib/i18n/en/activity';
 
 export const activity: Record<keyof typeof en, string> = {
-  activityTitle: 'Activiteit',
-  activityTabs: 'Onderdelen van activiteit',
+  statusTitle: 'Status',
+  statusTabs: 'Onderdelen van status',
   tab_alarms: 'Alarmen',
   tab_holds: 'Blokkades',
   tab_commands: 'Opdrachten',
@@ -54,9 +54,9 @@ export const activity: Record<keyof typeof en, string> = {
   alarmAction_commands: 'Toon opdrachten',
   alarmAction_room: 'Ruimte-instellingen',
   alarmAction_versions: 'Instellingengeschiedenis',
-  alarmAction_system: 'Open Systeem',
+  alarmAction_system: 'Open Geavanceerd → Gezondheid',
   alarmAction_pump: 'Open Pomp',
-  alarmAction_trial: 'Open Proef',
+  alarmAction_trial: 'Open Overstap',
   alarmAction_stove: 'Instellingen houtkachel',
   alarmAction_curve: 'Instellingen stooklijn',
   holdRemaining: 'nog {time}',

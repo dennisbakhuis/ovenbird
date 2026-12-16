@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'settings/weather',
   title: 'Weer',
-  lead: 'Zet de verwachting van de buitentemperatuur aan en kies de plek waarvoor die geldt. Ze voedt de pagina Weer en de stooklijngrafiek; ze stuurt de verwarming niet.',
+  lead: 'Zet de verwachting van de buitentemperatuur aan en kies de plek waarvoor die geldt. Ze voedt Inzichten → Weer en de stooklijngrafiek; ze stuurt de verwarming niet.',
   art: 'settings',
   sections: [
     {
@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'enable',
       kind: 'do',
       title: 'Weersverwachting',
-      body: 'Zet haar aan om de [[forecast|verwachting]] te zien op de pagina [Weer](#/weather) en als blauwe balk in de stooklijngrafiek. Ze verandert niets aan de regeling.',
+      body: 'Zet haar aan om de [[forecast|verwachting]] te zien bij [Inzichten → Weer](#/insights/weather) en als blauwe balk in de stooklijngrafiek. Ze verandert niets aan de regeling.',
       target: 'settings/weather.enable',
     },
     {
@@ -31,7 +31,7 @@ export const topic: HelpTopic = {
       id: 'off',
       kind: 'know',
       title: 'Uitzetten',
-      body: 'Zet **Weersverwachting** uit en pas toe. De service haalt dan niets meer op, en de verwachting verdwijnt van de pagina Weer en uit de stooklijngrafiek.',
+      body: 'Zet **Weersverwachting** uit en pas toe. De service haalt dan niets meer op, en de verwachting verdwijnt van Inzichten → Weer en uit de stooklijngrafiek.',
     },
   ],
   questions: [

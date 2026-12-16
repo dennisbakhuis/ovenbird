@@ -1,37 +1,63 @@
-import { ROUTES, type Location, type Route } from '$lib/core/location';
+import {
+  ADVANCED_TABS,
+  INSIGHT_TABS,
+  ROUTES,
+  STATUS_TABS,
+  tabOf,
+  type AdvancedTab,
+  type InsightTab,
+  type Location,
+  type Route,
+  type StatusTab,
+} from '$lib/core/location';
+import { SECTIONS, type SectionId } from '$lib/core/schema';
 import type { HelpTopicId } from './types';
 
-const SUB_TOPICS = {
-  settings: [
-    'curve',
-    'room',
-    'pump-duty',
-    'behaviour',
-    'quiet',
-    'stove',
-    'house',
-    'ha',
-    'mqtt',
-    'notify',
-    'emitter',
-    'weather',
-    'versions',
-  ],
-  activity: ['holds', 'commands', 'audit'],
-  system: ['signals', 'shadow', 'trial', 'replay', 'data'],
-} as const satisfies Partial<Record<Route, readonly string[]>>;
+/**
+ * The help topic of each settings section. A section that took in several earlier sections
+ * opens the topic of its main part; the others (emitter, pump, Home Assistant, weather) are in
+ * the help index and link to the section that holds them.
+ */
+const SECTION_TOPICS: Record<SectionId, HelpTopicId> = {
+  comfort: 'settings/room',
+  quiet: 'settings/quiet',
+  stove: 'settings/stove',
+  alerts: 'settings/notify',
+  house: 'settings/house',
+  heating: 'settings/curve',
+  sensors: 'settings/room',
+  protection: 'settings/behaviour',
+  connections: 'settings/mqtt',
+  data: 'data',
+  app: 'settings',
+};
 
-const PAGE_TOPICS = [
-  'home',
-  'setpoint',
-  'weather',
-  'pump',
-  'settings',
-  'activity',
-  'system',
-  'more',
-  'house',
-] as const;
+/** The help topic of each Insights tab: Energy has its own, the earlier pages keep theirs. */
+const INSIGHT_TOPICS: Record<InsightTab, HelpTopicId> = {
+  energy: 'insights',
+  pump: 'pump',
+  weather: 'weather',
+  house: 'house',
+  why: 'setpoint',
+};
+
+/** The help topic of each Status tab: the earlier Activity topics. */
+const STATUS_TOPICS: Record<StatusTab, HelpTopicId> = {
+  alarms: 'status',
+  holds: 'status/holds',
+  commands: 'status/commands',
+  audit: 'status/audit',
+};
+
+/** The help topic of each Advanced tab: the earlier System topics. */
+const ADVANCED_TOPICS: Record<AdvancedTab, HelpTopicId> = {
+  golive: 'system/trial',
+  shadow: 'system/shadow',
+  replay: 'system/replay',
+  signals: 'system/signals',
+  health: 'system',
+  data: 'system/data',
+};
 
 const GUIDE_TOPICS: readonly HelpTopicId[] = ['start', 'switching'];
 
@@ -39,10 +65,17 @@ const ALL: Record<HelpTopicId, true> = {
   start: true,
   switching: true,
   home: true,
+  insights: true,
   setpoint: true,
   weather: true,
   pump: true,
   settings: true,
+  boost: true,
+  away: true,
+  summer: true,
+  dayshift: true,
+  'starts-alarm': true,
+  data: true,
   'settings/curve': true,
   'settings/room': true,
   'settings/pump-duty': true,
@@ -56,10 +89,12 @@ const ALL: Record<HelpTopicId, true> = {
   'settings/emitter': true,
   'settings/weather': true,
   'settings/versions': true,
-  activity: true,
-  'activity/holds': true,
-  'activity/commands': true,
-  'activity/audit': true,
+  status: true,
+  'status/holds': true,
+  'status/commands': true,
+  'status/audit': true,
+  setup: true,
+  advanced: true,
   system: true,
   'system/signals': true,
   'system/shadow': true,
@@ -73,8 +108,51 @@ const ALL: Record<HelpTopicId, true> = {
 /** Every help topic id: the guides first, then the app's pages and tabs in their order. */
 export const HELP_TOPICS = Object.keys(ALL) as HelpTopicId[];
 
-/** Sub-paths that the activity and system tabs accept besides their default tab. */
-const DEFAULT_TABS: Partial<Record<Route, string>> = { activity: 'alarms', system: 'overview' };
+/** The page or tab of the app each page topic describes. */
+const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
+  home: '#/home',
+  insights: '#/insights',
+  setpoint: '#/insights/why',
+  weather: '#/insights/weather',
+  pump: '#/insights/pump',
+  house: '#/insights/house',
+  status: '#/status',
+  'status/holds': '#/status/holds',
+  'status/commands': '#/status/commands',
+  'status/audit': '#/status/audit',
+  boost: '#/settings/comfort',
+  away: '#/settings/comfort',
+  summer: '#/settings/comfort',
+  dayshift: '#/settings/heating',
+  'starts-alarm': '#/settings/alerts',
+  data: '#/settings/data',
+  'settings/curve': '#/settings/heating',
+  'settings/emitter': '#/settings/heating',
+  'settings/room': '#/settings/comfort',
+  'settings/behaviour': '#/settings/protection',
+  'settings/pump-duty': '#/settings/protection',
+  'settings/notify': '#/settings/alerts',
+  'settings/ha': '#/settings/connections',
+  'settings/mqtt': '#/settings/connections',
+  'settings/weather': '#/settings/house',
+  'settings/versions': '#/settings/data',
+  advanced: '#/advanced',
+  system: '#/advanced/health',
+  'system/trial': '#/advanced/golive',
+  'system/shadow': '#/advanced/shadow',
+  'system/replay': '#/advanced/replay',
+  'system/signals': '#/advanced/signals',
+  'system/data': '#/advanced/data',
+  more: '#/more',
+};
+
+/** The tabs each tab host accepts in a link, its default tab included. */
+const ROUTE_TABS: Partial<Record<Route, readonly string[]>> = {
+  insights: INSIGHT_TABS,
+  status: STATUS_TABS,
+  advanced: ADVANCED_TABS,
+  settings: SECTIONS.map((section) => section.id),
+};
 
 /**
  * Whether a string is a known help topic id.
@@ -99,30 +177,42 @@ export function pageTopic(id: HelpTopicId): HelpTopicId {
 
 /**
  * The help topic for a router location: the tab or settings section when it has a topic,
- * otherwise the page. `available` lets the caller fall back to the page when a sub-topic has
- * no content.
+ * otherwise the page. Insights, Status and Advanced tabs use the topics of the pages they
+ * replaced. `available` lets the caller fall back to the page when a sub-topic has no content.
  */
 export function topicFor(
   location: Pick<Location, 'route' | 'sub'>,
   available: (id: HelpTopicId) => boolean = () => true,
 ): HelpTopicId {
-  const route = location.route;
-  const page: HelpTopicId = (PAGE_TOPICS as readonly string[]).includes(route)
-    ? (route as HelpTopicId)
-    : 'home';
-  const sub = location.sub[0];
-  if (!sub || page !== route) return page;
-  const subs: readonly string[] = SUB_TOPICS[route as keyof typeof SUB_TOPICS] ?? [];
-  if (!subs.includes(sub)) return page;
-  const candidate = `${route}/${sub}` as HelpTopicId;
-  return available(candidate) ? candidate : page;
+  const [sub] = location.sub;
+  const pick = (id: HelpTopicId, page: HelpTopicId): HelpTopicId =>
+    id === page || available(id) ? id : page;
+  switch (location.route) {
+    case 'insights':
+      return INSIGHT_TOPICS[tabOf(INSIGHT_TABS, location.sub)];
+    case 'status':
+      return pick(STATUS_TOPICS[tabOf(STATUS_TABS, location.sub)], 'status');
+    case 'advanced':
+      return pick(ADVANCED_TOPICS[tabOf(ADVANCED_TABS, location.sub)], 'system');
+    case 'setup':
+      return 'setup';
+    case 'settings': {
+      const known = Object.hasOwn(SECTION_TOPICS, sub ?? '');
+      return known ? pick(SECTION_TOPICS[sub as SectionId], 'settings') : 'settings';
+    }
+    case 'more':
+      return 'more';
+    default:
+      return 'home';
+  }
 }
 
 /**
  * The hash of the page a topic describes, or null for a guide that is not a page.
  */
 export function hrefFor(id: HelpTopicId): string | null {
-  return isPageTopic(id) ? `#/${id}` : null;
+  if (!isPageTopic(id)) return null;
+  return TOPIC_HREF[id] ?? `#/${id}`;
 }
 
 /**
@@ -144,9 +234,7 @@ export function isAppRoute(href: string): boolean {
   if (!first || rest.length > 0) return false;
   if (first === 'dev-charts' || !ROUTES.includes(first as Route)) return false;
   if (second === undefined) return true;
-  if (DEFAULT_TABS[first as Route] === second) return true;
-  const subs: readonly string[] = SUB_TOPICS[first as keyof typeof SUB_TOPICS] ?? [];
-  return subs.includes(second);
+  return ROUTE_TABS[first as Route]?.includes(second) ?? false;
 }
 
 /**

@@ -1,8 +1,10 @@
 <!--
-  DraftBar: the unsaved-changes bar of the Settings and House pages, fixed at the bottom of the window
-  (above the phone navigation). Shows "1 change", the last validation result without flicker
-  (the previous result stays while a new check runs), Discard and Review. Opens the review
-  dialog and applies; "Version N saved / is now active" goes to the page banner.
+  DraftBar: the unsaved-changes bar, shown on every page while a draft exists, fixed at the bottom
+  of the window (above the phone navigation); the app shell keeps room for it below the page.
+  Shows "1 change", the last validation result without flicker (the previous result stays while a
+  new check runs), Discard and Review. Opens the review dialog and applies; "Version N saved / is
+  now active" goes to the page banner. While the quick saver has the draft queued it says so
+  ("Saving in N s…"); opening the review, applying or discarding cancels that quick apply.
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -21,12 +23,13 @@
   import { draft } from '$lib/core/draft.svelte';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { reviewRequest } from '$lib/core/reviewRequest.svelte';
-  import { router } from '$lib/core/router.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
   import type { PreviewResult } from '$lib/core/types';
   import { dismiss, notify } from '$ui/Banner.svelte';
   import Icon from '$ui/Icon.svelte';
   import PreviewDialog from '$components/settings/PreviewDialog.svelte';
+  import { quickSaver } from '$lib/settings/quickSaver.svelte';
+  import { untrack } from 'svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
@@ -41,7 +44,6 @@
   let noticeId: number | null = null;
   let status = $state<'pending' | 'ok' | 'bad'>('pending');
 
-  const onSettings = $derived(router.route === 'settings' || router.route === 'house');
   const stale = $derived(draft.isStale(ctl.config));
   const errorCount = $derived(cfg.validation?.errors.length ?? 0);
   const entries = $derived(draft.diff(ctl.config));
@@ -69,6 +71,19 @@
       testid: 'apply-notice',
     });
   });
+
+  $effect(() => {
+    const reviewing = open;
+    untrack(() => {
+      quickSaver.reviewOpen = reviewing;
+      if (reviewing) quickSaver.cancel();
+    });
+  });
+
+  function discard(): void {
+    quickSaver.reset();
+    draft.clear();
+  }
 
   $effect(() => {
     if (!reviewRequest.pending) return;
@@ -112,6 +127,7 @@
         acknowledge,
       });
       ctl.config = done.config;
+      quickSaver.reset();
       draft.clear();
       open = false;
       announced = false;
@@ -151,7 +167,7 @@
   }
 </script>
 
-{#if draft.count > 0 && onSettings}
+{#if draft.count > 0}
   <div
     class="bar"
     role="region"
@@ -179,12 +195,19 @@
         {#if draft.origin}<span class="origin" data-testid="draft-origin"
             ><Icon name="home" size={16} />{draft.origin.label}</span
           >{/if}
+        {#if quickSaver.phase !== 'idle'}<span class="quick" data-testid="draft-quick"
+            ><Icon name="clock" size={16} />{quickSaver.phase === 'waiting'
+              ? t(quickSaver.undoing ? 'quickUndoingIn' : 'quickSavingIn', {
+                  s: quickSaver.seconds,
+                })
+              : t('quickSavingNow')}</span
+          >{/if}
         {#if stale}<span class="stale" data-testid="draft-stale"
             ><Icon name="warning" size={16} />{t('draftStaleShort')}</span
           >{/if}
       </div>
       <div class="actions">
-        <Button variant="ghost" onclick={() => draft.clear()} data-testid="draft-discard">
+        <Button variant="ghost" onclick={discard} data-testid="draft-discard">
           {t('draftDiscard')}
         </Button>
         <Button type="button" variant="primary" onclick={review} data-testid="draft-review">
@@ -274,6 +297,14 @@
     font-size: var(--fs-caption);
     font-weight: var(--fw-semibold);
     transition: opacity 0.2s;
+  }
+  .quick {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-semibold);
+    color: var(--status-manual);
   }
   .status.busy {
     opacity: 0.6;

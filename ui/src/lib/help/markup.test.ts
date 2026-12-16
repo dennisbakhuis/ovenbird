@@ -3,7 +3,9 @@ import { linksIn, parseBody, parseInline, plainText, termsIn } from './markup';
 
 describe('help markup', () => {
   it('parses bold, terms, labelled terms and in-app links', () => {
-    expect(parseInline('A **bold [[cop]]** and [[delta-t|the gap]] or [this](#/pump).')).toEqual([
+    expect(
+      parseInline('A **bold [[cop]]** and [[delta-t|the gap]] or [this](#/insights/pump).'),
+    ).toEqual([
       { kind: 'text', text: 'A ' },
       {
         kind: 'bold',
@@ -15,7 +17,7 @@ describe('help markup', () => {
       { kind: 'text', text: ' and ' },
       { kind: 'term', id: 'delta-t', text: 'the gap' },
       { kind: 'text', text: ' or ' },
-      { kind: 'link', text: 'this', href: '#/pump' },
+      { kind: 'link', text: 'this', href: '#/insights/pump' },
       { kind: 'text', text: '.' },
     ]);
   });
@@ -51,10 +53,10 @@ describe('help markup', () => {
   });
 
   it('gives the plain text, the terms and the links of a body', () => {
-    const body = 'See **[[cop|COP]]** and [[scop]].\n\n- [Pump](#/pump) **[x](#/home)**';
+    const body = 'See **[[cop|COP]]** and [[scop]].\n\n- [Pump](#/insights/pump) **[x](#/home)**';
     expect(plainText(body)).toBe('See COP and scop. Pump x');
     expect(termsIn(body)).toEqual(['cop', 'scop']);
-    expect(linksIn(body)).toEqual(['#/pump', '#/home']);
+    expect(linksIn(body)).toEqual(['#/insights/pump', '#/home']);
   });
 
   it('handles an empty body', () => {

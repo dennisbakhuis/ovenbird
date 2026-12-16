@@ -32,7 +32,6 @@ describe('ArchiveCard', () => {
       phase: 'ok',
       now: NOW,
       onchange: () => undefined,
-      onrefresh: () => undefined,
       showMonths: true,
     });
     const months = screen.getAllByTestId('archive-month');
@@ -61,7 +60,6 @@ describe('ArchiveCard', () => {
       phase: 'ok',
       now: NOW,
       onchange,
-      onrefresh: () => undefined,
       showMonths: true,
     });
     const row = screen
@@ -77,52 +75,19 @@ describe('ArchiveCard', () => {
     expect(screen.getByTestId('archive-message').textContent).toContain('September 2026 deleted');
   });
 
-  it('names a refusal and puts the switch back', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_path: string, init?: RequestInit) =>
-        init?.method === 'PUT' ? json({ detail: 'admin' }, 403) : json(doc),
-      ),
-    );
+  it('says whether it runs and links to the setting instead of switching it here', () => {
     render(ArchiveCard, {
       archive: archive(),
       phase: 'ok',
       now: NOW,
       onchange: () => undefined,
-      onrefresh: () => undefined,
       showMonths: true,
     });
-    const toggle = screen.getByTestId('archive-switch') as HTMLInputElement;
-    expect(toggle.checked).toBe(true);
-    await fireEvent.click(toggle);
-    await waitFor(() =>
-      expect(screen.getByTestId('archive-message').textContent).toContain('admin login'),
+    expect(screen.queryByTestId('archive-switch')).toBeNull();
+    expect(screen.getByTestId('archive-state').dataset['on']).toBe('true');
+    expect(screen.getByTestId('archive-settings-link').getAttribute('href')).toBe(
+      '#/settings/data?field=history_archive_enabled',
     );
-    expect(toggle.checked).toBe(true);
-  });
-
-  it('hands the configuration the switch produced up, before the reload', async () => {
-    const applied = { ...doc, version: doc.version + 1 };
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_path: string, init?: RequestInit) =>
-        init?.method === 'PUT' ? json({ version: applied.version, config: applied }) : json(doc),
-      ),
-    );
-    const order: string[] = [];
-    const onapplied = vi.fn((config: ConfigDoc) => order.push(`applied ${config.version}`));
-    render(ArchiveCard, {
-      archive: archive(),
-      phase: 'ok',
-      now: NOW,
-      onchange: () => undefined,
-      onrefresh: () => order.push('refresh'),
-      onapplied,
-      showMonths: true,
-    });
-    await fireEvent.click(screen.getByTestId('archive-switch'));
-    await waitFor(() => expect(onapplied).toHaveBeenCalledOnce());
-    expect(order).toEqual([`applied ${applied.version}`, 'refresh']);
   });
 
   it('says so for an older service and for an empty archive', () => {
@@ -131,7 +96,6 @@ describe('ArchiveCard', () => {
       phase: 'ok',
       now: NOW,
       onchange: () => undefined,
-      onrefresh: () => undefined,
       showMonths: true,
     });
     expect(screen.getByTestId('archive-missing')).toBeTruthy();
@@ -141,7 +105,6 @@ describe('ArchiveCard', () => {
       phase: 'ok',
       now: NOW,
       onchange: () => undefined,
-      onrefresh: () => undefined,
       showMonths: true,
     });
     expect(screen.getByTestId('archive-empty')).toBeTruthy();

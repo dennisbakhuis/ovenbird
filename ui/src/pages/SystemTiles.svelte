@@ -1,5 +1,5 @@
 <!--
-  SystemTiles: the second row of System → Overview: Notifications, Safety net and About this
+  SystemTiles: the second row of Advanced → Health: Notifications, Safety net and About this
   installation, loaded from `notifications/status`, `system/about` and (for the heat pump model)
   `pump/settings`, refreshed every minute. A warning above the tiles says when the admin
   password is shorter than the service recommends.

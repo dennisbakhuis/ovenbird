@@ -18,7 +18,7 @@ export const fixtureTopic: HelpTopic = {
       id: 'speed',
       kind: 'do',
       title: 'Change the speed',
-      body: 'Open [the settings](#/settings/pump-duty) to change the pump speed.',
+      body: 'Open [the settings](#/settings/protection) to change the pump speed.',
       steps: ['Press **Edit**.', 'Pick a speed.'],
       target: 'pump.speed',
     },

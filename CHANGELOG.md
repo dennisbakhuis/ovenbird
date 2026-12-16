@@ -6,6 +6,60 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
+A reorganised and restyled UI. The service and its API are unchanged.
+
+### Changed
+
+- **Navigation in five areas**: Home, Insights (Energy, Heat pump, Weather, House, Why),
+  Status, Settings and Advanced (Go-live, Shadow, Replay, Signals, Health, Data). The same
+  five areas are used on phone and desktop. Advanced is shown in the menu when **Expert view**
+  is on (Settings → This device, off by default, remembered per device). Old links
+  (`#/setpoint`, `#/pump`, `#/activity/holds`, `#/system/trial`, old settings sections and
+  so on) are redirected with their query.
+- **Settings in 11 task-based sections**: Comfort & away, Quiet hours, Wood stove, Alerts &
+  notifications, My house, Heating, Sensors, Pump protection, Connections, Data & backup
+  and This device. The Features page is gone: each feature's switch sits at the top of its
+  own section, and the overview lists what is switched on. Every field has exactly one place.
+- **Home**: a comfort card that combines the verdict, room temperature and states (stove,
+  summer, away, boost, paused), quick actions (comfort −/+, Boost, Away, Stove, Pause; a
+  switched-off feature shows "Turn on"), a 24-hour forecast strip, the today chart with
+  boost, away and quiet hours shaded, energy today and a folded pump line.
+- **Status** replaces Activity and the System overview: one card per problem with what it
+  means, what ovenbird does and what you can do (release a hold, pause, undo the last
+  settings change, download diagnostics, open the setting involved), a connections line
+  and the mode, then the timeline and the alarm, hold, command and audit tabs.
+- **Names**: Setpoint is now Why, Pump is Heat pump, System is Advanced, Compare is Shadow,
+  Trial is Go-live, Emitter is Heating type, WAR is Weather compensation, Behaviour is Pump
+  protection, and "Review" is "Check and apply" (English and Dutch).
+- **Look**: a lighter "clear water" style with white cards on a pale blue ground, cobalt
+  for everything you can press, a warm comfort card and a softer dark theme. A test checks
+  WCAG contrast for the main colour pairs in both themes.
+
+### Added
+
+- **Quick save**: the comfort target, boost and away defaults, summer threshold, quiet
+  hours, the wood-stove switch and alert preferences save without the review, with an
+  Undo. Changes made within the service's one-change-a-minute limit are combined and saved
+  with a countdown; the daily limit of 30 changes still applies. Every save is a new
+  settings version, admin only.
+- **Settings search** in English and Dutch (labels, config keys and synonyms); a result
+  opens and highlights the field, also when it is in a fold or only shown in another state.
+- **Setup guide**: eight steps from connecting to HeishaMon to comfort and quiet hours,
+  each linking to the setting, then the Watching → Trial run → In control track.
+- **Insights → Energy**: today, week and month figures for electricity, heat and
+  efficiency, space heating against hot water, and pump wear (starts, run time, defrosts).
+- **Links from Why to the setting behind each term and limit**, and "Replay this period"
+  on each decision episode and in the review dialog.
+- Help topics for Status, Insights, Settings, Boost, Away, Summer mode, Sun day shift, the
+  start-count alarm, Data & backup and Advanced; the Start-here guide is rewritten.
+
+### Fixed
+
+- The archive switch on Advanced → Data no longer applies a setting without the review.
+- A temperature that rounds to zero shows "0" instead of "−0".
+
 ## [0.7.0] - 2026-12-15
 
 ### Security

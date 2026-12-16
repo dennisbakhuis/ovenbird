@@ -32,6 +32,43 @@ export interface ConfigState {
   versions: ConfigVersion[];
   ha: { url: string | null; token: string | null };
   notify: NotifyConnection;
+  /** Wall-clock times (ms) of the applies and rollbacks, for the apply limits. */
+  applies?: number[];
+}
+
+/**
+ * How often the mock takes an apply, as the service's `APPLY_SPACING_S` and `APPLY_DAY_LIMIT`
+ * do: at most one per `spacingS` seconds and `perDay` per day (0 switches a limit off).
+ */
+export interface ApplyLimits {
+  spacingS: number;
+  perDay: number;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The 429 the service gives for an apply over its limits, or null when it may go ahead: with
+ * `retry_after` while the spacing runs, without it once the day's applies are used up.
+ */
+export function rateRefusal(
+  state: ConfigState,
+  limits: ApplyLimits,
+  wallMs: number,
+): { status: number; body: unknown } | null {
+  const applies = state.applies ?? [];
+  const last = applies.at(-1);
+  if (limits.spacingS > 0 && last !== undefined && wallMs - last < limits.spacingS * 1000)
+    return {
+      status: 429,
+      body: {
+        detail: `at most one apply per ${limits.spacingS} s`,
+        retry_after: Math.round((limits.spacingS * 1000 - (wallMs - last)) / 100) / 10,
+      },
+    };
+  if (limits.perDay > 0 && applies.filter((at) => wallMs - at < DAY_MS).length >= limits.perDay)
+    return { status: 429, body: { detail: `at most ${limits.perDay} applies per day` } };
+  return null;
 }
 
 /** The mock's stored notification channels (`PUT config/notify`); the token is write-only. */
@@ -739,6 +776,8 @@ export function apply(
   now: number,
   paused: boolean,
   origin: 'ui' | 'rollback' = 'ui',
+  limits: ApplyLimits = { spacingS: 0, perDay: 0 },
+  wallMs = Date.now(),
 ): { status: number; body: unknown } {
   if (body.base_version !== state.version)
     return {
@@ -771,6 +810,9 @@ export function apply(
   if (errors.length === 0 && unchanged)
     errors.push({ field: null, code: 'no_change', message: 'nothing changed', params: {} });
   if (errors.length > 0) return refused(errors, checked.warnings);
+  const limited = rateRefusal(state, limits, wallMs);
+  if (limited) return limited;
+  state.applies = [...(state.applies ?? []), wallMs].filter((at) => wallMs - at < DAY_MS);
   return commit(state, changes, body, now, paused, origin);
 }
 
@@ -779,6 +821,7 @@ export function rollback(
   body: ApplyBody,
   now: number,
   paused: boolean,
+  limits: ApplyLimits = { spacingS: 0, perDay: 0 },
 ): { status: number; body: unknown } {
   const target = state.versions.find((v) => v.version === body.version);
   if (!target) return { status: 404, body: { detail: `no configuration version ${body.version}` } };
@@ -791,7 +834,7 @@ export function rollback(
   const changes: Values = {};
   for (const id of Object.keys(state.stored)) if (!(id in values)) changes[id] = null;
   for (const [id, value] of Object.entries(values)) if (!locked.has(id)) changes[id] = value;
-  return apply(state, { ...body, changes }, now, paused, 'rollback');
+  return apply(state, { ...body, changes }, now, paused, 'rollback', limits);
 }
 
 type Candidate = ConfigSignals['room'][number];

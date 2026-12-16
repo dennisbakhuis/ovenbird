@@ -1,11 +1,10 @@
 import type { pump as en } from '$lib/i18n/en/pump';
 
 export const pump: Record<keyof typeof en, string> = {
-  navPump: 'Pomp',
   navSettings: 'Instellingen',
   navMore: 'Meer',
   moreTitle: 'Meer',
-  pumpTitle: 'Pomp',
+  pumpTitle: 'Warmtepomp',
   pumpFailed: 'Pompinstellingen konden niet worden geladen.',
   pumpUnavailable: 'Pompinstellingen zijn niet beschikbaar in deze versie van de service.',
   pumpLoading: 'Laden…',
@@ -157,4 +156,5 @@ export const pump: Record<keyof typeof en, string> = {
     'Delta-T houdt het delta-T-doel aan, Maximaal debiet laat de pomp op maximaal debiet draaien. Oudere modellen negeren dit mogelijk.',
   pumpEffect_heating_off_outdoor:
     'Boven deze buitentemperatuur stopt de pomp zelf met verwarmen. Te laag ingesteld wordt het huis op milde dagen misschien niet verwarmd.',
+  copMarkHour: 'Uur',
 };

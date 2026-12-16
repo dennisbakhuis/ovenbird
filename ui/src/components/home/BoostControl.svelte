@@ -1,10 +1,11 @@
 <!--
-  BoostControl: "Warmer for a while" on Home. Pick how much the room target changes (−1, +0.5, +1,
+  BoostControl: the panel of the Boost quick action on Home ("Warmer for a while"). Pick how much the room target changes (−1, +0.5, +1,
   +1.5 K) and for how long (1, 2, 4 h), then Start; while a boost runs it shows the target, the
-  time left and Stop. Hidden while boost is switched off in the settings. A refusal because away
-  is set is explained in words.
+  time left and Stop. Renders nothing while boost is switched off in the settings (the quick
+  action then offers "Turn on"). A refusal because away is set is explained in words.
 
-  Props: ctl (ControlStore), live (LiveStore, for the service clock).
+  Props: ctl (ControlStore), live (LiveStore, for the service clock), open (the quick action
+  is expanded, also by default while a boost runs).
 -->
 <script lang="ts">
   import Button from '$ui/Button.svelte';
@@ -23,19 +24,22 @@
     signedOffset,
   } from '$lib/home/manual';
 
-  let { ctl, live }: { ctl: ControlStore; live: LiveStore } = $props();
+  let {
+    ctl,
+    live,
+    open = false,
+  }: { ctl: ControlStore; live: LiveStore; open?: boolean } = $props();
 
   const boost = $derived(ctl.control?.boost ?? null);
   const away = $derived(ctl.control?.away.active === true);
   const locale = $derived(settings.language);
-  let open = $state(false);
   let offset = $state<number | null>(null);
   let hours = $state<number | null>(null);
   let busy = $state(false);
   let failure = $state<string | null>(null);
   const chosenOffset = $derived(offset ?? nearestOffset(boost?.default_k));
   const chosenHours = $derived(hours ?? nearestHours(boost?.default_s));
-  const shown = $derived(open || boost?.active === true || failure !== null);
+  const shown = $derived(open || failure !== null);
   const left = $derived(secondsLeft(boost?.request?.until, live.clock));
 
   async function run(action: () => Promise<string | null>): Promise<void> {
@@ -65,22 +69,6 @@
 
 {#if boost?.enabled}
   <div class="control" data-testid="home-boost" data-active={boost.active}>
-    <Button
-      class="toggle"
-      aria-expanded={shown}
-      aria-controls="home-boost-panel"
-      onclick={() => (open = !open)}
-      data-testid="home-boost-toggle"
-    >
-      <Icon name="thermometer" size={18} />
-      <span class="name">{t('homeBoostTitle')}</span>
-      {#if boost.active && boost.request}
-        <span class="badge"
-          >{signedOffset(boost.shift_k ?? boost.request.offset_k ?? 0, locale)} K</span
-        >
-      {/if}
-      <Icon name={shown ? 'chevronDown' : 'chevronRight'} size={16} class="chev" />
-    </Button>
     {#if shown}
       <div class="panel" id="home-boost-panel">
         {#if boost.active && boost.request}
@@ -165,31 +153,8 @@
     gap: var(--space-2);
     min-width: 0;
   }
-  .control :global(.toggle) {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    justify-content: flex-start;
-    width: 100%;
-    min-height: 3.4rem;
-    padding-inline: var(--space-3);
-  }
-  .control :global(.toggle .chev) {
-    margin-left: auto;
-    color: var(--muted);
-  }
-  .name {
-    font-weight: var(--fw-semibold);
-    text-align: left;
-  }
-  .badge {
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--status-manual-bg);
-    color: var(--status-manual);
-    font-size: var(--fs-caption);
-    font-weight: var(--fw-semibold);
-    white-space: nowrap;
+  .control:not(:has(*)) {
+    display: none;
   }
   .panel {
     display: flex;

@@ -38,14 +38,14 @@ export const topic: HelpTopic = {
       id: 'correction',
       kind: 'know',
       title: 'Comforttemperatuur',
-      body: 'Met **Ruimtecorrectie** aan vergelijkt ovenbird de kamer met het doel en verhoogt of verlaagt de watertemperatuur, standaard met hooguit 3 K ([[room-feedback|hoe dat werkt]]). Uit betekent alleen de stooklijn.\n\n**Meer: Ruimtecorrectie** bevat de afstelling: hoe sterk en hoe snel ze reageert, en haar grenzen. De voorinstelling van de afgifte kiest goede waarden; verander ze alleen als de kamer blijft schommelen of dagenlang naast het doel zit.',
+      body: 'Met **Ruimtecorrectie** aan vergelijkt ovenbird de kamer met het doel en verhoogt of verlaagt de watertemperatuur, standaard met hooguit 3 K ([[room-feedback|hoe dat werkt]]). Uit betekent alleen de stooklijn.\n\n**Meer: Ruimtecorrectie** bevat de afstelling: hoe sterk en hoe snel ze reageert, en haar grenzen. De voorinstelling van het soort verwarming kiest goede waarden; verander ze alleen als de kamer blijft schommelen of dagenlang naast het doel zit.',
       target: 'settings/room.correction',
     },
     {
       id: 'monitor',
       kind: 'know',
       title: 'Bewaking',
-      body: 'Geeft een waarschuwing als de kamer te koud blijft: standaard 1,5 K onder het doel gedurende 30 minuten. Laat de marge leeg om de bewaking uit te zetten. Ze waarschuwt alleen; ze verandert niets aan de verwarming.\n\n**Geen doorstroming tijdens ontdooien**: sommige warmtepompen zetten tijdens het ontdooien hun waterpomp stil. Bij een pompmodel dat ovenbird uit de servicehandleiding kent, weet ovenbird wanneer dat zo hoort (ontdooimodus 2); **Automatisch** legt dat geval alleen vast bij Activiteit → Alarmen en geeft anders de waarschuwing. **Alleen vastleggen** doet dat ook bij een onbekend pompmodel, **Alarm** geeft altijd de waarschuwing.',
+      body: 'Geeft een waarschuwing als de kamer te koud blijft: standaard 1,5 K onder het doel gedurende 30 minuten. Laat de marge leeg om de bewaking uit te zetten. Ze waarschuwt alleen; ze verandert niets aan de verwarming.\n\n**Geen doorstroming tijdens ontdooien**: sommige warmtepompen zetten tijdens het ontdooien hun waterpomp stil. Bij een pompmodel dat ovenbird uit de servicehandleiding kent, weet ovenbird wanneer dat zo hoort (ontdooimodus 2); **Automatisch** legt dat geval alleen vast bij Status → Alarmen en geeft anders de waarschuwing. **Alleen vastleggen** doet dat ook bij een onbekend pompmodel, **Alarm** geeft altijd de waarschuwing.',
       target: 'settings/room.monitor',
     },
   ],
@@ -53,7 +53,7 @@ export const topic: HelpTopic = {
     {
       id: 'silent',
       q: 'Wat gebeurt er als de sensor niets meer meldt?',
-      a: 'ovenbird stopt met corrigeren en regelt op de stooklijn. Een opgebouwde correctie die verwarmt blijft staan en zwakt in 24 uur af, zodat het huis niet ineens afkoelt. Een [alarm](#/activity) vertelt wat er aan de hand is.',
+      a: 'ovenbird stopt met corrigeren en regelt op de stooklijn. Een opgebouwde correctie die verwarmt blijft staan en zwakt in 24 uur af, zodat het huis niet ineens afkoelt. Een [alarm](#/status) vertelt wat er aan de hand is.',
     },
     {
       id: 'on-change',
@@ -71,5 +71,5 @@ export const topic: HelpTopic = {
       a: 'Zet de [[wood-stove|houtkachelmodus]] aan bij [Houtkachel](#/settings/stove). ovenbird verlaagt de stooklijn dan met een vaste stap zolang de kachel brandt, in plaats van de ruimtecorrectie de watertemperatuur voor het hele huis te laten verlagen.',
     },
   ],
-  related: ['settings/curve', 'settings/stove', 'activity', 'system/signals'],
+  related: ['settings/curve', 'settings/stove', 'status', 'system/signals'],
 };

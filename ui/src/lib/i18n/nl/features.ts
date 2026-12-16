@@ -1,14 +1,6 @@
 import type { features as en } from '$lib/i18n/en/features';
 
 export const features: Record<keyof typeof en, string> = {
-  section_features: 'Functies',
-  overviewFeaturesOn: '{n} van {total} aan',
-  overviewFeaturesLine: 'Zet elke functie aan of uit',
-  settingsFeaturesIntro:
-    'Elke functie heeft een eigen schakelaar. Zet uit wat je niet wilt. Het label laat zien wat elke functie nu doet.',
-  featuresLegend:
-    'Uit: uitgeschakeld. Schaduw: aan, maar het legt alleen vast wat het zou doen. Aan: ingeschakeld. Nu actief: werkt op dit moment.',
-  featuresNoStatus: 'De actuele stand van de functies is nu niet beschikbaar.',
   feature_weather_compensation: 'Weersafhankelijke regeling',
   feature_room_feedback: 'Ruimtecorrectie',
   feature_slow_start: 'Zachte start',
@@ -52,18 +44,13 @@ export const features: Record<keyof typeof en, string> = {
   featureState_on: 'Aan',
   featureState_active_now: 'Nu actief',
   featureMore: 'Meer opties',
-  featureFixed: 'Vastgelegd door de installatie',
-  featureFixedHint:
-    'Deze waarden worden bij de installatie van ovenbird ingesteld. Ze staan hier ter informatie en zijn niet te wijzigen.',
   featureNotWorking:
     'Aan, maar werkt nu niet, bijvoorbeeld omdat er geen kamersensor is om op te sturen.',
-  featureEditor: 'Alle instellingen: {section}',
   featureExperimental: 'Experimenteel',
   featureAck_dayshift:
     'Experimenteel. In de simulator werden huizen met grote ramen aan de zonkant hierdoor te warm. Ik wil het in mijn huis proberen.',
   featureAckWhy: 'Vink het vakje hierboven aan om Aan te kunnen kiezen.',
 
-  homeBoostTitle: 'Even warmer',
   homeBoostHow: 'Kamerdoel aanpassen met',
   homeBoostFor: 'Duur',
   homeBoostHours: '{n} u',
@@ -227,14 +214,14 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.control_summer_mean_s.label': 'Middelingstijd',
   'cfg.control_summer_mean_s.help':
     'Over hoeveel tijd de buitentemperatuur wordt gemiddeld. Een dag of langer zorgt ervoor dat één warme middag de verwarming niet stopt.',
-  'cfg.control_boost_enabled.label': 'Boost toestaan',
+  'cfg.control_boost_enabled.label': 'Boost',
   'cfg.control_boost_enabled.help': 'Toont de boost op de startpagina. Uit verbergt hem.',
   'cfg.control_boost_default_k.label': 'Standaard boost',
   'cfg.control_boost_default_k.help':
     'Hoeveel warmer het kamerdoel wordt als een boost zonder keuze start, in K.',
   'cfg.control_boost_default_s.label': 'Standaardduur boost',
   'cfg.control_boost_default_s.help': 'Hoe lang een boost duurt als er geen duur is gekozen.',
-  'cfg.control_away_enabled.label': 'Afwezig toestaan',
+  'cfg.control_away_enabled.label': 'Afwezig',
   'cfg.control_away_enabled.help': 'Toont de afwezigheid op de startpagina. Uit verbergt hem.',
   'cfg.control_away_target_c.label': 'Kamerdoel tijdens afwezigheid',
   'cfg.control_away_target_c.help':
@@ -265,7 +252,9 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.safety_starts_alarm_enabled.label': 'Startenalarm',
   'cfg.safety_starts_alarm_enabled.help': 'Geeft een melding als de compressor te vaak start.',
   'cfg.safety_starts_per_hour_max.label': 'Meeste starts per uur',
-  'cfg.safety_starts_per_hour_max.help': 'Meer starts dan dit in een uur geeft de melding.',
+  'cfg.safety_starts_per_hour_max.help':
+    'De melding gaat af als dit twee uren achter elkaar wordt overschreden (standaard 4).',
   'cfg.safety_starts_per_day_max.label': 'Meeste starts per dag',
-  'cfg.safety_starts_per_day_max.help': 'Meer starts dan dit op een dag geeft de melding.',
+  'cfg.safety_starts_per_day_max.help':
+    'De melding gaat af als dit binnen 24 uur wordt overschreden (standaard 30). Een herstart na het ontdooien telt niet mee.',
 };

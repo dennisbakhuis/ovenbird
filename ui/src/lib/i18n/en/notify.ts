@@ -1,9 +1,8 @@
 /**
- * Notification channels: the Settings → Notifications section (Telegram, the Home Assistant notify
- * service, what to send) and the per-channel rows of the System card.
+ * Notification channels: the Settings → Alerts & notifications section (Telegram, the Home Assistant notify
+ * service, what to send) and the per-channel rows of the Notifications card.
  */
 export const notify = {
-  section_notify: 'Notifications',
   group_notify: 'Notifications',
   'cfg.notify_telegram_token.label': 'Bot token',
   'cfg.notify_telegram_token.help':
@@ -30,7 +29,7 @@ export const notify = {
   'cfg.notify_language.opt.nl': 'Nederlands',
 
   notifyIntro:
-    'ovenbird can send an alarm to your phone, so you hear about a problem when no page is open. Set up one or more channels below. Send a test from the System page to see that it arrives.',
+    'ovenbird can send an alarm to your phone, so you hear about a problem when no page is open. Set up one or more channels below. Send a test from Advanced → Health to see that it arrives.',
   notifyNtfyNote:
     'ntfy is set up in the add-on options or the environment, not here. It keeps working next to the channels below.',
   notifyStatusSet: 'Set up',
@@ -61,9 +60,9 @@ export const notify = {
   notifyRemoveTelegram: 'Remove Telegram',
   notifyRemoveService: 'Remove service',
   notifySavedTelegram:
-    'Saved. ovenbird sends alarms to Telegram now. Send a test from the System page.',
+    'Saved. ovenbird sends alarms to Telegram now. Send a test from Advanced → Health.',
   notifyRemovedTelegram: 'Telegram is removed.',
-  notifySavedService: 'Saved. The service is stored. Send a test from the System page.',
+  notifySavedService: 'Saved. The service is stored. Send a test from Advanced → Health.',
   notifyRemovedService: 'The service is removed.',
   notifyHaTitle: 'Home Assistant',
   notifyHaIntro:
@@ -75,8 +74,6 @@ export const notify = {
   notifyHaConnectionLink: 'Open the Home Assistant settings',
   notifyWhatTitle: 'What to send',
   notifyWhatIntro: 'This applies to every channel.',
-  notifyTestHint: 'To see that a message arrives, send a test from the System page.',
-  notifyTestLink: 'Open System',
 
   overviewNotifyLine: 'Send from: {severity}',
 

@@ -1,10 +1,11 @@
 # ui
 
 Web UI of ovenbird: Svelte 5 (runes) + TypeScript + Vite, no SvelteKit. Hash routing
-(`#/home`, `#/setpoint`, `#/weather`, `#/pump`, `#/settings/<section>`, `#/activity/<tab>`,
-`#/system`, `#/system/signals`, `#/system/shadow`, `#/system/trial`, `#/house`, `#/more`; the
-aliases `#/shadow` and `#/trial` open the System tabs), `base: './'`, and relative API calls (`api/v1/...`)
-so it works behind any path prefix such as Home Assistant ingress. The WebSocket URL is derived
+(`#/home`, `#/insights[/pump|weather|house|why]`, `#/status[/holds|commands|audit]`,
+`#/settings/<section>`, `#/advanced[/shadow|replay|signals|health|data]`, `#/setup`, `#/more`;
+the routes of earlier releases such as `#/setpoint`, `#/activity/holds` and `#/system/trial` are
+rewritten to their new place with their query, see `src/lib/core/location.ts`), `base: './'`, and
+relative API calls (`api/v1/...`) so it works behind any path prefix such as Home Assistant ingress. The WebSocket URL is derived
 from `location`. No CDN assets; system font stack; hand-rolled SVG charts (no chart library).
 
 Architecture: `docs/architecture.md`.
@@ -94,9 +95,33 @@ What the v2 gate checked, to repeat after larger changes: `check`, `lint`, `test
 route at 1400 px and 400 px, light and dark, on the mock and read-only (GET) on the simulated
 service; the framed page; Dutch; keyboard, focus rings, contrast, reduced motion; bundle size;
 phone page heights at 400 px against these budgets (Home 1 900,
-Setpoint 2 500, Weather 1 600, Commands 2 000, Signals 1 500, Settings Room 1 600, Emitter
-1 800; nothing above 2 500). Home and Pump are measured in Dutch as well (`routes.spec.ts`,
+Why 2 500, Weather 1 600, Commands 2 000, Signals 1 500, Settings Comfort 1 600, Heating
+type 1 800; nothing above 2 500). Home and Heat pump are measured in Dutch as well (`routes.spec.ts`,
 "Dutch phone heights").
+
+## Areas and names
+
+Six areas, each a route with tabs or sections (`src/lib/core/location.ts`):
+
+| Area        | Route                  | Holds                                                                                  |
+| ----------- | ---------------------- | -------------------------------------------------------------------------------------- |
+| Home        | `#/home`               | the house now, quick actions (Boost, Away)                                             |
+| Insights    | `#/insights/<tab>`     | Energy, Heat pump, Weather, House, Why ("Why this water temperature")                  |
+| Status      | `#/status/<tab>`       | Alarms, Holds, Commands, Audit; the mode and its switch                                |
+| Settings    | `#/settings/<section>` | overview with search and "What's switched on", then 11 sections (Pump protection etc.) |
+| Advanced    | `#/advanced/<tab>`     | Go-live, Shadow, Replay, Signals, Health, Data (expert view)                           |
+| Setup guide | `#/setup`              | the checks before ovenbird takes over                                                  |
+
+Use these names in every user-visible string, help topic and doc: Why, Heat pump, Status,
+Advanced, Shadow, Go-live, Heating type, Weather compensation, Pump protection, Slow start,
+Minimum run, Unsaved changes, Check and apply, "ovenbird asks / pump uses". Code identifiers
+(files such as `Setpoint.svelte`, `Trial.svelte`, config keys, test ids) keep their old names.
+
+Help (`src/lib/help/`): one topic per tab or section in `content/{en,nl}/<id with / as ->.ts`,
+mapped to routes in `resolve.ts`. A section's `target` (`<topic>.<section>`) is marked on the
+page with `data-help` (`Card`/`FeatureCard` take it as `help`); `e2e/help.spec.ts` checks every
+target exists and that "Show me" rings it. Topics that share a settings section with their main
+topic (boost, away, summer, dayshift, starts-alarm, heating type, ...) open from the help index.
 
 ## Layout
 
