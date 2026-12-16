@@ -116,6 +116,19 @@ describe('theme', () => {
   );
 
   it.each(Object.keys(THEMES) as (keyof typeof THEMES)[])(
+    'keeps the hero ground warmer than the card surface in %s',
+    (name) => {
+      const tokens = THEMES[name];
+      const warmth = (token: string) => {
+        const rgb = parseHex(resolveToken(tokens, token));
+        if (!rgb) throw new Error(`not hex: ${token}`);
+        return rgb[0] - rgb[2];
+      };
+      expect(warmth('--surface-hero')).toBeGreaterThan(warmth('--surface'));
+    },
+  );
+
+  it.each(Object.keys(THEMES) as (keyof typeof THEMES)[])(
     'keeps the focus ring and the accent 3:1 against every ground in %s',
     (name) => {
       const tokens = THEMES[name];

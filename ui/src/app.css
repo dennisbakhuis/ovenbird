@@ -101,7 +101,7 @@
   --series-room: #0b8a68;
   --series-comfort: #0b8a68;
   --series-comfort-band: rgb(11 138 104 / 0.14);
-  --series-electric: #a37800;
+  --series-electric: #b07a00;
   --series-heat: #c62828;
   --series-defrost: #7e57c2;
   --series-dhw: #0a8592;
@@ -236,7 +236,7 @@
   --bg: #1e2836;
   --surface: #273342;
   --surface-2: #303d4f;
-  --surface-hero: #3d302d;
+  --surface-hero: #35303a;
   --text: #eef3fa;
   --muted: #a9b6c8;
   --border: #435270;
@@ -254,7 +254,7 @@
   --shadow-pop: 0 12px 32px rgb(6 10 18 / 0.45), 0 0 0 1px #435270;
 
   --ribbon-cold: #25426e;
-  --ribbon-warm: #5c3826;
+  --ribbon-warm: #5a3340;
 
   --status-ok: #40d1a0;
   --status-ok-bg: #173f38;
@@ -283,7 +283,7 @@
   --series-room: #40d1a0;
   --series-comfort: #40d1a0;
   --series-comfort-band: rgb(64 209 160 / 0.18);
-  --series-electric: #facc15;
+  --series-electric: #e0b440;
   --series-heat: #ff6b63;
   --series-defrost: #b9a3e3;
   --series-dhw: #3cc8c8;
