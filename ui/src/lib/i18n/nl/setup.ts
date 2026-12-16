@@ -9,7 +9,7 @@ export const setup = {
   setupReview: 'Bekijken',
   setupSkip: 'Overslaan',
   setupUnskip: 'Niet overslaan',
-  setupCurveOk: 'Mijn stooklijn is goed',
+  setupCurveOk: 'Mijn stooklijn is goed (onthouden op dit apparaat)',
   setupStep_connect: 'Verbinden met de warmtepomp',
   setupStepText_connect:
     'ovenbird praat met de warmtepomp via HeishaMon over MQTT. Deze stap is klaar zodra HeishaMon antwoordt.',
@@ -38,8 +38,9 @@ export const setup = {
   setupPhase_watching: 'Meekijken',
   setupPhaseText_watching: 'ovenbird leest en beslist, maar stuurt niets.',
   setupPhase_trial: 'Proefperiode',
+  setupPhaseTrialPaused: 'Proefperiode (uitgezet)',
   setupPhaseText_trial: 'ovenbird regelt de warmtepomp terwijl je vergelijkt met eerder.',
   setupPhase_control: 'ovenbird regelt',
-  setupPhaseText_control: 'De proefperiode is klaar en ovenbird draait de warmtepomp.',
+  setupPhaseText_control: 'ovenbird regelt de warmtepomp.',
   settingsBackToSetup: 'Terug naar de installatiegids',
 } as const;

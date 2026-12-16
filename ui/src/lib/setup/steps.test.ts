@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ConfigDoc, Health } from '$lib/core/types';
 import { setupPhase, setupSteps, setupSummary, stepTarget, type SetupInputs } from './steps';
 
-function config(fields: Record<string, { value: unknown; stored?: unknown }>): ConfigDoc {
+function config(
+  fields: Record<string, { value: unknown; stored?: unknown; source?: string }>,
+): ConfigDoc {
   return {
     fields: Object.fromEntries(
       Object.entries(fields).map(([id, field]) => [
@@ -17,8 +19,8 @@ const health = (checks: Partial<Health['checks']>): Health =>
   ({ checks: { heishamon: 'alive', mqtt: 'connected', ha: 'disabled', ...checks } }) as Health;
 
 const empty: SetupInputs = {
-  health: null,
-  config: null,
+  health: health({ heishamon: 'dead' }),
+  config: config({}),
   room: null,
   versions: null,
   notify: null,
@@ -27,11 +29,11 @@ const empty: SetupInputs = {
 };
 
 const stateOf = (inputs: SetupInputs) =>
-  Object.fromEntries(setupSteps(inputs).map((step) => [step.id, step.state]));
+  Object.fromEntries(setupSteps(inputs)!.map((step) => [step.id, step.state]));
 
 describe('setup steps', () => {
   it('lists the eight steps with four required ones', () => {
-    const steps = setupSteps(empty);
+    const steps = setupSteps(empty)!;
     expect(steps.map((step) => step.id)).toEqual([
       'connect',
       'ha',
@@ -72,7 +74,9 @@ describe('setup steps', () => {
         control_comfort_c: { value: 21.5, stored: 21.5 },
       }),
       room: { fresh: true },
-      versions: [{ changed: [{ field: 'control_curve', from: null, to: [] }] }],
+      versions: [
+        { origin: 'ui', changed: [{ field: 'control_curve', from: null, to: [[0, 30]] }] },
+      ],
       notify: { tone: 'good', key: 'notifyVerdictOk', failing: false },
       skipped: [],
       curveReviewed: false,
@@ -85,7 +89,7 @@ describe('setup steps', () => {
       ...empty,
       config: config({
         control_room_signal: { value: 'x', stored: 'x' },
-        control_emitter: { value: 'mixed', stored: null },
+        control_emitter: { value: 'mixed', stored: null, source: 'default' },
       }),
     };
     expect(stateOf({ ...base, room: { fresh: false } })['room']).toBe('todo');
@@ -102,9 +106,40 @@ describe('setup steps', () => {
     expect(
       stateOf({
         ...empty,
-        versions: [{ changed: [{ field: 'control_comfort_c', from: 1, to: 2 }] }],
+        versions: [{ origin: 'ui', changed: [{ field: 'control_comfort_c', from: 1, to: 2 }] }],
       })['curve'],
     ).toBe('todo');
+  });
+
+  it('ignores seed versions and a curve changed back to nothing', () => {
+    const change = { field: 'control_curve', from: null, to: [[0, 30]] };
+    const state = (versions: SetupInputs['versions']) => stateOf({ ...empty, versions })['curve'];
+    expect(state([{ origin: 'seed', changed: [change] }])).toBe('todo');
+    expect(state([{ origin: 'ui', changed: [{ ...change, to: null }] }])).toBe('todo');
+    expect(state([{ origin: 'ui', changed: [change] }])).toBe('done');
+  });
+
+  it('counts the emitter as done when stored, set by the environment or not the default', () => {
+    const emitter = (field: Record<string, unknown>) =>
+      stateOf({
+        ...empty,
+        config: {
+          fields: { control_emitter: { default: 'mixed', ...field } },
+        } as unknown as ConfigDoc,
+      })['emitter'];
+    expect(emitter({ value: 'mixed', stored: null, source: 'default', locked: false })).toBe(
+      'todo',
+    );
+    expect(emitter({ value: 'floor', stored: 'floor', source: 'store', locked: false })).toBe(
+      'done',
+    );
+    expect(emitter({ value: 'floor', stored: null, source: 'env', locked: true })).toBe('done');
+    expect(emitter({ value: 'floor', stored: null, source: 'preset', locked: false })).toBe('done');
+  });
+
+  it('reports nothing until the health and the configuration are loaded', () => {
+    expect(setupSteps({ ...empty, health: null })).toBeNull();
+    expect(setupSteps({ ...empty, config: null })).toBeNull();
   });
 
   it('skips optional steps only, and a fact wins over a skip', () => {
@@ -136,18 +171,20 @@ describe('setup steps', () => {
       health: health({}),
       skipped: ['ha', 'weather'],
     });
-    expect(setupSummary(steps)).toEqual({ done: 3, total: 8, requiredLeft: 3 });
+    expect(setupSummary(steps!)).toEqual({ done: 3, total: 8, requiredLeft: 3 });
   });
 });
 
 describe('setup phase and targets', () => {
   it('follows the mode and the trial state', () => {
-    expect(setupPhase('shadow', null)).toBe('watching');
-    expect(setupPhase('paused', 'running')).toBe('watching');
-    expect(setupPhase('auto', 'running')).toBe('trial');
-    expect(setupPhase('auto', 'ended_early')).toBe('trial');
-    expect(setupPhase('auto', 'complete')).toBe('control');
-    expect(setupPhase('auto', null)).toBe('control');
+    expect(setupPhase('shadow', null)).toEqual({ phase: 'watching', paused: false });
+    expect(setupPhase('shadow', 'running')).toEqual({ phase: 'watching', paused: false });
+    expect(setupPhase('paused', 'running')).toEqual({ phase: 'trial', paused: true });
+    expect(setupPhase('paused', 'no_trial')).toEqual({ phase: 'watching', paused: false });
+    expect(setupPhase('auto', 'running')).toEqual({ phase: 'trial', paused: false });
+    expect(setupPhase('auto', 'ended_early')).toEqual({ phase: 'trial', paused: false });
+    for (const state of ['complete', 'no_trial', 'not_a_trial', null])
+      expect(setupPhase('auto', state)).toEqual({ phase: 'control', paused: false });
   });
 
   it('points each step at its setting', () => {

@@ -9,7 +9,7 @@ export const setup = {
   setupReview: 'Review',
   setupSkip: 'Skip',
   setupUnskip: 'Do not skip',
-  setupCurveOk: 'My heating curve is fine',
+  setupCurveOk: 'My heating curve is fine (remembered on this device)',
   setupStep_connect: 'Connect to the heat pump',
   setupStepText_connect:
     'ovenbird talks to the pump through HeishaMon over MQTT. This step is done when HeishaMon answers.',
@@ -38,8 +38,9 @@ export const setup = {
   setupPhase_watching: 'Watching',
   setupPhaseText_watching: 'ovenbird reads and decides, but sends nothing.',
   setupPhase_trial: 'Trial run',
+  setupPhaseTrialPaused: 'Trial run (paused)',
   setupPhaseText_trial: 'ovenbird controls the pump while you compare it with before.',
   setupPhase_control: 'ovenbird in control',
-  setupPhaseText_control: 'The trial is done and ovenbird runs the pump.',
+  setupPhaseText_control: 'ovenbird runs the pump.',
   settingsBackToSetup: 'Back to the setup guide',
 } as const;

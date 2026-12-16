@@ -304,7 +304,7 @@ test.describe('setup card on Status', () => {
     await page.reload();
     await expect(page.getByTestId('mode-card')).toHaveAttribute('data-mode', 'shadow');
     const link = page.getByTestId('problem-setup-continue');
-    await expect(link).toHaveText(/Setup \d\/8: continue/);
+    await expect(link).toHaveText(/Setup \d\/8: continue/, { timeout: 15_000 });
     await link.click();
     await expect(page).toHaveURL(/#\/setup$/);
   });

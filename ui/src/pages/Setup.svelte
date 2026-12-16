@@ -22,7 +22,13 @@
   import { modeView } from '$lib/core/mode';
   import { buildHash } from '$lib/core/router.svelte';
   import { setupProgress } from '$lib/setup/progress.svelte';
-  import { setupPhase, stepTarget, type SetupPhase, type SetupState } from '$lib/setup/steps';
+  import {
+    setupPhase,
+    stepTarget,
+    type SetupPhase,
+    type SetupState,
+    type SetupStepId,
+  } from '$lib/setup/steps';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
@@ -36,6 +42,7 @@
   const fmt = $derived(trialFormat(settings.language, live.clock));
 
   $effect(() => setupProgress.watch(ctl, live));
+  $effect(() => setupProgress.settle());
   $effect(() => {
     void ctl.config?.version;
     void setupProgress.refreshVersions();
@@ -55,12 +62,13 @@
     skipped: 'minus',
   } as const;
   const trialState = $derived(status.phase === 'ok' ? (status.data?.summary?.state ?? null) : null);
-  const phase = $derived(
+  const track = $derived(
     setupPhase(modeView(ctl.control, ctl.decision, ctl.config).key, trialState),
   );
   const summary = $derived(setupProgress.summary);
+  const steps = $derived(setupProgress.steps);
 
-  function stepHref(id: (typeof setupProgress.steps)[number]['id']): string {
+  function stepHref(id: SetupStepId): string {
     const { section, field } = stepTarget(id);
     return buildHash('settings', [section], { field, return: 'setup' });
   }
@@ -89,63 +97,68 @@
 <p class="lead muted" data-testid="setup-lead">{t('setupLead')}</p>
 
 <Card title={t('setupStepsTitle')} icon="check" testid="setup-steps-card" help="setup.guide">
-  <p class="progress" data-testid="setup-progress">
-    {t('setupProgress', { done: summary.done, total: summary.total })}
-  </p>
-  <div
-    class="bar"
-    role="progressbar"
-    aria-label={t('setupStepsTitle')}
-    aria-valuemin="0"
-    aria-valuemax={summary.total}
-    aria-valuenow={summary.done}
-  >
-    <span style:width="{(summary.done / summary.total) * 100}%"></span>
-  </div>
-  <ol class="steps" data-testid="setup-steps">
-    {#each setupProgress.steps as step, index (step.id)}
-      <li data-step={step.id} data-state={step.state} class="step {step.state}">
-        <span class="mark" aria-hidden="true"><Icon name={STATE_ICON[step.state]} size={18} /></span
-        >
-        <div class="text">
-          <h3>
-            <span class="num">{index + 1}.</span>
-            {t(`setupStep_${step.id}` as 'setupStep_connect')}
-            <Pill tone={STATE_TONE[step.state]} size="sm">{stateLabel(step.state)}</Pill>
-          </h3>
-          <p class="muted">{t(`setupStepText_${step.id}` as 'setupStepText_connect')}</p>
-          {#if step.id === 'curve'}
-            <Checkbox
-              checked={setupProgress.curveReviewed}
-              onchange={(event) => setupProgress.setCurveReviewed(event.currentTarget.checked)}
-              data-testid="setup-curve-ok"
-              label={t('setupCurveOk')}
-            />
-          {/if}
-          <div class="row">
-            <Button
-              href={stepHref(step.id)}
-              variant={step.state === 'todo' ? 'primary' : 'default'}
-              size="sm"
-              data-testid="setup-open-{step.id}"
-            >
-              {t(step.state === 'done' ? 'setupReview' : 'setupOpen')}
-            </Button>
-            {#if !step.required && step.state !== 'done'}
-              <Button
-                variant="ghost"
-                size="sm"
-                onclick={() => setupProgress.skip(step.id, step.state !== 'skipped')}
-                data-testid="setup-skip-{step.id}"
-              >
-                {step.state === 'skipped' ? t('setupUnskip') : t('setupSkip')}
-              </Button>
+  {#if summary === null || steps === null}
+    <p class="muted" data-testid="setup-loading">{t('loading')}</p>
+  {:else}
+    <p class="progress" data-testid="setup-progress">
+      {t('setupProgress', { done: summary.done, total: summary.total })}
+    </p>
+    <div
+      class="bar"
+      role="progressbar"
+      aria-label={t('setupStepsTitle')}
+      aria-valuemin="0"
+      aria-valuemax={summary.total}
+      aria-valuenow={summary.done}
+    >
+      <span style:width="{(summary.done / summary.total) * 100}%"></span>
+    </div>
+    <ol class="steps" data-testid="setup-steps">
+      {#each steps as step, index (step.id)}
+        <li data-step={step.id} data-state={step.state} class="step {step.state}">
+          <span class="mark" aria-hidden="true"
+            ><Icon name={STATE_ICON[step.state]} size={18} /></span
+          >
+          <div class="text">
+            <h3>
+              <span class="num">{index + 1}.</span>
+              {t(`setupStep_${step.id}` as 'setupStep_connect')}
+              <Pill tone={STATE_TONE[step.state]} size="sm">{stateLabel(step.state)}</Pill>
+            </h3>
+            <p class="muted">{t(`setupStepText_${step.id}` as 'setupStepText_connect')}</p>
+            {#if step.id === 'curve'}
+              <Checkbox
+                checked={setupProgress.curveReviewed}
+                onchange={(event) => setupProgress.setCurveReviewed(event.currentTarget.checked)}
+                data-testid="setup-curve-ok"
+                label={t('setupCurveOk')}
+              />
             {/if}
+            <div class="row">
+              <Button
+                href={stepHref(step.id)}
+                variant={step.state === 'todo' ? 'primary' : 'default'}
+                size="sm"
+                data-testid="setup-open-{step.id}"
+              >
+                {t(step.state === 'done' ? 'setupReview' : 'setupOpen')}
+              </Button>
+              {#if !step.required && step.state !== 'done'}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onclick={() => setupProgress.skip(step.id, step.state !== 'skipped')}
+                  data-testid="setup-skip-{step.id}"
+                >
+                  {step.state === 'skipped' ? t('setupUnskip') : t('setupSkip')}
+                </Button>
+              {/if}
+            </div>
           </div>
-        </div>
-      </li>
-    {/each}
-  </ol>
+        </li>
+      {/each}
+    </ol>
+  {/if}
 </Card>
 
 <Card title={t('setupPhasesTitle')} icon="play" testid="setup-phases" help="setup.phases">
@@ -153,12 +166,16 @@
     {#each PHASES as item, index (item)}
       <li
         class="phase"
-        class:current={item === phase}
-        class:past={PHASES.indexOf(phase) > index}
+        class:current={item === track.phase}
+        class:past={PHASES.indexOf(track.phase) > index}
         data-phase={item}
-        aria-current={item === phase ? 'step' : undefined}
+        aria-current={item === track.phase ? 'step' : undefined}
       >
-        <strong>{t(`setupPhase_${item}` as 'setupPhase_watching')}</strong>
+        <strong
+          >{item === 'trial' && track.paused
+            ? t('setupPhaseTrialPaused')
+            : t(`setupPhase_${item}` as 'setupPhase_watching')}</strong
+        >
         <span class="muted">{t(`setupPhaseText_${item}` as 'setupPhaseText_watching')}</span>
       </li>
     {/each}

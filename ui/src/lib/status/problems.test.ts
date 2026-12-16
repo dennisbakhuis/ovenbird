@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   deriveProblems,
   headline,
+  holdFact,
   undoTarget,
   UNDO_WINDOW_MS,
   type ProblemInput,
@@ -80,6 +81,7 @@ describe('problem derivation', () => {
       }),
     ).toEqual(['link:heishamon', 'live', 'link:ha', 'link:history']);
     expect(kinds({ checks: { ...calm.checks, ha: 'disabled', weather: 'stale' } })).toEqual([]);
+    expect(kinds({ checks: { ...calm.checks, history: 'starting' } })).toEqual([]);
   });
 
   it('adds a notification card unless its alarm is already there', () => {
@@ -115,38 +117,72 @@ describe('headline', () => {
 describe('undo target', () => {
   const now = Date.parse('2026-12-16T12:00:00Z');
   const hoursAgo = (h: number) => new Date(now - h * 3_600_000).toISOString();
-
-  it('goes back to the version before the newest applied one, within 48 hours', () => {
-    const versions = [
-      { version: 12, applied_at: hoursAgo(7) },
-      { version: 11, applied_at: hoursAgo(30) },
-      { version: 10, applied_at: hoursAgo(90) },
-    ];
-    expect(undoTarget(versions, now)).toEqual({ from: 12, to: 11 });
+  const version = (
+    number: number,
+    hours: number,
+    origin: 'ui' | 'rollback' | 'seed' | 'reset' = 'ui',
+    applied = true,
+  ) => ({
+    version: number,
+    origin,
+    created_at: hoursAgo(hours),
+    applied_at: applied ? hoursAgo(hours) : null,
   });
 
-  it('is null after 48 hours, without an older version or without versions', () => {
-    expect(UNDO_WINDOW_MS).toBe(48 * 3_600_000);
+  it('goes back to the parent of the newest version, made in the app within 48 hours', () => {
+    expect(undoTarget([version(12, 7), version(11, 30), version(10, 90)], now)).toEqual({
+      from: 12,
+      to: 11,
+    });
+  });
+
+  it('counts the newest version before it has taken effect', () => {
+    expect(undoTarget([version(12, 0.1, 'ui', false), version(11, 30)], now)).toEqual({
+      from: 12,
+      to: 11,
+    });
+  });
+
+  it('is not offered after an undo, a reset or a seed', () => {
     expect(
-      undoTarget(
-        [
-          { version: 12, applied_at: hoursAgo(49) },
-          { version: 11, applied_at: hoursAgo(80) },
-        ],
-        now,
-      ),
+      undoTarget([version(13, 1, 'rollback'), version(12, 7), version(11, 30)], now),
     ).toBeNull();
-    expect(undoTarget([{ version: 1, applied_at: hoursAgo(1) }], now)).toBeNull();
+    expect(undoTarget([version(13, 1, 'reset'), version(12, 7)], now)).toBeNull();
+    expect(undoTarget([version(2, 1, 'seed'), version(1, 2, 'seed')], now)).toBeNull();
+  });
+
+  it('is null after 48 hours, without a parent or without versions', () => {
+    expect(UNDO_WINDOW_MS).toBe(48 * 3_600_000);
+    expect(undoTarget([version(12, 49), version(11, 80)], now)).toBeNull();
+    expect(undoTarget([version(1, 1)], now)).toBeNull();
     expect(undoTarget(null, now)).toBeNull();
     expect(undoTarget([], now)).toBeNull();
   });
+});
 
-  it('ignores versions that were never applied', () => {
-    const versions = [
-      { version: 13, applied_at: null },
-      { version: 12, applied_at: hoursAgo(5) },
-      { version: 11, applied_at: hoursAgo(9) },
-    ];
-    expect(undoTarget(versions, now)).toEqual({ from: 12, to: 11 });
+describe('hold fact', () => {
+  const adapter = (hold: string | null, latched = false, until: string | null = null) => ({
+    hold,
+    hold_latched: latched,
+    hold_until: until,
+  });
+
+  it('is a foreign-writer or verification hold, or one with an end or a latch', () => {
+    expect(holdFact(adapter('foreign writer'))).toEqual({
+      reason: 'foreign writer',
+      latched: false,
+    });
+    expect(holdFact(adapter('verification failed', true))?.latched).toBe(true);
+    expect(holdFact(adapter('something else', false, '2026-12-16T13:00:00Z'))?.reason).toBe(
+      'other',
+    );
+    expect(holdFact(adapter('something else', true))?.reason).toBe('other');
+  });
+
+  it('leaves mode and board problems to their alarm', () => {
+    expect(holdFact(adapter('Operating_Mode_State is 1, not heat'))).toBeNull();
+    expect(holdFact(adapter('Heating_Mode is 0, not Direct'))).toBeNull();
+    expect(holdFact(adapter(null))).toBeNull();
+    expect(holdFact(null)).toBeNull();
   });
 });

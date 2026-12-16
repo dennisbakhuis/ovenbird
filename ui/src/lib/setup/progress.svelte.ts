@@ -9,6 +9,7 @@ import { setupSteps, setupSummary, type SetupStepId } from './steps';
 
 const SKIPPED_KEY = `${STORAGE_PREFIX}setup.skipped`;
 const CURVE_KEY = `${STORAGE_PREFIX}setup.curve`;
+const REQUIRED_KEY = `${STORAGE_PREFIX}setup.required`;
 const VERSIONS_REFRESH_MS = 5 * 60_000;
 
 function storage(): Storage | null {
@@ -49,6 +50,7 @@ class SetupProgress {
   versions = $state<ConfigVersion[] | null>(null);
   skipped = $state<string[]>(loadSkipped());
   curveReviewed = $state(storage()?.getItem(CURVE_KEY) === '1');
+  requiredEver = $state(storage()?.getItem(REQUIRED_KEY) === '1');
 
   steps = $derived(
     setupSteps({
@@ -61,7 +63,19 @@ class SetupProgress {
       curveReviewed: this.curveReviewed,
     }),
   );
-  summary = $derived(setupSummary(this.steps));
+  summary = $derived(this.steps === null ? null : setupSummary(this.steps));
+  /**
+   * The summary for the Status card: once every required step has been done, a blip of
+   * HeishaMon or a stale room sensor does not bring the card back (that shows as its own
+   * problem).
+   */
+  problemSummary = $derived(
+    this.summary === null
+      ? null
+      : this.requiredEver
+        ? { ...this.summary, requiredLeft: 0 }
+        : this.summary,
+  );
 
   /**
    * Start following the stores; returns the function that stops it.
@@ -82,6 +96,15 @@ class SetupProgress {
     } catch {
       if (!signal?.aborted) this.versions = null;
     }
+  }
+
+  /**
+   * Remember on this device that every required step has been done once.
+   */
+  settle(): void {
+    if (this.requiredEver || this.summary === null || this.summary.requiredLeft > 0) return;
+    this.requiredEver = true;
+    save(REQUIRED_KEY, '1');
   }
 
   skip(id: SetupStepId, skip: boolean): void {

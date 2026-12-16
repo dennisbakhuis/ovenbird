@@ -10,6 +10,27 @@ async function english(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
 }
 
+async function frames(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+
+/** Wait for the data the setup and problem facts come from, then for the page to paint it. */
+function loaded(page: Page): Promise<unknown> {
+  const done = (part: string) =>
+    page.waitForResponse((response) => new URL(response.url()).pathname.endsWith(part));
+  return Promise.all([
+    done('/api/v1/health'),
+    done('/api/v1/config'),
+    done('/api/v1/config/versions'),
+    done('/api/v1/decisions/latest'),
+  ]).then(() => frames(page));
+}
+
 async function noHorizontalScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
@@ -62,7 +83,7 @@ test.describe('Status problems', () => {
     const card = page.getByTestId('problem-hold');
     await expect(card).toBeVisible();
     await expect(card.getByTestId('problem-doing')).toContainText(
-      'Holding a safe water temperature',
+      'it does not follow the weather until ovenbird sends again',
     );
     await expect(card.getByTestId('hold-card')).toBeVisible();
     await card.getByRole('button', { name: 'Release hold' }).click();
@@ -168,9 +189,105 @@ test.describe('Status problems', () => {
         },
       });
     });
+    const ready = loaded(page);
     await page.goto('./#/status');
+    await ready;
     await expect(page.locator('[data-problem="alarm:outlet_overshoot"]')).toBeVisible();
     await expect(page.getByTestId('problem-undo')).toHaveCount(0);
+  });
+
+  test('a mode problem is no hold: no release, no raw text, the mode alarm explains', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'alarms:none.tag:modeprob', baseURL);
+    await english(page);
+    await page.route('**/api/v1/decisions/latest', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const since = new Date(Date.now() - 600_000).toISOString();
+      body.control.alarms = [
+        {
+          code: 'mode_mismatch',
+          severity: 'warning',
+          message: 'Operating_Mode_State is 1, not heat',
+          since,
+          detail: {},
+        },
+      ];
+      body.control.adapter = {
+        ...body.control.adapter,
+        hold: 'Operating_Mode_State is 1, not heat',
+        hold_latched: false,
+        hold_until: null,
+      };
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('./#/status');
+    await expect(page.locator('[data-problem="alarm:mode_mismatch"]')).toBeVisible();
+    await expect(page.getByTestId('problem-hold')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Release hold' })).toHaveCount(0);
+    await expect(
+      page.locator('[data-problem="alarm:mode_mismatch"]').getByRole('heading', { level: 3 }),
+    ).toContainText('Pump mode mismatch');
+    await expect(page.getByTestId('status-headline')).not.toContainText('Operating_Mode_State');
+    await expect(page.getByTestId('status-headline')).toHaveText('1 problem: Pump mode mismatch');
+  });
+
+  test('a rollback from the undo button completes and names the version it went back to', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'alarms:critical.tag:undoflow', baseURL);
+    await english(page);
+    await page.goto('./#/status');
+    const card = page.locator('[data-problem="alarm:outlet_overshoot"]');
+    await card.getByTestId('problem-undo').click();
+    await page.getByTestId('rollback-comment').fill('undo from status');
+    await page.getByTestId('rollback-confirm').click();
+    await expect(page.getByTestId('rollback-dialog')).toBeHidden();
+    await expect(page.getByTestId('status-undone')).toHaveText('Settings went back to version 11.');
+    await expect(page.getByTestId('problem-undo')).toHaveCount(0);
+  });
+
+  test('a non-administrator sees undo and diagnostics disabled with the reason', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'alarms:critical', baseURL);
+    await english(page);
+    await page.route('**/api/v1/control/pause', (route) =>
+      route.fulfill({ status: 403, json: { detail: 'forbidden' } }),
+    );
+    await page.goto('./#/status');
+    const card = page.locator('[data-problem="alarm:outlet_overshoot"]');
+    await expect(card.getByTestId('problem-undo')).toBeEnabled();
+    await card.getByTestId('problem-pause').click();
+    await expect(card.getByTestId('problem-undo')).toBeDisabled();
+    await expect(card.getByTestId('problem-diagnostics')).toBeDisabled();
+    await expect(card.getByTestId('problem-admin-only')).toHaveText(
+      'Only an administrator can do this.',
+    );
+  });
+
+  test('the headline is a heading under the page title and announces changes', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'alarms:critical', baseURL);
+    await english(page);
+    await page.goto('./#/status');
+    await expect(page.getByRole('heading', { level: 2, name: /problem/ })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ has: page.getByTestId('status-headline') }),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-problem="alarm:outlet_overshoot"]').getByRole('heading', { level: 3 }),
+    ).toBeVisible();
   });
 
   test('the tabs keep working under the problems', async ({ page, context, baseURL }) => {
@@ -206,11 +323,18 @@ test.describe('Setup guide', () => {
     await expect(page.getByTestId('setup-progress')).toHaveText(/\d of 8 steps done/);
     await expect(page.locator('[data-phase="watching"]')).toHaveAttribute('aria-current', 'step');
 
+    await expect(page.getByTestId('problem-setup')).toHaveCount(0);
+    await page.goto('./#/status');
+    await expect(page.getByTestId('problem-setup')).toBeVisible();
+    await page.goto('./#/setup');
     await page.getByTestId('setup-curve-ok').check();
     await expect(page.locator('[data-step="curve"]')).toHaveAttribute('data-state', 'done');
+    const ready = loaded(page);
     await page.reload();
+    await ready;
     await expect(page.locator('[data-step="curve"]')).toHaveAttribute('data-state', 'done');
     await page.goto('./#/status');
+    await expect(page.getByTestId('status-headline')).toBeVisible();
     await expect(page.getByTestId('problem-setup')).toHaveCount(0);
   });
 
@@ -244,15 +368,63 @@ test.describe('Setup guide', () => {
     await expect(page.getByTestId('settings-back-setup')).toHaveCount(0);
   });
 
-  test('in Auto the track says ovenbird is in control', async ({ page, context, baseURL }) => {
+  test('in Auto the track says ovenbird is in control, without a trial claim', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await scenario(context, 'alarms:none', baseURL);
     await english(page);
-    await page.goto('./#/setup');
-    await expect(page.locator('[data-phase="watching"]')).not.toHaveAttribute(
-      'aria-current',
-      'step',
+    const trial = page.waitForResponse((response) =>
+      response.url().includes('/api/v1/trial/status'),
     );
-    await expect(page.locator('li[aria-current="step"]')).toHaveCount(1);
+    await page.goto('./#/setup');
+    await trial;
+    await frames(page);
+    const current = page.locator('[data-phase][aria-current="step"]');
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAttribute('data-phase', /^(trial|control)$/);
+    await expect(page.locator('[data-phase="control"]')).not.toContainText('trial is done');
+  });
+
+  test('a failed trial status still reads as in control, not as a finished trial', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'alarms:none', baseURL);
+    await english(page);
+    await page.route('**/api/v1/trial/status', (route) =>
+      route.fulfill({ status: 500, body: '{}' }),
+    );
+    await page.goto('./#/setup');
+    await expect(page.getByTestId('setup-checklist-card')).toContainText('could not be loaded');
+    await expect(page.locator('[data-phase][aria-current="step"]')).toHaveAttribute(
+      'data-phase',
+      'control',
+    );
+    await expect(page.locator('[data-phase="control"]')).not.toContainText('trial');
+  });
+
+  test('no setup card flashes while the configuration is still loading', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'mode:shadow', baseURL);
+    await english(page);
+    await page.route(
+      (url) => url.pathname.endsWith('/api/v1/config'),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      },
+    );
+    await page.goto('./#/status');
+    await expect(page.getByTestId('mode-card')).toHaveAttribute('data-mode', 'shadow');
+    await expect(page.getByTestId('status-connections')).toBeVisible();
+    await expect(page.getByTestId('problem-setup')).toHaveCount(0);
+    await expect(page.getByTestId('problem-setup')).toBeVisible({ timeout: 10_000 });
   });
 });
 

@@ -31,33 +31,47 @@ export const status = {
   problemUndone: 'Settings went back to version {version}.',
   problemDiagnostics: 'Download diagnostics',
   problemHelp: 'Help with this',
-  problemAlarmDoing: 'Keeps watching and acts on its own safety limits.',
-  problemHoldMeans:
-    'Something else changed the pump, so ovenbird stepped back to avoid a tug of war.',
-  problemHoldDoing:
-    'Holding a safe water temperature: ovenbird sends nothing for now and your pump follows its own curve.',
+  problemAlarmDoing: 'Keeps checking the safety limits every few seconds.',
+  problemHoldTitle: 'ovenbird is holding its commands',
+  problemHoldMeans_foreign:
+    'Something other than ovenbird changed a pump setting, so ovenbird holds its commands for a while instead of fighting it.',
+  problemHoldDoing_foreign:
+    'Sends nothing while the hold lasts. The pump keeps the last water temperature it was given; it does not follow the weather until ovenbird sends again.',
+  problemHoldMeans_verify:
+    'The pump did not report the value ovenbird sent, so ovenbird holds its commands for a while.',
+  problemHoldDoing_verify:
+    'Sends nothing while the hold lasts. The pump keeps the value it reports; it does not follow the weather until ovenbird sends again.',
+  problemHoldMeans_other:
+    'ovenbird is holding its commands until the hold ends or an administrator releases it.',
+  problemHoldDoing_other:
+    'Sends nothing while the hold lasts. The pump keeps the last water temperature it was given; it does not follow the weather until ovenbird sends again.',
+  problemSetupDoing_shadow: 'Reads the pump and decides every minute, but sends nothing.',
+  problemSetupDoing_off:
+    'Switched off: keeps deciding but sends nothing; the pump keeps the values it has.',
+  problemSetupDoing_other: 'Not controlling the pump yet.',
+  problemAdminOnly: 'Only an administrator can do this.',
   problemHoldBelow: 'Release it in the card below.',
   problemLiveTitle: 'No live connection to ovenbird',
   problemLiveMeans: 'This page cannot reach the ovenbird service, so what you see may be old.',
-  problemLiveDoing: 'ovenbird itself keeps running; the page tries to connect again by itself.',
+  problemLiveDoing:
+    'Nothing changes for the pump: ovenbird itself keeps running, and the page tries to connect again by itself.',
   problemNotifyTitle: 'Alerts are not reaching you',
   problemNotifyMeans: 'Notifications are set up, but the last messages did not get through.',
-  problemNotifyDoing: 'Keeps trying and records every failure.',
+  problemNotifyDoing: 'Control is not affected; only the alerts are.',
   problemSetupTitle: 'Setup is not finished',
   problemSetupMeans:
     'ovenbird is not in control yet, and some required steps of the setup guide are still open.',
-  problemSetupDoing: 'Watching only, until you switch it on in Auto.',
   problemSetupContinue: 'Setup {done}/{total}: continue',
   problemSetupOpen: 'Open the setup guide',
   problemLinkTitle_heishamon: 'The pump (HeishaMon) does not answer',
   problemLinkMeans_heishamon:
     'ovenbird gets no signal from HeishaMon, so it does not know what the pump is doing.',
   problemLinkDoing_heishamon:
-    'Sends nothing. The pump keeps running on the settings it has, with its own curve.',
+    'Cannot send while HeishaMon is away. The pump keeps the last water temperature it was given; it does not follow the weather until HeishaMon is back.',
   problemLinkTitle_mqtt: 'No connection to the MQTT broker',
   problemLinkMeans_mqtt: 'ovenbird cannot reach the broker that carries the messages of the pump.',
   problemLinkDoing_mqtt:
-    'Tries to connect again. Until then it sends nothing and the pump runs on its own.',
+    'Tries to connect again and cannot send meanwhile. The pump keeps the last water temperature it was given; it does not follow the weather until ovenbird sends again.',
   problemLinkTitle_history: 'History is not being saved',
   problemLinkMeans_history:
     'The store for the history has a problem, so new figures may be missing.',
@@ -65,5 +79,6 @@ export const status = {
   problemLinkTitle_ha: 'Home Assistant is not connected',
   problemLinkMeans_ha:
     'ovenbird cannot reach Home Assistant, so values that come from it are missing.',
-  problemLinkDoing_ha: 'Uses the pump’s own sensors where it can and tries to connect again.',
+  problemLinkDoing_ha:
+    'Carries on with the values it still has; a room value from Home Assistant is trusted less or not at all, and ovenbird leans on the heating curve.',
 } as const;

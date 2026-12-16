@@ -22,6 +22,23 @@ export interface HoldFact {
   latched: boolean;
 }
 
+/** The hold reasons the service sets for a foreign writer and for a failed verification. */
+export const HOLD_REASONS = ['foreign writer', 'verification failed'] as const;
+
+/**
+ * The command hold of the adapter, or null. `adapter.hold` also carries the mode and board
+ * problems, which are not holds one can release (their own alarm explains them): a hold is a
+ * foreign-writer or verification hold, or one with an end or a latch.
+ */
+export function holdFact(
+  adapter: { hold: string | null; hold_latched: boolean; hold_until: string | null } | null,
+): HoldFact | null {
+  if (adapter === null || adapter.hold === null) return null;
+  const known = (HOLD_REASONS as readonly string[]).includes(adapter.hold);
+  if (!known && !adapter.hold_latched && adapter.hold_until === null) return null;
+  return { reason: known ? adapter.hold : 'other', latched: adapter.hold_latched };
+}
+
 export interface SetupFact {
   done: number;
   total: number;
@@ -69,7 +86,13 @@ const CHECK_SEVERITY: Readonly<Record<string, Severity>> = {
   history: 'warning',
   ha: 'warning',
 };
-const CHECK_FINE: ReadonlySet<string> = new Set(['alive', 'connected', 'ok', 'disabled']);
+const CHECK_FINE: ReadonlySet<string> = new Set([
+  'alive',
+  'connected',
+  'ok',
+  'disabled',
+  'starting',
+]);
 const CHECK_FIELD: Readonly<Record<string, string>> = {
   heishamon: 'heishamon_base',
   mqtt: 'mqtt_host',
@@ -185,19 +208,19 @@ export interface UndoTarget {
 }
 
 /**
- * The version "Undo last settings change" goes back to: set when the newest applied version took
- * effect within 48 hours and an older applied one exists; otherwise null.
+ * The version "Undo last settings change" goes back to: its parent, offered only while the newest
+ * version is a change made in the app (not a rollback, reset or seed) from the last 48 hours.
+ * The newest version counts whether or not it has taken effect yet, so right after saving the
+ * undo never reaches past it.
  */
 export function undoTarget(
-  versions: readonly Pick<ConfigVersion, 'version' | 'applied_at'>[] | null,
+  versions:
+    readonly Pick<ConfigVersion, 'version' | 'origin' | 'created_at' | 'applied_at'>[] | null,
   nowMs: number,
 ): UndoTarget | null {
-  const applied = (versions ?? [])
-    .filter((item) => item.applied_at !== null)
-    .sort((a, b) => b.version - a.version);
-  const [latest, previous] = applied;
-  if (!latest || !previous) return null;
-  const at = Date.parse(latest.applied_at ?? '');
+  const [latest, parent] = [...(versions ?? [])].sort((a, b) => b.version - a.version);
+  if (!latest || !parent || latest.origin !== 'ui') return null;
+  const at = Date.parse(latest.applied_at ?? latest.created_at);
   if (!Number.isFinite(at) || nowMs - at > UNDO_WINDOW_MS || nowMs < at - 60_000) return null;
-  return { from: latest.version, to: previous.version };
+  return { from: latest.version, to: parent.version };
 }

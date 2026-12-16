@@ -53,7 +53,8 @@
   import { fieldHash } from '$lib/settings/sections';
   import { notifyHealth } from '$lib/notify/notifyHealth.svelte';
   import { setupProgress } from '$lib/setup/progress.svelte';
-  import { deriveProblems, headline, undoTarget } from '$lib/status/problems';
+  import { deriveProblems, headline, holdFact, undoTarget } from '$lib/status/problems';
+  import { problemTitle } from '$lib/status/problemTitle';
   import { buildHash } from '$lib/core/router.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
@@ -65,8 +66,10 @@
   const mode = $derived(modeView(ctl.control, ctl.decision, ctl.config).key);
 
   $effect(() => setupProgress.watch(ctl, live));
+  $effect(() => setupProgress.settle());
   $effect(() => {
     void ctl.config?.version;
+    void live.configVersion;
     void setupProgress.refreshVersions();
   });
   $effect(() => {
@@ -77,14 +80,12 @@
   const problems = $derived(
     deriveProblems({
       alarms: ctl.control?.alarms ?? [],
-      hold: adapterHold?.hold
-        ? { reason: adapterHold.hold, latched: adapterHold.hold_latched }
-        : null,
+      hold: holdFact(adapterHold),
       checks: live.health?.checks ?? null,
       liveLost: live.lost,
       notifyFailing: notifyHealth.failing,
       mode,
-      setup: setupProgress.summary,
+      setup: setupProgress.problemSummary,
     }),
   );
   const headlineKind = $derived(headline(problems, mode));
@@ -108,31 +109,13 @@
   let rollingBack = $state<number | null>(null);
   let undone = $state<number | null>(null);
 
-  function problemTitle(problem: (typeof problems)[number]): string {
-    const code = problem.code ?? '';
-    switch (problem.kind) {
-      case 'alarm':
-        return tc('alarm_', code);
-      case 'hold':
-        return tc('holdReason_', code);
-      case 'link':
-        return t(`problemLinkTitle_${code}` as 'problemLinkTitle_mqtt');
-      case 'live':
-        return t('problemLiveTitle');
-      case 'notify':
-        return t('problemNotifyTitle');
-      default:
-        return t('problemSetupTitle');
-    }
-  }
-
   function fieldLink(field: string | null): string | null {
     return field ? fieldHash(cfg.schema, field) : null;
   }
 
-  function rolledBack(version: number): void {
+  function rolledBack(): void {
+    undone = rollingBack;
     rollingBack = null;
-    undone = version;
     void setupProgress.refreshVersions();
   }
 
@@ -385,20 +368,22 @@
 <h1>{t('statusTitle')}</h1>
 
 <section class="overview" data-help="activity.problems" aria-labelledby="status-headline">
-  <p id="status-headline" class="headline {headlineTone}" data-testid="status-headline">
-    <Icon
-      name={headlineTone === 'stopped'
-        ? 'critical'
-        : headlineTone === 'limited'
-          ? 'warning'
-          : 'check'}
-      size={22}
-    />
-    <span>{headlineText}</span>
-  </p>
+  <div role="status" class="headline-wrap">
+    <h2 id="status-headline" class="headline {headlineTone}" data-testid="status-headline">
+      <Icon
+        name={headlineTone === 'stopped'
+          ? 'critical'
+          : headlineTone === 'limited'
+            ? 'warning'
+            : 'check'}
+        size={22}
+      />
+      <span>{headlineText}</span>
+    </h2>
+  </div>
 
   {#if undone !== null}
-    <InlineMessage tone="ok" testid="status-undone"
+    <InlineMessage tone="ok" role="status" testid="status-undone"
       >{t('problemUndone', { version: undone })}</InlineMessage
     >
   {/if}
@@ -417,7 +402,7 @@
             hold={problem.kind === 'hold' && active !== 'holds'
               ? { startedAt: holdStarted, windowH: escalationH, detail: openHold?.detail ?? null }
               : null}
-            setup={problem.kind === 'setup' ? setupProgress.summary : null}
+            setup={problem.kind === 'setup' ? setupProgress.problemSummary : null}
             {undo}
             onundo={undo ? () => (rollingBack = undo.to) : undefined}
             fieldLink={fieldLink(problem.field)}
@@ -756,6 +741,9 @@
     display: grid;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
+  }
+  .headline-wrap {
+    display: contents;
   }
   .headline {
     display: flex;

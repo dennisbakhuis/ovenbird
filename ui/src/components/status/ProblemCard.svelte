@@ -28,6 +28,8 @@
   import type { Alarm } from '$lib/core/types';
   import type { SetupFact, Problem, UndoTarget } from '$lib/status/problems';
   import { alarmWords } from '$lib/status/alarmText';
+  import { problemTitle } from '$lib/status/problemTitle';
+  import { modeView } from '$lib/core/mode';
   import PauseControl from './PauseControl.svelte';
 
   interface HoldExtra {
@@ -66,27 +68,25 @@
     info: 'info',
   };
   const code = $derived(problem.code ?? '');
+  const HOLD_KEYS: Record<string, string> = {
+    'foreign writer': 'foreign',
+    'verification failed': 'verify',
+  };
+  const holdKey = $derived(HOLD_KEYS[code] ?? 'other');
+  const modeKey = $derived(modeView(ctl.control, ctl.decision, ctl.config).key);
+  const setupKey = $derived(
+    modeKey === 'shadow' ? 'shadow' : modeKey === 'paused' || modeKey === 'off' ? 'off' : 'other',
+  );
+  const adminOnly = $derived(ctl.admin === false);
   const words = $derived(
     alarm ? alarmWords(alarm, monitors, settings.language) : { meaning: '', now: null, you: null },
   );
-  const title = $derived(
-    problem.kind === 'alarm'
-      ? tc('alarm_', code)
-      : problem.kind === 'hold'
-        ? tc('holdReason_', code)
-        : problem.kind === 'link'
-          ? t(`problemLinkTitle_${code}` as 'problemLinkTitle_mqtt')
-          : problem.kind === 'live'
-            ? t('problemLiveTitle')
-            : problem.kind === 'notify'
-              ? t('problemNotifyTitle')
-              : t('problemSetupTitle'),
-  );
+  const title = $derived(problemTitle(problem));
   const meaning = $derived(
     problem.kind === 'alarm'
       ? words.meaning
       : problem.kind === 'hold'
-        ? t('problemHoldMeans')
+        ? t(`problemHoldMeans_${holdKey}` as 'problemHoldMeans_other')
         : problem.kind === 'link'
           ? t(`problemLinkMeans_${code}` as 'problemLinkMeans_mqtt')
           : problem.kind === 'live'
@@ -99,14 +99,14 @@
     problem.kind === 'alarm'
       ? (words.now ?? t('problemAlarmDoing'))
       : problem.kind === 'hold'
-        ? t('problemHoldDoing')
+        ? t(`problemHoldDoing_${holdKey}` as 'problemHoldDoing_other')
         : problem.kind === 'link'
           ? t(`problemLinkDoing_${code}` as 'problemLinkDoing_mqtt')
           : problem.kind === 'live'
             ? t('problemLiveDoing')
             : problem.kind === 'notify'
               ? t('problemNotifyDoing')
-              : t('problemSetupDoing'),
+              : t(`problemSetupDoing_${setupKey}` as 'problemSetupDoing_other'),
   );
   const you = $derived(problem.kind === 'alarm' ? words.you : null);
   const since = $derived(
@@ -223,12 +223,12 @@
       <PauseControl {ctl} />
     {/if}
     {#if problem.actions.includes('undo') && undo && onundo}
-      <Button onclick={onundo} data-testid="problem-undo">
+      <Button onclick={onundo} disabled={adminOnly} data-testid="problem-undo">
         <Icon name="undo" size={16} />{t('problemUndo', { version: undo.to })}
       </Button>
     {/if}
     {#if problem.actions.includes('diagnostics')}
-      <Button onclick={download} {busy} data-testid="problem-diagnostics">
+      <Button onclick={download} {busy} disabled={adminOnly} data-testid="problem-diagnostics">
         <Icon name="download" size={16} />{t('problemDiagnostics')}
       </Button>
     {/if}
@@ -238,6 +238,9 @@
       </Button>
     {/if}
   </div>
+  {#if adminOnly && (problem.actions.includes('undo') || problem.actions.includes('diagnostics'))}
+    <p class="caption" data-testid="problem-admin-only">{t('problemAdminOnly')}</p>
+  {/if}
   {#if failureText}
     <InlineMessage tone="error" testid="problem-failure">{failureText}</InlineMessage>
   {/if}

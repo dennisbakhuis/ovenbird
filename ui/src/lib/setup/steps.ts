@@ -25,7 +25,7 @@ export interface SetupInputs {
   health: Health | null;
   config: ConfigDoc | null;
   room: Pick<RoomStatus, 'fresh'> | null;
-  versions: readonly Pick<ConfigVersion, 'changed'>[] | null;
+  versions: readonly Pick<ConfigVersion, 'changed' | 'origin'>[] | null;
   notify: NotifyVerdict | null;
   skipped: readonly string[];
   curveReviewed: boolean;
@@ -55,8 +55,10 @@ function value(config: ConfigDoc | null, id: string): unknown {
 
 function curveDone(inputs: SetupInputs): boolean {
   if (inputs.curveReviewed || stored(inputs.config, 'control_curve') !== null) return true;
-  return (inputs.versions ?? []).some((version) =>
-    version.changed.some((change) => change.field === 'control_curve'),
+  return (inputs.versions ?? []).some(
+    (version) =>
+      version.origin === 'ui' &&
+      version.changed.some((change) => change.field === 'control_curve' && change.to !== null),
   );
 }
 
@@ -91,8 +93,12 @@ function isDone(id: SetupStepId, inputs: SetupInputs): boolean {
       return inputs.health?.checks.ha === 'connected';
     case 'room':
       return value(inputs.config, 'control_room_signal') !== null && inputs.room?.fresh === true;
-    case 'emitter':
-      return stored(inputs.config, 'control_emitter') !== null;
+    case 'emitter': {
+      const field = inputs.config?.fields['control_emitter'];
+      return (
+        field !== undefined && (field.stored !== null || field.source !== 'default' || field.locked)
+      );
+    }
     case 'curve':
       return curveDone(inputs);
     case 'weather':
@@ -106,9 +112,11 @@ function isDone(id: SetupStepId, inputs: SetupInputs): boolean {
 
 /**
  * The setup guide's eight steps with their state: done by the facts, skipped by the user
- * (optional steps only), otherwise to do (required) or optional.
+ * (optional steps only), otherwise to do (required) or optional. Null until the health and the
+ * configuration are loaded, so nothing is reported as open that is just not known yet.
  */
-export function setupSteps(inputs: SetupInputs): SetupStep[] {
+export function setupSteps(inputs: SetupInputs): SetupStep[] | null {
+  if (inputs.health === null || inputs.config === null) return null;
   return SETUP_STEPS.map((id) => {
     const required = REQUIRED.has(id);
     const state: SetupState = isDone(id, inputs)
@@ -141,16 +149,25 @@ export function setupSummary(steps: readonly SetupStep[]): SetupSummary {
 
 export type SetupPhase = 'watching' | 'trial' | 'control';
 
+export interface SetupPhaseView {
+  phase: SetupPhase;
+  /** The trial run is on but ovenbird is switched off for now. */
+  paused: boolean;
+}
+
 /**
  * Where ovenbird stands on the way to taking over: watching (not sending), the trial run (in
- * control, the trial still running or ended early) or in control.
+ * control with the trial running or ended early, or paused during one) or in control. Auto with
+ * no trial, no trial to speak of or an unknown trial state is simply in control.
  */
 export function setupPhase(
   mode: 'auto' | 'shadow' | 'paused' | 'off' | 'manual' | 'unknown',
   trialState: string | null,
-): SetupPhase {
-  if (mode !== 'auto') return 'watching';
-  return trialState === 'running' || trialState === 'ended_early' ? 'trial' : 'control';
+): SetupPhaseView {
+  const trial = trialState === 'running' || trialState === 'ended_early';
+  if (mode === 'paused' && trial) return { phase: 'trial', paused: true };
+  if (mode !== 'auto') return { phase: 'watching', paused: false };
+  return { phase: trial ? 'trial' : 'control', paused: false };
 }
 
 /**
