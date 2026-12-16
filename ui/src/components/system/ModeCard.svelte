@@ -178,7 +178,7 @@
   }
   h2 {
     margin: 0;
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
   }
   .current {
     margin: 0;
@@ -215,7 +215,7 @@
     padding: 0;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    border: 1px solid var(--border);
+    gap: 2px;
     border-radius: var(--radius);
     overflow: hidden;
   }
@@ -227,10 +227,6 @@
     padding: var(--space-3) var(--space-2);
     color: var(--muted);
     background: var(--surface-2);
-    border-left: 1px solid var(--border);
-  }
-  .ladder li:first-child {
-    border-left: none;
   }
   .ladder li.on {
     background: var(--status-manual-bg);

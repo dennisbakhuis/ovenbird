@@ -73,7 +73,8 @@
     {#snippet actions()}
       <a class="more" href="#/insights/weather">{t('ribbonMore')}</a>
     {/snippet}
-    <ol class="strip" aria-label={summary} data-testid="forecast-strip">
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <ol class="strip" aria-label={summary} tabindex="0" data-testid="forecast-strip">
       {#each hours as hour (hour.t)}
         {@const kind = skyOf(hour)}
         {@const icon = SKY_ICON[kind]}

@@ -817,7 +817,7 @@
           </table>
         {/if}
         {#if spansTitle && spans.some((span) => span.label)}
-          <h4>{spansTitle}</h4>
+          <h3>{spansTitle}</h3>
           <ul class="segments" data-testid="chart-table-spans">
             {#each spans.filter((span) => span.label) as span, i (`${span.from}-${i}`)}
               <li>{span.label}</li>
@@ -825,7 +825,7 @@
           </ul>
         {/if}
         {#each allLanes as lane (lane.id)}
-          <h4>{lane.label}</h4>
+          <h3>{lane.label}</h3>
           <ul class="segments">
             {#each lane.segments as segment, i (`${segment.from}-${i}`)}
               <li>
@@ -1035,7 +1035,7 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  .table-wrap h4 {
+  .table-wrap h3 {
     margin: var(--space-3) 0 var(--space-1);
     font-size: var(--fs-md);
   }

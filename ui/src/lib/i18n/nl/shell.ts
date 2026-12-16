@@ -31,6 +31,11 @@ export const shell: Record<keyof typeof en, string> = {
   theme_auto: 'Apparaat',
   theme_light: 'Licht',
   theme_dark: 'Donker',
+  themeName_auto: 'automatisch',
+  themeName_light: 'licht',
+  themeName_dark: 'donker',
+  themeCycle: 'Kleurenschema: {current}. Wissel naar {next}',
+  themeNow: 'Kleurenschema: {current}',
   pageLoadFailed:
     'Deze pagina kon niet worden geladen. ovenbird is mogelijk bijgewerkt of herstart.',
   pageReload: 'Opnieuw laden',

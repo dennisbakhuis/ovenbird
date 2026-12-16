@@ -346,6 +346,9 @@
     flex-direction: column;
     gap: var(--space-3);
   }
+  .content > :global(p) {
+    max-width: 60ch;
+  }
   .picker {
     position: relative;
     display: flex;

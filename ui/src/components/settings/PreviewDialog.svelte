@@ -540,7 +540,7 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0 0 var(--space-2);
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-sub);
   }
   h4 {
     margin: 0 0 var(--space-1);

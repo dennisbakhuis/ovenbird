@@ -53,7 +53,8 @@
   })}
   <span class="source">{t(`trialCriteriaSource_${summary.source}`)}</span>
 </p>
-<div class="scroll">
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="scroll" role="region" aria-label={t('trialCriteriaTitle')} tabindex="0">
   <table data-testid="trial-criteria">
     <caption class="visually-hidden">{t('trialCriteriaTitle')}</caption>
     <thead>

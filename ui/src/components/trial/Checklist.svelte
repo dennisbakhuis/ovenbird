@@ -167,7 +167,6 @@
   .counts {
     font-size: var(--fs-caption);
     color: inherit;
-    opacity: 0.85;
   }
   .group {
     margin: var(--space-3) 0 var(--space-1);

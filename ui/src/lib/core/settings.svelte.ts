@@ -1,5 +1,6 @@
 import {
   detectLanguage,
+  loadLanguage,
   translate,
   translateOptional,
   type Language,
@@ -69,7 +70,11 @@ class Settings {
     return resolveTheme(this.theme, this.prefersDark);
   }
 
-  setPreference(value: LanguagePreference): void {
+  /**
+   * Switch the language once its messages are loaded, so no text flashes in English first.
+   */
+  async setPreference(value: LanguagePreference): Promise<void> {
+    await loadLanguage(value === 'auto' ? this.browserLanguage : value);
     this.preference = value;
     store(LANGUAGE_KEY, value);
   }

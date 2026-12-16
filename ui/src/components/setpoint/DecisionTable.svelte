@@ -298,7 +298,11 @@
   tbody tr {
     position: relative;
   }
-  .time a::after {
+  .time a {
+    display: inline-block;
+    padding-block: 0.3rem;
+  }
+  .time a:not(.replay)::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -308,8 +312,12 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  .replay {
+  .time .replay {
+    position: relative;
+    z-index: 1;
     display: block;
+    width: fit-content;
+    padding-block: 0.3rem;
     font-size: var(--fs-caption);
   }
   .what-inner {

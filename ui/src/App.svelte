@@ -3,6 +3,7 @@
   import Banner from '$ui/Banner.svelte';
   import ControlLine from '$components/shell/ControlLine.svelte';
   import HelpButton from '$components/help/HelpButton.svelte';
+  import ThemeButton from '$components/shell/ThemeButton.svelte';
   import Icon from '$ui/Icon.svelte';
   import Logo from '$components/brand/Logo.svelte';
   import PageLoadFailed from '$components/shell/PageLoadFailed.svelte';
@@ -139,7 +140,7 @@
 <a class="skip" href="#main">{t('skipToContent')}</a>
 <Banner {live} />
 
-<div class="topbar-box">
+<header class="topbar-box">
   <div class="topbar" class:framed={settings.framed} data-testid="topbar">
     <div class="brand-box">
       <a class="brand" href="#/home" aria-label={t('appName')}>
@@ -181,10 +182,11 @@
           <span class="sim-short" aria-hidden="true">{t('simBadgeShort')}</span>
         </span>
       {/if}
+      <ThemeButton />
       <HelpButton />
     </div>
   </div>
-</div>
+</header>
 
 <ControlLine {live} {ctl} />
 
@@ -250,11 +252,11 @@
         >
           <span class="glyph">
             <Icon name={NAV[route].icon} size={24} />
-            {#if route === 'status' && alarmCount}
-              <span class="badge {alarmBadgeTone}" aria-hidden="true">{alarmCount}</span>
-            {/if}
           </span>
           <span class="label">{t(NAV[route].key)}</span>
+          {#if route === 'status' && alarmCount}
+            <span class="badge on-glyph {alarmBadgeTone}" aria-hidden="true">{alarmCount}</span>
+          {/if}
         </a>
       </li>
     {/each}
@@ -597,9 +599,10 @@
       height: 1.85rem;
       border-radius: var(--radius-pill);
     }
-    .glyph .badge {
-      top: -3px;
-      right: 2px;
+    .badge.on-glyph {
+      top: 1px;
+      right: auto;
+      left: calc(50% + 4px);
     }
     .label {
       max-width: 100%;

@@ -199,7 +199,8 @@
   .row {
     margin: 0;
     padding: var(--space-3);
-    border: 1px solid var(--border);
+    border: 0;
+    background: var(--surface-2);
     border-radius: var(--radius-sm);
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;

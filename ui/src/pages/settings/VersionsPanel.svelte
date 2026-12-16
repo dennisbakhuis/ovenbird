@@ -157,10 +157,10 @@
 {/if}
 
 <Card bare data-testid="export-import" data-help="settings/versions.export">
-  <h3>
+  <h2 class="card-title">
     {t('exportImportTitle')}
     <Why title={t('exportImportTitle')} testid="export-why"><p>{t('exportImportHelp')}</p></Why>
-  </h3>
+  </h2>
   <div class="row">
     <Button onclick={exportFile} data-testid="export-button"
       ><Icon name="download" size={18} />{t('exportButton')}</Button
@@ -180,7 +180,7 @@
   data-testid="versions-list"
   data-help="settings/versions.list"
 >
-  <h3>{t('versionsTitle')}</h3>
+  <h2 class="card-title">{t('versionsTitle')}</h2>
   {#if loadState === 'missing'}
     <p class="muted" data-testid="unavailable">{t('unavailable')}</p>
   {:else if loadState === 'failed'}
@@ -269,10 +269,10 @@
   data-testid="locked-table"
   data-help="settings/versions.locked"
 >
-  <h3>
+  <h2 class="card-title">
     {t('overriddenTitle')}
     <Why title={t('overriddenTitle')} testid="overridden-why"><p>{t('overriddenHelp')}</p></Why>
-  </h3>
+  </h2>
   {#if overridden.length > 0}
     {@render lockedTable(overridden)}
   {:else}
@@ -287,7 +287,7 @@
     >
       <p class="muted caption">{t('lockedHelp')}</p>
       {#each fixedGroups as group (group.id)}
-        <h4>{tc('group_', group.id)}</h4>
+        <h3 class="group-title">{tc('group_', group.id)}</h3>
         {@render lockedTable(group.rows)}
       {/each}
     </Details>
@@ -312,12 +312,12 @@
   .meta {
     font-size: var(--fs-caption);
   }
-  h3 {
+  h2.card-title {
     display: flex;
     align-items: center;
     gap: var(--space-1);
     margin: 0 0 var(--space-2);
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
   }
   .row {
     display: flex;
@@ -363,9 +363,9 @@
     color: var(--muted);
     font-style: italic;
   }
-  h4 {
+  h3.group-title {
     margin: var(--space-4) 0 var(--space-1);
-    font-size: var(--fs-xl);
+    font-size: var(--fs-heading-sub);
   }
   .fixed {
     margin-top: var(--space-4);

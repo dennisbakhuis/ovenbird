@@ -174,7 +174,7 @@
   }
   @media (--narrow) {
     .line {
-      padding: 0 var(--space-3);
+      padding: var(--space-1) var(--space-3);
     }
     .compare {
       min-height: var(--tap);

@@ -67,7 +67,7 @@ export const home = {
   tileEnergyYesterdayTitle: 'Yesterday at this time: {kwh} kWh',
   tileIncomplete: 'Incomplete data',
   tileZone: 'Today runs from midnight in {zone}, the service’s time zone.',
-  roomTargetEdit: 'Change the comfort temperature, now {target} °C',
+  roomTargetEdit: 'Target {target} °C, change the comfort temperature',
   comfortSheetTitle: 'Comfort temperature',
   comfortSheetLead:
     'ovenbird steers the room towards this temperature. You check the change before it is saved.',

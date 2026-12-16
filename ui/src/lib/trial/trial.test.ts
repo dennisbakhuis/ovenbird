@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dictionaries, translateOptional } from '$lib/i18n';
+import { en, translateOptional } from '$lib/i18n';
+import { nl } from '$lib/i18n/nl';
 import {
   checkEvidence,
   checkGroups,
@@ -23,6 +24,8 @@ import {
   type TrialCheck,
   type TrialFormat,
 } from './trial';
+
+const dictionaries = { en, nl } as const;
 
 const fmt: TrialFormat = {
   num: (value, digits = 1) => value.toFixed(digits),

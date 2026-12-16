@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import schemaJson from '$mock/fixtures/schema.json';
 import type { ConfigSchema } from '$lib/core/types';
-import { dictionaries } from '$lib/i18n';
+import { en } from '$lib/i18n';
+import { nl } from '$lib/i18n/nl';
 import { buildIndex, searchSettings, SYNONYMS } from './search';
+
+const dictionaries = { en, nl } as const;
 
 const schema = schemaJson as unknown as ConfigSchema;
 const index = buildIndex(schema, dictionaries);

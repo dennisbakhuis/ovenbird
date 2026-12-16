@@ -64,7 +64,7 @@
     gap: var(--space-4);
   }
   h3 {
-    font-size: var(--fs-xl);
+    font-size: var(--fs-heading-sub);
     margin-top: var(--space-4);
   }
 </style>

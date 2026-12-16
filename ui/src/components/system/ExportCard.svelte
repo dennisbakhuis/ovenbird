@@ -347,7 +347,7 @@
     padding: var(--space-1) var(--space-2);
     max-height: 15rem;
     overflow-y: auto;
-    border: 1px solid var(--border);
+    background: var(--surface-2);
     border-radius: var(--radius);
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
@@ -372,7 +372,7 @@
   }
   .more h3 {
     margin: 0 0 var(--space-1);
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-sub);
   }
   .more p {
     margin: 0 0 var(--space-2);

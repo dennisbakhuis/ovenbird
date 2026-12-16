@@ -234,7 +234,7 @@ test.describe('quick save', () => {
     await language(page);
     await page.goto('./#/home');
     const version = versionOf(await sheetVersion(page));
-    await page.getByRole('button', { name: /Change the comfort temperature/ }).click();
+    await page.getByRole('button', { name: /change the comfort temperature/i }).click();
     const sheet = page.getByTestId('comfort-sheet');
     await expect(sheet).toBeVisible();
     await page.getByTestId('comfort-sheet-stepper-dec').click();
@@ -277,7 +277,7 @@ test.describe('quick save', () => {
     await expect(page.getByTestId('draft-bar')).toBeHidden();
 
     await page.goto('./#/home');
-    await page.getByRole('button', { name: /Change the comfort temperature/ }).click();
+    await page.getByRole('button', { name: /change the comfort temperature/i }).click();
     await page.getByTestId('comfort-sheet-stepper-inc').click();
     const review = page.getByTestId('comfort-sheet-review');
     await expect(review).toHaveAttribute('data-quick', 'false');
@@ -314,7 +314,7 @@ test.describe('quick save', () => {
     ).toBeVisible();
 
     await page.goto('./#/home');
-    await page.getByRole('button', { name: /Change the comfort temperature/ }).click();
+    await page.getByRole('button', { name: /change the comfort temperature/i }).click();
     await page.getByTestId('comfort-sheet-stepper-inc').click();
     const review = page.getByTestId('comfort-sheet-review');
     await expect(review).toHaveAttribute('data-quick', 'false');
@@ -449,7 +449,7 @@ test.describe('quick save under the service’s apply limits', () => {
     );
     await page.goto('./#/home');
     const version = (await versions(page))[0]!.version;
-    await page.getByRole('button', { name: /Change the comfort temperature/ }).click();
+    await page.getByRole('button', { name: /change the comfort temperature/i }).click();
     await page.getByTestId('comfort-sheet-stepper-inc').click();
     await page.getByTestId('comfort-sheet-review').click();
     await expect(page.getByTestId('comfort-sheet')).toBeHidden();

@@ -47,6 +47,7 @@ function brandFavicon(): Plugin {
  */
 function chunkOf(id: string): string | undefined {
   if (id.includes('/node_modules/')) return 'vendor';
+  if (id.includes('/src/lib/i18n/nl/')) return 'i18n-nl';
   if (id.includes('/src/lib/i18n/')) return 'i18n';
   if (id.includes('/src/lib/') || id.includes('/src/components/')) return 'shared';
   return undefined;
@@ -103,5 +104,9 @@ export default defineConfig(({ mode }) => ({
             },
           },
   },
-  test: { include: ['src/**/*.test.{ts,svelte.ts}'], environment: 'node' },
+  test: {
+    include: ['src/**/*.test.{ts,svelte.ts}'],
+    environment: 'node',
+    setupFiles: ['src/lib/i18n/testSetup.ts'],
+  },
 }));

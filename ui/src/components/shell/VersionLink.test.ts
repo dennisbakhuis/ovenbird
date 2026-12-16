@@ -24,7 +24,7 @@ describe('VersionLink', () => {
 
   it('names the app before the number when asked', () => {
     render(VersionLink, { version: '0.6.0', testid: 'more-version', prefix: true });
-    expect(screen.getByTestId('more-version').textContent).toBe('ovenbirdv0.6.0');
+    expect(screen.getByTestId('more-version').textContent).toBe('ovenbird v0.6.0');
     expect(screen.getByTestId('more-version-slot').classList.contains('prefix')).toBe(true);
   });
 });

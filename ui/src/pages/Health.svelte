@@ -52,7 +52,7 @@
   }
   h2 {
     margin: 0;
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
   }
   .facts {
     display: flex;

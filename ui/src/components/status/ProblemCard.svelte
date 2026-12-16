@@ -140,6 +140,7 @@
 
 <Card
   bare
+  as="article"
   class="problem sev-{problem.severity}"
   testid="problem-{problem.kind}"
   data-problem={problem.id}
@@ -250,16 +251,15 @@
   :global(.problem) {
     display: grid;
     gap: var(--space-3);
-    border-left-width: 4px;
   }
   :global(.problem.sev-critical) {
-    border-left-color: var(--status-stopped);
+    border-color: color-mix(in srgb, var(--status-stopped) 55%, var(--border));
   }
   :global(.problem.sev-warning) {
-    border-left-color: var(--status-limited);
+    border-color: color-mix(in srgb, var(--status-limited) 55%, var(--border));
   }
   :global(.problem.sev-info) {
-    border-left-color: var(--status-manual);
+    border-color: color-mix(in srgb, var(--status-manual) 45%, var(--border));
   }
   .head {
     display: flex;
@@ -269,20 +269,31 @@
   }
   .head h3 {
     margin: 0;
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-section);
     flex: 1;
     min-width: 0;
+  }
+  .mark {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
   }
   .mark :global(.icon) {
     display: block;
   }
   :global(.problem.sev-critical) .mark {
+    background: var(--status-stopped-bg);
     color: var(--status-stopped);
   }
   :global(.problem.sev-warning) .mark {
+    background: var(--status-limited-bg);
     color: var(--status-limited);
   }
   :global(.problem.sev-info) .mark {
+    background: var(--status-manual-bg);
     color: var(--status-manual);
   }
   .gear {

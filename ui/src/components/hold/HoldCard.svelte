@@ -83,7 +83,7 @@
   }
 </script>
 
-<section class="hold" class:compact data-testid="hold-card" aria-label={t('holdTitle')}>
+<div class="hold" class:compact data-testid="hold-card">
   {#if adapter === null}
     <p class="muted">{t('holdNoAdapter')}</p>
   {:else if hold === null}
@@ -222,7 +222,7 @@
       </InlineMessage>
     {/if}
   {/if}
-</section>
+</div>
 
 <style>
   .hold {
@@ -256,7 +256,6 @@
     gap: var(--space-1) var(--space-3);
     margin: 0;
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--border);
     border-radius: var(--radius-control);
     background: var(--surface-2);
   }

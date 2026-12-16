@@ -8,8 +8,11 @@ import {
   serviceMessageText,
   type TextTools,
 } from './serviceText';
-import { dictionaries } from '$lib/i18n';
+import { en } from '$lib/i18n';
+import { nl } from '$lib/i18n/nl';
 import { valueLabelKey } from '$lib/core/signalView';
+
+const dictionaries = { en, nl } as const;
 
 const tools = (language: 'en' | 'nl'): TextTools => ({
   locale: language,

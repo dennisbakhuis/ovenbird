@@ -150,10 +150,10 @@
     </div>
   {:else}
     <div class="plot">
-      <ul class="rows" role="img" aria-label={text}>
+      <div class="rows" role="img" aria-label={text}>
         {#each items as item, i (i)}
           {@const v = item.value}
-          <li class:dim={focus !== null && focus !== i} data-bar={i}>
+          <div class="row" class:dim={focus !== null && focus !== i} data-bar={i}>
             <span class="label">{item.label}</span>
             <span class="track">
               <span class="zero" style="left: {pct(0)}%"></span>
@@ -170,9 +170,9 @@
             {#if showValues}
               <span class="value">{formatValue(v, unit, digits, lang)}</span>
             {/if}
-          </li>
+          </div>
         {/each}
-      </ul>
+      </div>
       <Crosshair
         from={-0.5}
         to={n - 0.5}
@@ -240,7 +240,7 @@
     margin: 0;
     padding: 0;
   }
-  .rows li {
+  .rows .row {
     display: grid;
     grid-template-columns: minmax(3rem, max-content) 1fr minmax(4.5rem, max-content);
     align-items: center;
@@ -248,7 +248,7 @@
     height: 30px;
     font-size: var(--fs-md);
   }
-  .rows li.dim {
+  .rows .row.dim {
     opacity: 0.55;
   }
   .rows .label {

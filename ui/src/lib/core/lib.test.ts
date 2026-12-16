@@ -3,11 +3,14 @@ import { backoffDelay, wsUrl } from './backoff';
 import { computeDomain, linePath, niceTicks, numericPoints } from './chart';
 import { roomTrust, roomView, statusLine } from './derive';
 import { effectiveAge, formatAge, formatSignalValue } from './format';
-import { detectLanguage, dictionaries, translate } from '$lib/i18n';
+import { en, detectLanguage, translate } from '$lib/i18n';
+import { nl } from '$lib/i18n/nl';
 import { parseMessage } from './live.svelte';
 import { parseRoute } from './location';
 import { initialState, makeControl, makeDecision } from '$mock/decisions';
 import { health, makeSnapshot } from '$mock/fixtures';
+
+const dictionaries = { en, nl } as const;
 
 const kw = (w: number) => (w / 1000).toFixed(1);
 

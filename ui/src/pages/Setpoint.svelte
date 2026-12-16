@@ -611,7 +611,7 @@
   }
   h3 {
     margin: 0;
-    font-size: var(--fs-body);
+    font-size: var(--fs-heading-sub);
     font-weight: var(--fw-semibold);
   }
   .part {

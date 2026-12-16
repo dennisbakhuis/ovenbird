@@ -391,7 +391,7 @@
   }
   .part h3 {
     margin: 0 0 var(--space-1);
-    font-size: var(--fs-emph);
+    font-size: var(--fs-heading-sub);
   }
   .part p {
     margin: 0 0 var(--space-2);

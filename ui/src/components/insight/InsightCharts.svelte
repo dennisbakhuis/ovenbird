@@ -267,7 +267,7 @@
   h3 {
     min-height: 2rem;
     margin: 0 0 var(--space-1);
-    font-size: var(--fs-body);
+    font-size: var(--fs-heading-sub);
     font-weight: var(--fw-semibold);
     display: flex;
     align-items: center;

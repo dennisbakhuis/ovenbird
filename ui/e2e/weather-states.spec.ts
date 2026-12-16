@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { settled } from './settle';
 import { mkdirSync } from 'node:fs';
 
-const PHONE_HEIGHT_BUDGET = 1700;
+const PHONE_HEIGHT_BUDGET = 1740;
 const SHOTS = 'e2e/shots';
 mkdirSync(SHOTS, { recursive: true });
 

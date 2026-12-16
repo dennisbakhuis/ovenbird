@@ -70,7 +70,7 @@ export const home: Record<keyof typeof en, string> = {
   tileEnergyYesterdayTitle: 'Gisteren rond deze tijd: {kwh} kWh',
   tileIncomplete: 'Onvolledige gegevens',
   tileZone: 'Vandaag loopt vanaf middernacht in {zone}, de tijdzone van de service.',
-  roomTargetEdit: 'Comforttemperatuur wijzigen, nu {target} °C',
+  roomTargetEdit: 'Doel {target} °C, comforttemperatuur wijzigen',
   comfortSheetTitle: 'Comforttemperatuur',
   comfortSheetLead:
     'ovenbird stuurt de kamer naar deze temperatuur. Je bekijkt de wijziging voordat ze wordt opgeslagen.',

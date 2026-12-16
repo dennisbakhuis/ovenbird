@@ -25,6 +25,7 @@
     exclude?: string[];
     only?: string[];
     title?: string;
+    level?: 2 | 3;
     icon?: IconName;
     collapsed?: boolean;
     headings?: boolean;
@@ -40,6 +41,7 @@
     exclude = [],
     only,
     title,
+    level = 3,
     icon,
     collapsed = false,
     headings = true,
@@ -89,7 +91,7 @@
       data-help={typeof helpTarget === 'string' ? helpTarget : undefined}
       data-fields={all.join(' ')}
     >
-      <h3 class="inline-title">{title}</h3>
+      <svelte:element this={`h${level}`} class="inline-title">{title}</svelte:element>
       <div class="fields">
         {#each all as id (id)}{@render field(id)}{/each}
       </div>
@@ -121,7 +123,8 @@
     {#if shown.length > 0 || extra.length > 0}
       <section class="group" data-testid="group-{group}" data-help={helpOf(group)}>
         {#if headings && groups.length > 1 && shown.length > 0}
-          <h3>{groupTitle(group)}</h3>
+          <svelte:element this={`h${level}`} class="group-title">{groupTitle(group)}</svelte:element
+          >
         {/if}
         {#if shown.length > 0}
           <div class="fields">
@@ -130,7 +133,10 @@
         {/if}
         {#if extra.length > 0 && expert}
           <div class="block open" data-fields={extra.join(' ')} data-testid="advanced-{group}">
-            {#if shown.length > 0}<h3 class="inline-title">{t('groupAdvanced')}</h3>{/if}
+            {#if shown.length > 0}<svelte:element
+                this={`h${headings && groups.length > 1 ? level + 1 : level}`}
+                class="inline-title">{t('groupAdvanced')}</svelte:element
+              >{/if}
             <div class="fields">
               {#each extra as id (id)}{@render field(id)}{/each}
             </div>
@@ -161,7 +167,7 @@
   .group + .group:has(h3) {
     margin-top: var(--space-3);
   }
-  .group h3 {
+  .group .group-title {
     margin: 0;
     padding-top: var(--space-2);
     font-size: var(--fs-caption);

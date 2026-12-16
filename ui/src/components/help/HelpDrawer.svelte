@@ -282,7 +282,7 @@
     data-testid="help-drawer"
     data-topic={nav.view.kind === 'index' || nav.view.kind === 'glossary' ? nav.view.kind : topicId}
   >
-    <header class="bar">
+    <div class="bar">
       {#if nav.history.length}
         <Button class="help-icon-btn help-back" onclick={back} data-testid="help-back">
           <Icon name="chevronRight" size={20} class="flip" />
@@ -299,7 +299,7 @@
       >
         <Icon name="close" size={20} />
       </Button>
-    </header>
+    </div>
 
     <div class="scroll" bind:this={scroller}>
       {#if hero?.art}<HelpArt name={hero.art} />{/if}

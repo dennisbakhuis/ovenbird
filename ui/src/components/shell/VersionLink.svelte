@@ -29,7 +29,7 @@
       title={t('aboutTitle')}
       aria-label={t('menuVersion', { version: label })}
       data-testid={testid}
-      >{#if prefix}<span class="name">{t('appName')}</span>{/if}{label}</a
+      >{#if prefix}<span class="name">{t('appName')}</span>{/if}{prefix ? ` ${label}` : label}</a
     >
   {/if}
 </span>
@@ -56,9 +56,6 @@
   .version:hover {
     color: var(--text);
     text-decoration: underline;
-  }
-  .name {
-    margin-right: 0.35em;
   }
   @keyframes version-in {
     from {
