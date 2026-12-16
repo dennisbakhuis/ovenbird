@@ -6,9 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-16
+
+The first published image with the 0.8.0 changes below; 0.8.0 itself was tagged but its
+image build stopped on the CI phone page-height checks.
+
+### Fixed
+
+- The phone page-height budgets of Status and the Setup guide in the e2e suite allow for
+  the taller font rendering on the CI runners.
+
 ## [0.8.0] - 2026-12-16
 
-A reorganised and restyled UI. The service and its API are unchanged.
+A reorganised and restyled UI. The service and its API are unchanged. Not published as an
+image; use 0.8.1.
 
 ### Changed
 

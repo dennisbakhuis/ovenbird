@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 - 2026-12-16
+
+- The first published version with the 0.8.0 changes below (0.8.0 was not published).
+
 ## 0.8.0 - 2026-12-16
 
 - Changed: the UI is reorganised into five areas (Home, Insights, Status, Settings,
