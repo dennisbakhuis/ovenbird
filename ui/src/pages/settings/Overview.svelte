@@ -222,7 +222,7 @@
   </div>
 
   <Card bare as="a" class="setup-link" href={buildHash('setup')} data-testid="overview-setup">
-    <Icon name="check" size={20} />
+    <span class="tile"><Icon name="check" size={20} /></span>
     <span class="setup-text">
       <span class="name">{t('navSetup')}</span>
       <span class="muted">{t('overviewSetupLine')}</span>
@@ -239,7 +239,7 @@
           data-testid="section-{s.id}"
           data-help={s.id === 'data' ? 'settings.locked' : undefined}
         >
-          <Icon name={s.icon} size={20} />
+          <span class="tile"><Icon name={s.icon} size={20} /></span>
           <span class="text">
             <span class="name">
               {sectionName(s.id)}
@@ -327,6 +327,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
+    box-shadow: var(--shadow-card);
   }
   .hits li + li,
   .sections li + li {
@@ -382,6 +383,8 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
   }
   .sections a {
     display: flex;
@@ -392,9 +395,25 @@
     color: var(--text);
     text-decoration: none;
   }
-  .sections a > :global(.icon:first-child) {
-    color: var(--muted);
+  .sections a:focus-visible {
+    outline-offset: -3px;
+  }
+  .sections a:hover {
+    background: color-mix(in srgb, var(--surface-2) 50%, var(--surface));
+  }
+  .tile {
     flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-control);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .sections a > :global(.icon:last-child),
+  :global(.setup-link) > :global(.icon:last-child) {
+    color: var(--muted);
   }
   .sections a:hover .name {
     color: var(--accent);

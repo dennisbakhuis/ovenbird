@@ -7,10 +7,12 @@ import {
   setClock,
   formatAge,
   formatDuration,
+  formatNumber,
   formatWithUnit,
   timeLocale,
   UNIT_SPACE,
 } from './format';
+import { minus } from './minus';
 
 describe('timeLocale', () => {
   it('uses Dutch with the browser region or nl-NL', () => {
@@ -95,5 +97,22 @@ describe('values', () => {
     expect(formatWithUnit(21.24, '°C', 1, 'en')).toBe(`21.2${UNIT_SPACE}°C`);
     expect(formatWithUnit(4, null)).toBe('4');
     expect(formatWithUnit(Number.NaN, 'K')).toBe('–');
+  });
+});
+
+describe('formatNumber', () => {
+  it('shows a value that rounds to zero as 0, never as negative zero', () => {
+    expect(formatNumber(-0.2, 0, 'en')).toBe('0');
+    expect(formatNumber(-0.04, 1, 'nl')).toBe('0');
+    expect(formatNumber(-0, 1, 'en')).toBe('0');
+    expect(minus(formatNumber(-0.4, 0, 'en'))).toBe('0');
+    expect(formatWithUnit(-0.01, '°C', 1, 'en')).toBe(`0${UNIT_SPACE}°C`);
+  });
+
+  it('keeps the sign of a value that does not round to zero', () => {
+    expect(formatNumber(-0.5, 0, 'en')).toBe('-1');
+    expect(formatNumber(-0.06, 1, 'en')).toBe('-0.1');
+    expect(minus(formatNumber(-1.5, 1, 'nl'))).toBe('−1,5');
+    expect(formatNumber(0.04, 1, 'en')).toBe('0');
   });
 });

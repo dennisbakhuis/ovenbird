@@ -106,6 +106,10 @@
       border-color: var(--accent);
       color: var(--on-accent);
     }
+    .primary:hover:not(:disabled, [aria-disabled='true']) {
+      background: color-mix(in srgb, var(--accent) 88%, var(--text));
+      border-color: color-mix(in srgb, var(--accent) 88%, var(--text));
+    }
     .danger {
       border-color: var(--status-stopped);
       color: var(--status-stopped);

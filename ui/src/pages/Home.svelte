@@ -284,6 +284,7 @@
     configured={!(ctl.control && !ctl.control.room)}
     trust={trust.trust}
     authority={trust.authority}
+    heating={pump.kind === 'running'}
     ontarget={ctl.config
       ? () => {
           comfortDelta = 0;

@@ -130,7 +130,7 @@
     font-weight: var(--fw-semibold);
   }
   a[aria-current='page'] {
-    color: var(--text);
+    color: var(--accent);
     border-bottom-color: var(--accent);
   }
   a:not([aria-current]):hover {
