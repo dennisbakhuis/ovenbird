@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.8.6 - 2026-12-16
+## 0.8.7 - 2026-12-16
 
-- The published version with the 0.8.5 changes below (0.8.5 was not published).
+- The published version with the 0.8.5 changes below (0.8.5 and 0.8.6 were not published).
 
 ## 0.8.5 - 2026-12-16
 

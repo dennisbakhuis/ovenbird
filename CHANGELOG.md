@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-16
+
+The published image with the 0.8.5 changes. 0.8.6 was tagged, but its image build stopped on
+an end-to-end test that depended on timing.
+
+### Fixed
+
+- The lost-connection test holds the mock reconnect instead of racing it, and the Status tests
+  each use their own mock state, so the UI tests no longer depend on the runner's speed.
+
 ## [0.8.6] - 2026-12-16
 
 The published image with the 0.8.5 changes below. 0.8.5 was tagged, but its image build stopped

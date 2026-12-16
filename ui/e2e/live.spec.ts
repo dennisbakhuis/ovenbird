@@ -25,9 +25,16 @@ test('the banner appears when the stream drops and clears once it reconnects', a
     () => (window as unknown as { __mockSockets?: unknown[] }).__mockSockets?.length === 1,
   );
   await page.evaluate(() => {
-    const sockets = (window as unknown as { __mockSockets: { drop(): void }[] }).__mockSockets;
-    sockets[0]!.drop();
+    const mock = window as unknown as {
+      __mockSockets: { drop(): void }[];
+      __mockHoldOpen: boolean;
+    };
+    mock.__mockHoldOpen = true;
+    mock.__mockSockets[0]!.drop();
   });
   await expect(page.getByTestId('banner-disconnected')).toContainText('Live connection lost');
+  await page.evaluate(() => {
+    (window as unknown as { __mockHoldOpen: boolean }).__mockHoldOpen = false;
+  });
   await expect(page.getByTestId('banner-disconnected')).toHaveCount(0, { timeout: 10_000 });
 });

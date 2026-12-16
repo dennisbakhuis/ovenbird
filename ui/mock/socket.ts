@@ -5,6 +5,8 @@ import { parseScenario, scenarioNow } from './scenario';
 
 interface MockSocketWindow {
   __mockSockets?: MockSocket[];
+  /** While true, a new socket waits before it opens, as a server that is still down. */
+  __mockHoldOpen?: boolean;
 }
 
 /**
@@ -21,11 +23,16 @@ export class MockSocket implements SocketLike {
   constructor() {
     const registry = ((window as unknown as MockSocketWindow).__mockSockets ??= []);
     registry.push(this);
-    window.setTimeout(() => {
+    const open = () => {
+      if ((window as unknown as MockSocketWindow).__mockHoldOpen) {
+        window.setTimeout(open, 100);
+        return;
+      }
       this.onopen?.({});
       void this.#emit();
       this.#timer = window.setInterval(() => void this.#emit(), 5000);
-    }, 300);
+    };
+    window.setTimeout(open, 300);
   }
 
   async #snapshot(now: number, scenario: ReturnType<typeof parseScenario>): Promise<unknown> {

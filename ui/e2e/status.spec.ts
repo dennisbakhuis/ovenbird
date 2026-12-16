@@ -140,7 +140,11 @@ test.describe('Status problems', () => {
     context,
     baseURL,
   }) => {
-    await scenario(context, 'alarms:critical.tag:statuspause', baseURL);
+    await scenario(
+      context,
+      `alarms:critical.tag:p${Math.random().toString(36).slice(2, 10)}`,
+      baseURL,
+    );
     await english(page);
     await page.goto('./#/status');
     const card = page.locator('[data-problem="alarm:outlet_overshoot"]');
@@ -202,7 +206,7 @@ test.describe('Status problems', () => {
     context,
     baseURL,
   }) => {
-    await scenario(context, 'alarms:none.tag:modeprob', baseURL);
+    await scenario(context, `alarms:none.tag:m${Math.random().toString(36).slice(2, 10)}`, baseURL);
     await english(page);
     await page.route('**/api/v1/decisions/latest', async (route) => {
       const response = await route.fetch();
@@ -242,7 +246,11 @@ test.describe('Status problems', () => {
     context,
     baseURL,
   }) => {
-    await scenario(context, 'alarms:critical.tag:undoflow', baseURL);
+    await scenario(
+      context,
+      `alarms:critical.tag:u${Math.random().toString(36).slice(2, 10)}`,
+      baseURL,
+    );
     await english(page);
     await page.goto('./#/status');
     const card = page.locator('[data-problem="alarm:outlet_overshoot"]');
