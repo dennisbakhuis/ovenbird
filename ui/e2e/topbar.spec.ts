@@ -287,8 +287,8 @@ test.describe('navigation', () => {
   });
 });
 
-test.describe('setup link on Status', () => {
-  test('shows while the controller is not in Auto, not in Auto', async ({
+test.describe('setup card on Status', () => {
+  test('shows while the controller is not in Auto and a required step is open', async ({
     page,
     context,
     baseURL,
@@ -297,14 +297,14 @@ test.describe('setup link on Status', () => {
     await page.setViewportSize({ width: 1400, height: 1000 });
     await page.goto('./#/status');
     await expect(page.getByTestId('mode-card')).toHaveAttribute('data-mode', 'auto');
-    await expect(page.getByTestId('status-setup-link')).toHaveCount(0);
+    await expect(page.getByTestId('problem-setup')).toHaveCount(0);
     await context.addCookies([
       { name: 'ovenbird_mock', value: 'mode:shadow', url: baseURL ?? 'http://127.0.0.1' },
     ]);
     await page.reload();
     await expect(page.getByTestId('mode-card')).toHaveAttribute('data-mode', 'shadow');
-    const link = page.getByTestId('status-setup-link').getByRole('link');
-    await expect(link).toHaveText('Not in Auto yet: open the setup guide');
+    const link = page.getByTestId('problem-setup-continue');
+    await expect(link).toHaveText(/Setup \d\/8: continue/, { timeout: 15_000 });
     await link.click();
     await expect(page).toHaveURL(/#\/setup$/);
   });

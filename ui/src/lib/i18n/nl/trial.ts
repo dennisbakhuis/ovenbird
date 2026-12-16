@@ -3,7 +3,7 @@ import type { trial as en } from '$lib/i18n/en/trial';
 export const trial: Record<keyof typeof en, string> = {
   setupTitle: 'Installatiegids',
   setupLead:
-    'Wat er nog nodig is voordat ovenbird de pomp mag overnemen. Elke regel linkt naar de pagina met de feiten; werk ze af in elke gewenste volgorde.',
+    'Acht korte stappen om ovenbird klaar te maken. Doe ze in elke volgorde: niets is geblokkeerd, en elke knop opent de juiste instelling en brengt je hier terug.',
   trialLead:
     'Wat er nog nodig is voordat ovenbird het overneemt van de andere regeling, hoe de proef zich verhoudt tot daarvoor, en hoe je de regeling teruggeeft.',
   trialLoading: 'Checklist voor de proef laden…',

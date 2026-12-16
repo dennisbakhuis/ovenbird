@@ -47,6 +47,7 @@ export type HelpTopicId =
   | 'activity/holds'
   | 'activity/commands'
   | 'activity/audit'
+  | 'setup'
   | 'system'
   | 'system/signals'
   | 'system/shadow'

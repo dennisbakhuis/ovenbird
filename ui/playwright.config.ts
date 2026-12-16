@@ -61,6 +61,7 @@ export default defineConfig({
     { name: 'notify', testMatch: 'notify.spec.ts', dependencies: ['routes'] },
     { name: 'chunks', testMatch: 'chunks.spec.ts', dependencies: ['routes'] },
     { name: 'live', testMatch: 'live.spec.ts', dependencies: ['routes'] },
+    { name: 'status', testMatch: 'status.spec.ts', dependencies: ['routes'] },
     { name: 'topbar', testMatch: 'topbar.spec.ts', dependencies: ['routes'] },
     { name: 'features', testMatch: 'features.spec.ts', dependencies: ['routes'] },
     { name: 'settings', testMatch: 'settings.spec.ts', dependencies: ['routes'] },

@@ -1,7 +1,6 @@
 export const activity = {
   statusTitle: 'Status',
   statusTabs: 'Status sections',
-  statusSetupLink: 'Not in Auto yet: open the setup guide',
   tab_alarms: 'Alarms',
   tab_holds: 'Holds',
   tab_commands: 'Commands',

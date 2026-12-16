@@ -3,7 +3,6 @@ import type { activity as en } from '$lib/i18n/en/activity';
 export const activity: Record<keyof typeof en, string> = {
   statusTitle: 'Status',
   statusTabs: 'Onderdelen van status',
-  statusSetupLink: 'Nog niet op Automatisch: open de installatiegids',
   tab_alarms: 'Alarmen',
   tab_holds: 'Blokkades',
   tab_commands: 'Opdrachten',

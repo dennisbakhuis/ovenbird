@@ -86,6 +86,7 @@ const ALL: Record<HelpTopicId, true> = {
   'activity/holds': true,
   'activity/commands': true,
   'activity/audit': true,
+  setup: true,
   system: true,
   'system/signals': true,
   'system/shadow': true,
@@ -178,7 +179,7 @@ export function topicFor(
     case 'advanced':
       return pick(ADVANCED_TOPICS[tabOf(ADVANCED_TABS, location.sub)], 'system');
     case 'setup':
-      return pick('system/trial', 'system');
+      return 'setup';
     case 'settings': {
       const known = Object.hasOwn(SECTION_TOPICS, sub ?? '');
       return known ? pick(SECTION_TOPICS[sub as SectionId], 'settings') : 'settings';

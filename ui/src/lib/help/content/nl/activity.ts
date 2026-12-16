@@ -7,6 +7,20 @@ export const topic: HelpTopic = {
   art: 'activity',
   sections: [
     {
+      id: 'problems',
+      kind: 'see',
+      title: 'De kop en de probleemkaarten',
+      body: 'De zin bovenaan zegt **Alles in orde**, **Alleen meekijken** (Schaduw) of hoeveel problemen er zijn. Elk probleem heeft een eigen kaart: **wat het betekent**, **wat ovenbird doet** en **wat je kunt doen**. De knoppen passen bij het probleem: **Blokkade opheffen**, **Uitzetten** of aanzetten, **Laatste wijziging ongedaan maken** (alleen als de instellingen de laatste 48 uur zijn gewijzigd), **Diagnose downloaden** en **Hulp hierbij**. Het tandwiel opent de instelling erachter en markeert het veld.\n\nEen kaart verdwijnt vanzelf als de oorzaak weg is. **Installatie 3/8: verder** staat er zolang ovenbird niet op Automatisch staat en een verplichte stap van de [installatiegids](#/setup) openstaat.',
+      target: 'activity.problems',
+    },
+    {
+      id: 'connections',
+      kind: 'see',
+      title: 'Verbindingen',
+      body: 'Eén regel voor de **warmtepomp** (HeishaMon), **Home Assistant**, het **weer** en de **meldingen**, elk met een vinkje of een waarschuwing. Tik erop om naar de plek te gaan waar het is ingesteld: Instellingen → Verbindingen, Mijn huis of Meldingen. De volledige gezondheidscontroles staan onder **Details over de gezondheid** en in Geavanceerd → Gezondheid.',
+      target: 'activity.connections',
+    },
+    {
       id: 'mode',
       kind: 'see',
       title: 'Regelmodus',

@@ -7,6 +7,20 @@ export const topic: HelpTopic = {
   art: 'activity',
   sections: [
     {
+      id: 'problems',
+      kind: 'see',
+      title: 'The headline and the problem cards',
+      body: 'The sentence at the top says **All good**, **Watching only** (Shadow) or how many problems there are. Each problem has its own card: **what it means**, **what ovenbird is doing** and **what you can do**. The buttons fit the problem: **Release hold**, **Switch off** or on, **Undo last settings change** (only when settings changed in the last 48 hours), **Download diagnostics** and **Help with this**. The gear opens the setting behind it and highlights the field.\n\nA card goes away by itself when its cause is gone. **Setup 3/8: continue** shows while ovenbird is not in Auto and a required step of the [Setup guide](#/setup) is open.',
+      target: 'activity.problems',
+    },
+    {
+      id: 'connections',
+      kind: 'see',
+      title: 'Connections',
+      body: 'One line for the **pump** (HeishaMon), **Home Assistant**, **weather** and **notifications**, each with a tick or a warning. Tap one to open the place where it is set up: Settings → Connections, My house or Alerts. The full health checks are under **Health details**, and in Advanced → Health.',
+      target: 'activity.connections',
+    },
+    {
       id: 'mode',
       kind: 'see',
       title: 'Control mode',
