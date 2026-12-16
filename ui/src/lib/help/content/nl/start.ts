@@ -22,19 +22,25 @@ export const topic: HelpTopic = {
       id: 'who',
       kind: 'see',
       title: 'Wie stuurt de pomp',
-      body: 'De regel onder de statusbalk zegt in één zin wat ovenbird nu doet, bijvoorbeeld "ovenbird stuurt de warmtepomp aan", "ovenbird kijkt alleen mee; een andere regelaar stuurt de pomp" of "ovenbird wacht tot 18:25". Hij volgt wat er echt gebeurt, niet alleen de modus ([[control-state|wie stuurt de pomp]]).\n\nStuurt ovenbird niet, dan zie je **zou sturen** (de waarde van ovenbird) naast **pomp heeft** (waar de pomp op draait).',
+      body: 'De regel onder de statusbalk zegt in één zin wat ovenbird nu doet, bijvoorbeeld "ovenbird stuurt de warmtepomp aan", "ovenbird kijkt alleen mee; een andere regelaar stuurt de pomp" of "ovenbird wacht tot 18:25". Hij volgt wat er echt gebeurt, niet alleen de modus ([[control-state|wie stuurt de pomp]]).\n\nStuurt ovenbird niet, dan zie je **ovenbird vraagt** (de waarde van ovenbird) naast **pomp gebruikt** (waar de pomp op draait).',
     },
     {
       id: 'stops',
       kind: 'know',
       title: 'Als ovenbird stopt',
-      body: 'De pomp houdt de laatste watertemperatuur die ze kreeg en verwarmt daarop door: ze gaat niet uit. Alleen het bijsturen stopt: geen aanpassingen voor het weer of de kamer tot ovenbird weer draait.\n\nNa een herstart stuurt ovenbird niets tot er verse gegevens van de pomp zijn, en gaat hij verder met wat hij geleerd had. Een veiligheidsregel op HeishaMon zelf, voor als ovenbird uitvalt, staat gepland maar zit niet in deze versie.',
+      body: 'De pomp houdt de laatste watertemperatuur die ze kreeg en verwarmt daarop door: ze gaat niet uit. Alleen het bijsturen stopt: geen aanpassingen voor het weer of de kamer tot ovenbird weer draait.\n\nNa een herstart stuurt ovenbird niets tot er verse gegevens van de pomp zijn, en gaat hij verder met wat hij geleerd had. Een veiligheidsregel op HeishaMon zelf kan de watertemperatuur binnen een veilige band houden terwijl ovenbird uit is; ovenbird maakt de regeltekst voor je onder [Geavanceerd → Gezondheid](#/advanced/health), in de kaart Vangnet.',
     },
     {
       id: 'first',
       kind: 'do',
       title: 'Waar je eerst kijkt',
-      body: 'Begin op [Thuis](#/home). De regel bovenaan vat het huis samen: "Het huis is op temperatuur", "Aan het opwarmen" of "Aandacht nodig: …".\n\nIs er iets mis, dan geeft ovenbird een [[alarm]]. De statusbalk telt ze, en [Status](#/status) toont elk alarm, met wat ovenbird er nu aan doet en wat jij kunt doen.',
+      body: 'Begin op [Thuis](#/home). De regel bovenaan vat het huis samen: "Het huis is op temperatuur", "Aan het opwarmen" of "Aandacht nodig: …".\n\nIs er iets mis, dan geeft ovenbird een [[alarm]]. De statusbalk telt ze, en [Status](#/status) toont elk alarm, met wat ovenbird er nu aan doet en wat jij kunt doen. Nog niet ingesteld? De [Installatiegids](#/setup) loopt de controles een voor een met je door.',
+    },
+    {
+      id: 'where',
+      kind: 'see',
+      title: 'Waar vind je wat',
+      body: '- [Thuis](#/home): het huis nu, met snelle acties zoals Boost en Afwezig.\n- [Inzichten](#/insights): energie, de warmtepomp, het weer, het huis en **Waarom** de watertemperatuur is zoals ze is.\n- [Status](#/status): alarmen, de modus en zijn schakelaar, blokkades, opdrachten en logboek.\n- [Instellingen](#/settings): alles wat je kunt wijzigen. **Instellingen zoeken** bovenaan vindt een instelling op naam; **Wat staat aan** toont elke functie.\n- [Geavanceerd](#/advanced): Overstap, Schaduw, Naspelen, Signalen, Gezondheid en Data. Zichtbaar zolang de [[expert-view|expertweergave]] aan staat.\n- [Installatiegids](#/setup): de controles voordat ovenbird overneemt.',
     },
     {
       id: 'warmer',
@@ -47,12 +53,12 @@ export const topic: HelpTopic = {
     {
       id: 'notification',
       q: 'Krijg ik een melding als er iets mis is?',
-      a: 'Nog niet. ovenbird stuurt vandaag geen berichten naar je telefoon of naar Home Assistant. Alarmen zie je alleen in de app: in de statusbalk, op Thuis en bij [Status](#/status). Kijk daar af en toe, zeker in de eerste weken.',
+      a: 'Ja, zodra je een kanaal instelt: Telegram of een notify-dienst van Home Assistant bij [Instellingen → Alarmen & meldingen](#/settings/alerts), of ntfy via de add-on-opties of de omgeving. Waarschuwingen en kritieke alarmen gaan naar elk kanaal, en **Test sturen** bij [Geavanceerd → Gezondheid](#/advanced/health) laat zien dat er een bericht aankomt. Zonder kanaal zie je alarmen alleen in de app: in de statusbalk, op Thuis en bij [Status](#/status).',
     },
     {
       id: 'fallback',
       q: 'Is er een terugval als ovenbird of het netwerk uitvalt?',
-      a: 'De pomp houdt de laatste watertemperatuur die ze kreeg, dus het huis blijft verwarmd, alleen zonder bijsturing. Een regel op HeishaMon die de pomp binnen de [[envelope|veiligheidsband]] houdt terwijl ovenbird uitligt, staat gepland maar is er nog niet. Zolang ovenbird draait, blijft elke aanvoertemperatuur binnen die band.',
+      a: 'De pomp houdt de laatste watertemperatuur die ze kreeg, dus het huis blijft verwarmd, alleen zonder bijsturing. Daarbovenop kan een regel op HeishaMon de pomp binnen de [[envelope|veiligheidsband]] houden terwijl ovenbird uitligt. ovenbird maakt de regeltekst voor je onder [Geavanceerd → Gezondheid](#/advanced/health), in de kaart Vangnet; je plakt hem op het bord. Zolang ovenbird draait, blijft elke aanvoertemperatuur binnen die band.',
     },
     {
       id: 'home-assistant',
@@ -62,10 +68,10 @@ export const topic: HelpTopic = {
     {
       id: 'try',
       q: 'Kan ik ovenbird proberen zonder dat hij de pomp aanstuurt?',
-      a: 'Ja, daar is [[shadow|Schaduw]] voor. ovenbird beslist elke minuut naast je huidige regelaar, zoals Node-RED, zonder iets te schrijven. Op [Inzichten → Waarom](#/insights/why) zie je wat hij zou sturen naast wat de pomp heeft.',
+      a: 'Ja, daar is [[shadow|Schaduw]] voor. ovenbird beslist elke minuut naast je huidige regelaar, zoals Node-RED, zonder iets te schrijven. Op [Inzichten → Waarom](#/insights/why) zie je wat ovenbird vraagt naast wat de pomp gebruikt.',
     },
   ],
-  related: ['switching', 'home', 'activity', 'system'],
+  related: ['switching', 'home', 'status', 'settings', 'advanced'],
   aliases: [
     'wie stuurt',
     'who controls',
@@ -74,5 +80,7 @@ export const topic: HelpTopic = {
     'notification',
     'beginnen',
     'overzicht',
+    'navigatie',
+    'waar vind ik',
   ],
 };

@@ -70,10 +70,10 @@ export const home = {
   roomTargetEdit: 'Change the comfort temperature, now {target} °C',
   comfortSheetTitle: 'Comfort temperature',
   comfortSheetLead:
-    'ovenbird steers the room towards this temperature. You review the change before it is saved.',
+    'ovenbird steers the room towards this temperature. You check the change before it is saved.',
   comfortSheetNow: 'Now {value} °C',
   comfortSheetRoom: 'room {value} °C',
-  comfortSheetReview: 'Review change',
+  comfortSheetReview: 'Check and apply',
   verdict_ok: 'The house is at temperature',
   verdict_warming: 'Warming up',
   verdict_warm: 'Warmer than the target',

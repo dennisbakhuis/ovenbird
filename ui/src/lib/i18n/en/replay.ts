@@ -29,10 +29,10 @@ export const replay = {
   replayConfigLabel: 'Configuration',
   replayConfig_active: 'Active configuration',
   replayConfig_version: 'A stored version',
-  replayConfig_draft: 'The current draft',
+  replayConfig_draft: 'Your unsaved changes',
   replayConfigActiveNote: 'Version {version}, as it runs now.',
-  replayConfigDraftNote: 'Changes in the draft, on top of the active configuration: {n}.',
-  replayConfigDraftEmpty: 'The draft has no changes: it replays the active configuration.',
+  replayConfigDraftNote: 'Unsaved changes, on top of the active configuration: {n}.',
+  replayConfigDraftEmpty: 'There are no unsaved changes: it replays the active configuration.',
   replayVersionLabel: 'Version',
   replayVersionOption: 'Version {version} · {date}',
   replayVersionsMissing: 'The stored versions could not be loaded.',
@@ -61,7 +61,7 @@ export const replay = {
   replayResultConfig_active: 'Active configuration (version {version})',
   replayResultConfig_activePlain: 'Active configuration',
   replayResultConfig_version: 'Version {version}',
-  replayResultConfig_draft: 'Draft ({n} changed)',
+  replayResultConfig_draft: 'Unsaved changes ({n} changed)',
   replayIdentity_exact:
     'Exact: replaying each decision with the configuration it ran with reproduced all {n} recorded setpoints.',
   replayIdentity_differs:

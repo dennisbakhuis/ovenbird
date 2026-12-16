@@ -58,7 +58,7 @@ const SECTIONS = [
 
 /**
  * Fields a section shows only in some states of the mock: the fixed water temperature while
- * weather-dependent control is off, and the report interval of a periodic room sensor.
+ * weather compensation is off, and the report interval of a periodic room sensor.
  */
 const CONDITIONAL = new Set(['control_fixed_water_c', 'control_room_report_interval_s']);
 
@@ -118,13 +118,13 @@ test.describe('settings search', () => {
       .getByTestId('settings-search-results')
       .locator('[data-field="control_fixed_water_c"]');
     await expect(hit.getByTestId('settings-hit-hidden')).toHaveText(
-      'Shown only when weather-dependent control (WAR) is off.',
+      'Shown only when weather compensation is off.',
     );
     await hit.click();
     await expect(page).toHaveURL(/#\/settings\/heating\?field=control_fixed_water_c$/);
     const hint = page.getByTestId('field-hidden-hint');
     await expect(hint).toContainText('is not on this page right now');
-    await expect(hint).toContainText('Shown only when weather-dependent control (WAR) is off.');
+    await expect(hint).toContainText('Shown only when weather compensation is off.');
     await page.goto('./#/settings/heating?field=control_curve');
     await expect(page.getByTestId('field-hidden-hint')).toHaveCount(0);
   });
@@ -318,7 +318,7 @@ test.describe('quick save', () => {
     await page.getByTestId('comfort-sheet-stepper-inc').click();
     const review = page.getByTestId('comfort-sheet-review');
     await expect(review).toHaveAttribute('data-quick', 'false');
-    await expect(review).toHaveText('Review change');
+    await expect(review).toHaveText('Check and apply');
     await review.click();
     await expect(page.getByTestId('quick-fallback')).toContainText('other changes');
     await expect(page.getByTestId('preview-dialog')).toBeVisible();

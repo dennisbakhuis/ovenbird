@@ -38,7 +38,7 @@ export const fields: Record<keyof typeof en, string> = {
     'Een tweede temperatuur die ongeveer met de kamersensor moet overeenkomen. Zo niet, dan wordt de ruimtecorrectie gepauzeerd.',
   'cfg.control_comfort_c.label': 'Comfortdoel',
   'cfg.control_comfort_c.help': 'De kamertemperatuur waar de regelaar naartoe werkt.',
-  'cfg.control_weather_compensation.label': 'Weersafhankelijke regeling (WAR)',
+  'cfg.control_weather_compensation.label': 'Weersafhankelijke regeling',
   'cfg.control_weather_compensation.help':
     'Aan: de watertemperatuur volgt de stooklijn, warmer als het buiten kouder is. Uit: één vaste watertemperatuur, ongeacht de buitentemperatuur. Ruimtecorrectie is een aparte schakelaar en werkt in beide gevallen.',
   'cfg.control_fixed_water_c.label': 'Vaste watertemperatuur',
@@ -67,14 +67,14 @@ export const fields: Record<keyof typeof en, string> = {
     'Hoe lang de kamer te koud moet blijven voordat de waarschuwing komt.',
   'cfg.safety_defrost_low_flow.label': 'Geen doorstroming tijdens ontdooien',
   'cfg.safety_defrost_low_flow.help':
-    'Sommige warmtepompen zetten tijdens het ontdooien hun waterpomp stil. Bij een pompmodel dat ovenbird uit de servicehandleiding kent, weet ovenbird wanneer dat zo hoort: de WH-MXC12J9E8 ontdooit onder 27 °C retourwater met heet gas en zet dan haar waterpomp stil (ontdooimodus 2). Automatisch legt dat geval alleen vast en geeft anders een alarm; Alleen vastleggen doet dat ook bij een pompmodel dat ovenbird niet kent; Alarm geeft altijd de waarschuwing. Vastleggen betekent bij Activiteit → Alarmen, zonder actief alarm of melding. Hoort de waterpomp volgens het model te draaien, dan is lage doorstroming altijd een alarm.',
+    'Sommige warmtepompen zetten tijdens het ontdooien hun waterpomp stil. Bij een pompmodel dat ovenbird uit de servicehandleiding kent, weet ovenbird wanneer dat zo hoort: de WH-MXC12J9E8 ontdooit onder 27 °C retourwater met heet gas en zet dan haar waterpomp stil (ontdooimodus 2). Automatisch legt dat geval alleen vast en geeft anders een alarm; Alleen vastleggen doet dat ook bij een pompmodel dat ovenbird niet kent; Alarm geeft altijd de waarschuwing. Vastleggen betekent bij Status → Alarmen, zonder actief alarm of melding. Hoort de waterpomp volgens het model te draaien, dan is lage doorstroming altijd een alarm.',
   'cfg.safety_defrost_low_flow.opt.auto':
     'Automatisch (alleen vastleggen als het pompmodel dit zo hoort te doen)',
   'cfg.safety_defrost_low_flow.opt.alarm': 'Alarm',
-  'cfg.safety_defrost_low_flow.opt.log': 'Alleen vastleggen (Activiteit → Alarmen)',
+  'cfg.safety_defrost_low_flow.opt.log': 'Alleen vastleggen (Status → Alarmen)',
   'cfg.control_min_setpoint_c.label': 'Minimale aanvoertemperatuur',
   'cfg.control_min_setpoint_c.help':
-    'De regelaar vraagt nooit koeler water dan dit. Leeg volgt de voorinstelling van de afgifte.',
+    'De regelaar vraagt nooit koeler water dan dit. Leeg volgt de voorinstelling van het soort verwarming.',
   'cfg.control_max_supply_c.label': 'Maximale aanvoertemperatuur',
   'cfg.control_max_supply_c.help':
     'De regelaar vraagt nooit heter water dan dit. Hier kan het alleen omlaag; omhoog kan alleen via de omgeving of het opties-bestand.',
@@ -118,7 +118,7 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_timezone.label': 'Tijdzone',
   'cfg.control_timezone.help':
     'De tijdzone van de stille tijdvakken, bijvoorbeeld Europe/Amsterdam.',
-  'cfg.control_emitter.label': 'Afgifte',
+  'cfg.control_emitter.label': 'Soort verwarming',
   'cfg.control_emitter.help':
     'Het soort warmteafgifte. Het bepaalt de voorgestelde stooklijn, veiligheidsband en afstelling waar alle andere instellingen van uitgaan.',
   'cfg.control_emitter.opt.screed_floor': 'Vloerverwarming in dekvloer',
@@ -126,7 +126,7 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_emitter.opt.radiators': 'Radiatoren',
   'cfg.weather_enabled.label': 'Weersverwachting',
   'cfg.weather_enabled.help':
-    'Haal een verwachting van de buitentemperatuur op voor de weerpagina. Ze is ter informatie en verandert niets aan de regeling.',
+    'Haal een verwachting van de buitentemperatuur op voor Inzichten → Weer. Ze is ter informatie en verandert niets aan de regeling.',
   'cfg.weather_latitude.label': 'Breedtegraad',
   'cfg.weather_latitude.help': 'Graden noord, afgerond op 0,01°.',
   'cfg.weather_longitude.label': 'Lengtegraad',
@@ -212,7 +212,7 @@ export const fields: Record<keyof typeof en, string> = {
     'Hoe lang de minuutgemiddelden blijven. Ze zijn het grootste deel van de database.',
   'cfg.history_archive_enabled.label': 'Jaararchief',
   'cfg.history_archive_enabled.help':
-    'Bevries elke afgelopen maand in een zip in de datamap, bewaard hoe kort de historie ook blijft. Maanden downloaden of verwijderen onder Systeem → Data.',
+    'Bevries elke afgelopen maand in een zip in de datamap, bewaard hoe kort de historie ook blijft. Maanden downloaden of verwijderen onder Geavanceerd → Data.',
   'cfg.history_decision_days.label': 'Beslissingen bewaren',
   'cfg.history_decision_days.help':
     'Hoe lang beslissingen, commando’s, alarmen en verwachtingen blijven.',
@@ -291,10 +291,10 @@ export const fields: Record<keyof typeof en, string> = {
     'Over zoveel K onder de ondergrens zakt het terugschakelen naar nul.',
   'cfg.house_basics_enabled.label': 'Schatting van het warmteverlies verzamelen',
   'cfg.house_basics_enabled.help':
-    'Laat ovenbird de gegevens voor de schatting van het warmteverlies op de pagina Huis verzamelen. Het verandert niets aan de regeling.',
+    'Laat ovenbird de gegevens voor de schatting van het warmteverlies bij Inzichten → Huis verzamelen. Het verandert niets aan de regeling.',
   'cfg.house_floor_area_m2.label': 'Verwarmd vloeroppervlak',
   'cfg.house_floor_area_m2.help':
-    'Het verwarmde vloeroppervlak van het huis in m², een beginpunt voor de schatting van het warmteverlies op de pagina Huis. Laat leeg als je het niet weet.',
+    'Het verwarmde vloeroppervlak van het huis in m², een beginpunt voor de schatting van het warmteverlies bij Inzichten → Huis. Laat leeg als je het niet weet.',
   'cfg.house_volume_m3.label': 'Verwarmd volume',
   'cfg.house_volume_m3.help':
     'Het verwarmde volume van het huis in m³, ongeveer het vloeroppervlak maal de plafondhoogte. Een beginpunt voor de schatting van het warmteverlies.',

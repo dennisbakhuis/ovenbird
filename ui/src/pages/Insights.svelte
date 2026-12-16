@@ -1,9 +1,8 @@
 <!--
   Insights: what the house and the heat pump did, as tabs (`#/insights[/<tab>]`). Energy (the
-  default) holds the energy figures with a Today / Week / Month switch, the daily charts and the pump wear fold, or one line when the service has no
-  insight endpoint; Heat pump, Weather, House and Why are the
-  earlier Pump, Weather, House and Setpoint pages, loaded when their tab opens. Why keeps its
-  `?at=` and `?range=` query.
+  default) holds the energy figures with a Today / Week / Month switch, the daily charts and the
+  pump wear fold, or one line when the service has no insight endpoint. Heat pump, Weather, House
+  and Why load when their tab opens; Why keeps its `?at=` and `?range=` query.
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
@@ -40,7 +39,7 @@
   );
 </script>
 
-<Tabs {items} {active} label={t('insightsTabs')} />
+<div data-help="insights.tabs"><Tabs {items} {active} label={t('insightsTabs')} /></div>
 
 {#if active === 'energy'}
   <h1 class="visually-hidden">{t('insightsEnergyTitle')}</h1>

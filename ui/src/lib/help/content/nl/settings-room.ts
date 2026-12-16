@@ -38,7 +38,7 @@ export const topic: HelpTopic = {
       id: 'correction',
       kind: 'know',
       title: 'Comforttemperatuur',
-      body: 'Met **Ruimtecorrectie** aan vergelijkt ovenbird de kamer met het doel en verhoogt of verlaagt de watertemperatuur, standaard met hooguit 3 K ([[room-feedback|hoe dat werkt]]). Uit betekent alleen de stooklijn.\n\n**Meer: Ruimtecorrectie** bevat de afstelling: hoe sterk en hoe snel ze reageert, en haar grenzen. De voorinstelling van de afgifte kiest goede waarden; verander ze alleen als de kamer blijft schommelen of dagenlang naast het doel zit.',
+      body: 'Met **Ruimtecorrectie** aan vergelijkt ovenbird de kamer met het doel en verhoogt of verlaagt de watertemperatuur, standaard met hooguit 3 K ([[room-feedback|hoe dat werkt]]). Uit betekent alleen de stooklijn.\n\n**Meer: Ruimtecorrectie** bevat de afstelling: hoe sterk en hoe snel ze reageert, en haar grenzen. De voorinstelling van het soort verwarming kiest goede waarden; verander ze alleen als de kamer blijft schommelen of dagenlang naast het doel zit.',
       target: 'settings/room.correction',
     },
     {
@@ -71,5 +71,5 @@ export const topic: HelpTopic = {
       a: 'Zet de [[wood-stove|houtkachelmodus]] aan bij [Houtkachel](#/settings/stove). ovenbird verlaagt de stooklijn dan met een vaste stap zolang de kachel brandt, in plaats van de ruimtecorrectie de watertemperatuur voor het hele huis te laten verlagen.',
     },
   ],
-  related: ['settings/curve', 'settings/stove', 'activity', 'system/signals'],
+  related: ['settings/curve', 'settings/stove', 'status', 'system/signals'],
 };

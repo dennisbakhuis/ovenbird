@@ -72,7 +72,7 @@ test.describe('interaction', () => {
     await expect(page).toHaveURL(/#\/advanced\/shadow$/);
     await expect(page.getByTestId('shadow-page')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Compare with the other controller' }),
+      page.getByRole('heading', { name: 'Shadow: compare with the other controller' }),
     ).toBeVisible();
   });
 

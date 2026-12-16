@@ -465,7 +465,7 @@ describe('stoveDetails', () => {
   });
 });
 
-describe('fixed water temperature (weather-dependent control off)', () => {
+describe('fixed water temperature (weather compensation off)', () => {
   const fmt = numberFormats('en');
   const fixed = (reason: string) =>
     record({
@@ -482,7 +482,7 @@ describe('fixed water temperature (weather-dependent control off)', () => {
     }
   });
 
-  it('keeps the curve wording while weather-dependent control is on', () => {
+  it('keeps the curve wording while weather compensation is on', () => {
     const { headline } = explain(record({ reason: 'curve' }), translator('en'), fmt);
     expect(headline).toMatch(/heating curve/);
   });

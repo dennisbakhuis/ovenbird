@@ -105,7 +105,7 @@ export const house = {
   houseFactsInputSubtitle: 'Starting points for the heat-loss estimate. Everything is optional.',
   houseFactsInputIntro:
     'Fill in what you know: it is the starting point for the estimate. Leave out what you do not know.',
-  houseSectionText: 'What ovenbird makes of these facts is on the House page.',
-  houseSectionLink: 'Open the House page',
+  houseSectionText: 'What ovenbird makes of these facts is on Insights → House.',
+  houseSectionLink: 'Open Insights → House',
   weekHouseLink: 'House',
 };

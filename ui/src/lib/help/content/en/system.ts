@@ -52,5 +52,5 @@ export const topic: HelpTopic = {
       a: 'Look at **Notifications**: it should say the alerts work, with each channel working. Send a test after every change. Without notifications an alarm only shows on these pages.',
     },
   ],
-  related: ['system/signals', 'system/shadow', 'system/trial', 'activity'],
+  related: ['system/signals', 'system/shadow', 'system/trial', 'status'],
 };

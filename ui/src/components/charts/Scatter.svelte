@@ -1,6 +1,6 @@
 <!--
   Scatter: points on two numeric axes with an optional dashed straight line (the look of the COP
-  scatter on the Pump page), for a fit and its data.
+  scatter on Insights → Heat pump), for a fit and its data.
   Marks differ in shape as well as colour (dot, ring, cross), so the kinds stay apart without
   colour vision; a legend below names the kinds that are present.
 

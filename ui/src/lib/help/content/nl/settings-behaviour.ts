@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'settings/behaviour',
-  title: 'Gedrag',
+  title: 'Pompbescherming',
   lead: 'Hoe ver en hoe vaak ovenbird de watertemperatuur mag verschuiven, en hoe hij de compressor ontziet bij het starten en tegen korte runs.',
   art: 'settings',
   sections: [
@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'limits',
       kind: 'do',
       title: 'Grenzen van de aanvoertemperatuur',
-      body: '**Minimale aanvoertemperatuur** en **Maximale aanvoertemperatuur** zijn de onder- en bovengrens van elke [[setpoint|aanvoertemperatuur]] die ovenbird stuurt. Het maximum kun je hier alleen verlagen; hoger dan de standaard van de afgifte kan alleen via de installatie. Een slotje betekent dat de waarde uit de installatie komt.',
+      body: '**Minimale aanvoertemperatuur** en **Maximale aanvoertemperatuur** zijn de onder- en bovengrens van elke [[setpoint|aanvoertemperatuur]] die ovenbird stuurt. Het maximum kun je hier alleen verlagen; hoger dan de standaard van het soort verwarming kan alleen via de installatie. Een slotje betekent dat de waarde uit de installatie komt.',
       target: 'settings/behaviour.limits',
     },
     {
@@ -38,7 +38,7 @@ export const topic: HelpTopic = {
       id: 'safe',
       kind: 'know',
       title: 'Voordat je hieraan draait',
-      body: 'De voorinstelling van de afgifte bepaalt al deze waarden, en die passen bij de meeste huizen. Het **?** bij elk veld toont de waarde van de voorinstelling en een knop **Terug naar voorinstelling**. Bij het bekijken zie je hoeveel wijzigingen per dag jouw versie zou geven, afgezet tegen het dagbudget voor schrijfacties.',
+      body: 'De voorinstelling van het soort verwarming bepaalt al deze waarden, en die passen bij de meeste huizen. Het **?** bij elk veld toont de waarde van de voorinstelling en een knop **Terug naar voorinstelling**. Bij het bekijken zie je hoeveel wijzigingen per dag jouw versie zou geven, afgezet tegen het dagbudget voor schrijfacties.',
     },
   ],
   questions: [
@@ -53,5 +53,5 @@ export const topic: HelpTopic = {
       a: 'Een maximum aantal opdrachten naar de pomp per dag, standaard 150, waarvan 10 in reserve voor de veiligheid. [Opdrachten](#/status/commands) laat zien hoeveel er vandaag gebruikt is.',
     },
   ],
-  related: ['settings/curve', 'activity/commands', 'setpoint'],
+  related: ['settings/curve', 'status/commands', 'setpoint'],
 };

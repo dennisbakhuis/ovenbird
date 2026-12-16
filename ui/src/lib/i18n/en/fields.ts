@@ -36,15 +36,15 @@ export const fields = {
     'A second temperature that must roughly agree with the room sensor. If it does not, room correction is paused.',
   'cfg.control_comfort_c.label': 'Comfort target',
   'cfg.control_comfort_c.help': 'The room temperature the controller aims for.',
-  'cfg.control_weather_compensation.label': 'Weather-dependent control (WAR)',
+  'cfg.control_weather_compensation.label': 'Weather compensation',
   'cfg.control_weather_compensation.help':
     'On: the water temperature follows the heating curve, warmer when it is colder outside. Off: one fixed water temperature at any outside temperature. Room correction is a separate switch and works either way.',
   'cfg.control_fixed_water_c.label': 'Fixed water temperature',
   'cfg.control_fixed_water_c.help':
-    'Water temperature while weather-dependent control is off. Room correction can still raise or lower it a little, and the safety band still lifts it when it is very cold outside.',
+    'Water temperature while weather compensation is off. Room correction can still raise or lower it a little, and the safety band still lifts it when it is very cold outside.',
   'cfg.control_feedback_enabled.label': 'Room correction',
   'cfg.control_feedback_enabled.help':
-    'When off, only the heating curve (or the fixed water temperature) is used: no proportional or integral correction from the room. Independent of weather-dependent control.',
+    'When off, only the heating curve (or the fixed water temperature) is used: no proportional or integral correction from the room. Independent of weather compensation.',
   'cfg.control_feedback_kp.label': 'Proportional gain',
   'cfg.control_feedback_kp.help':
     'How many K the water setpoint changes per K of room error. Higher reacts faster but can overshoot.',
@@ -65,11 +65,11 @@ export const fields = {
     'How long the room must stay too cold before the warning is raised.',
   'cfg.safety_defrost_low_flow.label': 'No flow during defrost',
   'cfg.safety_defrost_low_flow.help':
-    'Some heat pumps stop their water pump while defrosting. For a pump model ovenbird knows from its service manual, it can tell when that is by design: the WH-MXC12J9E8 defrosts with hot gas below 27 °C return water and stops its water pump (deice mode 2). Automatic only logs that case and raises an alarm otherwise; Log only also only logs it for a pump model ovenbird does not know; Alarm always raises the warning. Logged means under Activity → Alarms, without an active alarm or a notification. When the model says the pump should run, low flow is always an alarm.',
+    'Some heat pumps stop their water pump while defrosting. For a pump model ovenbird knows from its service manual, it can tell when that is by design: the WH-MXC12J9E8 defrosts with hot gas below 27 °C return water and stops its water pump (deice mode 2). Automatic only logs that case and raises an alarm otherwise; Log only also only logs it for a pump model ovenbird does not know; Alarm always raises the warning. Logged means under Status → Alarms, without an active alarm or a notification. When the model says the pump should run, low flow is always an alarm.',
   'cfg.safety_defrost_low_flow.opt.auto':
     'Automatic (log only when the pump model does this by design)',
   'cfg.safety_defrost_low_flow.opt.alarm': 'Alarm',
-  'cfg.safety_defrost_low_flow.opt.log': 'Log only (Activity → Alarms)',
+  'cfg.safety_defrost_low_flow.opt.log': 'Log only (Status → Alarms)',
   'cfg.control_min_setpoint_c.label': 'Minimum water setpoint',
   'cfg.control_min_setpoint_c.help':
     'The controller never asks for water colder than this. Empty follows the emitter preset.',
@@ -82,21 +82,21 @@ export const fields = {
   'cfg.control_dwell_s.label': 'Wait time between changes',
   'cfg.control_dwell_s.help':
     'Minimum time between two setpoint changes. It protects the daily write budget; below 10 minutes is not recommended.',
-  'cfg.control_ramp_enabled.label': 'Start ramp',
+  'cfg.control_ramp_enabled.label': 'Slow start',
   'cfg.control_ramp_enabled.help':
     'After the compressor starts, hold the water setpoint below the curve and release it slowly (soft start).',
-  'cfg.control_ramp_hold_s.label': 'Start ramp hold time',
+  'cfg.control_ramp_hold_s.label': 'Slow start hold time',
   'cfg.control_ramp_hold_s.help': 'How long the setpoint stays low after a compressor start.',
-  'cfg.control_ramp_max_below_curve_k.label': 'Start ramp depth',
+  'cfg.control_ramp_max_below_curve_k.label': 'Slow start depth',
   'cfg.control_ramp_max_below_curve_k.help':
     'How far below the curve the setpoint may start, in K.',
-  'cfg.control_ramp_release_k_per_h.label': 'Start ramp release speed',
+  'cfg.control_ramp_release_k_per_h.label': 'Slow start release speed',
   'cfg.control_ramp_release_k_per_h.help':
     'How fast the setpoint climbs back to the curve, in K per hour.',
-  'cfg.control_cycling_enabled.label': 'Cycling protection',
+  'cfg.control_cycling_enabled.label': 'Minimum run',
   'cfg.control_cycling_enabled.help':
     'Keeps the setpoint high enough early in a run so the pump does not stop and restart. Switching it off raises a warning.',
-  'cfg.control_cycling_min_run_s.label': 'Cycling protection window',
+  'cfg.control_cycling_min_run_s.label': 'Minimum run window',
   'cfg.control_cycling_min_run_s.help': 'The minimum run time the protection tries to secure.',
   'cfg.control_pump_duty.label': 'Control pump duty',
   'cfg.control_pump_duty.help':
@@ -113,7 +113,7 @@ export const fields = {
     'Daily time windows in which the pump is switched to quiet mode at the chosen level. A window that ends before it starts runs past midnight.',
   'cfg.control_timezone.label': 'Time zone',
   'cfg.control_timezone.help': 'The time zone of the quiet windows, for example Europe/Amsterdam.',
-  'cfg.control_emitter.label': 'Emitter',
+  'cfg.control_emitter.label': 'Heating type',
   'cfg.control_emitter.help':
     'The kind of heat emitter. It sets the preset curve, safety envelope and tuning that every other setting starts from.',
   'cfg.control_emitter.opt.screed_floor': 'Floor heating in screed',
@@ -121,7 +121,7 @@ export const fields = {
   'cfg.control_emitter.opt.radiators': 'Radiators',
   'cfg.weather_enabled.label': 'Weather forecast',
   'cfg.weather_enabled.help':
-    'Fetch an outside temperature forecast for the weather page. It is for your information and changes nothing in the control.',
+    'Fetch an outside temperature forecast for Insights → Weather. It is for your information and changes nothing in the control.',
   'cfg.weather_latitude.label': 'Latitude',
   'cfg.weather_latitude.help': 'Degrees north, rounded to 0.01°.',
   'cfg.weather_longitude.label': 'Longitude',
@@ -138,7 +138,7 @@ export const fields = {
   'cfg.control_rounding_hysteresis_k.label': 'Rounding hysteresis',
   'cfg.control_rounding_hysteresis_k.help':
     'Hysteresis when rounding the setpoint to whole degrees.',
-  'cfg.control_ramp_dwell_s.label': 'Start ramp step time',
+  'cfg.control_ramp_dwell_s.label': 'Slow start step time',
   'cfg.control_ramp_dwell_s.help': 'Time per step while the start ramp is released.',
   'cfg.control_interval_s.label': 'Decision interval',
   'cfg.control_interval_s.help': 'How often the controller makes a decision.',
@@ -179,7 +179,7 @@ export const fields = {
   'cfg.control_envelope_below_k.label': 'Safety envelope below the curve',
   'cfg.control_feedback_max_integration_step_s.label': 'Longest integration step',
   'cfg.control_mode.label': 'Control mode ceiling',
-  'cfg.control_ramp_below_outlet_k.label': 'Start ramp: below outlet',
+  'cfg.control_ramp_below_outlet_k.label': 'Slow start: below outlet',
   'cfg.control_room_crosscheck_sustain_s.label': 'Cross-check duration',
   'cfg.control_room_crosscheck_tau_s.label': 'Cross-check smoothing',
   'cfg.control_room_crosscheck_threshold_k.label': 'Cross-check threshold',
@@ -205,7 +205,7 @@ export const fields = {
     'How long the 1-minute averages stay. They are the largest part of the database.',
   'cfg.history_archive_enabled.label': 'Yearly archive',
   'cfg.history_archive_enabled.help':
-    'Freeze every finished month into a zip in the data directory, kept however short the history is kept. Download or delete months on System → Data.',
+    'Freeze every finished month into a zip in the data directory, kept however short the history is kept. Download or delete months on Advanced → Data.',
   'cfg.history_decision_days.label': 'Keep decisions',
   'cfg.history_decision_days.help': 'How long decisions, commands, alarms and forecasts stay.',
   'cfg.history_min_free_mb.label': 'Minimum free disk space',
@@ -283,10 +283,10 @@ export const fields = {
     'Over this many K below the floor the back-off shrinks to zero.',
   'cfg.house_basics_enabled.label': 'Collect the heat-loss estimate',
   'cfg.house_basics_enabled.help':
-    'Let ovenbird collect the data for the heat-loss estimate on the House page. It changes nothing in the control.',
+    'Let ovenbird collect the data for the heat-loss estimate on Insights → House. It changes nothing in the control.',
   'cfg.house_floor_area_m2.label': 'Heated floor area',
   'cfg.house_floor_area_m2.help':
-    'The heated floor area of the house in m², a starting point for the heat-loss estimate on the House page. Leave it empty if you do not know it.',
+    'The heated floor area of the house in m², a starting point for the heat-loss estimate on Insights → House. Leave it empty if you do not know it.',
   'cfg.house_volume_m3.label': 'Heated volume',
   'cfg.house_volume_m3.help':
     'The heated volume of the house in m³, roughly the floor area times the room height. A starting point for the heat-loss estimate.',

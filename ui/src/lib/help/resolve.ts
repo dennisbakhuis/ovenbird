@@ -28,13 +28,13 @@ const SECTION_TOPICS: Record<SectionId, HelpTopicId> = {
   sensors: 'settings/room',
   protection: 'settings/behaviour',
   connections: 'settings/mqtt',
-  data: 'settings/versions',
+  data: 'data',
   app: 'settings',
 };
 
-/** The help topic of each Insights tab: the earlier pages keep their topics. */
+/** The help topic of each Insights tab: Energy has its own, the earlier pages keep theirs. */
 const INSIGHT_TOPICS: Record<InsightTab, HelpTopicId> = {
-  energy: 'pump',
+  energy: 'insights',
   pump: 'pump',
   weather: 'weather',
   house: 'house',
@@ -43,10 +43,10 @@ const INSIGHT_TOPICS: Record<InsightTab, HelpTopicId> = {
 
 /** The help topic of each Status tab: the earlier Activity topics. */
 const STATUS_TOPICS: Record<StatusTab, HelpTopicId> = {
-  alarms: 'activity',
-  holds: 'activity/holds',
-  commands: 'activity/commands',
-  audit: 'activity/audit',
+  alarms: 'status',
+  holds: 'status/holds',
+  commands: 'status/commands',
+  audit: 'status/audit',
 };
 
 /** The help topic of each Advanced tab: the earlier System topics. */
@@ -65,10 +65,17 @@ const ALL: Record<HelpTopicId, true> = {
   start: true,
   switching: true,
   home: true,
+  insights: true,
   setpoint: true,
   weather: true,
   pump: true,
   settings: true,
+  boost: true,
+  away: true,
+  summer: true,
+  dayshift: true,
+  'starts-alarm': true,
+  data: true,
   'settings/curve': true,
   'settings/room': true,
   'settings/pump-duty': true,
@@ -82,11 +89,12 @@ const ALL: Record<HelpTopicId, true> = {
   'settings/emitter': true,
   'settings/weather': true,
   'settings/versions': true,
-  activity: true,
-  'activity/holds': true,
-  'activity/commands': true,
-  'activity/audit': true,
+  status: true,
+  'status/holds': true,
+  'status/commands': true,
+  'status/audit': true,
   setup: true,
+  advanced: true,
   system: true,
   'system/signals': true,
   'system/shadow': true,
@@ -103,14 +111,21 @@ export const HELP_TOPICS = Object.keys(ALL) as HelpTopicId[];
 /** The page or tab of the app each page topic describes. */
 const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
   home: '#/home',
+  insights: '#/insights',
   setpoint: '#/insights/why',
   weather: '#/insights/weather',
   pump: '#/insights/pump',
   house: '#/insights/house',
-  activity: '#/status',
-  'activity/holds': '#/status/holds',
-  'activity/commands': '#/status/commands',
-  'activity/audit': '#/status/audit',
+  status: '#/status',
+  'status/holds': '#/status/holds',
+  'status/commands': '#/status/commands',
+  'status/audit': '#/status/audit',
+  boost: '#/settings/comfort',
+  away: '#/settings/comfort',
+  summer: '#/settings/comfort',
+  dayshift: '#/settings/heating',
+  'starts-alarm': '#/settings/alerts',
+  data: '#/settings/data',
   'settings/curve': '#/settings/heating',
   'settings/emitter': '#/settings/heating',
   'settings/room': '#/settings/comfort',
@@ -121,6 +136,7 @@ const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
   'settings/mqtt': '#/settings/connections',
   'settings/weather': '#/settings/house',
   'settings/versions': '#/settings/data',
+  advanced: '#/advanced',
   system: '#/advanced/health',
   'system/trial': '#/advanced/golive',
   'system/shadow': '#/advanced/shadow',
@@ -175,7 +191,7 @@ export function topicFor(
     case 'insights':
       return INSIGHT_TOPICS[tabOf(INSIGHT_TABS, location.sub)];
     case 'status':
-      return pick(STATUS_TOPICS[tabOf(STATUS_TABS, location.sub)], 'activity');
+      return pick(STATUS_TOPICS[tabOf(STATUS_TABS, location.sub)], 'status');
     case 'advanced':
       return pick(ADVANCED_TOPICS[tabOf(ADVANCED_TABS, location.sub)], 'system');
     case 'setup':

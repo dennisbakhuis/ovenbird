@@ -33,5 +33,11 @@
   group="feedback"
   help="settings/room.correction"
 />
-<FeatureCard spec={featureSpec('dayshift')} {schema} {config} group="dayshift" />
+<FeatureCard
+  spec={featureSpec('dayshift')}
+  {schema}
+  {config}
+  group="dayshift"
+  help="dayshift.switch"
+/>
 <FixedFields {schema} {config} section="heating" />

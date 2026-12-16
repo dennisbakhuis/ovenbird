@@ -27,6 +27,6 @@ export const topic: HelpTopic = {
       body: 'While ovenbird is not in Auto and a required step is open, [Status](#/status) shows a card **Setup n/8: continue**. Once everything required is done, or ovenbird is in Auto, the card goes away. The guide stays here for later.',
     },
   ],
-  related: ['switching', 'system/trial', 'activity'],
+  related: ['switching', 'system/trial', 'status'],
   aliases: ['first run', 'onboarding', 'wizard', 'getting started'],
 };

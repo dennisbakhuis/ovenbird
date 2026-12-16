@@ -1,5 +1,5 @@
 <!--
-  DayShiftCard: what the sun day shift is doing on the Setpoint page. The mode and phase (idle,
+  DayShiftCard: what the sun day shift is doing on Insights → Why. The mode and phase (idle,
   warmer by day, cooler at night, warming back up, blocked), the offset and whether it is applied,
   why in words (reasons, and the guards that hold it back), the next planned change and what
   today's forecast looked like. In shadow a line says what it would have done; switched on, an

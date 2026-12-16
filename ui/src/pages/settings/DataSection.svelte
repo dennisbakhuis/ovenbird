@@ -97,7 +97,7 @@
   });
 </script>
 
-<p class="intro" data-testid="data-section-intro" data-help="system/data.retention">
+<p class="intro" data-testid="data-section-intro" data-help="data.retention">
   {t('dataSectionText')}
   <a href={buildHash('advanced', ['data'])} data-testid="data-section-link"
     >{t('dataSectionLink')}<Icon name="chevronRight" size={16} /></a
@@ -105,7 +105,7 @@
 </p>
 
 <Card bare as="div" testid="data-section">
-  <fieldset class="presets" data-help="system/data.retention" data-testid="retention-presets">
+  <fieldset class="presets" data-help="data.retention" data-testid="retention-presets">
     <legend>{t('retentionChoose')}</legend>
     <Segmented
       {options}

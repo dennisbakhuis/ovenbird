@@ -1,5 +1,5 @@
 <!--
-  ActivityTimeline: the last 24 hours of events on one axis, shared by the Activity tabs: alarms
+  ActivityTimeline: the last 24 hours of events on one axis, shared by the Status tabs: alarms
   and holds as spans, config changes and commands as ticks, listed as moments ("12:19 · Water
   setpoint 32 · failed") in the list view.
 

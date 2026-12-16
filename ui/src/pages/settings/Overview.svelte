@@ -170,7 +170,7 @@
 </script>
 
 <div class="overview" data-testid="settings-overview">
-  <div class="search" role="search" data-testid="settings-search">
+  <div class="search" role="search" data-testid="settings-search" data-help="settings.search">
     <label for="settings-search-input" class="search-label">
       <Icon name="search" size={18} /><span>{t('settingsSearchLabel')}</span>
     </label>
@@ -257,7 +257,14 @@
     {/each}
   </ul>
 
-  <Card bare as="section" class="switched" testid="overview-features" aria-labelledby="switched-on">
+  <Card
+    bare
+    as="section"
+    class="switched"
+    testid="overview-features"
+    aria-labelledby="switched-on"
+    data-help="settings.switched"
+  >
     <h2 id="switched-on">{t('overviewSwitchedOn')}</h2>
     <p class="muted intro">{t('overviewSwitchedOnIntro')}</p>
     <ul>

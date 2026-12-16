@@ -1,7 +1,7 @@
 import type { setpoint as en } from '$lib/i18n/en/setpoint';
 
 export const setpoint: Record<keyof typeof en, string> = {
-  setpointTitle: 'Aanvoertemperatuur',
+  setpointTitle: 'Waarom deze watertemperatuur',
   setpointNow: 'Nu',
   setpointAtTick: 'Gekozen moment',
   viewingPast: 'Je bekijkt een eerdere beslissing.',
@@ -16,8 +16,8 @@ export const setpoint: Record<keyof typeof en, string> = {
   wf_clamp: 'Veiligheidsgrenzen',
   wf_stage: 'Afronden, dode band, wachttijd',
   wf_issued: 'Aanvoertemperatuur',
-  wfWouldSend: 'Zou sturen',
-  wf_reported: 'Pomp heeft',
+  wfWouldSend: 'ovenbird vraagt',
+  wf_reported: 'Pomp gebruikt',
   wfWithinLimits: 'binnen de grenzen',
   wfNoChange: 'geen wijziging',
   wfRawApplied: 'ruw {raw}, toegepast {applied}',
@@ -41,7 +41,7 @@ export const setpoint: Record<keyof typeof en, string> = {
   decisionsEmpty: 'Geen beslissingen in dit venster.',
   arbiterTitle: 'Wat naar de pomp ging',
   arbiterEmpty: 'Geen intenties of opdrachten bij deze beslissing.',
-  arbiterIntent: 'wil {intent}, pomp heeft {actual}',
+  arbiterIntent: 'wil {intent}, pomp gebruikt {actual}',
   historyTitle: 'Geschiedenis',
   historyHint: 'Klik of tik op de grafiek om een moment te bekijken.',
   historyChartTitle: 'Bijdragen aan de aanvoertemperatuur in de tijd',

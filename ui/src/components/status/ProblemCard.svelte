@@ -113,7 +113,7 @@
     alarm ? t('alarmSince', { when: formatDateTime(alarm.since, settings.language) }) : null,
   );
   const fieldName = $derived(problem.field ? (tOpt(`cfg.${problem.field}.label`) ?? null) : null);
-  const helpTarget = $derived(problem.kind === 'setup' ? 'setup.guide' : 'activity.problems');
+  const helpTarget = $derived(problem.kind === 'setup' ? 'setup.guide' : 'status.problems');
 
   let busy = $state(false);
   let failure = $state<FailureKind | null>(null);

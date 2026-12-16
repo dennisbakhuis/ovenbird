@@ -12,7 +12,7 @@ async function language(page: Page, lang: 'en' | 'nl'): Promise<void> {
 
 const pill = (page: Page) => page.getByTestId('pump-state').locator('.pill');
 
-test('a mode 2 defrost names its mode on Home, the Pump page and System', async ({
+test('a mode 2 defrost names its mode on Home, Insights → Heat pump and Advanced', async ({
   page,
   context,
   baseURL,

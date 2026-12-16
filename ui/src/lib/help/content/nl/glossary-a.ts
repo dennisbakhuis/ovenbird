@@ -6,7 +6,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Stooklijn',
     short:
       'De regel die bij elke buitentemperatuur een watertemperatuur geeft: hoe kouder het buiten is, hoe warmer het water.',
-    body: 'Ook wel weersafhankelijke regeling of WAR genoemd. Het is het startpunt van elke aanvoertemperatuur; ovenbird zet er correcties bovenop. Je past hem aan bij [Instellingen → Verwarming](#/settings/heating?field=control_curve), met 2 tot 6 punten. Daar kun je de weersafhankelijke regeling ook uitzetten; ovenbird gebruikt dan één vaste watertemperatuur. Ruimtecorrectie is een aparte schakelaar.',
+    body: 'Ook wel weersafhankelijke regeling (WAR) genoemd. Het is het startpunt van elke aanvoertemperatuur; ovenbird zet er correcties bovenop. Je past hem aan bij [Instellingen → Verwarming](#/settings/heating?field=control_curve), met 2 tot 6 punten. Daar kun je de weersafhankelijke regeling ook uitzetten; ovenbird gebruikt dan één vaste watertemperatuur. Ruimtecorrectie is een aparte schakelaar.',
     related: ['setpoint', 'filtered-outside', 'room-feedback'],
     aliases: ['WAR', 'weersafhankelijk', 'weersafhankelijke regeling', 'heating curve'],
   },
@@ -100,7 +100,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Verwarming uit boven buitentemperatuur',
     short:
       'Boven deze buitentemperatuur stopt de pomp zelf met verwarmen, wat ovenbird ook vraagt.',
-    body: 'Een zomerschakelaar in de pomp, in te stellen van 10 tot 35 °C op de pagina [Pomp](#/insights/pump). ovenbird toont een info-alarm zolang het buiten zo warm is. Te laag ingesteld blijft het huis op milde dagen misschien koud.',
+    body: 'Een zomerschakelaar in de pomp, in te stellen van 10 tot 35 °C bij [Inzichten → Warmtepomp](#/insights/pump). ovenbird toont een info-alarm zolang het buiten zo warm is. Te laag ingesteld blijft het huis op milde dagen misschien koud.',
     related: ['setpoint'],
   },
   {
@@ -118,7 +118,7 @@ export const glossary: GlossaryEntry[] = [
       'Na een compressorstart houdt ovenbird de aanvoertemperatuur iets onder de stooklijn en laat hem langzaam oplopen.',
     body: 'Een pomp die start tegen een hoge aanvoertemperatuur draait hard, schiet door en stopt misschien snel weer. Een rustige start geeft langere, kalmere runs. Je zet hem uit bij [Instellingen → Pompbescherming](#/settings/protection).',
     related: ['short-cycling', 'setpoint'],
-    aliases: ['SoftStart', 'soft start', 'softstart'],
+    aliases: ['SoftStart', 'soft start', 'softstart', 'start ramp', 'opstartramp'],
   },
   {
     id: 'short-cycling',

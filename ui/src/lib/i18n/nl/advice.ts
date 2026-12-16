@@ -57,7 +57,7 @@ export const advice = {
   alarmNow_heating_off_outdoor:
     'Beslist en stuurt gewoon door, maar boven deze buitentemperatuur verwarmt de pomp zelf niet.',
   alarmYou_heating_off_outdoor:
-    'Bij zacht weer hoef je niets te doen. Wordt het huis koud, verhoog dan Verwarming uit boven buitentemperatuur op de pagina Pomp.',
+    'Bij zacht weer hoef je niets te doen. Wordt het huis koud, verhoog dan Verwarming uit boven buitentemperatuur bij Inzichten → Warmtepomp.',
   alarmNow_defrost_stuck:
     'Zoals bij elke ontdooiing: de ruimtecorrectie staat stil en de aanvoertemperatuur gaat niet omlaag tot het ontdooien klaar is.',
   alarmYou_defrost_stuck:
@@ -105,7 +105,7 @@ export const advice = {
   alarmNow_release_interrupted:
     'Blijft uitgezet en stuurt niets; de pomp houdt de waarden die ze nu heeft.',
   alarmYou_release_interrupted:
-    'Open Proef, kijk welke waarden terug zijn en gebruik Regeling nu teruggeven opnieuw, of zet de rest met de hand.',
+    'Open Overstap, kijk welke waarden terug zijn en gebruik Regeling nu teruggeven opnieuw, of zet de rest met de hand.',
   alarmNow_stove_reference_missing:
     'Houdt maar een deel van de terugschakeling aan tot de referentieruimte weer meet, zodat de rest van het huis minder afkoelt.',
   alarmYou_stove_reference_missing:

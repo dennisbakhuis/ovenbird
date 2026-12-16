@@ -44,5 +44,5 @@ export const topic: HelpTopic = {
       a: 'Alarmen verdwijnen vanzelf als de oorzaak weg is. [Status](#/status) laat zien wat er nog speelt en waarom.',
     },
   ],
-  related: ['activity', 'system', 'settings'],
+  related: ['status', 'system', 'settings'],
 };

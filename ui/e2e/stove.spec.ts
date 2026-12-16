@@ -59,7 +59,7 @@ test('start the stove by hand from the room card and stop it from the banner', a
   await expect(page.getByTestId('home-actions').getByTestId('stove-start')).toBeVisible();
 });
 
-test('an automatic episode shows on Home, in the mode sheet and on the Setpoint page', async ({
+test('an automatic episode shows on Home, in the mode sheet and on Insights → Why', async ({
   page,
   context,
   baseURL,

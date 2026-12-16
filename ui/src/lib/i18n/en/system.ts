@@ -207,7 +207,7 @@ export const system = {
   envelopeRuleText_declared:
     'The envelope rule on the HeishaMon is declared installed, but has not been seen acting yet.',
   envelopeRuleText_recorded:
-    'The envelope rule has been recorded correcting the water temperature. An administrator still has to confirm this on the Trial page.',
+    'The envelope rule has been recorded correcting the water temperature. An administrator still has to confirm this on the Go-live tab.',
   envelopeRuleText_proven:
     'The envelope rule on the HeishaMon has been seen pulling the water temperature back into its band.',
   envelopeEvidence:

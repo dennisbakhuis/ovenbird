@@ -6,7 +6,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Heating curve',
     short:
       'The rule that gives a water temperature for every outside temperature: the colder it is, the warmer the water.',
-    body: 'Also called a weather-compensated curve, or WAR. It is the starting point of every setpoint; ovenbird adds corrections on top. You edit it under [Settings → Heating](#/settings/heating?field=control_curve), with 2 to 6 points. Weather-dependent control can be switched off there; ovenbird then uses one fixed water temperature instead. Room correction is a separate switch.',
+    body: 'Also called a weather-compensated curve, or WAR (weather-dependent control). It is the starting point of every setpoint; ovenbird adds corrections on top. You edit it under [Settings → Heating](#/settings/heating?field=control_curve), with 2 to 6 points. Weather compensation can be switched off there; ovenbird then uses one fixed water temperature instead. Room correction is a separate switch.',
     related: ['setpoint', 'filtered-outside', 'room-feedback'],
     aliases: ['WAR', 'weather-compensated', 'stooklijn'],
   },
@@ -99,7 +99,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Heating off above outdoor temperature',
     short:
       'Above this outdoor temperature the pump stops heating by itself, whatever ovenbird asks.',
-    body: 'A summer switch inside the pump, settable from 10 to 35 °C on the [Pump](#/insights/pump) page. ovenbird shows an info alarm while it is that warm outside. Set it too low and the house may stay cold on mild days.',
+    body: 'A summer switch inside the pump, settable from 10 to 35 °C on [Insights → Heat pump](#/insights/pump). ovenbird shows an info alarm while it is that warm outside. Set it too low and the house may stay cold on mild days.',
     related: ['setpoint'],
   },
   {
@@ -112,18 +112,18 @@ export const glossary: GlossaryEntry[] = [
   },
   {
     id: 'start-ramp',
-    term: 'Start ramp',
+    term: 'Slow start',
     short:
       'After a compressor start, ovenbird holds the setpoint a little below the curve and lets it rise slowly.',
-    body: 'Also called soft start. A pump that starts against a high setpoint runs hard, overshoots and may stop again soon. A gentle start gives longer, calmer runs. You can switch it off under [Settings → Pump protection](#/settings/protection).',
+    body: 'Also called start ramp or soft start. A pump that starts against a high setpoint runs hard, overshoots and may stop again soon. A gentle start gives longer, calmer runs. You can switch it off under [Settings → Pump protection](#/settings/protection).',
     related: ['short-cycling', 'setpoint'],
-    aliases: ['SoftStart', 'soft start'],
+    aliases: ['SoftStart', 'soft start', 'start ramp'],
   },
   {
     id: 'short-cycling',
     term: 'Short cycling',
     short: 'The compressor starting and stopping often, with short runs in between.',
-    body: 'Every start costs efficiency and wear. ovenbird’s **Cycling protection** keeps the setpoint high enough early in a run, so the pump does not reach its own stop point too soon. Fewer, longer runs are better.',
+    body: 'Every start costs efficiency and wear. ovenbird’s **Minimum run** keeps the setpoint high enough early in a run, so the pump does not reach its own stop point too soon. Fewer, longer runs are better.',
     related: ['compressor', 'start-ramp'],
   },
   {

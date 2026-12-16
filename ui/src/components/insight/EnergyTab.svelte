@@ -73,7 +73,7 @@
 
 {#if insight.state.phase !== 'missing'}
   <div class="stack">
-    <Card title={t('energyTitle')} icon="bolt" testid="energy-summary" help="pump.energy">
+    <Card title={t('energyTitle')} icon="bolt" testid="energy-summary" help="insights.energy">
       {#snippet actions()}
         <Segmented
           {options}
@@ -122,7 +122,7 @@
       store={insight}
       {span}
       only={['electric', 'heat', 'dhw', 'cop', 'comfort']}
-      help="pump.daily"
+      help="insights.daily"
     />
 
     <Card testid="energy-wear-card">

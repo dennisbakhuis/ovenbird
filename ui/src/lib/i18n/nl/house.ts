@@ -112,7 +112,7 @@ export const house: Record<keyof typeof en, string> = {
     'Beginpunten voor de schatting van het warmteverlies. Alles is optioneel.',
   houseFactsInputIntro:
     'Vul in wat je weet: het is het beginpunt voor de schatting. Laat leeg wat je niet weet.',
-  houseSectionText: 'Wat ovenbird met deze gegevens doet, staat op de pagina Huis.',
-  houseSectionLink: 'Open de pagina Huis',
+  houseSectionText: 'Wat ovenbird met deze gegevens doet, staat bij Inzichten → Huis.',
+  houseSectionLink: 'Open Inzichten → Huis',
   weekHouseLink: 'Je huis',
 };

@@ -42,7 +42,7 @@
 
 <h1>{t('advancedTitle')}</h1>
 
-<Tabs {items} {active} label={t('advancedTabs')} />
+<div data-help="advanced.tabs"><Tabs {items} {active} label={t('advancedTabs')} /></div>
 
 {#if active === 'health'}
   <div data-help="system.health"><Health {live} /></div>

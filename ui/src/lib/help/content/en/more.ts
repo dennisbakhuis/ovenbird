@@ -44,5 +44,5 @@ export const topic: HelpTopic = {
       a: 'Alarms clear by themselves when their cause is gone. [Status](#/status) shows what is still on and why.',
     },
   ],
-  related: ['activity', 'system', 'settings'],
+  related: ['status', 'system', 'settings'],
 };

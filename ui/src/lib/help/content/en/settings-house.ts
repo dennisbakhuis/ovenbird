@@ -13,7 +13,7 @@ export const topic: HelpTopic = {
       body: 'Fill in the heated floor area in m², the rooms the heat pump warms. A rough figure is fine.',
       steps: [
         'Type the area in **Heated floor area**.',
-        'Press **Review and apply** in the bar at the bottom.',
+        'Press **Check and apply** in the bar at the bottom.',
       ],
       target: 'settings/house.area',
     },

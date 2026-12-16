@@ -214,14 +214,14 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.control_summer_mean_s.label': 'Middelingstijd',
   'cfg.control_summer_mean_s.help':
     'Over hoeveel tijd de buitentemperatuur wordt gemiddeld. Een dag of langer zorgt ervoor dat één warme middag de verwarming niet stopt.',
-  'cfg.control_boost_enabled.label': 'Boost toestaan',
+  'cfg.control_boost_enabled.label': 'Boost',
   'cfg.control_boost_enabled.help': 'Toont de boost op de startpagina. Uit verbergt hem.',
   'cfg.control_boost_default_k.label': 'Standaard boost',
   'cfg.control_boost_default_k.help':
     'Hoeveel warmer het kamerdoel wordt als een boost zonder keuze start, in K.',
   'cfg.control_boost_default_s.label': 'Standaardduur boost',
   'cfg.control_boost_default_s.help': 'Hoe lang een boost duurt als er geen duur is gekozen.',
-  'cfg.control_away_enabled.label': 'Afwezig toestaan',
+  'cfg.control_away_enabled.label': 'Afwezig',
   'cfg.control_away_enabled.help': 'Toont de afwezigheid op de startpagina. Uit verbergt hem.',
   'cfg.control_away_target_c.label': 'Kamerdoel tijdens afwezigheid',
   'cfg.control_away_target_c.help':

@@ -90,9 +90,9 @@
 </Card>
 
 {#each MANUAL as id (id)}
-  <FeatureCard spec={featureSpec(id)} {schema} {config} group="manual" />
+  <FeatureCard spec={featureSpec(id)} {schema} {config} group="manual" help="{id}.switch" />
 {/each}
-<FeatureCard spec={featureSpec('summer')} {schema} {config} group="summer" />
+<FeatureCard spec={featureSpec('summer')} {schema} {config} group="summer" help="summer.switch" />
 <FixedFields {schema} {config} section="comfort" />
 
 <style>

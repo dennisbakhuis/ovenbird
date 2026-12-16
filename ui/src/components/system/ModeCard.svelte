@@ -91,7 +91,7 @@
   </ol>
 
   {#if view.canPause || view.canResume}
-    <div class="switch-row" data-help="activity.switch">
+    <div class="switch-row" data-help="status.switch">
       <span class="switch-label" id="mode-switch-label">{t('modeSwitch')}</span>
       <Switch
         bind:checked={switchOn}

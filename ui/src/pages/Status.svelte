@@ -367,7 +367,7 @@
 
 <h1>{t('statusTitle')}</h1>
 
-<section class="overview" data-help="activity.problems" aria-labelledby="status-headline">
+<section class="overview" data-help="status.problems" aria-labelledby="status-headline">
   <div role="status" class="headline-wrap">
     <h2 id="status-headline" class="headline {headlineTone}" data-testid="status-headline">
       <Icon
@@ -420,7 +420,7 @@
   {/if}
 </section>
 
-<nav class="connections" aria-label={t('statusConnections')} data-help="activity.connections">
+<nav class="connections" aria-label={t('statusConnections')} data-help="status.connections">
   <h2>{t('statusConnections')}</h2>
   <ul data-testid="status-connections">
     {#each connections as item (item.id)}
@@ -441,7 +441,7 @@
 </nav>
 
 <div class="grid top">
-  <div class="span-12" data-help="activity.mode"><ModeCard {ctl} {live} /></div>
+  <div class="span-12" data-help="status.mode"><ModeCard {ctl} {live} /></div>
 </div>
 
 <Details summary={t('statusHealthDetails')} id="status-health" testid="status-health-details">
@@ -460,7 +460,7 @@
   />
 {/if}
 
-<div class="range-bar" data-testid="activity-range" data-help="activity.range">
+<div class="range-bar" data-testid="activity-range" data-help="status.range">
   <Segmented
     options={rangeOptions}
     value={rangeKind}
@@ -502,7 +502,7 @@
   holds={holdPairs}
   {configEvents}
   {commandEvents}
-  help="activity.timeline"
+  help="status.timeline"
 />
 
 <div class="tab-strip" bind:this={tabStrip}>
@@ -535,12 +535,7 @@
 
 {#if active === 'alarms'}
   <div class="stack">
-    <Card
-      bare
-      data-testid="alarms-active"
-      data-help="activity.active"
-      aria-labelledby="active-title"
-    >
+    <Card bare data-testid="alarms-active" data-help="status.active" aria-labelledby="active-title">
       <h2 id="active-title">{t('alarmsActive')}</h2>
       {#if control && control.alarms.length === 0}
         <EmptyState
@@ -557,7 +552,7 @@
     <Card
       bare
       data-testid="alarms-monitors"
-      data-help="activity.monitors"
+      data-help="status.monitors"
       aria-labelledby="monitors-title"
     >
       <h2 id="monitors-title">{t('monitorsTitle')}</h2>
@@ -576,7 +571,7 @@
     <Card
       bare
       data-testid="alarms-journal"
-      data-help="activity.journal"
+      data-help="status.journal"
       aria-labelledby="journal-title"
     >
       <div class="card-head">
@@ -602,7 +597,7 @@
     <Card
       bare
       data-testid="holds-current"
-      data-help="activity/holds.current"
+      data-help="status/holds.current"
       aria-labelledby="hold-title"
     >
       <h2 id="hold-title">{t('holdTitle')}</h2>
@@ -619,7 +614,7 @@
     <Card
       bare
       data-testid="holds-incidents"
-      data-help="activity/holds.history"
+      data-help="status/holds.history"
       aria-labelledby="incidents-title"
     >
       <div class="card-head">
@@ -645,7 +640,7 @@
     <Card
       bare
       data-testid="commands-budget"
-      data-help="activity/commands.budget"
+      data-help="status/commands.budget"
       aria-labelledby="budget-title"
     >
       <h2 id="budget-title">{t('budgetTitle')}</h2>
@@ -682,7 +677,7 @@
     <Card
       bare
       data-testid="commands-journal"
-      data-help="activity/commands.journal"
+      data-help="status/commands.journal"
       aria-labelledby="commands-title"
     >
       <div class="card-head">
@@ -702,12 +697,7 @@
     </Card>
   </div>
 {:else}
-  <Card
-    bare
-    data-testid="audit-card"
-    data-help="activity/audit.trail"
-    aria-labelledby="audit-title"
-  >
+  <Card bare data-testid="audit-card" data-help="status/audit.trail" aria-labelledby="audit-title">
     <div class="card-head">
       <h2 id="audit-title">{t('auditTitle')}</h2>
       {#if auditState === 'ok'}

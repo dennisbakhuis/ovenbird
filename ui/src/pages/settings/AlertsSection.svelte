@@ -140,7 +140,13 @@
   />
 </Card>
 
-<FeatureCard spec={featureSpec('starts_alarm')} {schema} {config} group="monitors" />
+<FeatureCard
+  spec={featureSpec('starts_alarm')}
+  {schema}
+  {config}
+  group="monitors"
+  help="starts-alarm.switch"
+/>
 <FixedFields {schema} {config} section="alerts" />
 
 <style>

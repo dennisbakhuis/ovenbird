@@ -34,7 +34,7 @@ async function runReplay(page: Page): Promise<void> {
   await expect(page.getByTestId('replay-result')).toBeVisible({ timeout: 15_000 });
 }
 
-test.describe('System → Replay', () => {
+test.describe('Advanced → Replay', () => {
   test.use({ viewport: { width: 1400, height: 1000 } });
 
   test('replays the active configuration with figures, chart and episodes', async ({
@@ -84,7 +84,7 @@ test.describe('System → Replay', () => {
     await expect(page.getByTestId('replay-config-note')).toContainText('on top of the active');
     await page.getByTestId('replay-preset-7d').click();
     await runReplay(page);
-    await expect(page.getByTestId('replay-for')).toContainText('Draft (1 changed)');
+    await expect(page.getByTestId('replay-for')).toContainText('Unsaved changes (1 changed)');
     await expect(page.getByTestId('replay-chip-recorded')).not.toContainText('none');
     await expect(page.getByTestId('replay-episode').first()).toContainText('above the pump');
     await expect(page.getByTestId('replay-limitations')).toContainText('open loop');

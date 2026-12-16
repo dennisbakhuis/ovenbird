@@ -1,7 +1,7 @@
 import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
-  id: 'activity/audit',
+  id: 'status/audit',
   title: 'Status: audit',
   lead: 'The audit trail records who did what: settings applied or rolled back, switching off and on, released holds and pump settings written.',
   art: 'activity',
@@ -11,7 +11,7 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Audit trail',
       body: 'The chosen time range, newest first. Each row shows the time, who did it (user and address), the action and its details, such as the version with the changed values or the reason given.',
-      target: 'activity/audit.trail',
+      target: 'status/audit.trail',
     },
     {
       id: 'actions',
@@ -38,5 +38,5 @@ export const topic: HelpTopic = {
       a: 'As far as the time range above the timeline: the last 24 hours unless you pick **7 d** or **Custom**. It shows up to 200 events.',
     },
   ],
-  related: ['settings/versions', 'activity'],
+  related: ['settings/versions', 'status'],
 };

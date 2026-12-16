@@ -1,7 +1,7 @@
 import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
-  id: 'activity/commands',
+  id: 'status/commands',
   title: 'Status: commands',
   lead: 'Every command ovenbird sent to the pump in the chosen time range, or decided not to send, and how much of today’s write budget is used.',
   art: 'activity',
@@ -11,14 +11,14 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Command budget today',
       body: 'Every write to the pump counts. The bar shows how many of today’s writes are used; the last part is kept in reserve for safety corrections. The chips under **Since the service started** count what happened to commands since the service last started: sent, verified, foreign writes and so on. **Failed** and **Retried** are always shown, also at 0. The budget starts again at midnight UTC.',
-      target: 'activity/commands.budget',
+      target: 'status/commands.budget',
     },
     {
       id: 'journal',
       kind: 'see',
       title: 'Command journal',
       body: 'One row per command: the time, what it set (water setpoint, max pump duty or quiet mode) with the value, its status and a short explanation. Click a row to see each step, with every attempt. **Show more** shows older rows.',
-      target: 'activity/commands.journal',
+      target: 'status/commands.journal',
     },
     {
       id: 'status',
@@ -35,7 +35,7 @@ export const topic: HelpTopic = {
       id: 'own',
       kind: 'know',
       title: 'Your own pump settings',
-      body: 'Settings you change on the [Pump](#/insights/pump) page go the same way and count against the same budget. Their explanation names who made them.',
+      body: 'Settings you change on [Insights → Heat pump](#/insights/pump) go the same way and count against the same budget. Their explanation names who made them.',
     },
   ],
   questions: [
@@ -50,5 +50,5 @@ export const topic: HelpTopic = {
       a: 'An alarm is raised and nothing more is sent that day, apart from safety corrections. The pump keeps its last values.',
     },
   ],
-  related: ['activity/holds', 'settings/behaviour'],
+  related: ['status/holds', 'settings/behaviour'],
 };

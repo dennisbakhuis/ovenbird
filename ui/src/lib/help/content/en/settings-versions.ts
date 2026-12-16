@@ -17,13 +17,13 @@ export const topic: HelpTopic = {
       id: 'rollback',
       kind: 'do',
       title: 'Go back to a version',
-      body: '**Roll back to this version** saves a new version with that version’s settings, after the same checks as any change. Settings fixed by the installation stay as they are.\n\n**Load as draft** puts those settings in your [[draft]] instead, so you can adjust them before you review and apply.',
+      body: '**Roll back to this version** saves a new version with that version’s settings, after the same checks as any change. Settings fixed by the installation stay as they are.\n\n**Load as unsaved changes** puts those settings in your [[draft|unsaved changes]] instead, so you can adjust them before you check and apply.',
     },
     {
       id: 'export',
       kind: 'do',
       title: 'Export and import',
-      body: '**Export settings** downloads your stored settings as a file: a backup, or a way to move them to another installation. **Import from file…** only fills your draft; nothing changes until you review and apply. Locked and unknown settings in the file are skipped.',
+      body: '**Export settings** downloads your stored settings as a file: a backup, or a way to move them to another installation. **Import from file…** only fills your unsaved changes; nothing changes until you check and apply. Locked and unknown settings in the file are skipped.',
       target: 'settings/versions.export',
     },
     {
@@ -57,5 +57,5 @@ export const topic: HelpTopic = {
       a: 'Only an administrator can, and the current version has no buttons. If the settings are already the same, the dialog says so.',
     },
   ],
-  related: ['settings', 'activity/audit'],
+  related: ['settings', 'status/audit'],
 };

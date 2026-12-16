@@ -4,7 +4,7 @@ export const pump: Record<keyof typeof en, string> = {
   navSettings: 'Instellingen',
   navMore: 'Meer',
   moreTitle: 'Meer',
-  pumpTitle: 'Pomp',
+  pumpTitle: 'Warmtepomp',
   pumpFailed: 'Pompinstellingen konden niet worden geladen.',
   pumpUnavailable: 'Pompinstellingen zijn niet beschikbaar in deze versie van de service.',
   pumpLoading: 'Laden…',

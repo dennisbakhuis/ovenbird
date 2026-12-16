@@ -1,7 +1,7 @@
 import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
-  id: 'activity/holds',
+  id: 'status/holds',
   title: 'Status: blokkades',
   lead: 'Een blokkade betekent dat ovenbird een tijdje geen opdrachten naar de pomp stuurt, meestal omdat iets anders een pompinstelling wijzigde. Beslissen gaat intussen gewoon door.',
   art: 'activity',
@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Blokkade van opdrachten',
       body: 'De blokkade van nu in gewone woorden, zoals **Iemand anders heeft de pomp aangepast**; wanneer ovenbird weer stuurt en hoeveel tijd er nog over is; en hoeveel blokkades er kort geleden waren, zoals "2 blokkades in de laatste 12 uur". **Geen blokkade** betekent dat ovenbird opdrachten mag sturen.',
-      target: 'activity/holds.current',
+      target: 'status/holds.current',
     },
     {
       id: 'escalation',
@@ -41,14 +41,14 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Blokkadehistorie',
       body: 'Elke blokkade in de gekozen periode, genummerd binnen het escalatievenster, met hoelang ze duurde en hoe ze eindigde: **verlopen**, **opgeheven** of nog **actief**. **Waarom?** toont de melding van de service.',
-      target: 'activity/holds.history',
+      target: 'status/holds.history',
     },
   ],
   questions: [
     {
       id: 'heating',
       q: 'Staat de verwarming uit tijdens een blokkade?',
-      a: 'Nee. De pomp verwarmt verder op de waarden die hij heeft. ovenbird blijft beslissen, dus [Inzichten → Waarom](#/insights/why) laat zien wat hij zou sturen.',
+      a: 'Nee. De pomp verwarmt verder op de waarden die hij heeft. ovenbird blijft beslissen, dus [Inzichten → Waarom](#/insights/why) laat zien wat ovenbird vraagt.',
     },
     {
       id: 'remote',
@@ -61,5 +61,5 @@ export const topic: HelpTopic = {
       a: 'Alleen een beheerder kan dat. Een blokkade door een kritiek alarm kun je hier niet opheffen; die eindigt als het alarm verdwijnt.',
     },
   ],
-  related: ['activity', 'activity/commands'],
+  related: ['status', 'status/commands'],
 };

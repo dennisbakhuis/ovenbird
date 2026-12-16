@@ -2,8 +2,8 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/trial',
-  title: 'Advanced: go-live and trial',
-  lead: 'What is still needed before ovenbird takes over from your old controller, how the trial compares with before, and how to hand control back.',
+  title: 'Advanced: go-live',
+  lead: 'What is still needed before ovenbird takes over from your old controller, how the first weeks compare with before, and how to hand control back.',
   art: 'system',
   sections: [
     {
@@ -64,5 +64,5 @@ export const topic: HelpTopic = {
       a: 'Nobody, until you switch your old controller back on. The pump keeps the values ovenbird restored. Check its first write on [Shadow](#/advanced/shadow).',
     },
   ],
-  related: ['system/shadow', 'system', 'activity'],
+  related: ['system/shadow', 'system', 'status'],
 };

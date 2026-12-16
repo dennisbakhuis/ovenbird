@@ -10,14 +10,14 @@ export const topic: HelpTopic = {
       id: 'readout',
       kind: 'see',
       title: 'Today on the curve',
-      body: 'The line above the chart reads today’s point: at the current, smoothed outside temperature the active curve gives this water temperature, and ovenbird sent that [[setpoint]] ("would send" while it does not send). They differ when room correction, the start ramp or a limit is at work.\n\nWhile you drag a point, the line shows that point instead.',
+      body: 'The line above the chart reads today’s point: at the current, smoothed outside temperature the active curve gives this water temperature, and ovenbird sent that [[setpoint]] ("ovenbird asks" while it does not send). They differ when room correction, slow start or a limit is at work.\n\nWhile you drag a point, the line shows that point instead.',
       target: 'settings/curve.readout',
     },
     {
       id: 'chart',
       kind: 'see',
       title: 'Reading the chart',
-      body: '- The dark line is the active curve; your draft is drawn over it.\n- The green band is the safety [[envelope]]. The curve must stay inside it.\n- The red dashed lines are the minimum setpoint and the maximum supply temperature.\n- The orange diamond is today; the grey bars are the setpoints of the last 7 days.\n- The blue bar under the axis is the [[forecast]] for the next 48 hours, when weather is on.',
+      body: '- The dark line is the active curve; your unsaved changes are drawn over it.\n- The green band is the safety [[envelope]]. The curve must stay inside it.\n- The red dashed lines are the minimum setpoint and the maximum supply temperature.\n- The orange diamond is today; the grey bars are the setpoints of the last 7 days.\n- The blue bar under the axis is the [[forecast]] for the next 48 hours, when weather is on.',
       target: 'settings/curve.chart',
     },
     {
@@ -42,7 +42,7 @@ export const topic: HelpTopic = {
       id: 'filter',
       kind: 'know',
       title: 'Outside temperature filter',
-      body: 'Under **Advanced: outside temperature filter** sits the smoothing of the outside temperature. The pump reports whole degrees, so the raw value jumps; the filter evens that out. A longer time reacts more slowly to the weather.\n\nThe emitter preset sets it (4 hours for Mixed). Below 30 minutes is not recommended.',
+      body: 'Under **Advanced: outside temperature filter** sits the smoothing of the outside temperature. The pump reports whole degrees, so the raw value jumps; the filter evens that out. A longer time reacts more slowly to the weather.\n\nThe heating type preset sets it (4 hours for Mixed). Below 30 minutes is not recommended.',
       target: 'settings/curve.filter',
     },
     {
@@ -73,7 +73,7 @@ export const topic: HelpTopic = {
     {
       id: 'preset',
       q: 'How do I go back to the preset curve?',
-      a: 'When your curve differs from the preset, a **?** appears above the chart with **Reset to preset**. It changes your draft; review and apply as usual.',
+      a: 'When your curve differs from the preset, a **?** appears above the chart with **Reset to preset**. It is an unsaved change; check and apply as usual.',
     },
   ],
   related: ['settings/room', 'settings/emitter', 'setpoint'],

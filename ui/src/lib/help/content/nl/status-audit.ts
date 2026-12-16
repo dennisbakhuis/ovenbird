@@ -1,7 +1,7 @@
 import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
-  id: 'activity/audit',
+  id: 'status/audit',
   title: 'Status: logboek',
   lead: 'Het logboek houdt bij wie wat deed: instellingen toegepast of teruggedraaid, uit- en aanzetten, opgeheven blokkades en geschreven pompinstellingen.',
   art: 'activity',
@@ -11,7 +11,7 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Logboek van wijzigingen',
       body: 'De gekozen periode, nieuwste eerst. Elke regel toont de tijd, wie het deed (gebruiker en adres), de actie en de details, zoals de versie met de veranderde waarden of de opgegeven reden.',
-      target: 'activity/audit.trail',
+      target: 'status/audit.trail',
     },
     {
       id: 'actions',
@@ -38,5 +38,5 @@ export const topic: HelpTopic = {
       a: 'Zo ver als de periode boven de tijdlijn: de laatste 24 uur, tenzij je **7 d** of **Aangepast** kiest. Het toont tot 200 gebeurtenissen.',
     },
   ],
-  related: ['settings/versions', 'activity'],
+  related: ['settings/versions', 'status'],
 };

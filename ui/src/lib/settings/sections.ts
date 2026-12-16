@@ -172,7 +172,7 @@ const ON_CHANGE: Omit<Condition, 'when'> = {
 
 /**
  * Fields a section shows only while another setting has a certain value: the curve and the
- * outside-sensor fields with weather-dependent control on, the fixed water temperature with it
+ * outside-sensor fields with weather compensation on, the fixed water temperature with it
  * off, and the room sensor's fields for its profile.
  */
 export const CONDITIONAL_FIELDS: Readonly<Record<string, Condition>> = {

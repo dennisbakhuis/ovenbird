@@ -57,7 +57,7 @@ export const advice = {
   alarmNow_heating_off_outdoor:
     'Keeps deciding and sending, but the pump itself does not heat above this outdoor temperature.',
   alarmYou_heating_off_outdoor:
-    'Nothing to do in mild weather. If the house gets cold, raise Heating off above outdoor temperature on the Pump page.',
+    'Nothing to do in mild weather. If the house gets cold, raise Heating off above outdoor temperature on Insights → Heat pump.',
   alarmNow_defrost_stuck:
     'As in every defrost: room correction is frozen and the setpoint is not lowered until the defrost ends.',
   alarmYou_defrost_stuck:
@@ -105,7 +105,7 @@ export const advice = {
   alarmNow_release_interrupted:
     'Stays switched off and sends nothing; the pump keeps the values it has now.',
   alarmYou_release_interrupted:
-    'Open Trial, check which values are back, and use Release control now again, or set the rest by hand.',
+    'Open Go-live, check which values are back, and use Release control now again, or set the rest by hand.',
   alarmNow_stove_reference_missing:
     'Keeps only part of the back-off until the reference room reports again, so the rest of the house cools less.',
   alarmYou_stove_reference_missing:

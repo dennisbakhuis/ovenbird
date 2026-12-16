@@ -84,16 +84,17 @@ export const glossary: GlossaryEntry[] = [
   },
   {
     id: 'emitter',
-    term: 'Emitter',
+    term: 'Heating type',
     short: 'How heat leaves the water into your rooms: floor heating, radiators or both.',
-    body: 'The choice sets the preset curve, the safety limits and the tuning. See [Heating](#/settings/heating?field=control_emitter).',
+    body: 'Also called the emitter. The choice sets the preset curve, the safety limits and the tuning. See [Heating](#/settings/heating?field=control_emitter).',
     related: ['preset', 'envelope'],
+    aliases: ['emitter', 'radiators', 'floor heating'],
   },
   {
     id: 'preset',
     term: 'Preset',
-    short: 'The starting values that come with an emitter type.',
-    body: 'A setting you have not changed follows the preset, and moves with it when you switch emitter. A value you set yourself is kept.',
+    short: 'The starting values that come with a heating type.',
+    body: 'A setting you have not changed follows the preset, and moves with it when you switch heating type. A value you set yourself is kept.',
     related: ['emitter'],
   },
   {
@@ -129,10 +130,11 @@ export const glossary: GlossaryEntry[] = [
   },
   {
     id: 'draft',
-    term: 'Draft',
+    term: 'Unsaved changes',
     short:
-      'Your unsaved changes to the settings. They stay in this browser until you apply or discard them.',
+      'Changes to the settings that you have not applied yet. They stay in this browser until you apply or discard them.',
     related: ['preview', 'config-version'],
+    aliases: ['draft', 'pending changes'],
   },
   {
     id: 'preview',
@@ -213,5 +215,38 @@ export const glossary: GlossaryEntry[] = [
     body: "At go-live ovenbird records the pump's water temperature, pump duty and quiet level. Release control writes back every value that differs, checks each one and then stays switched off, so another controller can take over. A **rehearsal** does the same as a drill. The target is under 5 minutes. See [Go-live](#/advanced/golive).",
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['hand back', 'rollback', 'release', 'teruggeven', 'fallback'],
+  },
+  {
+    id: 'quick-save',
+    term: 'Quick save',
+    short: 'A setting that saves by itself a moment after you change it, with an Undo.',
+    body: 'Used for everyday settings such as the comfort temperature, boost and away defaults, quiet windows and alert preferences. Each quick save is still a [[config-version|version]] you can roll back. When it cannot save straight away, it waits as an [[draft|unsaved change]]. See [Settings](#/settings).',
+    related: ['draft', 'config-version'],
+    aliases: ['undo', 'saves straight away'],
+  },
+  {
+    id: 'expert-view',
+    term: 'Expert view',
+    short:
+      'A switch on this device that shows the Advanced pages and the technical details of each setting.',
+    body: 'It adds the [Advanced](#/advanced) pages, the Commands and Audit tabs of Status, and under each setting its config key and default. It is kept on this device only and is off by default. Switch it on under [Settings → This device](#/settings/app).',
+    related: ['shadow'],
+    aliases: ['expert', 'advanced pages'],
+  },
+  {
+    id: 'go-live',
+    term: 'Go-live',
+    short: 'The moment ovenbird takes over from your other controller, and the checks before it.',
+    body: 'The checklist, the comparison of the first weeks with before and the hand-back live under [Advanced → Go-live](#/advanced/golive). Before it, ovenbird watches in [[shadow|Shadow]].',
+    related: ['shadow', 'release-control', 'auto-mode'],
+    aliases: ['trial', 'take over', 'overstap'],
+  },
+  {
+    id: 'weather-compensation',
+    term: 'Weather compensation',
+    short: 'The water temperature follows the outside temperature along the heating curve.',
+    body: 'Also called weather-dependent control (WAR). On by default; switch it off in [Settings → Heating](#/settings/heating?field=control_curve) to use one fixed water temperature. Room correction is a separate switch.',
+    related: ['heating-curve', 'room-feedback'],
+    aliases: ['WAR', 'weather-dependent control', 'weersafhankelijke regeling'],
   },
 ];

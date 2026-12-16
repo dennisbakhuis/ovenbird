@@ -67,7 +67,7 @@
       tint
     />
   </fieldset>
-  <div class="choice expert">
+  <div class="choice expert" data-help="settings.expert">
     <label class="expert-label" for="expert-view">
       <Icon name="cpu" size={18} />{t('expertView')}
     </label>

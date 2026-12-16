@@ -111,7 +111,7 @@ test.describe('System overview tiles', () => {
     await scenario(context, 'envelope:recorded', baseURL);
     await page.reload();
     await expect(net.getByTestId('envelope-rule')).toHaveAttribute('data-state', 'recorded');
-    await expect(net.getByTestId('envelope-rule')).toContainText('Trial page');
+    await expect(net.getByTestId('envelope-rule')).toContainText('Go-live tab');
     await expect(net.getByTestId('envelope-confirmed')).toHaveCount(0);
 
     await scenario(context, 'envelope:none', baseURL);

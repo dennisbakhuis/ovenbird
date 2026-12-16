@@ -215,8 +215,8 @@ export const trial: Record<keyof typeof en, string> = {
   trialNext4: 'Wil je later weer overstappen, gebruik dan Aanzetten.',
   trialNextRehearsal:
     'Dit was een oefening: wil je dat ovenbird weer regelt, kies dan nu Aanzetten.',
-  trialCompareLink: 'Vergelijken openen',
-  trialActivityLink: 'Activiteit openen',
+  trialCompareLink: 'Schaduw openen',
+  trialActivityLink: 'Status openen',
   trialErrorForbidden: 'Alleen een beheerder kan dit doen.',
   trialErrorFailed: 'Het verzoek is mislukt. Er is niets gestart.',
   envelopeProofLead:

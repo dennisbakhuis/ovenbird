@@ -38,7 +38,7 @@ export const topic: HelpTopic = {
       id: 'correction',
       kind: 'know',
       title: 'Comfort temperature',
-      body: 'With **Room correction** on, ovenbird compares the room with the target and raises or lowers the water temperature, by 3 K at most by default ([[room-feedback|how it works]]). Off means the curve alone.\n\n**More: Room correction** holds the tuning: how strongly and how quickly it reacts, and its limits. The emitter preset sets good values; change them only if the room keeps swinging or stays off target for days.',
+      body: 'With **Room correction** on, ovenbird compares the room with the target and raises or lowers the water temperature, by 3 K at most by default ([[room-feedback|how it works]]). Off means the curve alone.\n\n**More: Room correction** holds the tuning: how strongly and how quickly it reacts, and its limits. The heating type preset sets good values; change them only if the room keeps swinging or stays off target for days.',
       target: 'settings/room.correction',
     },
     {
@@ -71,5 +71,5 @@ export const topic: HelpTopic = {
       a: 'Switch on [[wood-stove|wood-stove mode]] under [Wood stove](#/settings/stove). ovenbird then lowers the heating curve by a fixed amount while the stove burns, instead of letting room correction cut the water temperature for the whole house.',
     },
   ],
-  related: ['settings/curve', 'settings/stove', 'activity', 'system/signals'],
+  related: ['settings/curve', 'settings/stove', 'status', 'system/signals'],
 };

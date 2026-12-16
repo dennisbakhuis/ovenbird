@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       steps: [
         'On the card **What you know about the house**, follow the link to Settings → My house.',
         'Fill in a few fields.',
-        'Press **Review and apply** in the bar at the bottom.',
+        'Press **Check and apply** in the bar at the bottom.',
       ],
       target: 'house.inputs',
     },

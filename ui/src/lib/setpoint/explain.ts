@@ -91,7 +91,7 @@ function flipKey(input: string): string {
  * an input must move to change the setpoint. Texts come from `translate` by code; an unknown
  * code falls back to the raw code.
  */
-/** True when the decision's base is the fixed water temperature (weather-dependent control off). */
+/** True when the decision's base is the fixed water temperature (weather compensation off). */
 export function fixedBase(record: DecisionRecord): boolean {
   return record.controller_state['base'] === 'fixed';
 }

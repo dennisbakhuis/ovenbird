@@ -2,7 +2,7 @@
   SafetyNetCard: what holds the pump safe when ovenbird stops. The envelope rule on the HeishaMon
   board (not declared / declared / recorded / proven, with the last evidence: a change of the
   pump's water target into the band that ovenbird did not send; recorded evidence is proven only
-  once an admin confirmed it on the Trial page, and then who confirmed it and when is shown), the
+  once an admin confirmed it on the Go-live tab, and then who confirmed it and when is shown), the
   band at the current outside temperature,
   and ovenbird's own limits (maximum supply, minimum setpoint, band width, safety corrections).
   A folded block holds the rule text for the board's Rules page, rendered by the service from the

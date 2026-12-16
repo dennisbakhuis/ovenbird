@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'system/trial',
-  title: 'Geavanceerd: overstap en proef',
+  title: 'Geavanceerd: overstap',
   lead: 'Wat er nog nodig is voordat ovenbird het overneemt van je oude regeling, hoe de proef zich verhoudt tot daarvoor, en hoe je de regeling teruggeeft.',
   art: 'system',
   sections: [
@@ -64,5 +64,5 @@ export const topic: HelpTopic = {
       a: 'Niemand, tot je je oude regeling weer aanzet. De pomp houdt de waarden die ovenbird heeft teruggezet. Controleer de eerste schrijfactie ervan bij [Schaduw](#/advanced/shadow).',
     },
   ],
-  related: ['system/shadow', 'system', 'activity'],
+  related: ['system/shadow', 'system', 'status'],
 };

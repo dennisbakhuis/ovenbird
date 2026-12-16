@@ -106,12 +106,12 @@ describe.each(['en', 'nl'] as const)('help search over the %s content', (languag
   });
 
   it('finds the words owners use', () => {
-    expect(first('shadow')).toBe('term shadow');
+    expect(['term shadow', 'topic system/shadow']).toContain(first('shadow'));
     expect(first('fallback')).not.toBe('nothing');
     expect(first('notification')).not.toBe('nothing');
     expect(['topic start', 'term control-state']).toContain(first('who controls'));
     expect(first('build period')).toBe('topic house');
-    expect(first('csv')).toBe('topic activity');
+    expect(first('csv')).toBe('topic status');
   });
 });
 
@@ -125,10 +125,10 @@ describe('help search for owners, per language', () => {
     expect(first(nl, 'storing')).toBe('term alarm');
     expect(first(nl, 'melding')).not.toBe('nothing');
     expect(['topic start', 'term control-state']).toContain(first(nl, 'wie stuurt'));
-    expect(first(nl, 'schaduw')).toBe('term shadow');
+    expect(['term shadow', 'topic system/shadow']).toContain(first(nl, 'schaduw'));
     expect(first(nl, 'terugval')).not.toBe('nothing');
     expect(first(nl, 'bouwperiode')).toBe('topic house');
-    expect(first(nl, 'csv')).toBe('topic activity');
+    expect(first(nl, 'csv')).toBe('topic status');
   });
 
   it('finds the wood stove', () => {

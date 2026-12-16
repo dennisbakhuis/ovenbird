@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'readout',
       kind: 'see',
       title: 'Vandaag op de stooklijn',
-      body: 'De regel boven de grafiek leest het punt van vandaag af: bij de huidige, afgevlakte buitentemperatuur geeft de actieve stooklijn deze watertemperatuur, en ovenbird stuurde die [[setpoint|aanvoertemperatuur]] ("zou sturen" als hij niet stuurt). Ze verschillen als de ruimtecorrectie, de zachte start of een grens meedoet.\n\nTerwijl je een punt versleept, toont de regel dat punt.',
+      body: 'De regel boven de grafiek leest het punt van vandaag af: bij de huidige, afgevlakte buitentemperatuur geeft de actieve stooklijn deze watertemperatuur, en ovenbird stuurde die [[setpoint|aanvoertemperatuur]] ("ovenbird vraagt" als hij niet stuurt). Ze verschillen als de ruimtecorrectie, de zachte start of een grens meedoet.\n\nTerwijl je een punt versleept, toont de regel dat punt.',
       target: 'settings/curve.readout',
     },
     {
@@ -42,7 +42,7 @@ export const topic: HelpTopic = {
       id: 'filter',
       kind: 'know',
       title: 'Filter op de buitentemperatuur',
-      body: 'Onder **Geavanceerd: filter buitentemperatuur** zit de afvlakking van de buitentemperatuur. De warmtepomp meldt hele graden, dus de ruwe waarde springt; het filter strijkt dat glad. Een langere tijd reageert trager op het weer.\n\nDe voorinstelling van de afgifte bepaalt hem (4 uur bij Gemengd). Korter dan 30 minuten wordt afgeraden.',
+      body: 'Onder **Geavanceerd: filter buitentemperatuur** zit de afvlakking van de buitentemperatuur. De warmtepomp meldt hele graden, dus de ruwe waarde springt; het filter strijkt dat glad. Een langere tijd reageert trager op het weer.\n\nDe voorinstelling van het soort verwarming bepaalt hem (4 uur bij Gemengd). Korter dan 30 minuten wordt afgeraden.',
       target: 'settings/curve.filter',
     },
     {
@@ -73,7 +73,7 @@ export const topic: HelpTopic = {
     {
       id: 'preset',
       q: 'Hoe ga ik terug naar de stooklijn van de voorinstelling?',
-      a: 'Als jouw stooklijn afwijkt van de voorinstelling, staat er een **?** boven de grafiek met **Terug naar voorinstelling**. Dat verandert je concept; bekijk en pas toe zoals altijd.',
+      a: 'Als jouw stooklijn afwijkt van de voorinstelling, staat er een **?** boven de grafiek met **Terug naar voorinstelling**. Dat is een niet-opgeslagen wijziging; controleer en pas toe zoals altijd.',
     },
   ],
   related: ['settings/room', 'settings/emitter', 'setpoint'],

@@ -20,7 +20,7 @@ export const settings: Record<keyof typeof en, string> = {
   group_pump_duty: 'Pompvermogen',
   group_stove: 'Houtkachel',
   group_quiet: 'Stille modus',
-  group_emitter: 'Afgifte',
+  group_emitter: 'Soort verwarming',
   group_weather: 'Weer',
   group_expert: 'Vast door de installatie',
   group_controller: 'Interne werking van de regelaar',
@@ -42,7 +42,7 @@ export const settings: Record<keyof typeof en, string> = {
   fieldDefaultValue: 'Standaard: {value}.',
   fieldResetPreset: 'Terug naar voorinstelling',
   fieldResetDefault: 'Terug naar standaard',
-  fieldIsPreset: 'Volgt de voorinstelling van de afgifte.',
+  fieldIsPreset: 'Volgt de voorinstelling van het soort verwarming.',
   lockedEnv: 'Ingesteld via omgevingsvariabele {env}. Wijzig het daar; hier kan het niet.',
   lockedFile: 'Ingesteld in het opties-bestand ({env}). Wijzig het daar; hier kan het niet.',
   lockedInstall: 'Vast door de installatie ({env}). Hier kan het niet worden gewijzigd.',
@@ -131,22 +131,22 @@ export const settings: Record<keyof typeof en, string> = {
   check_location_pair: 'Vul zowel breedtegraad als lengtegraad in, of geen van beide.',
   check_location_required: 'Een handmatige of browserlocatie heeft breedte- en lengtegraad nodig.',
   check_max_supply_raise:
-    'De maximale aanvoertemperatuur kan hier alleen omlaag (standaard van de afgifte {max} °C).',
+    'De maximale aanvoertemperatuur kan hier alleen omlaag (standaard van het soort verwarming {max} °C).',
   check_warning_not_acknowledged: 'Bevestig elke waarschuwing voor het toepassen.',
   check_no_change: 'Niets gewijzigd ten opzichte van de actieve configuratie.',
   check_comment_too_long: 'De toelichting is te lang (maximaal 200 tekens).',
   check_emitter_changed:
-    'Het wisselen van afgifte van {from} naar {to} verandert alle voorinstellingen en de veiligheidsgrenzen.',
+    'Het wisselen van soort verwarming van {from} naar {to} verandert alle voorinstellingen en de veiligheidsgrenzen.',
   draftBarLabel: 'Niet-opgeslagen wijzigingen',
   draftCount: '{n} wijzigingen',
   draftValidating: 'Controleren…',
   draftValid: 'Alle controles zijn geslaagd',
   draftErrors: '{n} problemen om op te lossen',
   draftDiscard: 'Weggooien',
-  draftReview: 'Bekijken en toepassen',
+  draftReview: 'Controleren en toepassen',
   diffSetting: 'Instelling',
   diffReset: 'terug naar voorinstelling',
-  previewTitle: 'Wijzigingen bekijken',
+  previewTitle: 'Controleren en toepassen',
   previewChanges: 'Wijzigingen ({n})',
   previewLoading: 'De wijzigingen worden gecontroleerd…',
   previewMissing:
@@ -177,7 +177,8 @@ export const settings: Record<keyof typeof en, string> = {
   previewHasErrors: 'Los eerst de problemen op.',
   previewStale: 'De configuratie is veranderd terwijl je bezig was.',
   previewRebase: 'Nieuwste configuratie gebruiken',
-  previewConflict: 'Iemand anders heeft de configuratie gewijzigd. Bekijk je concept opnieuw.',
+  previewConflict:
+    'Iemand anders heeft de configuratie gewijzigd. Controleer je niet-opgeslagen wijzigingen opnieuw.',
   previewRefused: 'De server weigerde deze wijzigingen. Zie de problemen hierboven.',
   previewRateLimited: 'Te veel wijzigingen kort na elkaar. Wacht een minuut en probeer opnieuw.',
   appliedPending: 'Versie {version} is opgeslagen. Ze gaat in bij de volgende beslissing.',
@@ -214,7 +215,7 @@ export const settings: Record<keyof typeof en, string> = {
   curveMaxSupply: 'max. aanvoer {value} °C',
   curveMinSetpoint: 'min. aanvoer {value} °C',
   curveLegendActive: 'Actieve stooklijn',
-  curveLegendDraft: 'Jouw concept',
+  curveLegendDraft: 'Jouw niet-opgeslagen wijzigingen',
   curveLegendEnvelope: 'Veiligheidsband',
   curveLegendNow: 'Vandaag: buiten → stooklijn',
   curveLegendDots: 'Setpoints van ovenbird, laatste 7 dagen',
@@ -256,7 +257,7 @@ export const settings: Record<keyof typeof en, string> = {
   versionsTitle: 'Versies',
   versionsCurrent: 'huidig',
   versionsRollback: 'Deze versie herstellen',
-  versionsLoadDraft: 'Laden als concept',
+  versionsLoadDraft: 'Laden als niet-opgeslagen wijzigingen',
   rollbackTitle: 'Terugdraaien naar versie {version}',
   rollbackIntro:
     'Dit slaat een nieuwe versie op met de instellingen van versie {version}. Instellingen die door de installatie vastliggen blijven zoals ze zijn.',
@@ -264,15 +265,16 @@ export const settings: Record<keyof typeof en, string> = {
   rollbackConfirm: 'Terugdraaien',
   rollbackDone:
     'Teruggedraaid: versie {version} is opgeslagen. Ze gaat in bij de volgende beslissing.',
-  versionsLoaded: 'Versie {version} is als concept geladen. Bekijk haar voordat je toepast.',
+  versionsLoaded:
+    'Versie {version} is geladen als niet-opgeslagen wijzigingen. Controleer ze voordat je toepast.',
   exportImportTitle: 'Exporteren en importeren',
   exportImportHelp:
-    'Exporteren bewaart je opgeslagen instellingen als bestand. Een bestand importeren vult alleen je concept; er wordt niets toegepast voordat je het bekijkt en toepast.',
+    'Exporteren bewaart je opgeslagen instellingen als bestand. Een bestand importeren vult alleen je niet-opgeslagen wijzigingen; er wordt niets toegepast voordat je ze controleert en toepast.',
   exportButton: 'Instellingen exporteren',
   importButton: 'Importeren uit bestand…',
   importNotJson: 'Dat bestand is geen geldige JSON.',
   importNotExport: 'Dat bestand is geen ovenbird-configuratie-export.',
-  importLoaded: '{n} wijzigingen in je concept geladen.',
+  importLoaded: '{n} wijzigingen als niet-opgeslagen wijzigingen geladen.',
   importSkipped: '{locked} vergrendelde en {unknown} onbekende instellingen zijn overgeslagen.',
   lockedTitle: 'Vast door de installatie',
   lockedHelp:
@@ -286,7 +288,7 @@ export const settings: Record<keyof typeof en, string> = {
   source_env: 'omgeving',
   source_file: 'opties-bestand',
   source_store: 'instellingenopslag',
-  source_preset: 'voorinstelling afgifte',
+  source_preset: 'voorinstelling soort verwarming',
   source_default: 'standaard',
   origin_ui: 'webinterface',
   origin_rollback: 'terugdraaien',
@@ -321,7 +323,7 @@ export const settings: Record<keyof typeof en, string> = {
   curveHelpDots:
     'De grijze balken tonen de gegeven aanvoertemperaturen van de laatste 7 dagen per graad buiten (10–90 % van de tijd); de ruit is vandaag: de gefilterde buitentemperatuur op de actieve stooklijn, met de gegeven aanvoertemperatuur als stip.',
   curveSummaryActive: 'Actieve stooklijn: {water} °C bij {outside} °C buiten.',
-  curveSummaryDraft: 'Jouw concept: {water} °C bij {outside} °C buiten.',
+  curveSummaryDraft: 'Jouw niet-opgeslagen wijzigingen: {water} °C bij {outside} °C buiten.',
   curveSummaryNow: 'Vandaag bij {outside} °C buiten geeft de stooklijn {water} °C.',
   quietNone: 'Geen stille periodes',
   quietWindowText: '{start}–{end} niveau {level}',
@@ -373,7 +375,7 @@ export const settings: Record<keyof typeof en, string> = {
   curveFixedNote:
     'De weersafhankelijke regeling staat uit, dus de stooklijn wordt niet gebruikt. De veiligheidsband volgt nog wel de buitentemperatuur.',
   fieldUndoShort: 'Ongedaan maken',
-  draftReviewShort: 'Bekijken',
+  draftReviewShort: 'Controleren',
   fieldWhy: 'Over deze instelling: {label}',
   stoveRefSettingsStale:
     'Referentieruimte {room}: ovenbird heeft er geen recente meting van. Terwijl de kachel brandt, houdt hij maar de helft van de terugschakeling aan tot de ruimte weer meet (alarm “Referentieruimte zonder meting”). Controleer de sensor of kies een andere.',
@@ -494,7 +496,7 @@ export const settings: Record<keyof typeof en, string> = {
   quickUndoing: 'Bezig met ongedaan maken…',
   quickUndone: 'Wijziging ongedaan gemaakt',
   quickBlock_not_admin:
-    'Niet meteen opgeslagen: opslaan vraagt de beheerderslogin. De wijziging wacht in het concept.',
+    'Niet meteen opgeslagen: opslaan vraagt de beheerderslogin. De wijziging wacht als niet-opgeslagen wijziging.',
   quickBlock_admin_unknown:
     'Niet meteen opgeslagen: ovenbird kon niet nagaan of je mag opslaan. Controleer hem hieronder.',
   quickBlock_other_changes:
@@ -544,9 +546,9 @@ export const settings: Record<keyof typeof en, string> = {
   quickUndoingIn: 'Ongedaan maken over {s} s…',
   quickSavingNow: 'Bezig met opslaan…',
   quickBlock_daily_limit:
-    'Niet opgeslagen: ovenbird heeft vandaag al zoveel wijzigingen aangenomen als hij per dag aanneemt. De wijziging wacht in het concept; je kunt hem morgen toepassen.',
-  fieldShownWhenCurveOn: 'Staat er alleen als weersafhankelijke regeling (WAR) aan staat.',
-  fieldShownWhenCurveOff: 'Staat er alleen als weersafhankelijke regeling (WAR) uit staat.',
+    'Niet opgeslagen: ovenbird heeft vandaag al zoveel wijzigingen aangenomen als hij per dag aanneemt. De wijziging wacht als niet-opgeslagen wijziging; je kunt hem morgen toepassen.',
+  fieldShownWhenCurveOn: 'Staat er alleen als weersafhankelijke regeling aan staat.',
+  fieldShownWhenCurveOff: 'Staat er alleen als weersafhankelijke regeling uit staat.',
   fieldShownWhenPeriodic: 'Staat er alleen als het sensortype Periodiek is.',
   fieldShownWhenOnChange: 'Staat er alleen als het sensortype Bij verandering is.',
   fieldHiddenHint: '„{name}” staat nu niet op deze pagina.',
@@ -554,9 +556,11 @@ export const settings: Record<keyof typeof en, string> = {
   quickUndoingAbout: 'Ongedaan maken over ongeveer {s} seconden.',
   quickSavedLate: 'Opgeslagen: de wijziging was al onderweg.',
   quickUndoWaits:
-    'Nog niet ongedaan gemaakt: er wachten andere wijzigingen in het concept, dus het ongedaan maken wacht daar op de controle.',
-  quickUndoReview: 'Het ongedaan maken wacht in het concept op de controle.',
-  quickReview: 'Controleren',
-  quickResumeStale: 'Een snelle wijziging van eerder wacht in het concept op de controle.',
+    'Nog niet ongedaan gemaakt: er staan andere wijzigingen open, dus het ongedaan maken wacht met die op controleren en toepassen.',
+  quickUndoReview:
+    'Het ongedaan maken wacht met je niet-opgeslagen wijzigingen op controleren en toepassen.',
+  quickReview: 'Controleren en toepassen',
+  quickResumeStale:
+    'Een snelle wijziging van eerder wacht met je niet-opgeslagen wijzigingen op controleren en toepassen.',
   previewOpenReplay: 'Openen in Naspelen',
 };

@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'pump',
-  title: 'Pomp',
+  title: 'Warmtepomp',
   lead: 'De warmtepomp van dichtbij: de waterkring op dit moment, hoe ze vandaag en deze week draaide, en de drie pompinstellingen die je zelf kunt wijzigen.',
   art: 'pump',
   sections: [
@@ -38,30 +38,6 @@ export const topic: HelpTopic = {
       title: 'COP tegen buitentemperatuur',
       body: 'Elk punt is één uur uit de laatste 7 dagen waarin de pomp stroom gebruikte: de buitentemperatuur tegen de COP van dat uur. De gestippelde lijn is de trend.\n\nVerwacht dat de punten naar rechts stijgen: hoe warmer het buiten is, hoe makkelijker de pomp warmte uit de lucht haalt. Punten die laag liggen zijn vaak uren met een ontdooicyclus. **Toon als tabel** geeft elk uur.',
       target: 'pump.cop',
-    },
-    {
-      id: 'energy',
-      kind: 'see',
-      title: 'Energie: vandaag, week, maand',
-      body: 'Bovenaan [Inzichten → Energie](#/insights): met **Vandaag**, **Week** en **Maand** wissel je de periode. Het toont de stroom voor ruimteverwarming, de geleverde warmte, het rendement ([[cop|COP]]) en daarnaast de stroom van de warmwaterruns, met de verdeling tussen die twee als zin. De service meldt ontdooien alleen als tijd, niet als energie, dus een ontdooiaandeel in kWh staat er niet.',
-      without: {
-        hotWater: {
-          body: 'Bovenaan [Inzichten → Energie](#/insights): met **Vandaag**, **Week** en **Maand** wissel je de periode. Het toont de stroom voor ruimteverwarming, de geleverde warmte en het rendement ([[cop|COP]]), plus de stroom van de runs waarin de pomp elders bezig was. De service meldt ontdooien alleen als tijd, niet als energie, dus een ontdooiaandeel in kWh staat er niet.',
-        },
-      },
-      target: 'pump.energy',
-    },
-    {
-      id: 'daily',
-      kind: 'see',
-      title: 'Cijfers per dag',
-      body: 'Eén balk per dag voor de laatste **7 dagen** (Vandaag en Week) of **30 dagen** (Maand): elektriciteit, geleverde warmte, COP, stroom voor warm water, en hoeveel de kamer onder de [[comfort-band|comfortband]] zat (in [[degree-hours|graaduren]]).\n\nDe lichte balk is vandaag, nog bezig. Een lege balk betekent geen gegevens die dag. De cijfers komen uit de eigen schattingen van de pomp voor stroom en warmte.\n\nStarts, looptijd en ontdooiingen staan in de ingeklapte kaart **Slijtage van de pomp** eronder: een paar lange runs slijten de pomp minder dan veel korte (zie [[short-cycling|pendelen]]).',
-      without: {
-        hotWater: {
-          body: 'Eén balk per dag voor de laatste **7 dagen** (Vandaag en Week) of **30 dagen** (Maand): elektriciteit, geleverde warmte, COP, de stroom van runs waarin de pomp elders bezig was, en hoeveel de kamer onder de [[comfort-band|comfortband]] zat (in [[degree-hours|graaduren]]).\n\nDe lichte balk is vandaag, nog bezig. Een lege balk betekent geen gegevens die dag. De cijfers komen uit de eigen schattingen van de pomp voor stroom en warmte.\n\nStarts, looptijd en ontdooiingen staan in de ingeklapte kaart **Slijtage van de pomp** eronder: een paar lange runs slijten de pomp minder dan veel korte (zie [[short-cycling|pendelen]]).',
-        },
-      },
-      target: 'pump.daily',
     },
     {
       id: 'settings',
@@ -109,5 +85,5 @@ export const topic: HelpTopic = {
       a: 'Bovenaan de kaart staat een regel die zegt waarom, bijvoorbeeld [[shadow|Schaduw]], een blokkade of ontdooien. Ben je niet als beheerder aangemeld, dan zie je de instellingen wel maar kun je ze niet wijzigen.',
     },
   ],
-  related: ['home', 'settings/pump-duty', 'settings/quiet', 'activity/commands'],
+  related: ['insights', 'home', 'settings/pump-duty', 'settings/quiet', 'status/commands'],
 };

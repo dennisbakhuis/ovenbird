@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'mapping',
       kind: 'know',
       title: 'Where your settings went',
-      body: '- **WAR** (weather-dependent curve) → [Heating curve](#/settings/heating?field=control_curve), with its own on/off switch\n- **RTC** (room temperature correction) → room correction, in [Heating](#/settings/heating?field=control_feedback_enabled), switched on or off separately\n- **SoftStart** → **Start ramp**, in [Pump protection](#/settings/protection)\n- **HEAT_SP_lower_limit** → **Minimum water setpoint**, in [Pump protection](#/settings/protection)\n- **NightReduction** → no night setback yet; [Quiet mode](#/settings/quiet) is about noise only\n- **Pump duty** → [Pump protection](#/settings/protection?field=control_pump_duty)\n\nThere is no import: enter your values by hand.',
+      body: '- **WAR** (weather-dependent curve) → **Weather compensation** and its [heating curve](#/settings/heating?field=control_curve), with its own on/off switch\n- **RTC** (room temperature correction) → room correction, in [Heating](#/settings/heating?field=control_feedback_enabled), switched on or off separately\n- **SoftStart** → **Slow start**, in [Pump protection](#/settings/protection)\n- **HEAT_SP_lower_limit** → **Minimum water setpoint**, in [Pump protection](#/settings/protection)\n- **NightReduction** → no night setback yet; [Quiet mode](#/settings/quiet) is about noise only\n- **Pump duty** → [Pump protection](#/settings/protection?field=control_pump_duty)\n\nThere is no import: enter your values by hand.',
     },
     {
       id: 'curve',
@@ -34,7 +34,7 @@ export const topic: HelpTopic = {
       id: 'side-by-side',
       kind: 'do',
       title: 'Run it next to Node-RED first',
-      body: 'In [[shadow|Shadow]] ovenbird reads and decides every minute but never writes, so Node-RED keeps control. Node-RED is then the expected writer: no alarm, no hold. Compare **would send** with **pump has** on [Insights → Why](#/insights/why).\n\nBefore ovenbird controls in Auto, stop Node-RED from writing to the pump. Otherwise ovenbird sees a [[foreign-writer|foreign writer]] and waits.',
+      body: 'In [[shadow|Shadow]] ovenbird reads and decides every minute but never writes, so Node-RED keeps control. Node-RED is then the expected writer: no alarm, no hold. Compare **ovenbird asks** with **pump uses** on [Insights → Why](#/insights/why).\n\nBefore ovenbird controls in Auto, stop Node-RED from writing to the pump. Otherwise ovenbird sees a [[foreign-writer|foreign writer]] and waits.',
     },
   ],
   questions: [

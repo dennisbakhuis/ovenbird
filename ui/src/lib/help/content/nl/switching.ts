@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'mapping',
       kind: 'know',
       title: 'Waar je instellingen zitten',
-      body: '- **WAR** (weersafhankelijke regeling) → [Stooklijn](#/settings/heating?field=control_curve), met een eigen aan/uit-schakelaar\n- **RTC** (ruimtetemperatuurcorrectie) → ruimtecorrectie, bij [Verwarming](#/settings/heating?field=control_feedback_enabled), los aan of uit te zetten\n- **SoftStart** → **Zachte start**, bij [Pompbescherming](#/settings/protection)\n- **HEAT_SP_lower_limit** → **Minimale aanvoertemperatuur**, bij [Pompbescherming](#/settings/protection)\n- **NightReduction** → nog geen nachtverlaging; [Stille modus](#/settings/quiet) gaat alleen over geluid\n- **Pompsnelheid** (pump duty) → [Pompbescherming](#/settings/protection?field=control_pump_duty)\n\nImporteren kan niet: vul je waarden met de hand in.',
+      body: '- **WAR** (weersafhankelijke regeling) → **Weersafhankelijke regeling** en haar [stooklijn](#/settings/heating?field=control_curve), met een eigen aan/uit-schakelaar\n- **RTC** (ruimtetemperatuurcorrectie) → ruimtecorrectie, bij [Verwarming](#/settings/heating?field=control_feedback_enabled), los aan of uit te zetten\n- **SoftStart** → **Zachte start**, bij [Pompbescherming](#/settings/protection)\n- **HEAT_SP_lower_limit** → **Minimale aanvoertemperatuur**, bij [Pompbescherming](#/settings/protection)\n- **NightReduction** → nog geen nachtverlaging; [Stille modus](#/settings/quiet) gaat alleen over geluid\n- **Pompsnelheid** (pump duty) → [Pompbescherming](#/settings/protection?field=control_pump_duty)\n\nImporteren kan niet: vul je waarden met de hand in.',
     },
     {
       id: 'curve',
@@ -34,7 +34,7 @@ export const topic: HelpTopic = {
       id: 'side-by-side',
       kind: 'do',
       title: 'Laat hem eerst naast Node-RED draaien',
-      body: 'In [[shadow|Schaduw]] leest en beslist ovenbird elke minuut maar schrijft hij nooit, dus Node-RED houdt de regie. Node-RED is dan de verwachte schrijver: geen alarm, geen blokkade. Vergelijk **zou sturen** met **pomp heeft** op [Inzichten → Waarom](#/insights/why).\n\nLaat Node-RED stoppen met schrijven naar de pomp voordat ovenbird op Automatisch stuurt. Anders ziet ovenbird een [[foreign-writer|vreemde schrijver]] en wacht hij.',
+      body: 'In [[shadow|Schaduw]] leest en beslist ovenbird elke minuut maar schrijft hij nooit, dus Node-RED houdt de regie. Node-RED is dan de verwachte schrijver: geen alarm, geen blokkade. Vergelijk **ovenbird vraagt** met **pomp gebruikt** op [Inzichten → Waarom](#/insights/why).\n\nLaat Node-RED stoppen met schrijven naar de pomp voordat ovenbird op Automatisch stuurt. Anders ziet ovenbird een [[foreign-writer|vreemde schrijver]] en wacht hij.',
     },
   ],
   questions: [

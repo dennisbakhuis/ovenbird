@@ -283,7 +283,7 @@ test.describe('navigation', () => {
     );
     await expect(page.getByTestId('insight-card')).toHaveCount(0);
     await expect(page.getByTestId('insight-week')).toHaveCount(0);
-    await expect(page.locator('[data-help="pump.daily"]')).toHaveCount(0);
+    await expect(page.locator('[data-help="insights.daily"]')).toHaveCount(0);
   });
 });
 

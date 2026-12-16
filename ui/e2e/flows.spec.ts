@@ -42,11 +42,11 @@ test('switching off and on moves between Auto and Switched off', async ({ page }
     'Switched off: ovenbird sends nothing; the pump keeps its last setpoint.',
   );
   await expect(page.getByTestId('control-line')).toHaveAttribute('data-control', 'paused');
-  await expect(page.getByTestId('line-pair-would')).toContainText(/would send \d+ °C/);
-  await expect(page.getByTestId('line-pair-has')).toContainText(/pump has \d+ °C/);
+  await expect(page.getByTestId('line-pair-would')).toContainText(/ovenbird asks \d+ °C/);
+  await expect(page.getByTestId('line-pair-has')).toContainText(/pump uses \d+ °C/);
   await page.getByTestId('resume').click();
   await expect(page.getByTestId('resume-first')).toContainText(
-    /First, ovenbird will set the water temperature to \d+ °C \(the pump has \d+ °C\)/,
+    /First, ovenbird will set the water temperature to \d+ °C \(the pump uses \d+ °C\)/,
   );
   await page.getByTestId('resume-confirm').click();
   await expect(chip).toHaveAttribute('data-mode', 'auto');
@@ -179,7 +179,7 @@ test('when the admin role is unknown the comfort temperature on Home goes throug
   await expect(page.getByTestId('comfort-sheet-review')).toBeDisabled();
   await page.getByTestId('comfort-sheet-stepper-dec').click();
   await page.getByTestId('comfort-sheet-stepper-dec').click();
-  await expect(page.getByTestId('comfort-sheet-review')).toHaveText('Review change');
+  await expect(page.getByTestId('comfort-sheet-review')).toHaveText('Check and apply');
   await expect(page.getByTestId('comfort-sheet-review')).toHaveAttribute('data-quick', 'false');
   await page.getByTestId('comfort-sheet-review').click();
   await expect(sheet).toBeHidden();

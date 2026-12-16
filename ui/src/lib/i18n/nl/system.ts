@@ -213,7 +213,7 @@ export const system: Record<keyof typeof en, string> = {
   envelopeRuleText_declared:
     'De veiligheidsregel op de HeishaMon is als geïnstalleerd opgegeven, maar is nog niet in actie gezien.',
   envelopeRuleText_recorded:
-    'De veiligheidsregel is vastgelegd terwijl hij de watertemperatuur corrigeerde. Een beheerder moet dit nog bevestigen op de pagina Proef.',
+    'De veiligheidsregel is vastgelegd terwijl hij de watertemperatuur corrigeerde. Een beheerder moet dit nog bevestigen op het tabblad Overstap.',
   envelopeRuleText_proven:
     'De veiligheidsregel op de HeishaMon is gezien terwijl hij de watertemperatuur terug binnen zijn band zette.',
   envelopeEvidence:

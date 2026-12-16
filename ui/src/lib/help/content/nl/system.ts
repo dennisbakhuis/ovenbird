@@ -52,5 +52,5 @@ export const topic: HelpTopic = {
       a: "Kijk bij **Meldingen**: daar hoort te staan dat de waarschuwingen werken, met elk kanaal in orde. Stuur na elke wijziging een test. Zonder meldingen staat een alarm alleen op deze pagina's.",
     },
   ],
-  related: ['system/signals', 'system/shadow', 'system/trial', 'activity'],
+  related: ['system/signals', 'system/shadow', 'system/trial', 'status'],
 };

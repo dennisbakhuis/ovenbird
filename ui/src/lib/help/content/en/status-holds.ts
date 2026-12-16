@@ -1,7 +1,7 @@
 import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
-  id: 'activity/holds',
+  id: 'status/holds',
   title: 'Status: holds',
   lead: 'A hold means ovenbird sends no commands to the pump for a while, usually because something else changed a pump setting. It keeps deciding meanwhile.',
   art: 'activity',
@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Command hold',
       body: 'The hold now in plain words, such as **Someone else changed the pump**; when ovenbird sends again and how much time is left; and how many holds there were recently, such as "2 holds in the last 12 h". **No hold** means ovenbird may send commands.',
-      target: 'activity/holds.current',
+      target: 'status/holds.current',
     },
     {
       id: 'escalation',
@@ -41,14 +41,14 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Hold history',
       body: 'Every hold in the chosen time range, numbered within the escalation window, with how long it lasted and how it ended: **expired**, **released** or still **active**. **Why?** shows the service’s message.',
-      target: 'activity/holds.history',
+      target: 'status/holds.history',
     },
   ],
   questions: [
     {
       id: 'heating',
       q: 'Is the heating off during a hold?',
-      a: 'No. The pump keeps heating on the values it has. ovenbird keeps deciding, so [Insights → Why](#/insights/why) shows what it would send.',
+      a: 'No. The pump keeps heating on the values it has. ovenbird keeps deciding, so [Insights → Why](#/insights/why) shows what ovenbird asks.',
     },
     {
       id: 'remote',
@@ -61,5 +61,5 @@ export const topic: HelpTopic = {
       a: 'Only an administrator can. A hold because of a critical alarm cannot be released here; it ends when the alarm clears.',
     },
   ],
-  related: ['activity', 'activity/commands'],
+  related: ['status', 'status/commands'],
 };

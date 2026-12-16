@@ -205,8 +205,8 @@ export const trial = {
   trialNext4: 'To take over again later, use Switch on.',
   trialNextRehearsal:
     'This was a rehearsal: if you want ovenbird to control again, choose Switch on now.',
-  trialCompareLink: 'Open Compare',
-  trialActivityLink: 'Open Activity',
+  trialCompareLink: 'Open Shadow',
+  trialActivityLink: 'Open Status',
   trialErrorForbidden: 'Only an administrator can do this.',
   trialErrorFailed: 'The request failed. Nothing was started.',
   envelopeProofLead:

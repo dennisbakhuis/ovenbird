@@ -2,8 +2,8 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'setpoint',
-  title: 'Setpoint',
-  lead: 'Every minute ovenbird works out one number: the water temperature for the pump. This page shows how that number was built, and what would change it.',
+  title: 'Why this water temperature',
+  lead: 'Every minute ovenbird works out one number: the water temperature for the pump. This tab shows how that number was built, and what would change it.',
   art: 'setpoint',
   sections: [
     {
@@ -22,7 +22,7 @@ export const topic: HelpTopic = {
       id: 'waterfall',
       kind: 'see',
       title: 'How the setpoint is built',
-      body: 'Read it from top to bottom, on one °C scale:\n\n- **Heating curve**: the start, from the outside temperature.\n- Each correction, such as [[room-feedback|Room feedback]], [[start-ramp|Start ramp]] or **Wood stove**, up or down.\n- **Safety limits**: the allowed range, so the water never gets too hot or too cold.\n- **Rounding, dead band, wait time**: whether the change is worth sending yet.\n- **Water setpoint**: the whole degree sent, and **Pump has**: what the pump reports back. When nothing was sent (Shadow, a pause or a hold) the row reads **Would send**.',
+      body: 'Read it from top to bottom, on one °C scale:\n\n- **Heating curve**: the start, from the outside temperature.\n- Each correction, such as [[room-feedback|Room feedback]], [[start-ramp|Slow start]] or **Wood stove**, up or down.\n- **Safety limits**: the allowed range, so the water never gets too hot or too cold.\n- **Rounding, dead band, wait time**: whether the change is worth sending yet.\n- **Water setpoint**: the whole degree sent, and **Pump uses**: what the pump reports back. When nothing was sent (Shadow, a pause or a hold) the row reads **ovenbird asks**.',
       target: 'setpoint.waterfall',
     },
     {
@@ -95,5 +95,5 @@ export const topic: HelpTopic = {
       a: 'ovenbird decided but did not write to the pump, for example because [[heishamon|HeishaMon]] was not answering, a [[hold]] was active or it runs in [[shadow|Shadow]]. The pump then keeps the last value it had.',
     },
   ],
-  related: ['home', 'settings/curve', 'settings/room', 'settings/behaviour', 'activity'],
+  related: ['home', 'settings/curve', 'settings/room', 'settings/behaviour', 'status'],
 };

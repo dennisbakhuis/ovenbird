@@ -34,11 +34,11 @@ and nothing is sent to the pump until you have watched it decide for a while.
 
 - **Setpoint.** Heating curve + room feedback (a slow PI correction on the difference
   between room and target), rounded, with a dead band and a wait time so the pump is not
-  pushed around by every tenth of a degree. The Setpoint page shows each step as a bar.
+  pushed around by every tenth of a degree. Insights → Why shows each step as a bar.
 - **Safety limits.** The setpoint always stays inside an envelope around the curve that
   follows the outside temperature, and inside hard minimum and maximum water temperatures.
 - **What it writes.** Only the water setpoint, and with their features on, the maximum
-  pump duty and the quiet-mode level. Pump settings on the Pump page are written only when
+  pump duty and the quiet-mode level. Pump settings on Insights → Heat pump are written only when
   you ask. ovenbird never switches the pump off and never changes the heating mode or hot
   water.
 - **What it reads.** HeishaMon's MQTT topics, a room temperature (Home Assistant or MQTT),
@@ -53,21 +53,21 @@ and nothing is sent to the pump until you have watched it decide for a while.
 
 A new installation starts in **Shadow**: ovenbird reads and decides, but sends nothing,
 while your current controller (the pump's own curve, Node-RED, an automation) keeps
-running. The **Compare** page shows what ovenbird would send against what the pump runs on,
+running. **Advanced → Shadow** shows what ovenbird asks against what the pump uses,
 minute by minute, and lists the longer differences for you to review and explain.
 
-The **Trial** page holds the go-live checklist: days in Shadow, the differences reviewed,
+**Advanced → Go-live** holds the checklist: days in Shadow, the differences reviewed,
 the HeishaMon fallback rule installed and seen acting, notifications tested, the pump state
 recorded and a hand-back rehearsed. **Release control** hands the pump back to the other
 controller in one step and writes back what the pump had before.
 
-| Compare: would send against pump has | Trial: the go-live checklist and the hand-back |
+| Shadow: ovenbird asks against pump uses | Go-live: the checklist and the hand-back |
 | --- | --- |
-| ![The Compare page with the agreement figures and the would-send and pump-has lines](docs/images/shadow.png) | ![The Trial page with the go-live checklist and the release-control card](docs/images/trial.png) |
+| ![The Shadow tab with the agreement figures and the ovenbird-asks and pump-uses lines](docs/images/shadow.png) | ![The Go-live tab with the checklist and the release-control card](docs/images/trial.png) |
 
 ## Features
 
-Each feature has one switch under Settings → Features, and everything new arrives off or
+Each feature has one switch in its own Settings section, listed under **What’s switched on** on the Settings overview, and everything new arrives off or
 acts only on request (see the [changelog](CHANGELOG.md)).
 
 | Feature | What it does |
@@ -85,15 +85,15 @@ acts only on request (see the [changelog](CHANGELOG.md)).
 | Starts alarm | An alarm when the compressor starts too often; it only watches |
 | House basics | Heat loss of the house and heat from the heat pump, estimated from the daily figures; it only watches |
 
-![Settings, Features, with a switch per feature](docs/images/features.png)
+![Settings, what’s switched on, with a switch per feature](docs/images/features.png)
 
 ## A tour
 
 All screenshots come from the built-in mock server with invented data, not from a real house.
 
-| Setpoint: how the water temperature is built, and what would change it | Pump: the water loop, the last 24 hours and today's figures |
+| Why: how the water temperature is built, and what would change it | Heat pump: the water loop, the last 24 hours and today's figures |
 | --- | --- |
-| ![The Setpoint page with the setpoint built step by step and the explanation](docs/images/setpoint.png) | ![The Pump page with the water loop, the timeline and today's starts, runs and COP](docs/images/pump.png) |
+| ![Insights → Why with the setpoint built step by step and the explanation](docs/images/setpoint.png) | ![Insights → Heat pump with the water loop, the timeline and today's starts, runs and COP](docs/images/pump.png) |
 
 | House: heat loss now, and which water temperature balances it | Weather: outside temperature, forecast and the curve water ahead |
 | --- | --- |

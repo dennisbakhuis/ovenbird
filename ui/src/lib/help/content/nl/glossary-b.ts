@@ -85,10 +85,11 @@ export const glossary: GlossaryEntry[] = [
   },
   {
     id: 'emitter',
-    term: 'Afgifte',
+    term: 'Soort verwarming',
     short: 'Hoe de warmte uit het water je kamers in gaat: vloerverwarming, radiatoren of allebei.',
-    body: 'De keuze bepaalt de stooklijn van de voorinstelling, de veiligheidsgrenzen en de afstelling. Zie [Verwarming](#/settings/heating?field=control_emitter).',
+    body: 'Ook wel afgifte (emitter) genoemd. De keuze bepaalt de stooklijn van de voorinstelling, de veiligheidsgrenzen en de afstelling. Zie [Verwarming](#/settings/heating?field=control_emitter).',
     related: ['preset', 'envelope'],
+    aliases: ['afgifte', 'emitter', 'radiatoren', 'vloerverwarming'],
   },
   {
     id: 'preset',
@@ -131,10 +132,11 @@ export const glossary: GlossaryEntry[] = [
   },
   {
     id: 'draft',
-    term: 'Concept',
+    term: 'Niet-opgeslagen wijzigingen',
     short:
-      'Je niet-opgeslagen wijzigingen aan de instellingen. Ze blijven in deze browser tot je ze toepast of weggooit.',
+      'Wijzigingen aan de instellingen die je nog niet hebt toegepast. Ze blijven in deze browser tot je ze toepast of weggooit.',
     related: ['preview', 'config-version'],
+    aliases: ['concept', 'draft', 'wijzigingen in wacht'],
   },
   {
     id: 'preview',
@@ -215,5 +217,39 @@ export const glossary: GlossaryEntry[] = [
     body: 'Bij de overstap legt ovenbird de watertemperatuur, de pompsnelheid en het fluisterniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna uitgezet, zodat een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Overstap](#/advanced/golive).',
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['release control', 'terugzetten', 'rollback', 'teruggeven', 'fallback'],
+  },
+  {
+    id: 'quick-save',
+    term: 'Snel opslaan',
+    short: 'Een instelling die zichzelf even na je wijziging opslaat, met Ongedaan maken.',
+    body: 'Voor alledaagse instellingen zoals de comforttemperatuur, de standaardwaarden van boost en afwezig, stille tijdvakken en voorkeuren voor meldingen. Elke snelle opslag is nog steeds een [[config-version|versie]] die je kunt terugdraaien. Kan het niet meteen, dan wacht hij als [[draft|niet-opgeslagen wijziging]]. Zie [Instellingen](#/settings).',
+    related: ['draft', 'config-version'],
+    aliases: ['quick save', 'ongedaan maken', 'direct opslaan'],
+  },
+  {
+    id: 'expert-view',
+    term: 'Expertweergave',
+    short:
+      'Een schakelaar op dit apparaat die de pagina’s van Geavanceerd en de technische details van elke instelling toont.',
+    body: 'Hij voegt de pagina’s van [Geavanceerd](#/advanced) toe, de tabbladen Opdrachten en Logboek van Status, en onder elke instelling haar sleutel en standaardwaarde. Hij wordt alleen op dit apparaat onthouden en staat standaard uit. Zet hem aan bij [Instellingen → Dit apparaat](#/settings/app).',
+    related: ['shadow'],
+    aliases: ['expert', 'expert view', 'geavanceerde pagina’s'],
+  },
+  {
+    id: 'go-live',
+    term: 'Overstap',
+    short:
+      'Het moment dat ovenbird de regeling van je andere regelaar overneemt, en de controles ervoor.',
+    body: 'De checklist, de vergelijking van de eerste weken met daarvoor en het teruggeven staan bij [Geavanceerd → Overstap](#/advanced/golive). Daarvoor kijkt ovenbird mee in [[shadow|Schaduw]].',
+    related: ['shadow', 'release-control', 'auto-mode'],
+    aliases: ['go-live', 'golive', 'proef', 'overnemen'],
+  },
+  {
+    id: 'weather-compensation',
+    term: 'Weersafhankelijke regeling',
+    short: 'De watertemperatuur volgt de buitentemperatuur langs de stooklijn.',
+    body: 'Ook wel WAR genoemd. Staat standaard aan; zet haar uit bij [Instellingen → Verwarming](#/settings/heating?field=control_curve) voor één vaste watertemperatuur. Ruimtecorrectie is een aparte schakelaar.',
+    related: ['heating-curve', 'room-feedback'],
+    aliases: ['WAR', 'weather compensation', 'weersafhankelijk'],
   },
 ];

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test.skip(Boolean(process.env['BASE_URL']), 'draft edits run against the mock only');
 test.use({ viewport: { width: 1400, height: 1000 } });
 
-test('weather-dependent control switches off to a fixed water temperature', async ({ page }) => {
+test('weather compensation switches off to a fixed water temperature', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ovenbird.language', 'en'));
   await page.goto('./#/settings/heating');
   const card = page.getByTestId('curve-card');
@@ -11,7 +11,7 @@ test('weather-dependent control switches off to a fixed water temperature', asyn
   await expect(page.getByTestId('curve-editor')).toBeVisible();
   await expect(page.getByTestId('field-control_fixed_water_c')).toHaveCount(0);
 
-  const war = page.getByRole('switch', { name: /^Weather-dependent control \(WAR\)/ });
+  const war = page.getByRole('switch', { name: /^Weather compensation/ });
   await expect(war).toBeChecked();
   await war.locator('xpath=..').click();
   await expect(war).not.toBeChecked();

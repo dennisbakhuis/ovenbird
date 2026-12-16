@@ -76,7 +76,7 @@ export const home: Record<keyof typeof en, string> = {
     'ovenbird stuurt de kamer naar deze temperatuur. Je bekijkt de wijziging voordat ze wordt opgeslagen.',
   comfortSheetNow: 'Nu {value} °C',
   comfortSheetRoom: 'kamer {value} °C',
-  comfortSheetReview: 'Wijziging controleren',
+  comfortSheetReview: 'Controleren en toepassen',
   verdict_ok: 'Het huis is op temperatuur',
   verdict_warming: 'Aan het opwarmen',
   verdict_warm: 'Warmer dan het doel',

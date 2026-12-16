@@ -41,14 +41,16 @@ const drawer = (page: Page) => page.getByTestId('help-drawer');
 
 /** The page each topic describes, where it differs from `#/<topic id>`. */
 const TOPIC_HASH: Record<string, string> = {
+  insights: '#/insights',
   setpoint: '#/insights/why',
   weather: '#/insights/weather',
   pump: '#/insights/pump',
   house: '#/insights/house',
   activity: '#/status',
-  'activity/holds': '#/status/holds',
-  'activity/commands': '#/status/commands',
-  'activity/audit': '#/status/audit',
+  'status/holds': '#/status/holds',
+  'status/commands': '#/status/commands',
+  'status/audit': '#/status/audit',
+  advanced: '#/advanced',
   system: '#/advanced/health',
   'system/trial': '#/advanced/golive',
   'system/shadow': '#/advanced/shadow',
@@ -65,6 +67,12 @@ const TOPIC_HASH: Record<string, string> = {
   'settings/ha': '#/settings/connections',
   'settings/weather': '#/settings/house',
   'settings/versions': '#/settings/data',
+  data: '#/settings/data',
+  boost: '#/settings/comfort',
+  away: '#/settings/comfort',
+  summer: '#/settings/comfort',
+  dayshift: '#/settings/heating',
+  'starts-alarm': '#/settings/alerts',
 };
 
 /** Topics that share a settings section with its main topic: they open from the help index. */
@@ -73,12 +81,20 @@ const SECONDARY = new Set([
   'settings/pump-duty',
   'settings/ha',
   'settings/weather',
+  'settings/versions',
+  'boost',
+  'away',
+  'summer',
+  'dayshift',
+  'starts-alarm',
+  'advanced',
 ]);
 
 /** Targets that live on another page than their topic's. */
 const TARGET_HASH: Record<string, string> = {
-  'pump.daily': '#/insights',
-  'pump.energy': '#/insights',
+  'settings.expert': '#/settings/app',
+  'insights.daily': '#/insights',
+  'insights.energy': '#/insights',
   'settings/room.sensor': '#/settings/sensors',
   'settings/room.status': '#/settings/sensors',
   'settings/room.behaviour': '#/settings/sensors',
@@ -122,7 +138,7 @@ for (const viewport of VIEWPORTS) {
       await goTo(page, '#/settings/heating');
       await expect(drawer(page)).toHaveAttribute('data-topic', 'settings/curve');
       await goTo(page, '#/status/holds');
-      await expect(drawer(page)).toHaveAttribute('data-topic', 'activity/holds');
+      await expect(drawer(page)).toHaveAttribute('data-topic', 'status/holds');
 
       await page.getByTestId('help-search').focus();
       await page.keyboard.type('?');

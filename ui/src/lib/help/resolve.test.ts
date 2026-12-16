@@ -24,17 +24,17 @@ describe('help topic resolution', () => {
   });
 
   it('maps Insights, Status and Advanced tabs to the topics of the pages they replaced', () => {
-    expect(at('#/insights')).toBe('pump');
-    expect(at('#/insights/energy')).toBe('pump');
+    expect(at('#/insights')).toBe('insights');
+    expect(at('#/insights/energy')).toBe('insights');
     expect(at('#/insights/pump')).toBe('pump');
     expect(at('#/insights/weather')).toBe('weather');
     expect(at('#/insights/house')).toBe('house');
     expect(at('#/insights/why')).toBe('setpoint');
-    expect(at('#/status')).toBe('activity');
-    expect(at('#/status/alarms')).toBe('activity');
-    expect(at('#/status/holds')).toBe('activity/holds');
-    expect(at('#/status/commands')).toBe('activity/commands');
-    expect(at('#/status/audit')).toBe('activity/audit');
+    expect(at('#/status')).toBe('status');
+    expect(at('#/status/alarms')).toBe('status');
+    expect(at('#/status/holds')).toBe('status/holds');
+    expect(at('#/status/commands')).toBe('status/commands');
+    expect(at('#/status/audit')).toBe('status/audit');
     expect(at('#/advanced')).toBe('system/trial');
     expect(at('#/advanced/golive')).toBe('system/trial');
     expect(at('#/advanced/shadow')).toBe('system/shadow');
@@ -48,7 +48,7 @@ describe('help topic resolution', () => {
   it('keeps old hashes on their topics', () => {
     expect(at('#/setpoint?at=2026-11-08T01:00:00Z')).toBe('setpoint');
     expect(at('#/pump')).toBe('pump');
-    expect(at('#/activity/holds')).toBe('activity/holds');
+    expect(at('#/status/holds')).toBe('status/holds');
     expect(at('#/system/signals')).toBe('system/signals');
     expect(at('#/signals')).toBe('system/signals');
     expect(at('#/system/trial')).toBe('system/trial');
@@ -65,7 +65,7 @@ describe('help topic resolution', () => {
       sensors: 'settings/room',
       protection: 'settings/behaviour',
       connections: 'settings/mqtt',
-      data: 'settings/versions',
+      data: 'data',
       app: 'settings',
     };
     for (const [section, topic] of Object.entries(topics))
@@ -76,20 +76,32 @@ describe('help topic resolution', () => {
 
   it('falls back to the page for unknown or unavailable sub-topics', () => {
     expect(at('#/settings/unknown')).toBe('settings');
-    expect(at('#/insights/whatever')).toBe('pump');
+    expect(at('#/insights/whatever')).toBe('insights');
     expect(at('#/settings/heating', () => false)).toBe('settings');
-    expect(at('#/status/holds', (id) => id !== 'activity/holds')).toBe('activity');
+    expect(at('#/status/holds', (id) => id !== 'status/holds')).toBe('status');
     expect(at('#/advanced/data', (id) => id !== 'system/data')).toBe('system');
   });
 
   it('lists every topic once and knows their pages, files and links', () => {
     expect(new Set(HELP_TOPICS).size).toBe(HELP_TOPICS.length);
-    expect(HELP_TOPICS).toHaveLength(33);
+    expect(HELP_TOPICS).toHaveLength(41);
     expect(isHelpTopic('settings/pump-duty')).toBe(true);
     expect(isHelpTopic('toString')).toBe(false);
     expect(pageTopic('settings/pump-duty')).toBe('settings');
     expect(topicFile('settings/pump-duty')).toBe('settings-pump-duty');
-    const secondary = ['settings/emitter', 'settings/pump-duty', 'settings/ha', 'settings/weather'];
+    const secondary = [
+      'settings/emitter',
+      'settings/pump-duty',
+      'settings/ha',
+      'settings/weather',
+      'settings/versions',
+      'boost',
+      'away',
+      'summer',
+      'dayshift',
+      'starts-alarm',
+      'advanced',
+    ];
     for (const id of HELP_TOPICS.filter(isPageTopic)) {
       const href = hrefFor(id);
       expect(href !== null && isAppRoute(href), id).toBe(true);
@@ -99,6 +111,13 @@ describe('help topic resolution', () => {
     expect(hrefFor('settings/pump-duty')).toBe('#/settings/protection');
     expect(hrefFor('settings/ha')).toBe('#/settings/connections');
     expect(hrefFor('settings/weather')).toBe('#/settings/house');
+    expect(hrefFor('boost')).toBe('#/settings/comfort');
+    expect(hrefFor('dayshift')).toBe('#/settings/heating');
+    expect(hrefFor('starts-alarm')).toBe('#/settings/alerts');
+    expect(hrefFor('data')).toBe('#/settings/data');
+    expect(hrefFor('advanced')).toBe('#/advanced');
+    expect(hrefFor('status')).toBe('#/status');
+    expect(at('#/settings/data')).toBe('data');
   });
 
   it('keeps the guides first and off the page routes', () => {

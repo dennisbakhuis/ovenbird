@@ -2,8 +2,8 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'setpoint',
-  title: 'Aanvoertemperatuur',
-  lead: 'Elke minuut rekent ovenbird één getal uit: de watertemperatuur voor de pomp. Deze pagina laat zien hoe dat getal tot stand kwam, en wat het zou veranderen.',
+  title: 'Waarom deze watertemperatuur',
+  lead: 'Elke minuut rekent ovenbird één getal uit: de watertemperatuur voor de pomp. Dit tabblad laat zien hoe dat getal tot stand kwam, en wat het zou veranderen.',
   art: 'setpoint',
   sections: [
     {
@@ -22,7 +22,7 @@ export const topic: HelpTopic = {
       id: 'waterfall',
       kind: 'see',
       title: 'Zo ontstaat de aanvoertemperatuur',
-      body: 'Lees van boven naar beneden, op één °C-schaal:\n\n- **Stooklijn**: het startpunt, uit de buitentemperatuur.\n- Elke correctie, zoals [[room-feedback|Ruimtecorrectie]], [[start-ramp|Zachte start]] of **Houtkachel**, omhoog of omlaag.\n- **Veiligheidsgrenzen**: het toegestane bereik, zodat het water nooit te heet of te koud wordt.\n- **Afronden, dode band, wachttijd**: of de wijziging het versturen al waard is.\n- **Aanvoertemperatuur**: de hele graad die is verstuurd, en **Pomp heeft**: wat de pomp terugmeldt. Ging er niets weg (Schaduw, een pauze of een blokkade), dan staat er **Zou sturen**.',
+      body: 'Lees van boven naar beneden, op één °C-schaal:\n\n- **Stooklijn**: het startpunt, uit de buitentemperatuur.\n- Elke correctie, zoals [[room-feedback|Ruimtecorrectie]], [[start-ramp|Zachte start]] of **Houtkachel**, omhoog of omlaag.\n- **Veiligheidsgrenzen**: het toegestane bereik, zodat het water nooit te heet of te koud wordt.\n- **Afronden, dode band, wachttijd**: of de wijziging het versturen al waard is.\n- **Aanvoertemperatuur**: de hele graad die is verstuurd, en **Pomp gebruikt**: wat de pomp terugmeldt. Ging er niets weg (Schaduw, een pauze of een blokkade), dan staat er **ovenbird vraagt**.',
       target: 'setpoint.waterfall',
     },
     {
@@ -95,5 +95,5 @@ export const topic: HelpTopic = {
       a: 'ovenbird besliste wel, maar schreef niet naar de pomp, bijvoorbeeld omdat [[heishamon|HeishaMon]] niet antwoordde, er een [[hold|blokkade]] actief was of ovenbird in [[shadow|Schaduw]] staat. De pomp houdt dan de laatste waarde die ze had.',
     },
   ],
-  related: ['home', 'settings/curve', 'settings/room', 'settings/behaviour', 'activity'],
+  related: ['home', 'settings/curve', 'settings/room', 'settings/behaviour', 'status'],
 };

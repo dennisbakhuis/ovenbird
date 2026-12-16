@@ -2,7 +2,7 @@ export const pump = {
   navSettings: 'Settings',
   navMore: 'More',
   moreTitle: 'More',
-  pumpTitle: 'Pump',
+  pumpTitle: 'Heat pump',
   pumpFailed: 'Pump settings could not be loaded.',
   pumpUnavailable: 'Pump settings are not available from this version of the service.',
   pumpLoading: 'Loading…',

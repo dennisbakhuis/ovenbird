@@ -48,7 +48,7 @@ export const topic: HelpTopic = {
       steps: [
         'Open [Settings → My house](#/settings/house?field=weather_enabled).',
         'Switch **Weather forecast** on or off and choose the location.',
-        'Choose **Review and apply**, then **Apply**.',
+        'Choose **Check and apply**, then **Apply**.',
       ],
     },
   ],

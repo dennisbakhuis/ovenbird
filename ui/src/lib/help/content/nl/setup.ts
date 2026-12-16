@@ -27,6 +27,6 @@ export const topic: HelpTopic = {
       body: 'Zolang ovenbird niet op Automatisch staat en een verplichte stap openstaat, toont [Status](#/status) een kaart **Installatie n/8: verder**. Is alles wat verplicht is klaar, of staat ovenbird op Automatisch, dan verdwijnt de kaart. De gids blijft hier voor later.',
     },
   ],
-  related: ['switching', 'system/trial', 'activity'],
+  related: ['switching', 'system/trial', 'status'],
   aliases: ['eerste keer', 'installeren', 'beginnen'],
 };

@@ -209,14 +209,14 @@ export const features = {
   'cfg.control_summer_mean_s.label': 'Averaging time',
   'cfg.control_summer_mean_s.help':
     'How slowly the outside average follows the weather. A full day or more means one warm afternoon does not stop the heating.',
-  'cfg.control_boost_enabled.label': 'Allow boost',
+  'cfg.control_boost_enabled.label': 'Boost',
   'cfg.control_boost_enabled.help': 'Shows the boost control on the Home page. Off hides it.',
   'cfg.control_boost_default_k.label': 'Default boost',
   'cfg.control_boost_default_k.help':
     'How much warmer the room target is when a boost is started without a choice, in K.',
   'cfg.control_boost_default_s.label': 'Default boost length',
   'cfg.control_boost_default_s.help': 'How long a boost lasts when no length is chosen.',
-  'cfg.control_away_enabled.label': 'Allow away',
+  'cfg.control_away_enabled.label': 'Away',
   'cfg.control_away_enabled.help': 'Shows the away control on the Home page. Off hides it.',
   'cfg.control_away_target_c.label': 'Room target while away',
   'cfg.control_away_target_c.help':

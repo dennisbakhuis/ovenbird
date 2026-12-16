@@ -2,7 +2,7 @@ import type { HelpTopic } from '$lib/help/types';
 
 export const topic: HelpTopic = {
   id: 'settings/behaviour',
-  title: 'Behaviour',
+  title: 'Pump protection',
   lead: 'How far and how often ovenbird may move the water temperature, and how it treats the compressor at start-up and against short runs.',
   art: 'settings',
   sections: [
@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'limits',
       kind: 'do',
       title: 'Setpoint limits',
-      body: '**Minimum water setpoint** and **Maximum supply temperature** are the floor and ceiling of every [[setpoint]] ovenbird sends. You can only lower the maximum here; raising it above the emitter’s default needs the installation. A lock means the value comes from the installation.',
+      body: '**Minimum water setpoint** and **Maximum supply temperature** are the floor and ceiling of every [[setpoint]] ovenbird sends. You can only lower the maximum here; raising it above the heating type’s default needs the installation. A lock means the value comes from the installation.',
       target: 'settings/behaviour.limits',
     },
     {
@@ -23,22 +23,22 @@ export const topic: HelpTopic = {
     {
       id: 'ramp',
       kind: 'know',
-      title: 'Start ramp',
+      title: 'Slow start',
       body: 'With the [[start-ramp]] on, ovenbird holds the setpoint below the curve right after the compressor starts and then releases it slowly: a soft start that suits floor heating. Hold time, depth and release speed shape it; the depth never reaches below the safety band.\n\nThe floor and mixed presets switch it on; Radiators switches it off.',
       target: 'settings/behaviour.ramp',
     },
     {
       id: 'cycling',
       kind: 'know',
-      title: 'Cycling protection',
-      body: 'Keeps the setpoint high enough early in a run so the pump does not stop and restart soon after ([[short-cycling]]). **Cycling protection window** is the minimum run it tries to secure, 30 minutes for floor heating.\n\nSwitching it off raises a warning you must confirm.',
+      title: 'Minimum run',
+      body: 'Keeps the setpoint high enough early in a run so the pump does not stop and restart soon after ([[short-cycling]]). **Minimum run window** is the minimum run it tries to secure, 30 minutes for floor heating.\n\nSwitching it off raises a warning you must confirm.',
       target: 'settings/behaviour.cycling',
     },
     {
       id: 'safe',
       kind: 'know',
       title: 'Before you change these',
-      body: 'The emitter preset sets all of these, and they suit most houses. The **?** of each field shows the preset value and a **Reset to preset** button. The review shows how many setpoint changes a day your version would make, against the daily write budget.',
+      body: 'The heating type preset sets all of these, and they suit most houses. The **?** of each field shows the preset value and a **Reset to preset** button. The review shows how many setpoint changes a day your version would make, against the daily write budget.',
     },
   ],
   questions: [
@@ -53,5 +53,5 @@ export const topic: HelpTopic = {
       a: 'A cap on commands to the pump per day, 150 by default with 10 kept for safety. [Commands](#/status/commands) shows how much is used today.',
     },
   ],
-  related: ['settings/curve', 'activity/commands', 'setpoint'],
+  related: ['settings/curve', 'status/commands', 'setpoint'],
 };

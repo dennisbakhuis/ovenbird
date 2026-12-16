@@ -109,5 +109,5 @@ export const topic: HelpTopic = {
       a: 'De [[wood-stove|houtkachelmodus]] staat aan: een kachel verwarmt de kamer met de sensor, dus verlaagt ovenbird de stooklijn met 3 K in plaats van elke kamer af te koelen. De tweede regel zegt of een referentieruimte de rest van het huis bewaakt. Kijkt ovenbird alleen mee, is hij uitgezet of wacht hij, dan zegt de balk wat hij zou doen en dat er niets naar de pomp gaat. **Stoppen** beëindigt hem; de automatische herkenning wacht dan tot de kamer is afgekoeld. Zie [Houtkachel](#/settings/stove).',
     },
   ],
-  related: ['setpoint', 'pump', 'weather', 'activity'],
+  related: ['setpoint', 'pump', 'weather', 'status'],
 };
