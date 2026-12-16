@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3 - 2026-12-16
+
+- The comfort card on Home is white (light) or the normal card colour (dark), as in the
+  clear water style.
+
 ## 0.8.2 - 2026-12-16
 
 - The first published version with the 0.8.0 changes below (0.8.0 and 0.8.1 were not

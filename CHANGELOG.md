@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-16
+
+### Changed
+
+- The comfort card on Home follows the clear water style fully: a white card with the cobalt
+  line in light, the normal card colour in dark, instead of the apricot and mauve grounds.
+
 ## [0.8.2] - 2026-12-16
 
 The first published image with the 0.8.0 changes below. 0.8.0 and 0.8.1 were tagged, but
