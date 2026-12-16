@@ -1,4 +1,6 @@
 import { activity as enActivity } from './en/activity';
+import { setup as enSetup } from './en/setup';
+import { status as enStatus } from './en/status';
 import { advice as enAdvice } from './en/advice';
 import { codes as enCodes } from './en/codes';
 import { data as enData } from './en/data';
@@ -21,6 +23,8 @@ import { trial as enTrial } from './en/trial';
 import { house as enHouse } from './en/house';
 import { weather as enWeather } from './en/weather';
 import { activity as nlActivity } from './nl/activity';
+import { setup as nlSetup } from './nl/setup';
+import { status as nlStatus } from './nl/status';
 import { advice as nlAdvice } from './nl/advice';
 import { codes as nlCodes } from './nl/codes';
 import { data as nlData } from './nl/data';
@@ -48,6 +52,8 @@ export const en = {
   ...enHome,
   ...enSetpoint,
   ...enActivity,
+  ...enSetup,
+  ...enStatus,
   ...enSystem,
   ...enSettings,
   ...enFields,
@@ -76,6 +82,8 @@ export const nl: Dictionary = {
   ...nlHome,
   ...nlSetpoint,
   ...nlActivity,
+  ...nlSetup,
+  ...nlStatus,
   ...nlSystem,
   ...nlSettings,
   ...nlFields,

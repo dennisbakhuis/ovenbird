@@ -42,7 +42,7 @@ describe('help topic resolution', () => {
     expect(at('#/advanced/signals')).toBe('system/signals');
     expect(at('#/advanced/health')).toBe('system');
     expect(at('#/advanced/data')).toBe('system/data');
-    expect(at('#/setup')).toBe('system/trial');
+    expect(at('#/setup')).toBe('setup');
   });
 
   it('keeps old hashes on their topics', () => {
@@ -84,7 +84,7 @@ describe('help topic resolution', () => {
 
   it('lists every topic once and knows their pages, files and links', () => {
     expect(new Set(HELP_TOPICS).size).toBe(HELP_TOPICS.length);
-    expect(HELP_TOPICS).toHaveLength(32);
+    expect(HELP_TOPICS).toHaveLength(33);
     expect(isHelpTopic('settings/pump-duty')).toBe(true);
     expect(isHelpTopic('toString')).toBe(false);
     expect(pageTopic('settings/pump-duty')).toBe('settings');

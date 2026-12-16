@@ -1,7 +1,7 @@
 export const trial = {
   setupTitle: 'Setup guide',
   setupLead:
-    'What is still needed before ovenbird may take over the pump. Each line links to the page with its facts; work through them in any order.',
+    'Eight short steps to get ovenbird ready. Work through them in any order: nothing is blocked, and each button opens the exact setting and brings you back here.',
   trialLead:
     'What is still needed before ovenbird takes over from the other controller, how the trial compares with before, and how to hand control back.',
   trialLoading: 'Loading the trial checklist…',

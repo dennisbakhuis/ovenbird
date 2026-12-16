@@ -39,7 +39,14 @@ const ROUTES: RouteSpec[] = [
   {
     name: 'status',
     hash: '#/status',
-    landmarks: ['mode-card', 'health-card', 'alarms-active', 'alarms-monitors', 'alarms-journal'],
+    landmarks: [
+      'status-headline',
+      'status-connections',
+      'mode-card',
+      'alarms-active',
+      'alarms-monitors',
+      'alarms-journal',
+    ],
   },
   {
     name: 'status-holds',
@@ -112,7 +119,11 @@ const ROUTES: RouteSpec[] = [
   { name: 'settings-app', hash: '#/settings/app', landmarks: ['app-prefs', 'app-links'] },
   { name: 'insights-pump', hash: '#/insights/pump', landmarks: ['pump-live', 'pump-stats'] },
   { name: 'more', hash: '#/more', landmarks: ['more-links', 'more-setup', 'more-about'] },
-  { name: 'setup', hash: '#/setup', landmarks: ['setup-lead', 'setup-checklist-card'] },
+  {
+    name: 'setup',
+    hash: '#/setup',
+    landmarks: ['setup-lead', 'setup-steps', 'setup-phases', 'setup-checklist-card'],
+  },
   { name: 'advanced-signals', hash: '#/advanced/signals', landmarks: ['signals-table'] },
   {
     name: 'advanced-shadow',
@@ -161,7 +172,11 @@ const PHONE_BUDGET: Record<string, number> = {
   'insights-why': 2500,
   'insights-weather': 1600,
   'insights-pump': 2500,
-  'status-commands': 2000,
+  status: 4100,
+  'status-holds': 3100,
+  'status-commands': 3500,
+  'status-audit': 3100,
+  setup: 2700,
   'advanced-signals': 1600,
   'settings-comfort': 3000,
   'settings-alerts': 4000,

@@ -50,6 +50,7 @@
   const sectionName = (id: SectionId) => t(`section_${id}` as 'section_comfort');
   const changes = (id: SectionId) => sectionChanges(schema, draft.changes, id);
   const field = $derived(router.location.query['field']);
+  const backToSetup = $derived(router.location.query['return'] === 'setup');
 
   $effect(() => {
     void ctl.config?.version;
@@ -150,6 +151,13 @@
 <svelte:window onclick={again} />
 
 <div class="page">
+  {#if backToSetup}
+    <p class="back-setup">
+      <a href="#/setup" data-testid="settings-back-setup">
+        <Icon name="chevronRight" size={16} class="flip" />{t('settingsBackToSetup')}
+      </a>
+    </p>
+  {/if}
   <h1>
     {#if section}
       <a class="crumb" href={buildHash('settings')}>{t('settingsPageTitle')}</a>
@@ -267,6 +275,18 @@
 </div>
 
 <style>
+  .back-setup {
+    margin: 0 0 var(--space-2);
+  }
+  .back-setup :global(.flip) {
+    transform: rotate(180deg);
+  }
+  .back-setup a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: var(--tap);
+  }
   h1 {
     display: flex;
     align-items: center;

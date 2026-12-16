@@ -1,9 +1,12 @@
 <!--
-  Status: what ovenbird is doing and what needs a look (`#/status[/<tab>]`). The controller mode
-  and the health checks on top, then the range bar, the timeline and the tabs Alarms (default),
-  Holds, Commands and Audit. Commands and Audit show as tabs only in expert view; their URLs work
-  either way. While the controller is not in Auto a small link leads to the setup guide. A link
-  straight to another tab scrolls its tab strip into view once.
+  Status: what ovenbird is doing and what needs a look (`#/status[/<tab>]`). From the top: a
+  headline sentence, one card per problem (active alarms, the command hold, failing health
+  checks or live connection, failing notifications and an unfinished setup guide) with what it
+  means, what ovenbird does and the actions that fit, a calm all-good state when nothing is
+  wrong, the connections line, the mode card and the health details; then the range bar, the
+  timeline and the tabs Alarms (default), Holds, Commands and Audit. Commands and Audit show as
+  tabs only in expert view; their URLs work either way. A link straight to another tab scrolls
+  its tab strip into view once.
 -->
 <script lang="ts">
   import Card from '$ui/Card.svelte';
@@ -42,6 +45,16 @@
   import { settings, t, tc, tOpt } from '$lib/core/settings.svelte';
   import type { AlarmEvent, AuditEvent, CommandEvent } from '$lib/core/types';
   import Health from './Health.svelte';
+  import Details from '$ui/Details.svelte';
+  import InlineMessage from '$ui/InlineMessage.svelte';
+  import ProblemCard from '$components/status/ProblemCard.svelte';
+  import RollbackDialog from '$components/settings/RollbackDialog.svelte';
+  import { cfg } from '$lib/core/cfg.svelte';
+  import { fieldHash } from '$lib/settings/sections';
+  import { notifyHealth } from '$lib/notify/notifyHealth.svelte';
+  import { setupProgress } from '$lib/setup/progress.svelte';
+  import { deriveProblems, headline, undoTarget } from '$lib/status/problems';
+  import { buildHash } from '$lib/core/router.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
 
@@ -50,7 +63,143 @@
 
   const active = $derived(tabOf(STATUS_TABS, router.location.sub));
   const mode = $derived(modeView(ctl.control, ctl.decision, ctl.config).key);
-  const setupHint = $derived(mode !== 'auto' && mode !== 'unknown');
+
+  $effect(() => setupProgress.watch(ctl, live));
+  $effect(() => {
+    void ctl.config?.version;
+    void setupProgress.refreshVersions();
+  });
+  $effect(() => {
+    void cfg.loadSchema();
+  });
+
+  const adapterHold = $derived(ctl.control?.adapter ?? null);
+  const problems = $derived(
+    deriveProblems({
+      alarms: ctl.control?.alarms ?? [],
+      hold: adapterHold?.hold
+        ? { reason: adapterHold.hold, latched: adapterHold.hold_latched }
+        : null,
+      checks: live.health?.checks ?? null,
+      liveLost: live.lost,
+      notifyFailing: notifyHealth.failing,
+      mode,
+      setup: setupProgress.summary,
+    }),
+  );
+  const headlineKind = $derived(headline(problems, mode));
+  const headlineText = $derived(
+    headlineKind === 'one'
+      ? t('statusHeadOne', { what: problemTitle(problems[0]!) })
+      : headlineKind === 'many'
+        ? t('statusHeadMany', { n: problems.length })
+        : t(`statusHead_${headlineKind}` as 'statusHead_allGood'),
+  );
+  const headlineTone = $derived(
+    problems.some((problem) => problem.severity === 'critical')
+      ? 'stopped'
+      : problems.length > 0
+        ? 'limited'
+        : headlineKind === 'allGood'
+          ? 'ok'
+          : 'unknown',
+  );
+  const undo = $derived(undoTarget(setupProgress.versions, live.clock));
+  let rollingBack = $state<number | null>(null);
+  let undone = $state<number | null>(null);
+
+  function problemTitle(problem: (typeof problems)[number]): string {
+    const code = problem.code ?? '';
+    switch (problem.kind) {
+      case 'alarm':
+        return tc('alarm_', code);
+      case 'hold':
+        return tc('holdReason_', code);
+      case 'link':
+        return t(`problemLinkTitle_${code}` as 'problemLinkTitle_mqtt');
+      case 'live':
+        return t('problemLiveTitle');
+      case 'notify':
+        return t('problemNotifyTitle');
+      default:
+        return t('problemSetupTitle');
+    }
+  }
+
+  function fieldLink(field: string | null): string | null {
+    return field ? fieldHash(cfg.schema, field) : null;
+  }
+
+  function rolledBack(version: number): void {
+    rollingBack = null;
+    undone = version;
+    void setupProgress.refreshVersions();
+  }
+
+  const GOOD_STATES = new Set(['connected', 'alive', 'ok']);
+  type Tone = 'good' | 'neutral' | 'warn' | 'bad';
+  function checkTone(state: string | undefined): Tone {
+    if (state === undefined) return 'neutral';
+    if (GOOD_STATES.has(state)) return 'good';
+    if (state === 'disabled') return 'neutral';
+    return ['info', 'warning', 'starting', 'stale'].includes(state) ? 'warn' : 'bad';
+  }
+  const verdict = $derived(notifyHealth.verdict);
+  const connections = $derived.by(() => {
+    const checks = live.health?.checks;
+    const pump = checks
+      ? checks.heishamon === 'alive' && checks.mqtt === 'connected'
+        ? 'good'
+        : 'bad'
+      : 'neutral';
+    const notify: Tone =
+      verdict === null
+        ? 'neutral'
+        : verdict.failing
+          ? 'bad'
+          : verdict.key === 'notifyVerdictOff'
+            ? 'neutral'
+            : verdict.key === 'notifyVerdictUntested'
+              ? 'warn'
+              : 'good';
+    return [
+      {
+        id: 'pump',
+        tone: pump as Tone,
+        text: t(pump === 'good' ? 'connUp' : pump === 'bad' ? 'connDown' : 'connUnknown'),
+        href: buildHash('settings', ['connections']),
+      },
+      {
+        id: 'ha',
+        tone: checkTone(checks?.ha),
+        text: checks ? tc('state_', checks.ha) : t('connUnknown'),
+        href: buildHash('settings', ['connections']),
+      },
+      {
+        id: 'weather',
+        tone: checkTone(checks?.weather),
+        text: checks ? tc('state_', checks.weather) : t('connUnknown'),
+        href: buildHash('settings', ['house']),
+      },
+      {
+        id: 'notify',
+        tone: notify,
+        text: t(
+          verdict === null
+            ? 'connUnknown'
+            : verdict.failing
+              ? 'connNotifyFailing'
+              : verdict.key === 'notifyVerdictOff'
+                ? 'connNotifyOff'
+                : verdict.key === 'notifyVerdictUntested'
+                  ? 'connNotifyUntested'
+                  : 'connUp',
+        ),
+        href: buildHash('settings', ['alerts']),
+      },
+    ];
+  });
+  const CONN_ICON = { good: 'check', neutral: 'minus', warn: 'warning', bad: 'critical' } as const;
 
   let tabStrip = $state<HTMLElement | null>(null);
   onMount(() => {
@@ -235,16 +384,96 @@
 
 <h1>{t('statusTitle')}</h1>
 
-{#if setupHint}
-  <p class="setup-hint" data-testid="status-setup-link">
-    <a href="#/setup">{t('statusSetupLink')}</a>
+<section class="overview" data-help="activity.problems" aria-labelledby="status-headline">
+  <p id="status-headline" class="headline {headlineTone}" data-testid="status-headline">
+    <Icon
+      name={headlineTone === 'stopped'
+        ? 'critical'
+        : headlineTone === 'limited'
+          ? 'warning'
+          : 'check'}
+      size={22}
+    />
+    <span>{headlineText}</span>
   </p>
-{/if}
+
+  {#if undone !== null}
+    <InlineMessage tone="ok" testid="status-undone"
+      >{t('problemUndone', { version: undone })}</InlineMessage
+    >
+  {/if}
+
+  {#if problems.length > 0}
+    <ul class="problems" data-testid="status-problems">
+      {#each problems as problem (problem.id)}
+        <li>
+          <ProblemCard
+            {problem}
+            {ctl}
+            alarm={problem.kind === 'alarm'
+              ? (ctl.control?.alarms.find((item) => item.code === problem.code) ?? null)
+              : null}
+            monitors={ctl.control?.safety?.monitors ?? []}
+            hold={problem.kind === 'hold' && active !== 'holds'
+              ? { startedAt: holdStarted, windowH: escalationH, detail: openHold?.detail ?? null }
+              : null}
+            setup={problem.kind === 'setup' ? setupProgress.summary : null}
+            {undo}
+            onundo={undo ? () => (rollingBack = undo.to) : undefined}
+            fieldLink={fieldLink(problem.field)}
+          />
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <EmptyState
+      art="allQuiet"
+      title={headlineText}
+      text={t(headlineKind === 'allGood' ? 'statusAllGoodText' : 'statusQuietText')}
+      testid="status-all-good"
+    />
+  {/if}
+</section>
+
+<nav class="connections" aria-label={t('statusConnections')} data-help="activity.connections">
+  <h2>{t('statusConnections')}</h2>
+  <ul data-testid="status-connections">
+    {#each connections as item (item.id)}
+      <li>
+        <a
+          class="conn {item.tone}"
+          href={item.href}
+          data-testid="conn-{item.id}"
+          data-tone={item.tone}
+        >
+          <Icon name={CONN_ICON[item.tone]} size={16} />
+          <span class="name">{t(`conn_${item.id}` as 'conn_pump')}</span>
+          <span class="state">{item.text}</span>
+        </a>
+      </li>
+    {/each}
+  </ul>
+</nav>
 
 <div class="grid top">
-  <div class="span-6" data-help="activity.mode"><ModeCard {ctl} {live} /></div>
-  <div class="span-6" data-help="system.health"><Health {live} /></div>
+  <div class="span-12" data-help="activity.mode"><ModeCard {ctl} {live} /></div>
 </div>
+
+<Details summary={t('statusHealthDetails')} id="status-health" testid="status-health-details">
+  <Health {live} />
+  <p class="caption"><a href={buildHash('advanced', ['health'])}>{t('statusHealthMore')}</a></p>
+</Details>
+
+{#if rollingBack !== null && cfg.schema && ctl.config}
+  <RollbackDialog
+    version={rollingBack}
+    {ctl}
+    schema={cfg.schema}
+    config={ctl.config}
+    ondone={rolledBack}
+    onclose={() => (rollingBack = null)}
+  />
+{/if}
 
 <div class="range-bar" data-testid="activity-range" data-help="activity.range">
   <Segmented
@@ -523,9 +752,81 @@
   .top {
     margin-bottom: var(--space-4);
   }
-  .setup-hint {
-    margin: calc(-1 * var(--space-2)) 0 var(--space-3);
-    font-size: var(--fs-sm);
+  .overview {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .headline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--fs-emph);
+    font-weight: var(--fw-semibold);
+  }
+  .headline.ok {
+    color: var(--status-ok);
+  }
+  .headline.limited {
+    color: var(--status-limited);
+  }
+  .headline.stopped {
+    color: var(--status-stopped);
+  }
+  .problems {
+    display: grid;
+    gap: var(--space-3);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .connections {
+    margin-bottom: var(--space-4);
+  }
+  .connections h2 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--fs-body);
+    color: var(--muted);
+  }
+  .connections ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .conn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: var(--tap);
+    padding: 0.15rem 0.7rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    text-decoration: none;
+    font-size: var(--fs-body);
+  }
+  .conn:hover .name {
+    text-decoration: underline;
+  }
+  .conn.good :global(.icon) {
+    color: var(--status-ok);
+  }
+  .conn.warn :global(.icon) {
+    color: var(--status-limited);
+  }
+  .conn.bad :global(.icon) {
+    color: var(--status-stopped);
+  }
+  .conn .name {
+    font-weight: var(--fw-semibold);
+  }
+  .conn .state {
+    color: var(--muted);
   }
   .tab-strip {
     scroll-margin-top: var(--space-2);

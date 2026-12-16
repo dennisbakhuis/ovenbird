@@ -12,6 +12,16 @@ const SRC = join(__dirname, '..', '..');
  */
 const DYNAMIC_PREFIXES = [
   'activityRange_',
+  'conn_',
+  'problemLinkDoing_',
+  'problemLinkMeans_',
+  'problemLinkTitle_',
+  'setupPhase_',
+  'setupPhaseText_',
+  'setupState_',
+  'setupStep_',
+  'setupStepText_',
+  'statusHead_',
   'alarm_',
   'alarmAction_',
   'alarmNow_',
