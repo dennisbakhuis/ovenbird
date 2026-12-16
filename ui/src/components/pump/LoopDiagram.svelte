@@ -179,7 +179,7 @@
       <text class="cap" x="14" y="62">{t('loopCompressor')}</text>
       <text class="big" x="14" y="88">{formatValue(hz, 'Hz', 0, lang)}</text>
       <text class="val" x="14" y="118">
-        <tspan style:fill={SERIES.electric}>{kw(electricW)}</tspan>
+        <tspan class="electric">{kw(electricW)}</tspan>
         <tspan class="cap" dx="4">{t('loopElectric')}</tspan>
       </text>
       <text class="val" x="14" y="140">
@@ -259,7 +259,7 @@
       <text class="big" x="14" y="88">{formatValue(hz, 'Hz', 0, lang)}</text>
       <text class="cap" x="14" y="126">{t('loopOutdoor')}</text>
       <text class="val" x={width / 2 + 8} y="62">
-        <tspan style:fill={SERIES.electric}>{kw(electricW)}</tspan>
+        <tspan class="electric">{kw(electricW)}</tspan>
         <tspan class="cap" dx="4">{t('loopElectric')}</tspan>
       </text>
       <text class="val" x={width / 2 + 8} y="86">
@@ -379,6 +379,9 @@
   .big {
     font-size: var(--fs-display-3);
     font-weight: var(--fw-strong);
+  }
+  .electric {
+    fill: var(--series-electric-text);
   }
   .warn {
     fill: var(--status-limited);

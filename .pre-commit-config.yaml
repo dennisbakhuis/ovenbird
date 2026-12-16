@@ -35,7 +35,7 @@ repos:
         name: prettier (ui)
         entry: >-
           sh -c 'cd ui && for f in "$@"; do set -- "$@" "${f#ui/}"; shift; done;
-          exec npm exec --no -- prettier --check "$@"' prettier
+          exec npm exec --no -- prettier --check --ignore-unknown "$@"' prettier
         language: system
         files: ^ui/
         exclude: ^ui/(package-lock\.json|mock/fixtures/(config|schema|codes)\.json)$

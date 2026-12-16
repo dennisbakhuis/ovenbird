@@ -102,6 +102,7 @@
   --series-comfort: #0b8a68;
   --series-comfort-band: rgb(11 138 104 / 0.14);
   --series-electric: #b07a00;
+  --series-electric-text: #8f6400;
   --series-heat: #c62828;
   --series-defrost: #7e57c2;
   --series-dhw: #0a8592;
@@ -276,6 +277,7 @@
   --cat-limited: #e0a52c;
   --cat-frozen: #a78bdb;
   --cat-stopped: #ec6a60;
+  --on-solid: #141b25;
   --cat-manual: #6aa6f5;
   --cat-unknown: #8996a5;
 
@@ -287,6 +289,7 @@
   --series-comfort: #40d1a0;
   --series-comfort-band: rgb(64 209 160 / 0.18);
   --series-electric: #e0b440;
+  --series-electric-text: #e0b440;
   --series-heat: #ff6b63;
   --series-defrost: #b9a3e3;
   --series-dhw: #3cc8c8;

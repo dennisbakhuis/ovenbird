@@ -2,6 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Cascade layer order, before any stylesheet: the build may emit component layers ahead of
+         src/app.css, and the first layer seen ranks lowest. -->
+    <style>
+      @layer base, components;
+    </style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <!-- theme-color values mirror --bg in src/app.css (:root and :root[data-theme='dark']) -->

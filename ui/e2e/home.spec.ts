@@ -336,6 +336,15 @@ test.describe('Why and Replay links', () => {
     await expect(page.locator('[data-field="control_curve"]').first()).toBeVisible();
   });
 
+  test('a field link made before the schema loaded still reaches its section', async ({ page }) => {
+    await english(page);
+    await page.goto('./#/settings?field=control_curve');
+    await expect(page).toHaveURL(/#\/settings\/heating\?field=control_curve$/);
+    await expect(page.locator('[data-field="control_curve"]').first()).toBeVisible();
+    await page.goBack();
+    await expect(page).not.toHaveURL(/#\/settings\?field=/);
+  });
+
   test('clicking a decision row opens that period, not Replay', async ({
     page,
     context,

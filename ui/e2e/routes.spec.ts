@@ -1,5 +1,6 @@
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 import { settled } from './settle';
+import { unreadableButtons, unreadableText } from './contrast';
 import { allowedHeight } from './budget';
 import { mkdirSync } from 'node:fs';
 
@@ -170,6 +171,7 @@ const ROUTES: RouteSpec[] = [
 const PHONE_BUDGET: Record<string, number> = {
   home: 1960,
   'insights-why': 2600,
+  'insights-why-tick': 2600,
   'insights-weather': 1600,
   'insights-pump': 2500,
   status: 4500,
@@ -286,67 +288,9 @@ for (const viewport of VIEWPORTS) {
           }));
           expect(overflow.scroll, 'horizontal overflow').toBeLessThanOrEqual(overflow.inner);
 
-          const unreadable = await page.evaluate(() => {
-            const channels = (value: string): number[] | null => {
-              const rgb = value.match(/^rgba?\(([^)]+)\)$/);
-              if (rgb?.[1]) {
-                const parts = rgb[1]
-                  .split(/[\s,/]+/)
-                  .filter(Boolean)
-                  .map(Number);
-                return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
-              }
-              const srgb = value.match(/^color\(srgb ([^)]+)\)$/);
-              if (srgb?.[1]) {
-                const parts = srgb[1]
-                  .split(/[\s/]+/)
-                  .filter(Boolean)
-                  .map(Number);
-                return [
-                  (parts[0] ?? 0) * 255,
-                  (parts[1] ?? 0) * 255,
-                  (parts[2] ?? 0) * 255,
-                  parts[3] ?? 1,
-                ];
-              }
-              return null;
-            };
-            const luminance = (c: number[]) => {
-              const [r, g, b] = c.slice(0, 3).map((v) => {
-                const s = v / 255;
-                return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-              });
-              return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
-            };
-            const ground = (element: Element): number[] | null => {
-              for (let node: Element | null = element; node; node = node.parentElement) {
-                const fill = channels(getComputedStyle(node).backgroundColor);
-                if (fill && fill[3] === 1) return fill;
-              }
-              return channels(getComputedStyle(document.body).backgroundColor);
-            };
-            return [...document.querySelectorAll<HTMLElement>('.btn')]
-              .filter((button) => {
-                const box = button.getBoundingClientRect();
-                return (
-                  box.width > 0 &&
-                  box.height > 0 &&
-                  (button.textContent ?? '').trim() !== '' &&
-                  !button.matches(':disabled, [aria-disabled="true"]')
-                );
-              })
-              .flatMap((button) => {
-                const text = channels(getComputedStyle(button).color);
-                const back = ground(button);
-                if (!text || !back) return [];
-                const [light, dark] = [luminance(text), luminance(back)].sort((a, b) => b - a);
-                const ratio = ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
-                return ratio < 4.5
-                  ? [`${(button.textContent ?? '').trim().slice(0, 40)}: ${ratio.toFixed(2)}`]
-                  : [];
-              });
-          });
+          const unreadable = await unreadableButtons(page);
           expect(unreadable, 'button text contrast').toEqual([]);
+          expect(await unreadableText(page), 'text contrast').toEqual([]);
 
           if (viewport.width <= 640) {
             const budget = PHONE_BUDGET[route.name] ?? DEFAULT_PHONE_BUDGET;
@@ -407,6 +351,29 @@ test.describe('shell', () => {
     await expect(page.getByTestId('mode-chip')).toBeFocused();
     await page.getByTestId('strip-hold').click();
     await expect(page).toHaveURL(/#\/status\/holds$/);
+  });
+
+  test('This device stays the same while the configuration loads', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api\/v1\/config(\/schema)?(\?.*)?$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('./#/settings/app');
+    const radio = page.getByTestId('theme-dark');
+    await expect(radio).toBeVisible();
+    const before = await radio.elementHandle();
+    await radio.focus();
+    release();
+    await expect(page.getByTestId('settings-rail')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(await before?.evaluate((node) => node.isConnected)).toBe(true);
+    await page.keyboard.press('Space');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
   test('This device switches theme and language at once, by keyboard too', async ({ page }) => {

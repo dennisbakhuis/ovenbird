@@ -15,6 +15,15 @@ const MOCK_APPLY_LIMITS = {
   OVENBIRD_MOCK_APPLY_DAY_LIMIT: '0',
 };
 
+/**
+ * The suite tests the production bundle, as the service serves it, on the mock API: the build
+ * orders and merges CSS differently from the dev server (0.8.4 shipped unreadable link buttons
+ * that only the bundle showed). E2E_DEV=1 uses the dev server instead, for quick iteration.
+ */
+const SERVE_COMMAND = process.env['E2E_DEV']
+  ? `npx vite --mode mock --port ${MOCK_PORT} --strictPort --host 127.0.0.1`
+  : `npx vite build --mode mock --outDir dist-mock --emptyOutDir --logLevel warn && npx vite preview --mode mock --outDir dist-mock --port ${MOCK_PORT} --strictPort --host 127.0.0.1`;
+
 /** Browser and mock service run in one fixed zone, so the suite reads the same on every machine and CI. */
 const E2E_TIMEZONE = 'Europe/Amsterdam';
 
@@ -45,6 +54,7 @@ export default defineConfig({
   testDir: 'e2e',
   projects: [
     { name: 'routes', testMatch: 'routes.spec.ts' },
+    { name: 'readable', testMatch: 'readable.spec.ts', dependencies: ['routes'] },
     { name: 'flows', testMatch: 'flows.spec.ts', dependencies: ['routes'] },
     { name: 'real', testMatch: 'real.spec.ts', dependencies: ['routes'] },
     { name: 'weather', testMatch: 'weather-states.spec.ts', dependencies: ['routes'] },
@@ -91,10 +101,10 @@ export default defineConfig({
   webServer: baseURL
     ? undefined
     : {
-        command: `npx vite --mode mock --port ${MOCK_PORT} --strictPort --host 127.0.0.1`,
+        command: SERVE_COMMAND,
         url: MOCK_URL,
         reuseExistingServer: false,
-        timeout: 60_000,
+        timeout: 120_000,
         env: { TZ: E2E_TIMEZONE, ...MOCK_APPLY_LIMITS },
       },
 });

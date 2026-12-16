@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-test.skip(Boolean(process.env['BASE_URL']), 'blocks lazy files of the mock dev server');
+test.skip(Boolean(process.env['BASE_URL']), 'blocks lazy files of the mock server');
+
+/** A lazy file of the app: the dev server's module or the production bundle's chunk. */
+const lazy = (dev: string, chunk: string) =>
+  new RegExp(
+    `/(${dev.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}|assets/${chunk}-[\\w-]+\\.js)(\\?.*)?$`,
+  );
 
 test.use({ viewport: { width: 1400, height: 1000 } });
 
@@ -10,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a page that failed to load says so and loads on the next visit', async ({ page }) => {
   let blocked = true;
-  await page.route('**/src/pages/Settings.svelte*', (route) =>
+  await page.route(lazy('src/pages/Settings.svelte', 'Settings'), (route) =>
     blocked ? route.abort() : route.continue(),
   );
   await page.goto('./#/settings');
@@ -27,12 +33,12 @@ test('a page that failed to load says so and loads on the next visit', async ({ 
 
 test('help opens on the next click after its first load failed', async ({ page }) => {
   let blocked = true;
-  await page.route('**/components/help/HelpDrawer.svelte*', (route) =>
+  await page.route(lazy('src/components/help/HelpDrawer.svelte', 'HelpDrawer'), (route) =>
     blocked ? route.abort() : route.continue(),
   );
   await page.goto('./#/');
   const failed = page.waitForEvent('requestfailed', (request) =>
-    request.url().includes('HelpDrawer.svelte'),
+    /HelpDrawer[.-]/.test(request.url()),
   );
   await page.getByTestId('help-button').click();
   await failed;
@@ -47,12 +53,15 @@ test('a tab still running an older build reloads itself once', async ({ page, ba
   page.on('load', () => (loads += 1));
   await page.goto('./#/');
   await expect(page.getByTestId('help-button')).toBeVisible();
-  await page.route('**/src/pages/Weather.svelte*', (route) => route.abort());
+  await page.route(lazy('src/pages/Weather.svelte', 'Weather'), (route) => route.abort());
   await page.route(`${baseURL}/`, async (route) => {
     if (route.request().resourceType() !== 'fetch') return route.continue();
     try {
       const response = await route.fetch();
-      const html = (await response.text()).replace('/src/main.ts', '/assets/index-newer.js');
+      const html = (await response.text()).replace(
+        /\/src\/main\.ts|\.\/assets\/index-[\w-]+\.js/,
+        './assets/index-newer.js',
+      );
       await route.fulfill({ response, body: html });
     } catch {
       /* the page reloaded itself while this request was in flight, which is what the test expects */
