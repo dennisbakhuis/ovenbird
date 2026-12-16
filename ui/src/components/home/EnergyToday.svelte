@@ -62,8 +62,8 @@
 >
   <div class="body">
     <StatChip
-      label={t('tileEnergy')}
-      icon="bolt"
+      plain
+      label={t('energyRange_today')}
       value={electricKwh !== null ? num(electricKwh) : '–'}
       unit="kWh"
       {caption}

@@ -20,6 +20,7 @@
     stale?: boolean;
     href?: string;
     size?: 'sm' | 'md' | 'lg';
+    plain?: boolean;
     title?: string;
     testid?: string;
     children?: Snippet;
@@ -38,6 +39,7 @@
     stale = false,
     href,
     size = 'md',
+    plain = false,
     title,
     testid,
     children,
@@ -56,6 +58,7 @@
   {href}
   class="stat {size} tone-{tone}"
   class:stale
+  class:plain
   class:link={Boolean(href)}
   {title}
   data-testid={testid}
@@ -89,6 +92,11 @@
     background: var(--surface);
     color: var(--text);
     text-decoration: none;
+  }
+  .stat.plain {
+    padding: 0;
+    border: 0;
+    background: none;
   }
   .stat.link:hover {
     border-color: var(--accent);

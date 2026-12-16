@@ -19,8 +19,11 @@ import {
   stoveDetails,
   stoveFact,
 } from './explain';
-import { dictionaries, translateOptional, type Language } from '$lib/i18n';
+import { en, translateOptional, type Language } from '$lib/i18n';
+import { nl } from '$lib/i18n/nl';
 import type { Decision, DecisionRecord } from '$lib/core/types';
+
+const dictionaries = { en, nl } as const;
 
 const languages: Language[] = ['en', 'nl'];
 const translator =

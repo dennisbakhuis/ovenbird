@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import config from '$mock/fixtures/config.json';
 import schema from '$mock/fixtures/schema.json';
-import { dictionaries, translateOptional } from '$lib/i18n';
+import { en, translateOptional } from '$lib/i18n';
+import { nl } from '$lib/i18n/nl';
 import { DraftStore, parseExport, type StorageLike } from './draft.svelte';
 import { checkChanges, checkNumber, fromDisplay, toDisplay } from './schema';
 import type { ConfigDoc, ConfigSchema } from './types';
+
+const dictionaries = { en, nl } as const;
 
 const doc = config as unknown as ConfigDoc;
 const sch = schema as unknown as ConfigSchema;

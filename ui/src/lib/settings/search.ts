@@ -78,7 +78,7 @@ export interface SettingsHit {
 }
 
 /** Translations the index reads: `cfg.<id>.label`, `cfg.<id>.help` and `section_<id>`. */
-export type Dictionaries = Readonly<Record<Language, Readonly<Record<string, string>>>>;
+export type Dictionaries = Readonly<Partial<Record<Language, Readonly<Record<string, string>>>>>;
 
 const WEIGHT = { label: 10, synonym: 9, key: 7, section: 4, help: 2 } as const;
 const MIN_QUERY = 2;

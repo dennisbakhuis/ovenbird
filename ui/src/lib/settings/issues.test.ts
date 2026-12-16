@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import schema from '$mock/fixtures/schema.json';
 import { auditDetail } from '$lib/activity/audit';
-import { dictionaries, translateOptional } from '$lib/i18n';
+import { en, translateOptional } from '$lib/i18n';
+import { nl } from '$lib/i18n/nl';
 import { issueText, type Lookup } from './issues';
 import { rollbackDiff } from '$lib/core/rollback';
 import config from '$mock/fixtures/config.json';
 import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
+
+const dictionaries = { en, nl } as const;
 
 const sch = schema as unknown as ConfigSchema;
 const doc = config as unknown as ConfigDoc;

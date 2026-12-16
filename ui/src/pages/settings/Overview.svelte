@@ -20,7 +20,7 @@
   import { settings, t, tOpt } from '$lib/core/settings.svelte';
   import { signalName } from '$lib/core/signalView';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
-  import { dictionaries, type MessageKey } from '$lib/i18n';
+  import { loadAllLanguages, loadedDictionaries, type MessageKey } from '$lib/i18n';
   import { FEATURES, isSwitchedOn, stateTone } from '$lib/settings/features';
   import { featureStatus } from '$lib/settings/featureStatus.svelte';
   import { haHost } from '$lib/settings/ha';
@@ -55,6 +55,10 @@
   const sectionName = (id: SectionId) => t(`section_${id}` as MessageKey);
 
   let query = $state('');
+  let dictionaries = $state(loadedDictionaries());
+  $effect(() => {
+    void loadAllLanguages().then((all) => (dictionaries = all));
+  });
   const index = $derived(buildIndex(schema, dictionaries, { expert: settings.expert }));
   const hits = $derived(searchSettings(index, query));
   const searching = $derived(query.trim().length >= 2);

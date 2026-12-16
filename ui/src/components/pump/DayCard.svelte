@@ -106,6 +106,7 @@
       </h3>
       <div class="chips" data-testid="pump-stats">
         <StatChip
+          plain
           size="sm"
           label={t('statStarts')}
           value={String(stats.starts)}
@@ -113,6 +114,7 @@
           testid="pump-starts"
         />
         <StatChip
+          plain
           size="sm"
           label={t('statRunMean')}
           value={minutes(stats.meanRunS)}
@@ -121,6 +123,7 @@
             : `${t('statRunLongest')} ${minutes(stats.longestRunS)}`}
         />
         <StatChip
+          plain
           size="sm"
           label={t('statDefrosts')}
           value={String(stats.defrosts)}
@@ -129,6 +132,7 @@
           iconColor={SERIES.defrost}
         />
         <StatChip
+          plain
           size="sm"
           label={t('statElectric')}
           value={kwh(energy?.electricKwh)}
@@ -137,6 +141,7 @@
           iconColor={SERIES.electric}
         />
         <StatChip
+          plain
           size="sm"
           label={t('statHeat')}
           value={kwh(energy?.heatKwh)}
@@ -145,6 +150,7 @@
           iconColor={SERIES.heat}
         />
         <StatChip
+          plain
           size="sm"
           label={t('statCop')}
           value={energy?.cop == null ? '–' : formatNum(energy.cop, 1, lang)}

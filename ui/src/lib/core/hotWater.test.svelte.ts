@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeSnapshot } from '$mock/fixtures';
 import { GLYPHS } from '$components/charts/glyphs';
-import { dictionaries } from '$lib/i18n';
+import { en } from '$lib/i18n';
+import { nl } from '$lib/i18n/nl';
 import {
   hasBusyVariant,
   hotWater,
@@ -13,6 +14,8 @@ import {
 } from './hotWater.svelte';
 import { settings, t, tc, tOpt } from './settings.svelte';
 import type { ConfigDoc, Snapshot } from './types';
+
+const dictionaries = { en, nl } as const;
 
 describe('hotWaterShown', () => {
   it('shows for on and hides for off, whatever the pump reports', () => {
@@ -110,9 +113,9 @@ describe('the hot-water store', () => {
     ),
   };
 
-  afterEach(() => {
+  afterEach(async () => {
     hotWater.connect(() => ({ snapshot: null, config: null }));
-    settings.setPreference('auto');
+    await settings.setPreference('auto');
   });
 
   it('shows hot water before it is connected', () => {
@@ -132,8 +135,8 @@ describe('the hot-water store', () => {
     expect(hotWater.shown).toBe(false);
   });
 
-  it('names a hot-water run neutrally in every translation while hot water is hidden', () => {
-    settings.setPreference('en');
+  it('names a hot-water run neutrally in every translation while hot water is hidden', async () => {
+    await settings.setPreference('en');
     hotWater.connect(() => ({ snapshot: withTank, config: doc('auto', true) }));
     expect(t('pumpStateDhw')).toBe('Hot water');
     hotWater.connect(() => ({ snapshot: noTank, config: doc('auto', true) }));
@@ -145,7 +148,7 @@ describe('the hot-water store', () => {
       'The pump is busy elsewhere: corrections are paused and the setpoint is not lowered.',
     );
     expect(t('pumpStateRunning')).toBe('Heating');
-    settings.setPreference('nl');
+    await settings.setPreference('nl');
     expect(t('pumpStateDhw')).toBe('Pomp elders bezig');
     expect(tOpt('frozenBy_dhw')).toBe('pomp elders bezig');
   });

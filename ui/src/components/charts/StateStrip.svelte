@@ -182,7 +182,7 @@
   </div>
   <div class:visually-hidden={!showList} class="list" data-testid="strip-list">
     {#each lanes as lane (lane.id)}
-      <h4>{lane.label}</h4>
+      <h3>{lane.label}</h3>
       <ul data-lane={lane.id}>
         {#if lane.events}
           {#each lane.events as event, i (`${event.at}-${i}`)}
@@ -293,7 +293,7 @@
     font-size: var(--fs-md);
     font-variant-numeric: tabular-nums;
   }
-  .list h4 {
+  .list h3 {
     margin: var(--space-2) 0 var(--chart-space-3);
     font-size: var(--fs-md);
   }

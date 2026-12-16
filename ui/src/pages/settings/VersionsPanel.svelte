@@ -287,7 +287,7 @@
     >
       <p class="muted caption">{t('lockedHelp')}</p>
       {#each fixedGroups as group (group.id)}
-        <h4>{tc('group_', group.id)}</h4>
+        <h3 class="group-title">{tc('group_', group.id)}</h3>
         {@render lockedTable(group.rows)}
       {/each}
     </Details>
@@ -363,7 +363,7 @@
     color: var(--muted);
     font-style: italic;
   }
-  h4 {
+  h3.group-title {
     margin: var(--space-4) 0 var(--space-1);
     font-size: var(--fs-xl);
   }

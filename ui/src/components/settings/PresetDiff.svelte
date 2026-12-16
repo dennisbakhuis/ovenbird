@@ -69,12 +69,12 @@
   data-help={help}
   aria-labelledby="preset-title"
 >
-  <h3 id="preset-title">
+  <h2 id="preset-title">
     <Icon name={chosen === current ? 'check' : 'arrowRight'} size={18} />
     {chosen === current
       ? t('presetInUse', { preset: presetName(chosen) })
       : t('presetSwitchTo', { preset: presetName(chosen) })}
-  </h3>
+  </h2>
   {#if chosen === current}
     <p class="muted" data-testid="preset-summary">
       {t('presetSameSummary', { n: rows.length - kept.length, kept: kept.length })}
@@ -131,14 +131,14 @@
     flex-direction: column;
     gap: var(--space-2);
   }
-  h3 {
+  h2 {
     display: flex;
     align-items: center;
     gap: 0.4rem;
     margin: 0;
     font-size: var(--fs-emph);
   }
-  h3 :global(.icon) {
+  h2 :global(.icon) {
     color: var(--accent);
   }
   p {

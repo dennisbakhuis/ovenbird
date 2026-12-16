@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import codes from '$mock/fixtures/codes.json';
-import { dictionaries, translateOptional, type Language } from '.';
+import { en, translateOptional, type Language } from '.';
+import { nl } from './nl';
+
+const dictionaries = { en, nl } as const;
 
 const languages: Language[] = ['en', 'nl'];
 

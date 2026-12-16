@@ -22,30 +22,6 @@ import { shadow as enShadow } from './en/shadow';
 import { trial as enTrial } from './en/trial';
 import { house as enHouse } from './en/house';
 import { weather as enWeather } from './en/weather';
-import { activity as nlActivity } from './nl/activity';
-import { setup as nlSetup } from './nl/setup';
-import { status as nlStatus } from './nl/status';
-import { advice as nlAdvice } from './nl/advice';
-import { codes as nlCodes } from './nl/codes';
-import { data as nlData } from './nl/data';
-import { replay as nlReplay } from './nl/replay';
-import { fields as nlFields } from './nl/fields';
-import { features as nlFeatures } from './nl/features';
-import { help as nlHelp } from './nl/help';
-import { home as nlHome } from './nl/home';
-import { hotwater as nlHotwater } from './nl/hotwater';
-import { integrations as nlIntegrations } from './nl/integrations';
-import { notify as nlNotify } from './nl/notify';
-import { insight as nlInsight } from './nl/insight';
-import { pump as nlPump } from './nl/pump';
-import { settings as nlSettings } from './nl/settings';
-import { setpoint as nlSetpoint } from './nl/setpoint';
-import { shell as nlShell } from './nl/shell';
-import { system as nlSystem } from './nl/system';
-import { shadow as nlShadow } from './nl/shadow';
-import { trial as nlTrial } from './nl/trial';
-import { house as nlHouse } from './nl/house';
-import { weather as nlWeather } from './nl/weather';
 
 export const en = {
   ...enShell,
@@ -77,38 +53,45 @@ export const en = {
 export type MessageKey = keyof typeof en;
 export type Dictionary = Record<MessageKey, string>;
 
-export const nl: Dictionary = {
-  ...nlShell,
-  ...nlHome,
-  ...nlSetpoint,
-  ...nlActivity,
-  ...nlSetup,
-  ...nlStatus,
-  ...nlSystem,
-  ...nlSettings,
-  ...nlFields,
-  ...nlFeatures,
-  ...nlWeather,
-  ...nlPump,
-  ...nlInsight,
-  ...nlCodes,
-  ...nlHelp,
-  ...nlAdvice,
-  ...nlShadow,
-  ...nlTrial,
-  ...nlHouse,
-  ...nlData,
-  ...nlReplay,
-  ...nlHotwater,
-  ...nlIntegrations,
-  ...nlNotify,
-};
-
-export const dictionaries = { en, nl } as const;
-export type Language = keyof typeof dictionaries;
-export type LanguagePreference = Language | 'auto';
+export type Language = 'en' | 'nl';
+export type Dictionaries = Partial<Record<Language, Dictionary>>;
 
 export const LANGUAGES: Language[] = ['en', 'nl'];
+
+const LOADERS: Record<Language, () => Promise<Dictionary>> = {
+  en: () => Promise.resolve(en),
+  nl: () => import('./nl/index').then((module) => module.nl),
+};
+
+const loaded: Dictionaries = { en };
+
+/**
+ * Load a language's messages; English is always there. Until a language is loaded its keys
+ * read in English.
+ */
+export async function loadLanguage(language: Language): Promise<void> {
+  loaded[language] ??= await LOADERS[language]();
+}
+
+/**
+ * Load every supported language, for the settings search that matches in all of them.
+ */
+export async function loadAllLanguages(): Promise<Dictionaries> {
+  await Promise.all(LANGUAGES.map((language) => loadLanguage(language)));
+  return { ...loaded };
+}
+
+/**
+ * The languages loaded so far.
+ */
+export function loadedDictionaries(): Dictionaries {
+  return { ...loaded };
+}
+
+function dictionary(language: Language): Dictionary {
+  return loaded[language] ?? en;
+}
+export type LanguagePreference = Language | 'auto';
 
 export type Params = Record<string, string | number>;
 
@@ -133,7 +116,7 @@ function fill(template: string, params: Params): string {
  * Translate a key, substituting `{name}` placeholders.
  */
 export function translate(language: Language, key: MessageKey, params: Params = {}): string {
-  return fill(dictionaries[language][key], params);
+  return fill(dictionary(language)[key], params);
 }
 
 /**
@@ -144,8 +127,8 @@ export function translateOptional(
   key: string,
   params: Params = {},
 ): string | undefined {
-  const dictionary: Record<string, string> = dictionaries[language];
-  const template = dictionary[key];
+  const messages: Record<string, string> = dictionary(language);
+  const template = messages[key];
   return template === undefined ? undefined : fill(template, params);
 }
 
