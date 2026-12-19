@@ -137,6 +137,7 @@
       {
         id: 'reconnects',
         label: t('boardPanelReconnects'),
+        unit: '',
         height: 70,
         digits: 0,
         zero: true,

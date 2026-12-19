@@ -97,16 +97,18 @@
       <p class="muted">{t('pumpSignal')}: <code>{action.signal}</code></p>
     </Why>
   </div>
-  <div class="actions">
-    <Button
-      onclick={start}
-      disabled={!action.available || admin === false || busy}
-      title={reason ?? undefined}
-      data-testid="pump-action-run-{action.id}"
-    >
-      {t('pumpActionRun')}
-    </Button>
-  </div>
+  {#if admin !== false}
+    <div class="actions">
+      <Button
+        onclick={start}
+        disabled={!action.available || busy}
+        title={reason ?? undefined}
+        data-testid="pump-action-run-{action.id}"
+      >
+        {t('pumpActionRun')}
+      </Button>
+    </div>
+  {/if}
   {#if admin === false}
     <p class="note muted">{t('pumpNotAdmin')}</p>
   {:else if reason}

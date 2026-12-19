@@ -376,10 +376,11 @@ the board alarms `heishamon_read_errors` (more than `board_read_error_pct_max`, 
 5 %, of the pump reads failed in the last hour; `detail` has the rate per kind),
 `heishamon_reconnects` (`board_reconnects_per_hour_max`, default 6, MQTT reconnects in
 the last hour) and `heishamon_low_heap` (free heap below `board_free_heap_min_bytes`,
-default 12000) (warning), and `heishamon_weak_wifi` (Wi-Fi signal below
+default 6000 since 0.8.8 so a healthy ESP8266 board, which reports roughly 10 to 25 kB,
+does not alarm; raised after three counter samples in a row below it) (warning), and `heishamon_weak_wifi` (Wi-Fi signal below
 `board_wifi_min_pct`, default 25 %; never on a board without Wi-Fi) (info); they clear
-once the number is well inside its limit and are switched off with
-`board_alarms_enabled`; see `system/heishamon`,
+once the number is well inside its limit, when the board has been silent for 3 minutes, and
+at once when `board_alarms_enabled` is switched off or a limit changes; see `system/heishamon`,
 `pump_setting_changed` (a writable pump setting changed without ovenbird, e.g. on the
 Panasonic remote; clears 24 h after the last such change), `pump_off_panel` (the pump
 reports `Heatpump_State` 0 without ovenbird having switched it off: switched off at the
@@ -1000,11 +1001,16 @@ dynamic bounds follow the current emitter and limits).
   `safety_starts_per_hour_max` (1 to 20, 4) and `safety_starts_per_day_max` (1 to 200,
   30) for `compressor_starts`, and the board alarm limits `board_alarms_enabled` (on),
   `board_read_error_pct_max` (above 0 to 100 %, 5), `board_reconnects_per_hour_max` (1 to
-  100, 6), `board_free_heap_min_bytes` (1000 to 500000, 12000) and `board_wifi_min_pct`
+  100, 6), `board_free_heap_min_bytes` (1000 to 500000, 6000) and `board_wifi_min_pct`
   (1 to 100, 25). `mqtt` also holds `heishamon_host`, the optional web address of the
   board (`host`, `host:port` or an http(s) URL, kept as `scheme://host[:port]`; no
-  credentials, path or query, no link-local or multicast address; empty is unset), used
-  only by `system/heishamon/settings`. `control_cycling_max_raise_k` is an advanced field of
+  credentials, path or query; no loopback, link-local (169.254/16, fe80::/10), multicast or
+  unspecified address, also not as an IPv4-mapped IPv6 address, and no numeric shorthand
+  such as `2852039166` or `0xa9fea9fe`; empty is unset), used only by
+  `system/heishamon/settings`. A host name is resolved at every fetch, all its addresses
+  are checked again and the connection goes to the checked address (the name stays the
+  `Host` header and the TLS name), so a changing DNS answer cannot reach a refused
+  address; private LAN ranges are allowed. `control_cycling_max_raise_k` is an advanced field of
   `cycling`.
 - `feature`: the feature a field tunes (the ids of `GET control/features`), null for a
   general field. `read_only`: true for a field the API does not change (the expert tier),
@@ -2699,7 +2705,7 @@ The HeishaMon board's health and the heat pump's lifetime counters.
            "reconnects_hour": 0,
            "lwt_offline_days": [{"date": "2026-12-19", "count": 0}],
            "limits": {"enabled": true, "read_error_pct_max": 5.0,
-                      "reconnects_per_hour_max": 6, "free_heap_min_bytes": 12000,
+                      "reconnects_per_hour_max": 6, "free_heap_min_bytes": 6000,
                       "wifi_min_pct": 25}},
  "lifetime": {"days": 410, "first_day": "2025-11-01", "last_day": "2026-12-18",
               "starts": 5120, "defrosts": 880, "run_hours": 6120.5,
@@ -2710,7 +2716,7 @@ The HeishaMon board's health and the heat pump's lifetime counters.
 before the first one; retained ones are ignored). `wired` is true when the board reports
 Wi-Fi `-1`; `wifi_pct` is then `null`, never a weak signal. `reads` and `reconnects_hour`
 come from differences of the board's counters over the last hour, kept once a minute; a
-board restart (uptime or a counter going back) starts them again, so they are `null`
+board restart (uptime or a counter going back; the 32-bit uptime wrap after 49.7 days is not one) starts them again, so they are `null`
 until the new run has 50 reads (`reads`) or a second sample (`reconnects_hour`). `kinds`
 are the failed reads per kind in percent of all reads. `lwt_offline_days` lists the last
 30 local days, oldest first, with the live (not retained) `Offline` notices of the
@@ -2735,9 +2741,12 @@ ovenbird does a `GET <heishamon_host>/getsettings` and keeps only the on/off opt
 `force_rules`, `mqtt_tls_enabled`, `logMqtt`, `logHexdump`, `logSerial1`); the board's
 passwords, SSID and user names are never read out. Only the configured `heishamon_host`
 is contacted (http or https, no credentials, redirects refused, proxies ignored,
-3 s timeout, 64 KiB at most) and the answer is cached for 30 s, so the board is not
-hammered; the address is expected on the private network. A failure is an answer, not an
-error: `ok` false with `error` `timeout`, `unreachable`, `too_large` or `bad_response`;
+3 s in total for connect, headers and body, 64 KiB at most) and the answer is cached for
+30 s, failures included, and concurrent requests share one fetch, so the board is not
+hammered; the address is expected on the private network (see `heishamon_host` for the
+refused addresses). A failure is an answer, not an error: `ok` false with `error`
+`timeout`, `unreachable` (also for a refused address), `too_large` or `bad_response` (also
+a host that does not speak HTTP);
 `configured` false without a host. It runs in a worker thread and never blocks the
 service.
 

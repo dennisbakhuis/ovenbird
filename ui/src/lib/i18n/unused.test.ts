@@ -115,6 +115,7 @@ const DYNAMIC_PREFIXES = [
   'pumpActionDone_',
   'pumpActionText_',
   'pumpEffect_',
+  'pumpRisk_',
   'pumpGroup_',
   'pumpLabel_',
   'pumpOwner_',

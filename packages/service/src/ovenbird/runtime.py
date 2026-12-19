@@ -23,7 +23,7 @@ from ovenbird.history.database import (
     text_from_reading,
 )
 from ovenbird.payloads import Json, health_payload, snapshot_payload
-from ovenbird.system.board import BoardWatch
+from ovenbird.system.board import BoardLimits, BoardWatch
 from ovenbird_core import (
     GridPower,
     Heartbeat,
@@ -35,6 +35,7 @@ from ovenbird_core import (
     SourceKind,
     StateStore,
 )
+from ovenbird_core.heishamon import uptime_went_back
 
 LOGGER = logging.getLogger("ovenbird.runtime")
 CRASH_LIMIT: Final = 5
@@ -98,7 +99,7 @@ class Runtime:
         self.weather_check: Callable[[Instant], str] | None = None
         self.defrost: Callable[[Snapshot], Json] | None = None
         self.board = BoardWatch()
-        self.board_hook: Callable[[], None] | None = None
+        self.board_hook: Callable[[BoardLimits | None], None] | None = None
         self._stats_sampled: tuple[float, float | None] | None = None
 
     def apply(self, item: ParseResult) -> None:
@@ -121,7 +122,7 @@ class Runtime:
             self.version += 1
         if self.board.observe(item) and self.board_hook is not None:
             try:
-                self.board_hook()
+                self.board_hook(None)
             except Exception:
                 LOGGER.exception("board alarm check failed")
         if self.history is None:
@@ -159,7 +160,7 @@ class Runtime:
             last is not None
             and last[1] is not None
             and heartbeat.uptime_s is not None
-            and heartbeat.uptime_s < last[1]
+            and uptime_went_back(last[1], heartbeat.uptime_s)
         )
         if last is not None and not restarted and 0.0 <= ts - last[0] < STATS_SAMPLE_S:
             return

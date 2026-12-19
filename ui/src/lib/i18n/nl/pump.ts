@@ -171,6 +171,18 @@ export const pump: Record<keyof typeof en, string> = {
     'Hoe ver het water onder zijn doel mag zakken voordat de bijverwarming start (J-serie en later).',
   pumpEffect_heater_stop_delta:
     'Hoe dicht het water bij zijn doel moet komen voordat de bijverwarming weer stopt (J-serie en later).',
+  pumpRisk_heater_on_outdoor:
+    'Verandert wanneer de bijverwarming mag aanslaan; een te hoge waarde kan de elektrische verwarming vaak laten draaien en veel geld kosten.',
+  pumpRisk_heater_delay_time:
+    'Verandert wanneer de bijverwarming mag aanslaan; een verkeerde waarde kan de elektrische verwarming laten draaien en veel geld kosten.',
+  pumpRisk_heater_start_delta:
+    'Verandert wanneer de bijverwarming start; een verkeerde waarde kan de elektrische verwarming laten draaien en veel geld kosten.',
+  pumpRisk_heater_stop_delta:
+    'Verandert wanneer de bijverwarming stopt; een verkeerde waarde kan de elektrische verwarming langer laten draaien dan nodig en veel geld kosten.',
+  pumpRisk_quiet_mode_priority:
+    'Verandert wat de pomp opgeeft in de stille modus: met Geluid kan het huis kouder blijven, met Capaciteit wordt de pomp luider.',
+  pumpRisk_holiday_mode:
+    'De pomp houdt het huis op zijn vakantietemperatuur tot je hem weer uitzet.',
   pumpProTitle: 'Pro-instellingen',
   pumpProWarning:
     'Deze instellingen veranderen hoe de pomp zelf werkt, buiten de regeling van ovenbird om. Wijzig er alleen een als je weet wat die doet.',

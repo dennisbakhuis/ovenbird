@@ -43,6 +43,8 @@ BOARD_PREFIXES: Final = ("1wire/", "s0/", "opentherm/")
 MAX_SCALAR_LENGTH: Final = 32
 MAX_STATS_LENGTH: Final = 4096
 MAX_TEXT_LENGTH: Final = 64
+UPTIME_WRAP_S: Final = 2**32 / 1000.0
+UPTIME_WRAP_MARGIN_S: Final = 3600.0
 _INT_RE: Final = re.compile(r"[+-]?[0-9]+", re.ASCII)
 _FLOAT_RE: Final = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?", re.ASCII)
 ONEWIRE_RE: Final = re.compile(r"1wire/([0-9A-Za-z_-]{1,32})(/alias)?", re.ASCII)
@@ -331,6 +333,30 @@ def parse_stats(text: str, *, retained: bool, instant: Instant) -> Heartbeat | P
         board=_text(obj.get("board")),
         rules_active=_count(obj.get("rules active")),
     )
+
+
+def uptime_went_back(previous_s: float, current_s: float, tolerance_s: float = 0.0) -> bool:
+    """Return whether a board uptime dropped for a reason other than the 32-bit wrap.
+
+    The board reports ``millis()``, which wraps to zero after 2**32 ms (49.7 days). A drop
+    from within an hour of that limit to within an hour of zero is that wrap, not a
+    restart.
+
+    Parameters
+    ----------
+    previous_s
+        Uptime of the earlier ``stats``, in seconds.
+    current_s
+        Uptime of the later ``stats``, in seconds.
+    tolerance_s
+        Smallest drop that counts.
+    """
+    if current_s + tolerance_s >= previous_s:
+        return False
+    wrapped = (
+        previous_s >= UPTIME_WRAP_S - UPTIME_WRAP_MARGIN_S and current_s <= UPTIME_WRAP_MARGIN_S
+    )
+    return not wrapped
 
 
 def _number(raw: Any) -> float | None:

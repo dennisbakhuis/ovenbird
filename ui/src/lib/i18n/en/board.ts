@@ -33,7 +33,7 @@ export const board = {
   boardLifeMaxHz: 'Highest compressor frequency',
   boardLifeMaxHzValue: '{hz} Hz on {day}',
   boardLifeNone: 'No completed days stored yet.',
-  boardLifeSince: 'Over {days} days since {first}; today is added tomorrow.',
+  boardLifeSince: 'Since {first} ({days} days); today is added tomorrow.',
   boardGraphs: 'Last 30 days',
   boardChartTitle: 'HeishaMon board, last 30 days',
   boardPanelErrors: 'Failed reads',
@@ -109,7 +109,7 @@ export const board = {
     'The alarm goes off when the board reconnected to MQTT this many times within an hour (default 6).',
   'cfg.board_free_heap_min_bytes.label': 'Lowest free heap',
   'cfg.board_free_heap_min_bytes.help':
-    'The alarm goes off when the board has less free heap than this (default 12000 bytes).',
+    'The alarm goes off when the free heap of the board is lower than this for three samples in a row (default 6000 bytes, which suits an ESP8266 board).',
   'cfg.board_wifi_min_pct.label': 'Weakest Wi-Fi signal',
   'cfg.board_wifi_min_pct.help':
     'The notice goes off when the Wi-Fi signal is weaker than this (default 25 %). A board on a network cable never triggers it.',

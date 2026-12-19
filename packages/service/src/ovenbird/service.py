@@ -72,7 +72,7 @@ from ovenbird.runtime import Runtime
 from ovenbird.signals import signal_candidates
 from ovenbird.stove.request import load_request
 from ovenbird.system.about import record_start
-from ovenbird.system.boardalarms import board_alarm_hook
+from ovenbird.system.boardalarms import board_alarm_hook, watch_board_alarms
 from ovenbird.system.facts import Facts
 from ovenbird.trial.release import ReleaseManager
 from ovenbird.trial.supervision import Supervision
@@ -654,6 +654,11 @@ def build_service(
     runtime.board.attach(facts, lambda: manager.settings.control_timezone)
     runtime.board_hook = board_alarm_hook(
         runtime.board, control.alarms, clock, lambda: manager.settings.board_limits()
+    )
+    board_hook = runtime.board_hook
+    control.reconfigure_hooks.append(lambda applied: board_hook(applied.board_limits()))
+    components.append(
+        Component("board-alarms", functools.partial(watch_board_alarms, board_hook, sleeper(clock)))
     )
     supervision = Supervision(
         runtime, lambda: manager.settings, control, manager, None, facts, started, starts

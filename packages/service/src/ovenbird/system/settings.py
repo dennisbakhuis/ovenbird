@@ -10,6 +10,7 @@ from pydantic import Field, field_validator
 
 from ovenbird.config.fromcore import FeatureSettings
 from ovenbird.system.board import BoardLimits
+from ovenbird.system.netguard import is_blocked, is_numeric_shorthand
 
 HOST_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-._")
 
@@ -18,7 +19,9 @@ def normalise_host(value: str) -> str:
     """Return ``http(s)://host[:port]`` for a host, host:port or http(s) URL of the board.
 
     Only a scheme, a host and a port are kept: no credentials, path, query or fragment,
-    and no link-local, multicast or unspecified address (the cloud metadata range).
+    and no loopback, link-local, multicast or unspecified address (the cloud metadata
+    range), nor numeric shorthand such as ``2852039166`` or ``0xa9fea9fe``. The same
+    check is made again on the resolved addresses at every request.
 
     Parameters
     ----------
@@ -52,8 +55,12 @@ def normalise_host(value: str) -> str:
     except ValueError:
         if not set(host.lower()) <= HOST_CHARS:
             raise ValueError("heishamon_host is not a valid host name") from None
+        if is_numeric_shorthand(host):
+            raise ValueError(
+                "heishamon_host must be a dotted address such as 192.168.1.20"
+            ) from None
     else:
-        if address.is_link_local or address.is_multicast or address.is_unspecified:
+        if is_blocked(address):
             raise ValueError("heishamon_host must be a normal LAN address")
     shown = f"[{host}]" if ":" in host else host.lower()
     return f"{parts.scheme}://{shown}" + (f":{port}" if port is not None else "")
@@ -76,7 +83,9 @@ class BoardSettings(FeatureSettings):
     board_reconnects_per_hour_max
         MQTT reconnects within an hour that raise ``heishamon_reconnects``.
     board_free_heap_min_bytes
-        Free heap below which ``heishamon_low_heap`` is raised.
+        Free heap below which ``heishamon_low_heap`` is raised, when three counter samples
+        in a row are below it. The default suits an ESP8266 board (a healthy one reports
+        roughly 10 to 25 kB free; an ESP32 reports hundreds of kB).
     board_wifi_min_pct
         Wi-Fi signal (percent) below which ``heishamon_weak_wifi`` is raised; not applied
         to a board without Wi-Fi.
@@ -86,7 +95,7 @@ class BoardSettings(FeatureSettings):
     board_alarms_enabled: bool = True
     board_read_error_pct_max: float = Field(default=5.0, gt=0.0, le=100.0)
     board_reconnects_per_hour_max: int = Field(default=6, ge=1, le=100)
-    board_free_heap_min_bytes: int = Field(default=12_000, ge=1000, le=500_000)
+    board_free_heap_min_bytes: int = Field(default=6_000, ge=1000, le=500_000)
     board_wifi_min_pct: int = Field(default=25, ge=1, le=100)
 
     @field_validator("heishamon_host", mode="before")

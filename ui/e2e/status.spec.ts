@@ -502,6 +502,7 @@ test.describe('HeishaMon board card', () => {
     await expect(page.locator('[data-problem="alarm:heishamon_read_errors"]')).toBeVisible();
     await expect(page.locator('[data-problem="alarm:heishamon_reconnects"]')).toBeVisible();
     await expect(card.getByTestId('heishamon-graphs').locator('svg').first()).toBeVisible();
+    await expect(card.getByTestId('heishamon-graphs')).not.toContainText('°C');
   });
 
   test('before the first statistics the card says so', async ({ page, context, baseURL }) => {

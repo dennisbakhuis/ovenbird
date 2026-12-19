@@ -187,13 +187,13 @@ def test_reconnect_burst_low_heap_and_weak_wifi() -> None:
     watch = BoardWatch()
     for minute in range(61):
         watch.observe(
-            beat(minute * 60.0, mqtt_reconnects=3 + minute // 8, free_heap_bytes=9000, wifi_pct=10)
+            beat(minute * 60.0, mqtt_reconnects=3 + minute // 8, free_heap_bytes=4000, wifi_pct=10)
         )
     result = findings(watch)
     assert result[AlarmCode.HEISHAMON_RECONNECTS] is not None
     assert result[AlarmCode.HEISHAMON_LOW_HEAP] is not None
     assert result[AlarmCode.HEISHAMON_WEAK_WIFI] is not None
-    assert findings(watch, free_heap_min_bytes=5000)[AlarmCode.HEISHAMON_LOW_HEAP] is None
+    assert findings(watch, free_heap_min_bytes=3000)[AlarmCode.HEISHAMON_LOW_HEAP] is None
     wired = BoardWatch()
     wired.observe(beat(0, wifi_pct=-1))
     assert findings(wired)[AlarmCode.HEISHAMON_WEAK_WIFI] is None
@@ -216,15 +216,16 @@ def test_the_hook_raises_and_clears_on_the_board() -> None:
     alarms = AlarmBoard()
     watch = BoardWatch()
     limits = BoardLimits()
-    hook = board_alarm_hook(watch, alarms, lambda: at(0), lambda: limits)
-    watch.observe(beat(0, free_heap_bytes=5000))
-    hook()
+    hook = board_alarm_hook(watch, alarms, lambda: at(120), lambda: limits)
+    for second in (0, 60, 120):
+        watch.observe(beat(second, free_heap_bytes=5000))
+        hook(None)
     assert alarms.is_active(AlarmCode.HEISHAMON_LOW_HEAP)
     alarm = alarms.get(AlarmCode.HEISHAMON_LOW_HEAP)
     assert alarm is not None
     assert alarm.detail["free_heap_bytes"] == 5000
-    watch.observe(beat(60, free_heap_bytes=40_000))
-    hook()
+    watch.observe(beat(180, free_heap_bytes=40_000))
+    hook(None)
     assert not alarms.is_active(AlarmCode.HEISHAMON_LOW_HEAP)
     apply_findings(alarms, dict.fromkeys(BOARD_CODES), at(0))
     assert alarms.active() == ()
@@ -443,7 +444,7 @@ def test_the_runtime_feeds_the_board_and_runs_the_hook() -> None:
     """A live heartbeat and an Offline notice reach the watch; the hook runs per sample."""
     runtime = Runtime(clock=FakeClock(T0))
     calls: list[int] = []
-    runtime.board_hook = lambda: calls.append(1)
+    runtime.board_hook = lambda _: calls.append(1)
     runtime.apply(beat(0))
     runtime.apply(beat(10))
     runtime.apply(beat(70))

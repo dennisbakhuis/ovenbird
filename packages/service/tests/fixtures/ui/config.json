@@ -30,11 +30,11 @@
       "value": true
     },
     "board_free_heap_min_bytes": {
-      "default": 12000,
+      "default": 6000,
       "locked": false,
       "source": "default",
       "stored": null,
-      "value": 12000
+      "value": 6000
     },
     "board_read_error_pct_max": {
       "default": 5.0,

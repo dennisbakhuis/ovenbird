@@ -27,6 +27,7 @@
   const locale = $derived(settings.language);
   const label = $derived(tOpt(`pumpSetting_${setting.id}`) ?? humanizeLabel(setting.id));
   const effect = $derived(tOpt(`pumpEffect_${setting.id}`));
+  const risk = $derived(tOpt(`pumpRisk_${setting.id}`));
   const owner = $derived(tOpt(`pumpOwner_${setting.owner}`) ?? setting.owner);
   const current = $derived(typeof setting.value === 'number' ? setting.value : null);
   const OPTIONS: Record<string, string[]> = {
@@ -37,6 +38,7 @@
   };
   const options = $derived(OPTIONS[setting.id] ?? null);
   const canEdit = $derived(setting.access === 'write' && setting.supported);
+  const hiddenFromViewer = $derived(setting.pro === true && admin === false);
   const FINISHED = ['verified', 'failed', 'refused', 'dropped'];
 
   let open = $state(false);
@@ -155,7 +157,7 @@
       >
     {/if}
   </div>
-  {#if canEdit}
+  {#if canEdit && !hiddenFromViewer}
     <div class="actions">
       <Button
         onclick={startEdit}
@@ -166,6 +168,9 @@
         {t('pumpEdit')}
       </Button>
     </div>
+  {/if}
+  {#if canEdit && risk}
+    <p class="note risk" data-testid="pump-risk-{setting.id}">{risk}</p>
   {/if}
   {#if canEdit && admin === false}
     <p class="note muted" data-testid="pump-not-admin">{t('pumpNotAdmin')}</p>
@@ -243,6 +248,9 @@
       >
     {/if}
     <p>{tOpt(`pumpEffect_${setting.id}`) ?? ''}</p>
+    {#if risk}
+      <InlineMessage tone="warn" icon testid="pump-risk-warning">{risk}</InlineMessage>
+    {/if}
     <label class="field">
       <span>{t('pumpTypeToConfirm', { value: Number.isNaN(parsed) ? '…' : parsed })}</span>
       <TextInput
@@ -313,6 +321,9 @@
   }
   .age.stale {
     color: var(--status-limited);
+  }
+  .risk {
+    color: var(--warn-text);
   }
   .note,
   .status {
