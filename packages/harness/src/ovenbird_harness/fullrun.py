@@ -469,6 +469,7 @@ class FullRun:
             running=board.state.running,
             defrosting=board.state.defrosting,
             commands_blocked=blocked,
+            powered=registers.heatpump_state == 1,
         )
 
     def run(self) -> RunResult:

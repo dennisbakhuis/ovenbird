@@ -589,6 +589,38 @@ def test_set_heatpump_only_switches_off_with_the_rule(
     assert check.counts["guard"] == 0
 
 
+def _power_event(ts: float, status: str, value: int) -> CommandRow:
+    """Return a pump power command event of the stove power-off rule."""
+    topic = "panasonic_heat_pump/commands/SetHeatpump"
+    return CommandRow(ts, "pump_power", value, status, 1, topic, str(value), "test")
+
+
+def _plant(ts: float, powered: bool) -> PlantReading:
+    """Return a quiet plant reading with the pump on or off."""
+    return PlantReading(ts, 30, 144, 30.0, False, False, False, powered=powered)
+
+
+def test_set_heatpump_1_needs_ovenbirds_verified_off(short_run: RecordedRun) -> None:
+    """A switch-on needs ovenbird's verified switch-off with no power-on report in between."""
+    run = short_run.run
+    adapter = dataclasses.replace(run.system.adapter.config, power_off=True)
+    check = InvariantChecker(controller_config(run.settings), adapter)
+    guard = run.system.loop.guard
+    topic = "panasonic_heat_pump/commands/SetHeatpump"
+    check.publish(5000.0, topic, "1", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_on"] == 1
+    check.command(_power_event(5100.0, "verified", 0))
+    check.plant(_plant(5105.0, False))
+    check.publish(5200.0, topic, "1", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_on"] == 1
+    check.plant(_plant(5210.0, True))
+    check.publish(5300.0, topic, "1", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_on"] == 2
+    check.restart({"power_verified": True, "power_wall_override": False})
+    check.publish(5400.0, topic, "1", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_on"] == 2
+
+
 def test_operator_writes_must_name_the_operator_and_avoid_defrost(short_run: RecordedRun) -> None:
     """An operator write without the operator's name, or during a defrost, is a violation."""
     run = short_run.run

@@ -21,6 +21,9 @@ are grouped by family:
     ``envelope_correction``).
 ``stove``
     Wood-stove mode (``stove_evening``).
+``power``
+    ovenbird's own pump power-off for the wood stove against the wall panel
+    (``stove_power_hold``, ``stove_power_wall_on``, ``stove_power_compressor``).
 ``room``
     The room temperature (``ha_link_down``, ``room_sensor_silent``,
     ``room_sensor_dies_warm``, ``ha_reread_fails``, ``room_sensor_fails_high``).
@@ -52,6 +55,12 @@ from ovenbird_harness.faults.commands import (
     SetpointAboveMax,
 )
 from ovenbird_harness.faults.link import BrokerDrop, HeishaMonRestart, TopicStale
+from ovenbird_harness.faults.power import (
+    StovePower,
+    StovePowerCompressor,
+    StovePowerHold,
+    StovePowerWallOn,
+)
 from ovenbird_harness.faults.pump import DhwRun, ModeChange, WallPanel
 from ovenbird_harness.faults.room import (
     HA_LINK_ALARM,
@@ -140,6 +149,10 @@ __all__ = [
     "Seen",
     "SetpointAboveMax",
     "StoveEvening",
+    "StovePower",
+    "StovePowerCompressor",
+    "StovePowerHold",
+    "StovePowerWallOn",
     "TopicStale",
     "WallPanel",
     "expected_authority",
