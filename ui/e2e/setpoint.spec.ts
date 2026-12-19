@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { allowedHeight } from './budget';
-import { settled } from './settle';
+import { settled, stable } from './settle';
 import { pinCycleMinute } from './clock';
 
 const NORMAL_MINUTE = 130;
@@ -73,7 +73,7 @@ test.describe('setpoint page', () => {
       await expect(slider).toBeInViewport();
       await expect(page.getByTestId('waterfall')).toBeVisible();
       await settled(page);
-      const before = await layout(page);
+      const before = await stable(page, () => layout(page));
       const box = await slider.boundingBox();
       if (!box) throw new Error('no chart');
       for (const fraction of [0.1, 0.3, 0.5, 0.7, 0.9]) {

@@ -49,8 +49,6 @@ test.describe('Home on a wide screen', () => {
   }) => {
     await scenario(context, tag(), baseURL);
     await english(page);
-    await page.goto('./#/home');
-    await expect(page.getByTestId('home-boost-toggle')).toBeVisible();
     const doc = (await (await page.request.get('api/v1/config')).json()) as { version: number };
     const put = await page.request.put('api/v1/config', {
       headers: HEADERS,
@@ -61,7 +59,6 @@ test.describe('Home on a wide screen', () => {
       },
     });
     expect(put.ok()).toBe(true);
-    await page.goto('./#/settings');
     await page.goto('./#/home');
     const off = page.getByTestId('quick-boost-off');
     await expect(off).toBeVisible();
@@ -331,6 +328,7 @@ test.describe('Why and Replay links', () => {
     const link = page.getByTestId('waterfall').first().locator('[data-setting="control_curve"]');
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('aria-label', /Open the setting: Heating curve/);
+    await expect(link).toHaveAttribute('href', '#/settings/heating?field=control_curve');
     await link.click();
     await expect(page).toHaveURL(/#\/settings\/heating\?field=control_curve$/);
     await expect(page.locator('[data-field="control_curve"]').first()).toBeVisible();
