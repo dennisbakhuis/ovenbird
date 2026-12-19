@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { initialState, makeControl, makeDecision } from '$mock/decisions';
 import { firstWriteText, notSendingNote, refusalFor, sentenceFor } from './controlText';
 import { powerStatus } from '$mock/power';
-import { controlFact } from './mode';
+import { controlFact, pumpOffBy } from './mode';
 import type { ConfigDoc, ControlStatus, Decision } from './types';
 import config from '$mock/fixtures/config.json';
 
@@ -115,12 +115,43 @@ describe('the pump switched off', () => {
     expect(sentenceFor(fact(switching), 'en', 0)).toBe('ovenbird is switching the pump off');
     const wall = { ...on, power: { ...on.power!, pump: 'on' as const, wall_override: true } };
     expect(sentenceFor(fact(wall), 'en', 0)).toMatch(
-      /switched the pump on at the panel.*wood stove/,
+      /switched the pump on at the panel.*wood-stove episode/,
     );
   });
 
   it('adds a note to a saved version', () => {
     const note = notSendingNote(fact(control('off-panel')), 'en', 0);
     expect(note).toBe('But the pump is switched off, so nothing is sent to it now.');
+  });
+});
+
+describe('the pump off while ovenbird is not controlling', () => {
+  const doc = config as unknown as ConfigDoc;
+  const base = (pump: 'off-panel' | 'off-stove'): ControlStatus => ({
+    ...makeControl(0, { paused: false, holdReleased: true }),
+    power: powerStatus({ pump }, doc, 0),
+  });
+
+  it('still reports who switched the pump off when paused', () => {
+    const paused = { ...base('off-stove'), paused: true, mode: 'shadow' as const };
+    expect(controlFact({ control: paused, decision: null, config: doc }).kind).toBe('paused');
+    expect(pumpOffBy(paused, null)).toBe('ovenbird');
+  });
+
+  it('still reports the panel when ovenbird is off', () => {
+    const off = { ...base('off-panel'), mode: 'off' as const };
+    expect(controlFact({ control: off, decision: null, config: doc }).kind).toBe('off');
+    expect(pumpOffBy(off, null)).toBe('panel');
+  });
+
+  it('still reports ovenbird as the cause while only watching', () => {
+    const watching = { ...base('off-stove'), configured_mode: 'shadow' as const };
+    expect(controlFact({ control: watching, decision: null, config: doc }).kind).toBe('watching');
+    expect(pumpOffBy(watching, null)).toBe('ovenbird');
+  });
+
+  it('reports nothing while the pump is on', () => {
+    const on = base('off-stove');
+    expect(pumpOffBy({ ...on, power: { ...on.power!, pump: 'on' as const } }, null)).toBeNull();
   });
 });

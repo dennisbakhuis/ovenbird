@@ -18,6 +18,7 @@
   import type { Mode } from '$lib/core/types';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
+  import PumpOffNotice from '$components/shell/PumpOffNotice.svelte';
   import Switch from '$ui/Switch.svelte';
   import Why from '$ui/Why.svelte';
 
@@ -90,6 +91,9 @@
     {/each}
   </ol>
 
+  {#if view.canPause}
+    <PumpOffNotice control={ctl.control} decision={ctl.decision} variant="warn" />
+  {/if}
   {#if view.canPause || view.canResume}
     <div class="switch-row" data-help="status.switch">
       <span class="switch-label" id="mode-switch-label">{t('modeSwitch')}</span>

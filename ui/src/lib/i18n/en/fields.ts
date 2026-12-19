@@ -369,13 +369,13 @@ export const fields = {
   'cfg.pv_energy_signal.help': 'Counter (Wh or kWh) of the energy the solar panels produced.',
   'cfg.control_stove_power_off.label': 'Switch the pump off during a wood-stove episode',
   'cfg.control_stove_power_off.help':
-    'While the stove warms the room above the switch-off value, ovenbird switches the pump off and on again below the switch-on value. Off by default. The pump keeps its own frost protection while it has power.',
+    'While the stove warms the room to the switch-off value or higher, ovenbird switches the pump off and on again below the switch-on value. Off by default. The pump keeps its own frost protection while it has power.',
   'cfg.control_stove_power_mode.label': 'Thresholds are',
   'cfg.control_stove_power_mode.help':
     'Absolute: fixed room temperatures. Relative: a margin above the room target in effect (comfort plus a boost or away), so the thresholds move along with it.',
   'cfg.control_stove_power_mode.opt.absolute': 'Absolute (°C)',
   'cfg.control_stove_power_mode.opt.relative': 'Relative to the room target (K)',
-  'cfg.control_stove_power_off_c.label': 'Switch off above',
+  'cfg.control_stove_power_off_c.label': 'Switch off at or above',
   'cfg.control_stove_power_off_c.help':
     'The pump is switched off while the room is above this temperature.',
   'cfg.control_stove_power_on_c.label': 'Switch on again below',

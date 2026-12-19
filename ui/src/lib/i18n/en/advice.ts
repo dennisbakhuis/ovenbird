@@ -138,7 +138,7 @@ export const advice = {
   alarmYou_mqtt_connection_reverted:
     "Check the new broker's address, port, user name and HeishaMon base, test it again under MQTT and save it once the test finds HeishaMon data.",
   alarmNow_pump_off_panel:
-    'Counts the whole system as off: every tick is refused and nothing is sent. Reading and recording go on.',
+    'The pump is switched off at the wall panel; ovenbird sends nothing until it is on again. Reading and recording go on.',
   alarmYou_pump_off_panel:
     'Switch the pump on at the wall panel when you want heating again. The pump keeps its own frost protection while it has power.',
 };

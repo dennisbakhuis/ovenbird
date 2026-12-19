@@ -379,13 +379,13 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.pv_energy_signal.help': 'Teller (Wh of kWh) van de energie die de zonnepanelen opwekten.',
   'cfg.control_stove_power_off.label': 'Pomp uitzetten tijdens een houtkacheluur',
   'cfg.control_stove_power_off.help':
-    'Zolang de kachel de kamer warmer maakt dan de uitschakelwaarde, zet ovenbird de pomp uit en onder de inschakelwaarde weer aan. Standaard uit. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
+    'Zolang de kachel de kamer tot de uitschakelwaarde of hoger verwarmt, zet ovenbird de pomp uit en onder de inschakelwaarde weer aan. Standaard uit. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
   'cfg.control_stove_power_mode.label': 'Drempels zijn',
   'cfg.control_stove_power_mode.help':
     'Absoluut: vaste kamertemperaturen. Relatief: een marge boven het geldende kamerdoel (comfort plus boost of afwezig), zodat de drempels meebewegen.',
   'cfg.control_stove_power_mode.opt.absolute': 'Absoluut (°C)',
   'cfg.control_stove_power_mode.opt.relative': 'Relatief aan het kamerdoel (K)',
-  'cfg.control_stove_power_off_c.label': 'Uitzetten boven',
+  'cfg.control_stove_power_off_c.label': 'Uitzetten vanaf',
   'cfg.control_stove_power_off_c.help':
     'De pomp gaat uit zolang de kamer warmer is dan deze temperatuur.',
   'cfg.control_stove_power_on_c.label': 'Weer aanzetten onder',
