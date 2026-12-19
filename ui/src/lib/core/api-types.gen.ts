@@ -1094,6 +1094,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/pump/actions/{action_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Act
+     * @description Trigger a one-shot pump action (pro mode, ``confirm`` required), or say why not.
+     */
+    post: operations['act_api_v1_pump_actions__action_id__post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/pump/settings': {
     parameters: {
       query?: never;
@@ -2986,6 +3006,23 @@ export interface components {
       valid: boolean;
       warnings: components['schemas']['ValidationIssue'][];
     };
+    /** @description One one-shot action: its command, the report that verifies it, whether it is possible. */
+    PumpActionInfo: {
+      available: boolean;
+      command: string;
+      done: number | string;
+      /** @enum {string} */
+      id: 'force_defrost' | 'error_reset';
+      last: components['schemas']['PumpWrite'] | null;
+      refusal: components['schemas']['PumpActionRefusal'] | null;
+      signal: string;
+      timeout_s: number;
+    };
+    /** @description Why a one-shot action cannot be requested now (a refusal code and its message). */
+    PumpActionRefusal: {
+      code: string;
+      message: string;
+    };
     /** @description Lifetime counters of the heat pump summed over the ``daily`` table. */
     PumpLifetime: {
       days: number;
@@ -3004,7 +3041,11 @@ export interface components {
       name: string;
       source: string;
     };
-    /** @description One row of the pump settings; only the writable rows carry the write keys. */
+    /**
+     * @description One row of the pump settings; only the writable rows carry the write keys.
+     *
+     *     A pro setting carries ``"pro": true``; it is writable only in pro mode.
+     */
     PumpSetting: {
       /** @enum {string} */
       access: 'read' | 'write';
@@ -3017,14 +3058,17 @@ export interface components {
       max?: number;
       min?: number;
       owner: components['schemas']['OwnerName'];
+      pro?: boolean;
       signal: string;
       supported: boolean;
       unit: string | null;
       value: number | string | boolean | null;
     };
-    /** @description ``GET pump/settings``: whether writes are possible, the model and its profile, every row. */
+    /** @description ``GET pump/settings``: writability, the model and its profile, pro mode, rows, actions. */
     PumpSettingsPage: {
+      actions: components['schemas']['PumpActionInfo'][];
       model: number | string | boolean | null;
+      pro: boolean;
       profile: components['schemas']['PumpProfileInfo'] | null;
       refusals: string[];
       settings: components['schemas']['PumpSetting'][];
@@ -3057,7 +3101,7 @@ export interface components {
       status: string | null;
       to: number | null;
     };
-    /** @description ``202`` of ``POST pump/settings/{id}``: the queued command event. */
+    /** @description ``202`` of ``POST pump/settings/{id}`` and ``POST pump/actions/{id}``: the queued event. */
     PumpWriteResult: {
       command: components['schemas']['CommandEvent'];
     };
@@ -5241,6 +5285,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['NotifyTestResult'];
+        };
+      };
+    };
+  };
+  act_api_v1_pump_actions__action_id__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        action_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PumpWriteResult'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

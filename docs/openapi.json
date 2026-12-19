@@ -7635,6 +7635,87 @@
         ],
         "type": "object"
       },
+      "PumpActionInfo": {
+        "description": "One one-shot action: its command, the report that verifies it, whether it is possible.",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "id": {
+            "enum": [
+              "force_defrost",
+              "error_reset"
+            ],
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PumpWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PumpActionRefusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signal": {
+            "type": "string"
+          },
+          "timeout_s": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "command",
+          "signal",
+          "done",
+          "timeout_s",
+          "available",
+          "refusal",
+          "last"
+        ],
+        "type": "object"
+      },
+      "PumpActionRefusal": {
+        "description": "Why a one-shot action cannot be requested now (a refusal code and its message).",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
       "PumpLifetime": {
         "description": "Lifetime counters of the heat pump summed over the ``daily`` table.",
         "properties": {
@@ -7729,7 +7810,7 @@
         "type": "object"
       },
       "PumpSetting": {
-        "description": "One row of the pump settings; only the writable rows carry the write keys.",
+        "description": "One row of the pump settings; only the writable rows carry the write keys.\n\nA pro setting carries ``\"pro\": true``; it is writable only in pro mode.",
         "properties": {
           "access": {
             "enum": [
@@ -7786,6 +7867,9 @@
           "owner": {
             "$ref": "#/components/schemas/OwnerName"
           },
+          "pro": {
+            "type": "boolean"
+          },
           "signal": {
             "type": "string"
           },
@@ -7834,8 +7918,14 @@
         "type": "object"
       },
       "PumpSettingsPage": {
-        "description": "``GET pump/settings``: whether writes are possible, the model and its profile, every row.",
+        "description": "``GET pump/settings``: writability, the model and its profile, pro mode, rows, actions.",
         "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/PumpActionInfo"
+            },
+            "type": "array"
+          },
           "model": {
             "anyOf": [
               {
@@ -7851,6 +7941,9 @@
                 "type": "null"
               }
             ]
+          },
+          "pro": {
+            "type": "boolean"
           },
           "profile": {
             "anyOf": [
@@ -7883,7 +7976,9 @@
           "refusals",
           "model",
           "profile",
-          "settings"
+          "pro",
+          "settings",
+          "actions"
         ],
         "type": "object"
       },
@@ -8076,7 +8171,7 @@
         "type": "object"
       },
       "PumpWriteResult": {
-        "description": "``202`` of ``POST pump/settings/{id}``: the queued command event.",
+        "description": "``202`` of ``POST pump/settings/{id}`` and ``POST pump/actions/{id}``: the queued event.",
         "properties": {
           "command": {
             "$ref": "#/components/schemas/CommandEvent"
@@ -13656,6 +13751,45 @@
           }
         },
         "summary": "Notifications Test"
+      }
+    },
+    "/api/v1/pump/actions/{action_id}": {
+      "post": {
+        "description": "Trigger a one-shot pump action (pro mode, ``confirm`` required), or say why not.",
+        "operationId": "act_api_v1_pump_actions__action_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PumpWriteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Act"
       }
     },
     "/api/v1/pump/settings": {
