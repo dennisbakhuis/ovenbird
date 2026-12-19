@@ -874,6 +874,240 @@
         ],
         "type": "string"
       },
+      "BoardHealth": {
+        "description": "The HeishaMon board: latest ``stats`` numbers, read-error rates and LWT cycles.",
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "board": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firmware": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "free_heap_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "free_memory_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/BoardLimits"
+          },
+          "lwt_offline_days": {
+            "items": {
+              "$ref": "#/components/schemas/BoardLwtDay"
+            },
+            "type": "array"
+          },
+          "mqtt_reconnects": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardReads"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reconnects_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restarts_seen": {
+            "type": "integer"
+          },
+          "rules_active": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uptime_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voltage_v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wifi_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wired": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "known",
+          "age_s",
+          "firmware",
+          "board",
+          "uptime_s",
+          "wired",
+          "wifi_pct",
+          "voltage_v",
+          "free_memory_pct",
+          "free_heap_bytes",
+          "mqtt_reconnects",
+          "rules_active",
+          "restarts_seen",
+          "reads",
+          "reconnects_hour",
+          "lwt_offline_days",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "BoardLimits": {
+        "description": "The thresholds of the board alarms.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "free_heap_min_bytes": {
+            "type": "integer"
+          },
+          "read_error_pct_max": {
+            "type": "number"
+          },
+          "reconnects_per_hour_max": {
+            "type": "integer"
+          },
+          "wifi_min_pct": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "read_error_pct_max",
+          "reconnects_per_hour_max",
+          "free_heap_min_bytes",
+          "wifi_min_pct"
+        ],
+        "type": "object"
+      },
+      "BoardLwtDay": {
+        "description": "Offline notices of one local day.",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "count"
+        ],
+        "type": "object"
+      },
+      "BoardReads": {
+        "description": "Failed pump reads over the last hour, from counter differences.",
+        "properties": {
+          "error_pct": {
+            "type": "number"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "reads": {
+            "type": "integer"
+          },
+          "window_s": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "window_s",
+          "reads",
+          "error_pct",
+          "kinds"
+        ],
+        "type": "object"
+      },
       "BoostRequest": {
         "description": "A manual boost: an offset to comfort or an absolute room target, until a time.",
         "properties": {
@@ -7083,6 +7317,74 @@
         ],
         "type": "object"
       },
+      "PumpLifetime": {
+        "description": "Lifetime counters of the heat pump summed over the ``daily`` table.",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "defrosts": {
+            "type": "integer"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_compressor_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_compressor_hz_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_hours": {
+            "type": "number"
+          },
+          "starts": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "first_day",
+          "last_day",
+          "starts",
+          "defrosts",
+          "run_hours",
+          "max_compressor_hz",
+          "max_compressor_hz_day"
+        ],
+        "type": "object"
+      },
       "PumpPowerName": {
         "enum": [
           "on",
@@ -10149,6 +10451,73 @@
           "simulation",
           "clock_speed",
           "safety_net"
+        ],
+        "type": "object"
+      },
+      "SystemHeishamon": {
+        "description": "``GET system/heishamon``: the board's health and the pump's lifetime counters.",
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/BoardHealth"
+          },
+          "lifetime": {
+            "$ref": "#/components/schemas/PumpLifetime"
+          }
+        },
+        "required": [
+          "board",
+          "lifetime"
+        ],
+        "type": "object"
+      },
+      "SystemHeishamonSettings": {
+        "description": "``GET system/heishamon/settings``: the board's own on/off options, read-only.",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timeout",
+                  "unreachable",
+                  "too_large",
+                  "bad_response"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "configured",
+          "host",
+          "ok",
+          "error",
+          "options"
         ],
         "type": "object"
       },
@@ -13238,6 +13607,44 @@
           }
         },
         "summary": "About"
+      }
+    },
+    "/api/v1/system/heishamon": {
+      "get": {
+        "description": "``GET system/heishamon``: the board's health and the pump's lifetime counters.",
+        "operationId": "heishamon_api_v1_system_heishamon_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHeishamon"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Heishamon"
+      }
+    },
+    "/api/v1/system/heishamon/settings": {
+      "get": {
+        "description": "``GET system/heishamon/settings``: the board's own options (admin).",
+        "operationId": "board_settings_api_v1_system_heishamon_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHeishamonSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Board Settings"
       }
     },
     "/api/v1/trial/envelope-proof": {

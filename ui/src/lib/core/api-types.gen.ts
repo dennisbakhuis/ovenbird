@@ -1276,6 +1276,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/system/heishamon': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Heishamon
+     * @description ``GET system/heishamon``: the board's health and the pump's lifetime counters.
+     */
+    get: operations['heishamon_api_v1_system_heishamon_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/system/heishamon/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Board Settings
+     * @description ``GET system/heishamon/settings``: the board's own options (admin).
+     */
+    get: operations['board_settings_api_v1_system_heishamon_settings_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/trial/envelope-proof': {
     parameters: {
       query?: never;
@@ -1525,6 +1565,48 @@ export interface components {
     };
     /** @enum {string} */
     BasicsStatusName: 'collecting' | 'provisional' | 'credible';
+    /** @description The HeishaMon board: latest ``stats`` numbers, read-error rates and LWT cycles. */
+    BoardHealth: {
+      age_s: number | null;
+      board: string | null;
+      firmware: string | null;
+      free_heap_bytes: number | null;
+      free_memory_pct: number | null;
+      known: boolean;
+      limits: components['schemas']['BoardLimits'];
+      lwt_offline_days: components['schemas']['BoardLwtDay'][];
+      mqtt_reconnects: number | null;
+      reads: components['schemas']['BoardReads'] | null;
+      reconnects_hour: number | null;
+      restarts_seen: number;
+      rules_active: number | null;
+      uptime_s: number | null;
+      voltage_v: number | null;
+      wifi_pct: number | null;
+      wired: boolean;
+    };
+    /** @description The thresholds of the board alarms. */
+    BoardLimits: {
+      enabled: boolean;
+      free_heap_min_bytes: number;
+      read_error_pct_max: number;
+      reconnects_per_hour_max: number;
+      wifi_min_pct: number;
+    };
+    /** @description Offline notices of one local day. */
+    BoardLwtDay: {
+      count: number;
+      date: string;
+    };
+    /** @description Failed pump reads over the last hour, from counter differences. */
+    BoardReads: {
+      error_pct: number;
+      kinds: {
+        [key: string]: number;
+      };
+      reads: number;
+      window_s: number;
+    };
     /** @description A manual boost: an offset to comfort or an absolute room target, until a time. */
     BoostRequest: {
       actor: string;
@@ -2832,6 +2914,17 @@ export interface components {
       valid: boolean;
       warnings: components['schemas']['ValidationIssue'][];
     };
+    /** @description Lifetime counters of the heat pump summed over the ``daily`` table. */
+    PumpLifetime: {
+      days: number;
+      defrosts: number;
+      first_day: string | null;
+      last_day: string | null;
+      max_compressor_hz: number | null;
+      max_compressor_hz_day: string | null;
+      run_hours: number;
+      starts: number;
+    };
     /** @enum {string} */
     PumpPowerName: 'on' | 'off_ovenbird' | 'off_panel' | 'unknown';
     /** @description The model profile matched by ``Heat_Pump_Model``. */
@@ -3416,6 +3509,21 @@ export interface components {
       timezone: string;
       uptime_s: number;
       version: string;
+    };
+    /** @description ``GET system/heishamon``: the board's health and the pump's lifetime counters. */
+    SystemHeishamon: {
+      board: components['schemas']['BoardHealth'];
+      lifetime: components['schemas']['PumpLifetime'];
+    };
+    /** @description ``GET system/heishamon/settings``: the board's own on/off options, read-only. */
+    SystemHeishamonSettings: {
+      configured: boolean;
+      error: ('timeout' | 'unreachable' | 'too_large' | 'bad_response') | null;
+      host: string | null;
+      ok: boolean;
+      options: {
+        [key: string]: boolean;
+      };
     };
     /** @description One named contribution to the water setpoint. */
     Term: {
@@ -5281,6 +5389,46 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SystemAbout'];
+        };
+      };
+    };
+  };
+  heishamon_api_v1_system_heishamon_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SystemHeishamon'];
+        };
+      };
+    };
+  };
+  board_settings_api_v1_system_heishamon_settings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SystemHeishamonSettings'];
         };
       };
     };
