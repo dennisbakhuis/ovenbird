@@ -14,6 +14,7 @@ const fact = (over: Partial<ControlFact> = {}): ControlFact => ({
   refusals: [],
   safetyHold: [],
   water: { kind: 'sending', wouldSend: 32, pumpHas: 32 },
+  power: { by: null, owner: null, switching: null, wallOverride: false },
   ...over,
 });
 const alarm = (code: string, severity: Alarm['severity']): Alarm => ({

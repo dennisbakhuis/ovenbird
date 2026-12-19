@@ -563,4 +563,7 @@ export const settings: Record<keyof typeof en, string> = {
   quickResumeStale:
     'Een snelle wijziging van eerder wacht met je niet-opgeslagen wijzigingen op controleren en toepassen.',
   previewOpenReplay: 'Openen in Naspelen',
+  appliedBut_pump_off: 'Maar de pomp staat uit, dus er gaat nu niets naar de pomp.',
+  check_power_hysteresis:
+    'De inschakeldrempel moet onder de uitschakeldrempel liggen, anders schakelt de pomp heen en weer.',
 };

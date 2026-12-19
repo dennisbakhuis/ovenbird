@@ -90,7 +90,9 @@
       ? t('stripHoldLatchedShort')
       : t('stripHoldUntil', { time: formatClock(fact.holdUntil, settings.language) }),
   );
-  const showPair = $derived(!fact.sending && fact.kind !== 'unknown' && fact.kind !== 'off');
+  const showPair = $derived(
+    !fact.sending && fact.kind !== 'unknown' && fact.kind !== 'off' && fact.kind !== 'pump_off',
+  );
   const resumeText = $derived(firstWriteText(ctl.decision, settings.language));
   const notifyFailing = $derived(notifyHealth.failing && !hasNotifyAlarm(alarms));
   const draftText = $derived(

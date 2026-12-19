@@ -28,7 +28,27 @@ export type AdapterStatus = Schemas['AdapterStatus'];
 export type RoomStatus = Schemas['RoomStatus'];
 export type StoveRequest = Schemas['StoveRequest'];
 export type StoveStatus = Schemas['StoveStatus'];
-export type ControlStatus = Schemas['ControlStatus'];
+export type PowerOwner = 'stove' | 'summer' | 'schedule';
+export type PumpPower = 'on' | 'off_ovenbird' | 'off_panel' | 'unknown';
+export interface PowerStatus {
+  enabled: boolean;
+  stove: boolean;
+  summer: boolean;
+  mode: 'absolute' | 'relative';
+  off_c: number;
+  on_c: number;
+  off_k: number;
+  on_k: number;
+  min_off_s: number;
+  min_on_s: number;
+  pump: PumpPower;
+  owner: PowerOwner | null;
+  shadow: boolean;
+  wall_override: boolean;
+  switching: 'off' | 'on' | null;
+  since: string | null;
+}
+export type ControlStatus = Schemas['ControlStatus'] & { power?: PowerStatus };
 export type DecisionsLatest = Schemas['DecisionsLatest'];
 export type DecisionsResponse = Schemas['DecisionsPage'];
 export type CommandsResponse = Schemas['CommandsPage'];

@@ -52,12 +52,18 @@
           onclick={() => (modeSheet.open = true)}
         >
           <Icon
-            name={fact.kind === 'paused' ? 'pause' : fact.kind === 'watching' ? 'eye' : 'lock'}
+            name={fact.kind === 'paused'
+              ? 'pause'
+              : fact.kind === 'watching'
+                ? 'eye'
+                : fact.kind === 'pump_off'
+                  ? 'power'
+                  : 'lock'}
             size={16}
           />
           <span class="sentence">{sentence}</span>
-          <span class="lead">{t('controlNotSent')}</span>
-          {#if fact.kind !== 'off'}
+          {#if fact.kind !== 'pump_off'}<span class="lead">{t('controlNotSent')}</span>{/if}
+          {#if fact.kind !== 'off' && fact.kind !== 'pump_off'}
             <PumpPair
               wouldSend={fact.water.wouldSend}
               pumpHas={fact.water.pumpHas}

@@ -193,4 +193,15 @@ export const shell: Record<keyof typeof en, string> = {
   stoveNotEnabled: 'De houtkachelmodus staat niet aan in Instellingen.',
   stoveSheetOff:
     'Brandt de houtkachel? ovenbird kan de verwarming terugschakelen zolang hij brandt.',
+  control_pump_off_panel:
+    'De pomp staat uit op het bedieningspaneel: ovenbird wacht en stuurt niets',
+  control_pump_off_ovenbird: 'ovenbird heeft de pomp uitgezet ({cause})',
+  control_switching_off: 'ovenbird zet de pomp uit',
+  control_switching_on: 'ovenbird zet de pomp aan',
+  control_wallOverride:
+    'Je zette de pomp aan op het bedieningspaneel: ovenbird laat hem aan tot de {cause} voorbij is',
+  powerCause_stove: 'houtkachel',
+  powerCause_summer: 'zomer',
+  powerCause_schedule: 'schema',
+  powerCause_unknown: 'uitschakelregel',
 };

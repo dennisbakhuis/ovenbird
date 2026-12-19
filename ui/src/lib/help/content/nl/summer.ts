@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'summer',
   title: 'Zomerstand',
-  lead: 'Vraagt geen ruimteverwarming meer als het een tijd warm is buiten, en zet hem weer aan als het afkoelt. De pomp zelf wordt nooit uitgezet.',
+  lead: 'Vraagt geen ruimteverwarming meer als het een tijd warm is buiten, en zet hem weer aan als het afkoelt. De pomp zelf wordt alleen uitgezet als je dat vraagt.',
   art: 'settings',
   sections: [
     {
@@ -24,6 +24,12 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Wat hij met andere dingen doet',
       body: 'Zolang de zomerstand geen ruimteverwarming vraagt, pauzeren de boost en het afwezig-doel. In de aanvoertemperatuur zie je hem als de term **Zomerstand**: ovenbird vraagt het water op zijn minimum.',
+    },
+    {
+      id: 'power',
+      kind: 'know',
+      title: 'De pomp ook uitzetten',
+      body: 'Standaard uit. Met **Pomp uitzetten in de zomer** aan zet ovenbird de pomp ook uit zolang de zomerschakelaar de verwarming uit houdt, en weer aan als hij eindigt. Hij gebruikt de kortste tijden uit de houtkachelinstellingen. Het bedieningspaneel gaat altijd voor: staat de pomp daar uit, dan doet ovenbird niets, en zet je haar daar aan, dan laat ovenbird haar aan tot de zomerperiode voorbij is. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
     },
   ],
   questions: [

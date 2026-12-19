@@ -289,4 +289,18 @@ export const codes: Record<keyof typeof en, string> = {
     'De nieuwe MQTT-broker leverde geen HeishaMon-gegevens en teruggaan naar de vorige broker lukte niet.',
   audit_mqtt_connection: 'Verbinding met de MQTT-broker gewijzigd',
   audit_mqtt_connection_reverted: 'Wijziging van de MQTT-broker teruggedraaid',
+  reason_pump_off_panel: 'Pomp uit op het paneel',
+  reason_pump_power_on: 'Pomp weer aangezet',
+  explain_reason_pump_off_panel:
+    'De pomp staat uit op het bedieningspaneel, dus ovenbird telt het hele systeem als uit en stuurt niets tot de pomp weer aan staat.',
+  explain_reason_pump_power_on:
+    'De reden om de pomp uit te laten staan (houtkachel of zomer) is voorbij, dus ovenbird zet de pomp weer aan.',
+  alarm_pump_off_panel: 'Pomp uitgezet op het paneel',
+  alarmText_pump_off_panel: 'De pomp staat uit op het bedieningspaneel, dus ovenbird stuurt niets.',
+  alarmWhy_pump_off_panel:
+    'Iemand heeft de pomp uitgezet op het bedieningspaneel. Het paneel gaat altijd voor, dus ovenbird behandelt het hele systeem als uit.',
+  alarm_pump_power: 'Pomp uit- of aangezet',
+  alarmText_pump_power:
+    'ovenbird zette de pomp uit of weer aan, of de pomp werd in die tijd op het paneel aangezet.',
+  kind_pump_power: 'Pomp aan/uit',
 };

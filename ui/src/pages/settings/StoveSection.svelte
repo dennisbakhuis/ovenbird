@@ -13,6 +13,7 @@
   import Icon from '$ui/Icon.svelte';
   import StatChip from '$ui/StatChip.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
+  import { draft } from '$lib/core/draft.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
   import { formatClock, formatNumber } from '$lib/core/format';
   import { stoveReference, stoveWaiting } from '$lib/stove/stove';
@@ -67,6 +68,11 @@
     const hysteresis = field('control_stove_exit_hysteresis_k');
     return enterC !== null && hysteresis !== null ? enterC - hysteresis : null;
   });
+  const unusedThresholds = $derived(
+    draft.value('control_stove_power_mode', config) === 'relative'
+      ? ['control_stove_power_off_c', 'control_stove_power_on_c']
+      : ['control_stove_power_off_k', 'control_stove_power_on_k'],
+  );
 </script>
 
 <section class="chips" data-testid="stove-status" data-help="settings/stove.status">
@@ -117,6 +123,7 @@
   {schema}
   {config}
   group="stove"
+  hide={unusedThresholds}
   help="settings/stove.settings"
 />
 <FixedFields {schema} {config} section="stove" />
