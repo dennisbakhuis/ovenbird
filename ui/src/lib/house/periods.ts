@@ -31,6 +31,8 @@ export interface PeriodRow {
   pv_kwh: number | null;
   hp_pv_kwh: number | null;
   hp_pv_share: number | null;
+  self_consumed_kwh: number | null;
+  self_consumption_share: number | null;
   grid_estimated: boolean;
 }
 
@@ -110,6 +112,21 @@ export function shortLabel(period: PeriodRow, by: PeriodBy, language: string): s
 }
 
 /**
+ * A period's label for a table: "December 2026" for a month (in the UI language), the year, and
+ * "2026–27" for a season.
+ */
+export function tableLabel(period: PeriodRow, by: PeriodBy, language: string): string {
+  if (by === 'year') return period.id;
+  if (by === 'season') return period.id.replace('-', '–');
+  const date = new Date(`${period.from}T12:00:00Z`);
+  return new Intl.DateTimeFormat(timeLocale(language), {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+/**
  * One bar per period for a figure; a period without it is a gap.
  */
 export function figureBars(
@@ -143,6 +160,7 @@ export function hddBars(
     if (period.hdd_normal !== null) {
       items.push({
         label: `${label} ${normalLabel}`,
+        tick: '',
         value: period.hdd_normal,
         color: colors.normal,
       });

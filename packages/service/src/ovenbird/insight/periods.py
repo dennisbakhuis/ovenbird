@@ -20,6 +20,9 @@ Leading periods without any figure are left out. A period covers the days elapse
 - ``grid_import_kwh``, ``grid_export_kwh``, ``pv_kwh`` and ``hp_pv_kwh`` sum the days
   that have them; ``hp_pv_share`` is the heat pump's solar electricity over its
   electricity on those days; ``grid_estimated`` says a day was integrated from power.
+- ``self_consumed_kwh`` sums, over the days with both solar energy and grid export, the
+  solar energy the house used itself (solar minus export, not below zero);
+  ``self_consumption_share`` is that over the solar energy of the same days.
 
 A heating season runs from August to July (:func:`ovenbird.history.archive.season_id`).
 The periods reach back up to :data:`PRE_HISTORY_MONTHS` months before the first day of
@@ -231,6 +234,8 @@ def _period_json(
     ratio_heat = _sum([r.heat_kwh for r in ratio_days if r.heat_kwh is not None])
     solar_days = [r for r in rows if r.hp_pv_kwh is not None]
     solar_pump = _sum([(r.electric_kwh or 0.0) + (r.dhw_electric_kwh or 0.0) for r in solar_days])
+    both = [r for r in rows if r.pv_kwh is not None and r.grid_export_kwh is not None]
+    self_consumed = _sum([max(0.0, (r.pv_kwh or 0.0) - (r.grid_export_kwh or 0.0)) for r in both])
     cop = _ratio(heat, electric)
     starts = [r.starts for r in rows if r.starts is not None]
     defrosts = [r.defrosts for r in rows if r.defrosts is not None]
@@ -265,6 +270,8 @@ def _period_json(
         ),
         "pv_kwh": _rounded(_total(rows, "pv_kwh")),
         "hp_pv_kwh": _rounded(_total(solar_days, "hp_pv_kwh")),
+        "self_consumed_kwh": _rounded(self_consumed),
+        "self_consumption_share": _rounded(_ratio(self_consumed, _total(both, "pv_kwh"))),
         "hp_pv_share": _rounded(_ratio(_total(solar_days, "hp_pv_kwh"), solar_pump)),
         "grid_estimated": any(r.grid_estimated for r in rows),
     }

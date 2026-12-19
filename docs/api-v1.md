@@ -1745,7 +1745,8 @@ today is never part of a period and a current period is `partial`.
               "outside_mean_c": 7.9, "hdd": 1630.5, "hdd_days": 142, "archive_days": 0,
               "hdd_normal": 1710.2, "kwh_per_hdd": 3.21, "starts": 612, "defrosts": 88,
               "grid_import_kwh": 6110.0, "grid_export_kwh": 900.1, "pv_kwh": 1500.0,
-              "hp_pv_kwh": 210.5, "hp_pv_share": 0.142, "grid_estimated": false}],
+              "hp_pv_kwh": 210.5, "hp_pv_share": 0.142, "self_consumed_kwh": 600.0,
+              "self_consumption_share": 0.4, "grid_estimated": false}],
  "points": [{"date": "2027-01-10", "season": "2026-27", "hdd": 15.0, "heat_kwh": 40.0,
              "electric_kwh": 10.0, "outside_mean_c": 3.0}],
  "curves": [{"id": "2026-27", "label": "2026/27", "has_heat": true,
@@ -1767,12 +1768,18 @@ today is never part of a period and a current period is `partial`.
   without grid or solar signals, see `grid_*` and `pv_*`); `hp_pv_share`: the heat pump's
   solar electricity over its electricity on those days (needs solar and grid power);
   `grid_estimated`: a day was integrated from a power signal instead of a counter.
+  `self_consumed_kwh`: over the days with both solar energy and grid export, solar minus
+  export (not below zero); `self_consumption_share`: that over those days' solar energy.
+  A counter that dips (a reading of 0) and recovers to its earlier value within six hours
+  is a glitch and ignored; a day above 600 kWh (25 kW for 24 h) is implausible and stored
+  as `null`.
 - `points`: one per day with heat and a temperature (the scatter of heat against degree
   days). `curves`: the current and the previous season as `[day of the season, cumulative
   degree days, cumulative heat kWh]`.
 - `archive`: the stored weather archive. It is fetched by the weather component only with
   `weather_enabled` and a known location (a few requests per minute at first, then once a day),
-  from Open-Meteo's archive API, rounded to 0.01°; offline it stays empty and the periods
+  from Open-Meteo's archive API, rounded to 0.01°; it remembers the location it was fetched
+  for and is discarded and fetched again when the location moves more than 10 km; offline it stays empty and the periods
   show the measured days only.
 
 ## `GET api/v1/insight/basics` (read)

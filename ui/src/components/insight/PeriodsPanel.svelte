@@ -33,6 +33,7 @@
     heatFit,
     normalDelta,
     shortLabel,
+    tableLabel,
     type PeriodBy,
   } from '$lib/house/periods';
   import { createPeriods } from '$lib/house/usePeriods.svelte';
@@ -102,6 +103,12 @@
   const solarShareItems = $derived(
     figureBars(shown, view, lang, (p) => (p.hp_pv_share === null ? null : p.hp_pv_share * 100)),
   );
+  const selfItems = $derived(
+    figureBars(shown, view, lang, (p) =>
+      p.self_consumption_share === null ? null : p.self_consumption_share * 100,
+    ),
+  );
+  const anySelf = $derived(rows.some((p) => p.self_consumption_share !== null));
   const estimated = $derived(rows.some((p) => p.grid_estimated));
   const anyShare = $derived(rows.some((p) => p.hp_pv_share !== null));
   const anyNormal = $derived(rows.some((p) => p.hdd_normal !== null));
@@ -164,6 +171,7 @@
           { id: 'pv', label: t('periodsPv') },
         ]
       : []),
+    ...(anySelf ? [{ id: 'self', label: t('periodsSelfConsumption') }] : []),
   ]);
   const cell = (id: string, p: (typeof rows)[number]): string => {
     switch (id) {
@@ -187,6 +195,8 @@
         return num(p.grid_import_kwh, 0);
       case 'export':
         return num(p.grid_export_kwh, 0);
+      case 'self':
+        return num(p.self_consumption_share === null ? null : p.self_consumption_share * 100, 0);
       default:
         return num(p.pv_kwh, 0);
     }
@@ -341,6 +351,18 @@
               color={SERIES.comfort}
             />
           </section>
+          {#if anySelf}
+            <section class="block" data-testid="periods-self-consumption">
+              <h3 class="caption">{t('periodsSelfConsumption')}</h3>
+              <Bars
+                title={t('periodsSelfConsumption')}
+                items={selfItems}
+                unit="%"
+                digits={0}
+                color={SERIES.comfort}
+              />
+            </section>
+          {/if}
           {#if anyShare}
             <section class="block" data-testid="periods-solar-share">
               <h3 class="caption">{t('periodsSolarShare')}</h3>
@@ -380,7 +402,9 @@
             <tbody>
               {#each [...rows].reverse() as period (period.id)}
                 <tr data-period={period.id}>
-                  <th scope="row">{period.label}{period.partial ? ` (${partial})` : ''}</th>
+                  <th scope="row"
+                    >{tableLabel(period, view, lang)}{period.partial ? ` (${partial})` : ''}</th
+                  >
                   {#each columns as column (column.id)}
                     <td class="num">{cell(column.id, period)}</td>
                   {/each}

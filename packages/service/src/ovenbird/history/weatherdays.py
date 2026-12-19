@@ -7,10 +7,16 @@ period 1991-2020, so degree days and their normals cover the whole history. Rows
 written by the history writer thread, one per local day (the location's own), and are
 never deleted by retention; a measured day always wins over an archive day when both
 exist (:mod:`ovenbird.insight.periods`).
+
+Each row carries the coordinates it was fetched for (``NULL`` on rows from before schema
+10, which count as matching any location). Writing rows for a location further than
+:data:`SAME_PLACE_KM` from the stored one first deletes every stored archive day, so a
+moved installation never mixes the climate of two places.
 """
 
 from __future__ import annotations
 
+import math
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -21,6 +27,8 @@ from typing import Final
 from ovenbird.history.schema import connect
 
 SOURCE_ARCHIVE: Final = "archive"
+SAME_PLACE_KM: Final = 10.0
+EARTH_RADIUS_KM: Final = 6371.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,12 +45,37 @@ class WeatherDayRow:
         When it was fetched, unix seconds.
     source
         Where the value comes from.
+    latitude, longitude
+        The location it was fetched for (``None``: unknown).
     """
 
     day: date
     mean_c: float
     fetched_at: float
     source: str = SOURCE_ARCHIVE
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+def same_place(first: tuple[float, float], second: tuple[float, float]) -> bool:
+    """Return whether two ``(latitude, longitude)`` points are within :data:`SAME_PLACE_KM`."""
+    lat1, lon1, lat2, lon2 = map(math.radians, (*first, *second))
+    a = (
+        math.sin((lat2 - lat1) / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    )
+    return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(min(1.0, a))) <= SAME_PLACE_KM
+
+
+def stored_location(conn: sqlite3.Connection) -> tuple[float, float] | None:
+    """Return the location the stored archive days were fetched for, ``None`` when unknown."""
+    try:
+        row = conn.execute(
+            "SELECT latitude, longitude FROM weather_day WHERE latitude IS NOT NULL LIMIT 1"
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    return None if row is None else (float(row[0]), float(row[1]))
 
 
 def write_weather_days(conn: sqlite3.Connection, rows: Sequence[WeatherDayRow]) -> int:
@@ -51,10 +84,24 @@ def write_weather_days(conn: sqlite3.Connection, rows: Sequence[WeatherDayRow]) 
         return 0
     conn.execute("BEGIN")
     try:
+        incoming = next(
+            (
+                (r.latitude, r.longitude)
+                for r in rows
+                if r.latitude is not None and r.longitude is not None
+            ),
+            None,
+        )
+        known = stored_location(conn)
+        if incoming is not None and known is not None and not same_place(known, incoming):
+            conn.execute("DELETE FROM weather_day")
         conn.executemany(
-            "INSERT OR REPLACE INTO weather_day (day, mean_c, source, fetched_at) "
-            "VALUES (?, ?, ?, ?)",
-            [(r.day.isoformat(), r.mean_c, r.source, r.fetched_at) for r in rows],
+            "INSERT OR REPLACE INTO weather_day "
+            "(day, mean_c, source, fetched_at, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (r.day.isoformat(), r.mean_c, r.source, r.fetched_at, r.latitude, r.longitude)
+                for r in rows
+            ],
         )
         conn.execute("COMMIT")
     except sqlite3.Error:
@@ -99,3 +146,14 @@ def read_weather_days(conn: sqlite3.Connection) -> dict[date, float]:
     except sqlite3.OperationalError:
         return {}
     return {date.fromisoformat(day): float(mean) for day, mean in rows}
+
+
+def archive_location(path: Path) -> tuple[float, float] | None:
+    """Return the location the stored archive days were fetched for, ``None`` when unknown."""
+    conn = _open(path)
+    if conn is None:
+        return None
+    try:
+        return stored_location(conn)
+    finally:
+        conn.close()

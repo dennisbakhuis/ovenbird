@@ -31,7 +31,12 @@ from typing import TYPE_CHECKING, Final, Protocol
 from ovenbird.backoff import Backoff
 from ovenbird.clock import Clock, Sleep
 from ovenbird.history.forecast import ForecastRow, latest_issue
-from ovenbird.history.weatherdays import WeatherDayRow, archive_bounds
+from ovenbird.history.weatherdays import (
+    WeatherDayRow,
+    archive_bounds,
+    archive_location,
+    same_place,
+)
 from ovenbird.insight.degreedays import NORMAL_FIRST_YEAR
 from ovenbird.weather.providers import (
     ARCHIVE_LAG_DAYS,
@@ -207,6 +212,7 @@ class WeatherService:
         self.archive_days = 0
         self._archive_due = 0.0
         self._archive_through: date | None = None
+        self._archive_for: tuple[float, float] | None = None
         self._archive_backoff = Backoff(initial=RETRY_INITIAL_S, cap=RETRY_CAP_S)
         self.latest: Forecast | None = None
         self.issued_ts: float | None = None
@@ -308,12 +314,29 @@ class WeatherService:
         )
         return True
 
-    def archive_gap(self, now_ts: float) -> tuple[date, date] | None:
-        """Return the first and last archive day still to fetch, ``None`` when it is caught up."""
+    def archive_gap(
+        self, now_ts: float, location: Location | None = None
+    ) -> tuple[date, date] | None:
+        """Return the first and last archive day still to fetch, ``None`` when it is caught up.
+
+        Parameters
+        ----------
+        now_ts
+            Current unix time.
+        location
+            The location the archive is for; stored days fetched for another place
+            (further than :data:`~ovenbird.history.weatherdays.SAME_PLACE_KM`) do not count.
+        """
         if self.history_path is None:
             return None
         last = datetime.fromtimestamp(now_ts, UTC).date() - timedelta(days=ARCHIVE_LAG_DAYS)
         stored = archive_bounds(self.history_path)
+        if stored is not None and location is not None:
+            fetched_for = archive_location(self.history_path)
+            if fetched_for is not None and not same_place(
+                fetched_for, (location.latitude, location.longitude)
+            ):
+                stored = None
         through = stored[1] if stored is not None else None
         if self._archive_through is not None and (
             through is None or self._archive_through > through
@@ -335,7 +358,11 @@ class WeatherService:
         now = self.clock().wall.timestamp()
         if location is None or now < self._archive_due:
             return False
-        gap = self.archive_gap(now)
+        point = (location.latitude, location.longitude)
+        if self._archive_for is not None and not same_place(self._archive_for, point):
+            self._archive_through = None
+        self._archive_for = point
+        gap = self.archive_gap(now, location)
         if gap is None:
             self._archive_due = now + ARCHIVE_REFRESH_S
             return False
@@ -354,13 +381,20 @@ class WeatherService:
             self._archive_backoff.reset()
             self.archive_error = None
             self.day_sink.offer_weather_days(
-                [WeatherDayRow(day, mean, now) for day, mean in sorted(days.items())]
+                [
+                    WeatherDayRow(
+                        day, mean, now, latitude=location.latitude, longitude=location.longitude
+                    )
+                    for day, mean in sorted(days.items())
+                ]
             )
             self._archive_through = end
             self.archive_days += len(days)
             handed += len(days)
             LOGGER.info("weather archive: %d day(s) from %s to %s stored", len(days), start, end)
-        self._archive_due = now if self.archive_gap(now) is not None else now + ARCHIVE_REFRESH_S
+        self._archive_due = (
+            now if self.archive_gap(now, location) is not None else now + ARCHIVE_REFRESH_S
+        )
         return handed > 0
 
     async def run(self) -> None:

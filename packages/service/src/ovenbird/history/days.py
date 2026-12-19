@@ -499,10 +499,16 @@ class DailyBook:
         LOGGER.info(
             "daily table: %d provisional day(s) recomputed, %d kept", len(better), len(kept)
         )
-        return len(stale) > len(chosen)
+        return len(stale) > len(chosen) or self.grid.configured
 
     def _refill_grid(self, conn: sqlite3.Connection) -> bool:
         """Recompute the grid columns of rows computed under another configuration.
+
+        A step stays bounded: it recomputes at most :attr:`chunk_days` days and opens at
+        most one archived month (the days of the other months wait for a later step), so
+        the writer thread is never held long. A stored figure is never replaced by
+        ``None``: where the source of a day is gone (rollups dropped by retention and no
+        archived month), the old figures are kept and only the signature moves on.
 
         Parameters
         ----------
@@ -517,23 +523,29 @@ class DailyBook:
         if not self.grid.configured:
             return False
         rows = conn.execute(
-            "SELECT day FROM daily WHERE grid_signature IS NOT ? ORDER BY day DESC LIMIT ?",
+            "SELECT day, grid_import_kwh, grid_export_kwh, pv_kwh, hp_pv_kwh, grid_estimated "
+            "FROM daily WHERE grid_signature IS NOT ? ORDER BY day DESC LIMIT ?",
             (self.grid.signature, self.chunk_days + 1),
         ).fetchall()
         if not rows:
             return False
         live_first = _first_bucket(conn)
         months = self._archived()
-        updates = []
-        for (text,) in rows[: self.chunk_days]:
+        groups: dict[Month | None, list[tuple[LocalDay, tuple[Any, ...]]]] = {}
+        for text, *old in rows[: self.chunk_days]:
             window = local_day(date.fromisoformat(str(text)), self.timezone)
             month, _ = self._source(conn, window, live_first, months)
+            groups.setdefault(month, []).append((window, tuple(old)))
+        updates = []
+        for month, members in groups.items():
             if month is None:
-                found = grid_day(conn, self.grid, window)
+                found = [(w, o, grid_day(conn, self.grid, w)) for w, o in members]
             else:
                 with _month_database(months[month]) as month_conn:
-                    found = grid_day(month_conn, self.grid, window)
-            updates.append(_grid_update_values(window.date, found))
+                    found = [(w, o, grid_day(month_conn, self.grid, w)) for w, o in members]
+            updates += [_grid_update_values(w.date, _keep_stored(g, o)) for w, o, g in found]
+            if month is not None:
+                break
         assignments = ", ".join(f"{name} = ?" for name in GRID_COLUMNS)
         conn.execute("BEGIN")
         try:
@@ -547,7 +559,35 @@ class DailyBook:
                 conn.execute("ROLLBACK")
             raise
         LOGGER.info("daily table: grid columns of %d day(s) recomputed", len(updates))
-        return len(rows) > self.chunk_days
+        return len(rows) > len(updates)
+
+
+def _keep_stored(found: GridDay, old: tuple[Any, ...]) -> GridDay:
+    """Return ``found`` with every figure it lacks taken from the stored ``old`` values.
+
+    Parameters
+    ----------
+    found
+        The recomputed figures.
+    old
+        The stored ``(import, export, pv, hp_pv, estimated)`` of the day.
+    """
+    stored_import, stored_export, stored_pv, stored_hp, stored_estimated = old
+    if (
+        found.import_kwh is None
+        and found.export_kwh is None
+        and found.pv_kwh is None
+        and found.hp_pv_kwh is None
+    ):
+        return replace(
+            found,
+            import_kwh=stored_import,
+            export_kwh=stored_export,
+            pv_kwh=stored_pv,
+            hp_pv_kwh=stored_hp,
+            estimated=bool(stored_estimated),
+        )
+    return found
 
 
 def _grid_update_values(day: date, grid: GridDay) -> tuple[Any, ...]:

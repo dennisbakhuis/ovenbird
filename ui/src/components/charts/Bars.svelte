@@ -2,7 +2,7 @@
   Bars: a handful of labelled values — daily energy (vertical), forecast bias/MAE per lead time
   or other per-category values (horizontal). Negative values grow from a zero line.
 
-  Props: title (summary and slider name), items (BarItem[]: label, value | null, color?, note?),
+  Props: title (summary and slider name), items (BarItem[]: label, value | null, color?, note?, tick? = axis text, empty hides it),
   unit, digits (1), orientation ('vertical' | 'horizontal'), height (vertical plot, 120 px),
   color (default bar colour), highlight (index drawn emphasised, e.g. today), showValues
   (direct value labels, default true; vertical bars hide them past 12 items), min/max (domain),
@@ -75,11 +75,34 @@
 
   const TOP = 16;
   const BOTTOM = 18;
+  const TICK_CHAR = 6.4;
   const innerH = $derived(Math.max(height - TOP - BOTTOM, 20));
   const band = $derived(width / Math.max(n, 1));
   const barW = $derived(Math.min(band * 0.68, 48));
   const sy = (v: number) => TOP + (1 - (v - axis.min) / span) * innerH;
-  const labelEvery = $derived(Math.max(1, Math.ceil((n * 34) / Math.max(width, 1))));
+  const tickText = (item: BarItem) => item.tick ?? item.label;
+  const ticked = $derived(
+    items.map((item, i) => (tickText(item) === '' ? -1 : i)).filter((i) => i >= 0),
+  );
+  const tickWidth = $derived(
+    Math.max(34, ...items.map((item) => tickText(item).length * TICK_CHAR + 10)),
+  );
+  const labelEvery = $derived(
+    Math.max(1, Math.ceil((ticked.length * tickWidth) / Math.max(width, 1))),
+  );
+  const showTick = (i: number) => {
+    const rank = ticked.indexOf(i);
+    return rank >= 0 && rank % labelEvery === 0;
+  };
+  const tickAnchor = (i: number, item: BarItem) => {
+    const half = (tickText(item).length * TICK_CHAR) / 2;
+    const centre = i * band + band / 2;
+    if (centre - half < 0) return 'start';
+    if (centre + half > width) return 'end';
+    return 'middle';
+  };
+  const tickX = (i: number, anchor: string) =>
+    anchor === 'start' ? 0 : anchor === 'end' ? width : i * band + band / 2;
   const valuesShown = $derived(showValues && n <= 12 && band >= 28);
   const pct = (v: number) => ((v - axis.min) / span) * 100;
 
@@ -123,13 +146,14 @@
               >
             {/if}
           {/if}
-          {#if i % labelEvery === 0 || focus === i}
+          {#if showTick(i) || (focus === i && tickText(item) !== '')}
+            {@const anchor = tickAnchor(i, item)}
             <text
-              x={x + barW / 2}
+              x={tickX(i, anchor)}
               y={height - 4}
-              text-anchor="middle"
+              text-anchor={anchor}
               class="label"
-              class:strong={focus === i}>{item.label}</text
+              class:strong={focus === i}>{tickText(item)}</text
             >
           {/if}
         {/each}
