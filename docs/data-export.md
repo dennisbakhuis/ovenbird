@@ -67,10 +67,12 @@ the raw samples.
 
 ## Endpoints
 
-All are `GET`, open to the `read` role (any authenticated request; use the operate token
-as `Authorization: Bearer <OVENBIRD_READ_TOKEN>`, the read-only token meant for a pulling
-job; the operate token and the admin's Basic credentials also work but grant more)
-and stream with `Accept-Encoding: gzip`.
+All are `GET`, open to the `read` role. A pulling job authenticates with
+`Authorization: Bearer <OVENBIRD_READ_TOKEN>`, the read-only token (set in the
+environment of the deployment, at least 32 characters; it cannot write or fetch the
+configuration export, the signals list, the audit or the diagnostics). The operate token
+and the admin's Basic credentials also work but grant more. The endpoints stream with
+`Accept-Encoding: gzip`.
 
 | Endpoint | Use |
 | --- | --- |

@@ -50,6 +50,12 @@ export const topic: HelpTopic = {
       body: 'A thermometer that publishes to MQTT can be a sensor too: add its topic under **Extra MQTT sensors**. The signal name is optional (otherwise `mqtt/<topic>`); give the unit, such as °C, and optionally a range outside which values are ignored. These are ordinary settings: review and apply them like any other change. Afterwards they appear in the sensor lists, for example as the room sensor or as the outside sensor of the [heating curve](#/settings/heating?field=control_curve).',
       target: 'settings/mqtt.inputs',
     },
+    {
+      id: 'board-address',
+      kind: 'know',
+      title: 'The HeishaMon web address',
+      body: 'Optional. With **HeishaMon web address** (the board’s host name or IP address) ovenbird reads the board’s own settings once in a while (listen only, 1-wire, S0, OpenTherm) and shows them on [Status](#/status) in expert view. It only reads and never changes the board. Loopback, link-local and multicast addresses are refused, and an address that does not answer does no harm.',
+    },
   ],
   questions: [
     {

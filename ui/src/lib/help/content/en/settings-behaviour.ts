@@ -40,6 +40,18 @@ export const topic: HelpTopic = {
       title: 'Before you change these',
       body: 'The heating type preset sets all of these, and they suit most houses. The **?** of each field shows the preset value and a **Reset to preset** button. The review shows how many setpoint changes a day your version would make, against the daily write budget.',
     },
+    {
+      id: 'restart',
+      kind: 'know',
+      title: 'Slow start that waits for the compressor',
+      body: 'Off by default. With **Wait until the compressor slows down** on, the hold of the slow start starts again when its time is over while the compressor still runs faster than **Settled below** (21 Hz). The setpoint then stays just under the outlet until the compressor has settled, but at most **Most hold restarts** times (7). For a T-CAP heat pump, switch on **T-CAP heat pump**: below **T-CAP below outside temperature** (5 °C) the limit is **T-CAP settled below** (36 Hz). This is how HeishaMoNR’s soft start works.',
+    },
+    {
+      id: 'pro',
+      kind: 'know',
+      title: 'Pro mode for pump settings',
+      body: 'Off by default, and only an administrator can change it. With **Pro mode for pump settings** on and the expert view on, the Pump page shows seven more settings of the pump itself (quiet mode priority, powerful mode, holiday mode and four backup heater values) and the one-time actions **Force a defrost** and **Reset the pump error**. It also allows an upward correction limit above 5 K. Switching pro mode off is refused while that limit is above 5 K.\n\nThese settings change how the pump itself behaves, outside ovenbird’s control, and every change asks for a confirmation. Leave pro mode off unless you know what a setting does.',
+    },
   ],
   questions: [
     {

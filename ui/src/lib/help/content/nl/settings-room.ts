@@ -48,6 +48,12 @@ export const topic: HelpTopic = {
       body: 'Geeft een waarschuwing als de kamer te koud blijft: standaard 1,5 K onder het doel gedurende 30 minuten. Laat de marge leeg om de bewaking uit te zetten. Ze waarschuwt alleen; ze verandert niets aan de verwarming.\n\n**Geen doorstroming tijdens ontdooien**: sommige warmtepompen zetten tijdens het ontdooien hun waterpomp stil. Bij een pompmodel dat ovenbird uit de servicehandleiding kent, weet ovenbird wanneer dat zo hoort (ontdooimodus 2); **Automatisch** legt dat geval alleen vast bij Status → Alarmen en geeft anders de waarschuwing. **Alleen vastleggen** doet dat ook bij een onbekend pompmodel, **Alarm** geeft altijd de waarschuwing.',
       target: 'settings/room.monitor',
     },
+    {
+      id: 'fallback',
+      kind: 'know',
+      title: 'Terugvallen op de thermostaat van de pomp',
+      body: 'Standaard uit. Met **Terugvallen op de thermostaat van de pomp** aan gebruikt ovenbird de kamertemperatuur van de eigen afstandsbediening van de warmtepomp, als de kamersensor langer dan **Terugvallen na** (5 uur) geen betrouwbare waarde meer gaf. Dat gebeurt alleen zolang de thermostaat een aannemelijke waarde meldt (tussen **Thermostaat laagst aannemelijk** en **Thermostaat hoogst aannemelijk**) die binnen **Thermostaat mag onveranderd blijven** verandert. De terugval voedt alleen de kamercorrectie. Hij herkent nooit de houtkachel en schakelt de pomp nooit uit. Zodra de kamersensor weer meldt, neemt die het over.\n\n**Correctiegrens omhoog** (onder Meer: Kamercorrectie) is hoever de correctie het water boven de stooklijn mag brengen. Leeg gebruikt de gewone grens van 3 K. Boven 5 K is [pro-modus](#/settings/protection) en een bevestiging nodig, tot 15 K zoals bij HeishaMoNR. De maximale aanvoertemperatuur blijft gelden.',
+    },
   ],
   questions: [
     {

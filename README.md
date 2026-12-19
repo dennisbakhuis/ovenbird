@@ -79,9 +79,12 @@ acts only on request (see the [changelog](CHANGELOG.md)).
 | Minimum run | Keeps the compressor from stopping early after a start: fewer, longer, steadier runs |
 | Pump duty | Sets the speed of the water pump: faster while heating, slower when idle |
 | Quiet mode | Quiet windows by time of day, and quiet around a compressor start |
-| Wood stove | Backs the heating off while a wood stove warms the room, and picks up again when it is out |
+| Wood stove | Backs the heating off while a wood stove warms the room, and picks up again when it is out; optionally switches the pump off while the stove burns |
 | Warmer for a while, Away | A temporary room target for a few hours, or a lower one while you are away, from the Home page |
-| Summer switch | Space heating off when it has been warm outside for a while, back on when it cools down |
+| Summer switch | Space heating off when it has been warm outside for a while, back on when it cools down; optionally switches the pump off as well |
+| Schedules | Up to 16 entries per week that set the room target, the quiet level or the pump power, or switch the stove detection, the summer switch and the day shift |
+| HeishaMoNR options | Upward correction limit of up to 15 K, a soft start that waits for the compressor, the scheduled quiet level during a defrost, and a fall-back to the pump's own room thermostat; all off by default |
+| Board alarms | Warnings for failed reads, MQTT reconnects, low free memory and a weak Wi-Fi signal of the HeishaMon; on by default |
 | Sun day shift | Experimental: a little warmer on sunny days, a little cooler the night after; records only unless you accept that it has not passed its simulator evaluation |
 | Starts alarm | An alarm when the compressor starts too often; it only watches |
 | House basics | Heat loss of the house and heat from the heat pump, estimated from the daily figures; it only watches |
@@ -133,6 +136,18 @@ page that explains the terms it uses.
   read-back and counted in the daily budget.
 - Checks every command it sends, keeps a daily write budget, and holds its commands when
   someone else changes the pump, when HeishaMon stops answering or inputs go missing.
+- Knows when the pump is switched off at its wall panel: ovenbird then counts the whole
+  system as off and sends nothing, with no alarms for a cold room, until the pump is on again.
+- Optionally switches the pump off itself, only for a wood-stove episode or the summer switch,
+  with hysteresis (absolute, or relative to the room target) and shortest times. It switches
+  on again when the episode ends or the room cools, leaves the pump off when it pauses or
+  stops, and waits for a switch-on at the wall if that was done during the off period. The
+  pump keeps its own frost protection while it has mains power.
+- Time schedules for the room target, quiet level, pump power and feature switches; the
+  latest entry in effect applies, so a restart changes nothing.
+- Options borrowed from HeishaMoNR, all off by default: a larger upward room correction
+  (pro mode above 5 K), a soft start that restarts while the compressor is still fast, the
+  scheduled quiet level during a defrost and a room-sensor fall-back to the pump thermostat.
 - Modes: Shadow (decide, send nothing), Auto, and Pause/Resume from the top bar or Home.
 - Release control: hands the pump back to the previous controller in one step and writes
   back the pump state recorded at go-live.
@@ -150,7 +165,10 @@ page that explains the terms it uses.
 ### Insights
 
 - **Energy:** electricity, heat delivered, COP and hot-water electricity for today, a week
-  or a month, with daily bars and the time spent below the comfort band.
+  or a month, with daily bars and the time spent below the comfort band. Below them the
+  months, years and heating seasons: COP and seasonal COP, kWh per degree day, degree days
+  against the 30-year normal, and, with grid and solar signals set, the grid import and
+  export and how much of the electricity came from the sun.
 - **Heat pump:** the water loop live, the last 24 hours, starts and run lengths, COP against
   outside temperature, the pump settings you can change, and the read-only details.
 - **Weather:** measured and forecast outside temperature, the coming days, the expected curve
@@ -169,6 +187,9 @@ page that explains the terms it uses.
   change, download diagnostics or open help.
 - Tabs for the alarm journal and safety monitors, hold history, and, in expert view, the
   command journal with the daily command budget and the audit trail.
+- A HeishaMon card: Wi-Fi, voltage, free memory, MQTT reconnects, failed reads per kind,
+  offline notices, 30-day charts, lifetime counters of starts, defrosts and run hours, and
+  (with its address set) the board's own settings.
 - Alarms for about 25 conditions, among them a foreign writer, an unconfirmed command, low
   flow, an outlet that is too hot, a defrost that takes too long, the backup heater, a room
   that is too cold and a room sensor that went silent.
@@ -183,6 +204,8 @@ page that explains the terms it uses.
 - Changes are drafts, checked against the configuration and previewed before they apply;
   comfort, away, boost, quiet hours, stove and alert preferences save straight away with an
   undo. Every change is a version you can compare, export, import or roll back to.
+- Grid and solar inputs (import and export counters or power, PV power and energy) for the
+  per-day grid and PV figures.
 - Room sensor from Home Assistant or MQTT, extra MQTT sensors, the MQTT broker and Home
   Assistant connection tested before they are saved.
 - Notifications through ntfy, Telegram or a Home Assistant notify service, with a test
@@ -209,6 +232,9 @@ page that explains the terms it uses.
 - **Health:** the service, MQTT, HeishaMon, Home Assistant, history, alarms and weather,
   notifications, and the safety net with the fallback rule for the HeishaMon.
 - **Data:** what the history takes on disk, export, and a yearly archive of the history.
+  Everything the HeishaMon publishes is recorded, with a daily table kept forever. A job
+  that pulls the data (such as a Prefect flow) can use a read-only token; see
+  [docs/data-export.md](docs/data-export.md).
 
 ### Around it
 
@@ -311,6 +337,9 @@ them (CI, a fresh clone) those checks are skipped and say so.
 - [docs/design.md](docs/design.md): the approved design
 - [docs/api-v1.md](docs/api-v1.md): the HTTP and WebSocket contract
 - [docs/deploy.md](docs/deploy.md): deploying the container, shadow first
+- [docs/upgrading-0.9.md](docs/upgrading-0.9.md): what changes when upgrading to 0.9
+- [docs/data-export.md](docs/data-export.md): exports and pulling the data
+- [docs/control-interface.md](docs/control-interface.md): the interface between the control algorithm and the service
 - [docs/decisions/](docs/decisions/): owner decisions
 - [ui/README.md](ui/README.md): UI primitives, tokens, tests
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md)
