@@ -105,6 +105,58 @@ TRIGGERS: list[tuple[str, dict[str, Any]]] = [
     ("location_pair", {"weather_latitude": 52.1}),
     ("location_required", {"weather_location_source": "manual"}),
     ("max_supply_raise", {"control_max_supply_c": 45}),
+    (
+        "schedule_value",
+        {
+            "control_schedule_entries": [
+                {"id": 1, "days": ["mon"], "time": "23:00", "action": "quiet", "value": 4}
+            ]
+        },
+    ),
+    (
+        "schedule_condition",
+        {
+            "control_schedule_entries": [
+                {
+                    "id": 1,
+                    "days": ["mon"],
+                    "time": "23:00",
+                    "action": "room_setback",
+                    "outside_above_c": 5,
+                    "outside_below_c": 2,
+                }
+            ]
+        },
+    ),
+    (
+        "schedule_id_repeated",
+        {
+            "control_schedule_enabled": True,
+            "control_schedule_entries": [
+                {"id": 1, "days": ["mon"], "time": "07:00", "action": "room_comfort"},
+                {"id": 1, "days": ["mon"], "time": "23:00", "action": "room_setback"},
+            ],
+        },
+    ),
+    (
+        "schedule_clash",
+        {
+            "control_schedule_enabled": True,
+            "control_schedule_entries": [
+                {"id": 1, "days": ["mon", "tue"], "time": "23:00", "action": "room_comfort"},
+                {"id": 2, "days": ["tue"], "time": "23:00", "action": "room_setback"},
+            ],
+        },
+    ),
+    (
+        "schedule_power_off",
+        {
+            "control_schedule_enabled": True,
+            "control_schedule_entries": [
+                {"id": 1, "days": ["mon"], "time": "23:00", "action": "pump_power", "value": 0}
+            ],
+        },
+    ),
     ("below_soft_min", {"control_comfort_c": 17}),
     ("above_soft_max", {"control_comfort_c": 25}),
     ("curve_shift_large", {"control_curve": [[-10, 39], [0, 37], [15, 28]]}),

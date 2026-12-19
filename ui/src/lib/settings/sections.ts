@@ -8,6 +8,7 @@ import type { ConfigSchema, FeatureId } from '$lib/core/types';
  */
 export const GROUP_SECTION: Readonly<Record<string, SectionId>> = {
   manual: 'comfort',
+  schedule: 'comfort',
   summer: 'comfort',
   quiet: 'quiet',
   stove: 'stove',

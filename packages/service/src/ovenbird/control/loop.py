@@ -106,6 +106,13 @@ from ovenbird.control.guard import PublishGuard
 from ovenbird.control.monitors import SafetyMonitor, monitor_config
 from ovenbird.control.persist import STATE_KEY, encode_state
 from ovenbird.control.roomtarget import AwayRequest, BoostRequest, RoomTargets, TargetLimits
+from ovenbird.control.schedule import (
+    SCHEDULE_JOURNAL_CODE,
+    schedule_entries,
+    schedule_events,
+    schedule_status,
+    scheduled_floor_c,
+)
 from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow, StateRow
 from ovenbird.runtime import Runtime
 from ovenbird.stove.request import StoveRequest
@@ -116,6 +123,7 @@ from ovenbird_core.control import (
     ControlInputs,
     DecisionRecord,
     IntentKind,
+    LadderLevel,
     Mode,
     OutsideReason,
     OutsideSource,
@@ -365,6 +373,7 @@ class ControlLoop:
         self.state: OvenbirdState = initial_state or controller.initial_state()
         self.latest: dict[str, Any] | None = None
         self.latest_state: dict[str, Any] | None = None
+        self.schedule_seen: dict[str, Any] | None = None
         self.latest_binding: str | None = None
         self.ticks = 0
         self.desired_setpoint: int | None = None
@@ -536,6 +545,7 @@ class ControlLoop:
             if sends:
                 events += adapter.submit(sends, moment)
         record = result.decision
+        self._schedule_event(record, moment)
         self.latest_state = dict(record.controller_state)
         self.latest_binding = record.binding
         row = DecisionRow(
@@ -742,8 +752,61 @@ class ControlLoop:
         return self.targets.away_status(self.runtime.clock(), self.latest_state)
 
     def lowered_target(self) -> float | None:
-        """Return the manual room target below comfort in force (away, a cooler boost)."""
-        return self.targets.lowered_target_c(self.runtime.clock().wall)
+        """Return the room target below comfort in force (away, a cooler boost, a schedule).
+
+        A scheduled target counts for 6 h after it ended (the house warms up again); the
+        lower of a manual and a scheduled one.
+        """
+        wall = self.runtime.clock().wall
+        found = [
+            target
+            for target in (
+                self.targets.lowered_target_c(wall),
+                scheduled_floor_c(self.controller.config, self.state, wall),
+            )
+            if target is not None
+        ]
+        return min(found) if found else None
+
+    def schedule_status(self) -> dict[str, Any]:
+        """Return the API form of the time schedule.
+
+        See :func:`~ovenbird.control.schedule.schedule_status`.
+        """
+        config = self.controller.config
+        rule = config.power
+        return schedule_status(
+            config,
+            self.state,
+            self.latest_state,
+            self.runtime.clock().wall,
+            power_rule=rule is not None and rule.schedule,
+        )
+
+    def _schedule_event(self, decision: DecisionRecord, moment: Instant) -> None:
+        """Journal a schedule entry that took effect as an informational ``schedule`` event.
+
+        Only decisions that evaluate the schedule count (a refusal or a hold does not);
+        the first one after a start sets what is in effect without an event.
+        """
+        if decision.ladder in (LadderLevel.REFUSE, LadderLevel.HOLD):
+            return
+        before = self.schedule_seen
+        self.schedule_seen = schedule_entries(dict(decision.controller_state))
+        for message, detail in schedule_events(
+            self.controller.config, before, self.schedule_seen, moment.wall
+        ):
+            LOGGER.info("%s", message)
+            self.alarms.record(
+                AlarmEvent(
+                    moment,
+                    SCHEDULE_JOURNAL_CODE,
+                    Severity.INFO,
+                    AlarmEventKind.STARTED,
+                    message,
+                    detail,
+                )
+            )
 
     def summer_status(self) -> dict[str, Any]:
         """Return the API form of the summer switch: settings, slow mean and state."""
@@ -793,6 +856,7 @@ class ControlLoop:
             "enabled": self.controller.config.power is not None and rule.enabled,
             "stove": rule.stove,
             "summer": rule.summer,
+            "schedule": rule.schedule,
             "mode": rule.mode.value,
             "off_c": rule.off_c,
             "on_c": rule.on_c,
@@ -1068,6 +1132,7 @@ class ControlLoop:
             "away": self.away_status(),
             "summer": self.summer_status(),
             "power": self.power_status(),
+            "schedule": self.schedule_status(),
         }
 
     async def run(self) -> None:

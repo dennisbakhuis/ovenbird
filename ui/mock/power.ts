@@ -17,9 +17,16 @@ export const OFF_WINDOW_MS = 15 * MINUTE;
 const OFF_SINCE_MS = 45 * MINUTE;
 
 /**
+ * The time schedule's cause of the power-off rule (off: the mock has no schedule). Spread in, so
+ * the block also type-checks against API types generated before the schedule existed.
+ */
+const SCHEDULE_CAUSE = { schedule: false };
+
+/**
  * The `power` block of a pump that is on with the power-off rule switched off.
  */
 export const POWER_OFF_RULE: PowerStatus = {
+  ...SCHEDULE_CAUSE,
   enabled: false,
   stove: false,
   summer: false,
@@ -53,6 +60,7 @@ export function powerStatus(scenario: Scenario, doc: ConfigDoc, now: number): Po
   const offStove = scenario.pump === 'off-stove';
   const offPanel = scenario.pump === 'off-panel';
   return {
+    ...SCHEDULE_CAUSE,
     enabled: stove || summer || offStove,
     stove: stove || offStove,
     summer,

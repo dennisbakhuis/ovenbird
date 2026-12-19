@@ -39,6 +39,7 @@ from ovenbird.config import (
 from ovenbird.config.fromcore import core_source
 from ovenbird_core.control import EmitterType, HeatingCurve, OvenbirdConfig, RoomSensorProfile
 from ovenbird_core.control.safety import DEFAULT_MAX_SUPPLY_C
+from ovenbird_core.control.schedule import MAX_ENTRIES
 
 SCHEMA_VERSION: Final = 1
 KP_SOFT_FACTORS: Final = (0.5, 2.0)
@@ -120,7 +121,8 @@ class FieldMeta:
         The default (``None``) means "the emitter preset's value".
     kind
         Value type when it is not a plain scalar (``curve``, ``signal``,
-        ``signal_list``, ``windows``, ``retention``: days where ``0`` keeps data forever).
+        ``signal_list``, ``windows``, ``schedule``, ``retention``: days where ``0`` keeps
+        data forever).
     feature
         The feature the field tunes (filled from :data:`FEATURE_PREFIXES`).
     """
@@ -261,6 +263,11 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_away_enabled": FieldMeta("manual", B),
     "control_away_target_c": FieldMeta("manual", B, "°C", step=0.5),
     "control_away_comfort_lead_s": FieldMeta("manual", A, "s", "h", step=1800.0),
+    "control_schedule_enabled": FieldMeta("schedule", B),
+    "control_schedule_entries": FieldMeta("schedule", B, kind="schedule"),
+    "control_schedule_power": FieldMeta("schedule", B),
+    "control_schedule_setback_k": FieldMeta("schedule", B, step=0.5),
+    "control_schedule_recheck_s": FieldMeta("schedule", A, display="min", step=300.0),
     "control_timezone": FieldMeta("quiet", B),
     "control_emitter": FieldMeta("emitter", B),
     "safety_room_floor_k": FieldMeta("monitors", A, "K", step=0.1),
@@ -435,6 +442,7 @@ GROUP_ORDER: Final = (
     "dayshift",
     "summer",
     "manual",
+    "schedule",
     "quiet",
     "emitter",
     "monitors",
@@ -650,6 +658,8 @@ def _dynamic(settings: Settings, name: str, entry: dict[str, Any]) -> None:
             entry |= {"max_items": MAX_QUIET_WINDOWS, "level_min": 1, "level_max": 3}
         case "mqtt_inputs":
             entry["max_items"] = MAX_MQTT_INPUTS
+        case "control_schedule_entries":
+            entry["max_items"] = MAX_ENTRIES
 
 
 def field_schema(settings: Settings, name: str) -> dict[str, Any]:

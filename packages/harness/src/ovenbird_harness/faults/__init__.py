@@ -30,6 +30,8 @@ are grouped by family:
 ``room``
     The room temperature (``ha_link_down``, ``room_sensor_silent``,
     ``room_sensor_dies_warm``, ``ha_reread_fails``, ``room_sensor_fails_high``).
+``timeschedule``
+    The weekly time schedule (``schedule_power_night``, ``schedule_restart``).
 ``schedule``
     The catalogue :data:`SCENARIOS` and the :class:`Scheduler`.
 
@@ -106,6 +108,11 @@ from ovenbird_harness.faults.scenario import (
 )
 from ovenbird_harness.faults.schedule import HA_SCENARIOS, SCENARIOS, Scheduler
 from ovenbird_harness.faults.stove import STOVE_RAMP_TERMS, StoveEvening
+from ovenbird_harness.faults.timeschedule import (
+    SchedulePowerNight,
+    ScheduleRestart,
+    TimeSchedule,
+)
 
 __all__ = [
     "ABOVE_MAX_K",
@@ -159,6 +166,8 @@ __all__ = [
     "RoomSensorFailsHigh",
     "RoomSensorSilent",
     "Scenario",
+    "SchedulePowerNight",
+    "ScheduleRestart",
     "Scheduler",
     "Seen",
     "SetpointAboveMax",
@@ -168,6 +177,7 @@ __all__ = [
     "StovePowerCompressor",
     "StovePowerHold",
     "StovePowerWallOn",
+    "TimeSchedule",
     "TopicStale",
     "WallPanel",
     "expected_authority",

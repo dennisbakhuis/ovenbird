@@ -40,7 +40,8 @@ class StoveTrigger(StrEnum):
 class PowerCause(StrEnum):
     """Why ovenbird has the pump switched off (its own power-off episode).
 
-    ``schedule`` is reserved for time schedules and not used yet.
+    ``schedule``: a ``pump_power`` entry of the time schedule
+    (:mod:`ovenbird_core.control.schedule`) asks the pump off.
     """
 
     STOVE = "stove"
@@ -165,6 +166,14 @@ class OvenbirdState:
         When the pump was last seen switching on (the minimum on time counts from here).
     power_panel_off
         The pump was off at the panel at the last tick.
+    schedule_met
+        The time schedule's latched condition verdicts (bit ``i``: the conditions of
+        entry ``i`` held at the last check).
+    schedule_checked_at
+        When the schedule's conditions were last checked (``None``: not yet, or the
+        schedule has no conditions).
+    schedule_sig
+        Signature of the schedule the verdicts belong to (``None`` without a schedule).
     """
 
     setpoint: int | None = None
@@ -218,6 +227,9 @@ class OvenbirdState:
     power_off_at: float | None = None
     power_on_at: float | None = None
     power_panel_off: bool = False
+    schedule_met: int = 0
+    schedule_checked_at: float | None = None
+    schedule_sig: int | None = None
 
     @property
     def stove_active(self) -> bool:
@@ -251,8 +263,9 @@ class OvenbirdState:
         sensor's untrusted time only while the fallback tracks it, the summer switch's
         entries only once its slow mean has a value,
         and the pump power entries only once one of them left its default
-        (``power_verified`` only during an episode of ovenbird's), so a configuration
-        without these features records exactly what it did before.
+        (``power_verified`` only during an episode of ovenbird's), the time schedule's
+        only with a schedule, so a configuration without these features records exactly
+        what it did before.
         """
         flat: dict[str, StateValue] = {
             "setpoint": self.setpoint,
@@ -316,4 +329,10 @@ class OvenbirdState:
             }
             if self.power_owner is not None or self.power_verified:
                 flat["power_verified"] = self.power_verified
+        if self.schedule_sig is not None:
+            flat |= {
+                "schedule_met": self.schedule_met,
+                "schedule_checked_at": self.schedule_checked_at,
+                "schedule_sig": self.schedule_sig,
+            }
         return flat

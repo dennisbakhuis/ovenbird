@@ -69,6 +69,7 @@ STATE_TIME_FIELDS: Final = frozenset(
         "summer_mean_from",
         "power_off_at",
         "power_on_at",
+        "schedule_checked_at",
     }
 )
 FLAT_NAMES: Final = MappingProxyType(
@@ -149,9 +150,9 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             "power_panel_off",
         ):
             values[item.name] = bool(raw)
-        elif item.name == "ramp_restarts":
+        elif item.name in ("ramp_restarts", "schedule_met"):
             values[item.name] = _int(raw) or 0
-        elif item.name in ("setpoint", "pump_duty", "quiet_level"):
+        elif item.name == "schedule_sig" or item.name in ("setpoint", "pump_duty", "quiet_level"):
             values[item.name] = _int(raw)
         elif isinstance(default, float):
             number = _float(raw)

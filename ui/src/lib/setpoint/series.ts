@@ -181,6 +181,7 @@ const REASON_CATEGORIES: Record<string, ReasonCategory> = {
   quiet_start: 'normal',
   room_target: 'manual',
   away: 'manual',
+  schedule: 'normal',
   summer: 'stopped',
   start_ramp: 'limited',
   cycling_protect: 'limited',

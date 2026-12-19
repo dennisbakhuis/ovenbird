@@ -10,8 +10,10 @@ always.
 
 **The power-off rule** (:class:`PowerConfig`, opt-in per cause). ovenbird asks the pump
 off (intent ``pump_power`` 0, HeishaMon ``SetHeatpump``) during a wood-stove episode with
-a trusted room at or above the off threshold, or while the summer switch is on (the
-summer switch needs no room value). The thresholds are absolute (off at ``off_c``, on
+a trusted room at or above the off threshold, while the summer switch is on (the
+summer switch needs no room value), or while a ``pump_power`` 0 entry of the time
+schedule is in effect (:mod:`ovenbird_core.control.schedule`, with ``schedule``; no room
+value either). The thresholds are absolute (off at ``off_c``, on
 below ``on_c``) or relative to the room target in effect (comfort plus a manual room
 target: off at target + ``off_k``, on below target + ``on_k``). Once ovenbird has
 switched the pump off, it asks it on again (intent ``pump_power`` 1) when the episode
@@ -38,6 +40,17 @@ hold, after it was refused, dropped or failed - is the panel's. Residual race: a
 from it and counts as ovenbird's. When the episode ends before the switch-off was
 verified, ovenbird drops it without switching anything on (a switch-off still in flight
 is awaited first: verified, it is switched on again as usual).
+
+**One owner at a time.** The causes rank schedule, summer, wood stove. A new episode
+takes the highest cause that asks the pump off. During an episode the owner passes to a
+higher cause as soon as it asks the pump off, and to a lower one that still asks when the
+owner's own cause ends, without switching the pump on in between: the off stays
+ovenbird's (verified), its minimum off time keeps counting from the first switch-off, a
+wall override stays, and the episode ends only when no cause holds it any more (once
+ovenbird asks the pump on again, the episode is over: a cause that asks the pump off
+then starts a new one after the minimum on time). A
+``pump_power`` 1 entry ends only the schedule's own off; it never switches on a pump that
+the summer switch, the wood stove or the panel switched off.
 
 **The panel stays in charge.** A wall "on" during ovenbird's own off sets
 ``power_wall_override``: ovenbird leaves the pump on until that episode ends (the
@@ -77,8 +90,9 @@ CAUSE_TEXT: Final = {
 CAUSE_REASON: Final = {
     PowerCause.STOVE: ReasonCode.STOVE,
     PowerCause.SUMMER: ReasonCode.SUMMER,
-    PowerCause.SCHEDULE: ReasonCode.PUMP_POWER_ON,
+    PowerCause.SCHEDULE: ReasonCode.SCHEDULE,
 }
+PRIORITY: Final = (PowerCause.SCHEDULE, PowerCause.SUMMER, PowerCause.STOVE)
 
 
 class PowerMode(StrEnum):
@@ -101,6 +115,10 @@ class PowerConfig:
         "off threshold.",
     )
     summer: bool = setting(False, doc="Switch the pump off while the summer switch is on.")
+    schedule: bool = setting(
+        False,
+        doc="Switch the pump off while a ``pump_power`` 0 entry of the schedule is in effect.",
+    )
     mode: PowerMode = setting(
         PowerMode.ABSOLUTE,
         doc="``absolute``: fixed room temperatures; ``relative``: kelvin above the room "
@@ -161,7 +179,7 @@ class PowerConfig:
     @property
     def enabled(self) -> bool:
         """Whether any cause may switch the pump off."""
-        return self.stove or self.summer
+        return self.stove or self.summer or self.schedule
 
     def allows(self, cause: PowerCause) -> bool:
         """Whether ``cause`` may switch the pump off."""
@@ -171,7 +189,7 @@ class PowerConfig:
             case PowerCause.SUMMER:
                 return self.summer
             case PowerCause.SCHEDULE:
-                return False
+                return self.schedule
 
     def thresholds(self, target_c: float) -> tuple[float, float]:
         """Return the off and on room temperatures at the room target ``target_c``."""
@@ -358,6 +376,8 @@ class PowerInputs:
         The summer switch's slow mean is still warming up after a reset (a restart)
         and does not lie below the switch's on threshold: it cannot tell yet that
         summer is over.
+    scheduled_off
+        A ``pump_power`` 0 entry of the time schedule is in effect.
     """
 
     pump: bool | None
@@ -373,10 +393,13 @@ class PowerInputs:
     run_for_s: float | None = None
     min_run_s: float = 0.0
     summer_settling: bool = False
+    scheduled_off: bool = False
 
 
 def _wanted_cause(cfg: PowerConfig, seen: PowerInputs, off_c: float) -> PowerCause | None:
-    """Return the cause that asks the pump off now (``None``: none)."""
+    """Return the highest cause that asks the pump off now (``None``: none)."""
+    if cfg.schedule and seen.scheduled_off:
+        return PowerCause.SCHEDULE
     if cfg.summer and seen.summer:
         return PowerCause.SUMMER
     if cfg.stove and seen.stove and seen.room is not None and seen.room.value >= off_c:
@@ -401,6 +424,8 @@ def _cause_end(cfg: PowerConfig | None, owner: PowerCause, seen: PowerInputs) ->
     """
     if cfg is None or not cfg.allows(owner):
         return _Ended("pump power-off is no longer configured", at_once=True)
+    if owner is PowerCause.SCHEDULE:
+        return None if seen.scheduled_off else _Ended("the schedule's power-off period ended")
     if owner is PowerCause.SUMMER:
         if seen.summer or seen.summer_settling:
             return None
@@ -434,7 +459,7 @@ def _end(
         return ended
     if seen.mode is Mode.MANUAL:
         return _Ended("manual mode", at_once=True)
-    if owner is PowerCause.SUMMER:
+    if owner is not PowerCause.STOVE:
         return None
     if seen.room is None:
         return _Ended("the room value is not trusted")
@@ -541,6 +566,40 @@ def _room_clause(cause: PowerCause, seen: PowerInputs, threshold: float) -> str:
     return f" (room {seen.room.value:.1f} °C, at or above {threshold:.1f} °C)"
 
 
+def _holds(cfg: PowerConfig | None, cause: PowerCause, seen: PowerInputs) -> bool:
+    """Whether ``cause`` asks the pump off now, to take over an episode of another cause.
+
+    The schedule and the summer switch while they are on (not while the summer mean is
+    only settling), the wood stove while its episode lasts (its own room thresholds then
+    decide).
+    """
+    if cfg is None or not cfg.allows(cause):
+        return False
+    match cause:
+        case PowerCause.SCHEDULE:
+            return seen.scheduled_off
+        case PowerCause.SUMMER:
+            return seen.summer
+        case PowerCause.STOVE:
+            return seen.stove
+
+
+def _successor(cfg: PowerConfig | None, owner: PowerCause, seen: PowerInputs) -> PowerCause:
+    """Return the episode's owner this tick (see "One owner at a time" in the module docstring).
+
+    A higher cause that asks the pump off takes over; when the owner's own cause has
+    ended, a lower one that still asks does; otherwise the owner stays.
+    """
+    for cause in PRIORITY:
+        if cause is owner:
+            if _cause_end(cfg, owner, seen) is None:
+                return owner
+            continue
+        if _holds(cfg, cause, seen):
+            return cause
+    return owner
+
+
 def _episode(
     cfg: PowerConfig | None,
     state: OvenbirdState,
@@ -564,6 +623,10 @@ def _episode(
     off_c, on_c
         Switch-off and switch-on room temperatures in effect, in °C.
     """
+    successor = owner if state.power_on_wanted else _successor(cfg, owner, seen)
+    if successor is not owner:
+        state = replace(state, power_owner=successor)
+        owner = successor
     text = CAUSE_TEXT[owner]
     if state.power_wall_override:
         if _cause_end(cfg, owner, seen) is None:

@@ -33,6 +33,7 @@ from ovenbird.config.values import (
     QuietDefrostName,
     QuietWindowSetting,
     RoomProfileName,
+    ScheduleEntrySetting,
     SetpointRegister,
     curve_from_pairs,
     pick,
@@ -53,12 +54,14 @@ from ovenbird_core.control import (
     RoomProfile,
     RoomSensorProfile,
     SafetyLimits,
+    ScheduleConfig,
     SetpointStageConfig,
     StartRampConfig,
     SummerConfig,
     default_curve,
 )
 from ovenbird_core.control.safety import DEFAULT_MAX_SUPPLY_C
+from ovenbird_core.control.schedule import MAX_ENTRIES
 
 if TYPE_CHECKING:
     from ovenbird.config.settings import Settings
@@ -251,6 +254,34 @@ class ManualTargetSettings(FeatureSettings):
     control_away_enabled: bool = True
     control_away_target_c: float = Field(default=16.0, ge=10.0, le=20.0)
     control_away_comfort_lead_s: float = Field(default=21_600.0, ge=0.0, le=86_400.0)
+
+
+class ScheduleSettings(FeatureSettings):
+    """The weekly time schedule (``control_schedule_*``), see :mod:`ovenbird.control.schedule`.
+
+    Parameters
+    ----------
+    control_schedule_enabled
+        Time schedule on (off by default).
+    control_schedule_entries
+        Up to 16 entries (:class:`~ovenbird.config.values.ScheduleEntrySetting`); their
+        times are local to ``control_timezone``.
+    control_schedule_power
+        :attr:`ScheduleConfig.power <ovenbird_core.control.ScheduleConfig.power>`: let
+        ``pump_power`` entries switch the pump off and on (off by default; the dwell
+        times are the ``control_stove_power_min_*`` ones).
+    control_schedule_setback_k, control_schedule_recheck_s
+        :class:`~ovenbird_core.control.ScheduleConfig`: how far a setback lowers the
+        comfort target, and how often the entries' conditions are checked again.
+    """
+
+    control_schedule_enabled: bool = False
+    control_schedule_entries: tuple[ScheduleEntrySetting, ...] = Field(
+        default=(), max_length=MAX_ENTRIES
+    )
+    control_schedule_power: bool = core_field(ScheduleConfig, "power")
+    control_schedule_setback_k: float = core_field(ScheduleConfig, "setback_k")
+    control_schedule_recheck_s: float = core_field(ScheduleConfig, "recheck_s")
 
 
 class SummerSettings(FeatureSettings):
@@ -632,6 +663,20 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         outside=outside_source(settings),
         plan_rule_max_k=settings.control_plan_rule_max_k,
         room_fallback=room_fallback(settings),
+        schedule=schedule_config(settings),
+    )
+
+
+def schedule_config(settings: Settings) -> ScheduleConfig | None:
+    """Return the time schedule (``None``: off, or no entry)."""
+    if not settings.control_schedule_enabled or not settings.control_schedule_entries:
+        return None
+    return ScheduleConfig(
+        tuple(entry.to_core() for entry in settings.control_schedule_entries),
+        settings.control_timezone,
+        setback_k=settings.control_schedule_setback_k,
+        power=settings.control_schedule_power,
+        recheck_s=settings.control_schedule_recheck_s,
     )
 
 

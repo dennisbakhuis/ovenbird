@@ -48,6 +48,18 @@ type PumpPowerName = Literal["on", "off_ovenbird", "off_panel", "unknown"]
 type PowerCauseName = Literal["stove", "summer", "schedule"]
 type PowerModeName = Literal["absolute", "relative"]
 type PowerSwitchName = Literal["off", "on"]
+type ScheduleSlotName = Literal["room", "quiet", "power", "stove", "summer", "day_shift"]
+type ScheduleActionName = Literal[
+    "room_comfort",
+    "room_setback",
+    "room_target",
+    "quiet",
+    "pump_power",
+    "stove_detection",
+    "summer_switch",
+    "day_shift",
+]
+type SchedulePauseName = Literal["stove", "summer", "room_target"]
 type FeatureName = Literal[
     "weather_compensation",
     "room_feedback",
@@ -372,6 +384,7 @@ class PowerStatus(ApiModel):
     enabled: bool
     stove: bool
     summer: bool
+    schedule: bool
     mode: PowerModeName
     off_c: Number
     on_c: Number
@@ -385,6 +398,51 @@ class PowerStatus(ApiModel):
     wall_override: bool
     switching: PowerSwitchName | None
     since: str | None
+
+
+class ScheduleSetting(ApiModel):
+    """What a time-schedule entry sets: slot, entry, action, value and the room target."""
+
+    slot: ScheduleSlotName
+    entry_id: int
+    action: ScheduleActionName
+    value: Number | None
+    target_c: Number | None
+    conditional: bool
+
+
+class ScheduleActive(ScheduleSetting):
+    """The entry in effect for one slot: since when, and why a room entry has no effect."""
+
+    since: str
+    paused: SchedulePauseName | None
+
+
+class ScheduleChange(ScheduleSetting):
+    """A coming change of the time schedule (``at`` UTC, ``local`` the zone's clock time)."""
+
+    at: str
+    local: str
+
+
+class ScheduleStatus(ApiModel):
+    """The time schedule: settings, the entries in effect and the next change."""
+
+    enabled: bool
+    power: bool
+    setback_k: Number | None
+    timezone: str | None
+    active: list[ScheduleActive]
+    next: ScheduleChange | None
+
+
+class SchedulePreview(ApiModel):
+    """The time schedule's changes over the coming days (``GET control/schedule/preview``)."""
+
+    from_: str = Field(alias="from")
+    to: str
+    timezone: str | None
+    changes: list[ScheduleChange]
 
 
 class ControlStatus(ApiModel):
@@ -411,6 +469,7 @@ class ControlStatus(ApiModel):
     away: AwayStatus
     summer: SummerStatus
     power: PowerStatus
+    schedule: ScheduleStatus
 
 
 class ConfigMode(ApiModel):

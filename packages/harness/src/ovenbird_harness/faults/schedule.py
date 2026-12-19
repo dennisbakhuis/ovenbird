@@ -65,6 +65,7 @@ from ovenbird_harness.faults.scenario import (
     _iso,
 )
 from ovenbird_harness.faults.stove import StoveEvening
+from ovenbird_harness.faults.timeschedule import SchedulePowerNight, ScheduleRestart
 
 SCENARIOS: Final[dict[str, Callable[[], Scenario]]] = {
     "heishamon_restart": HeishaMonRestart,
@@ -93,6 +94,8 @@ SCENARIOS: Final[dict[str, Callable[[], Scenario]]] = {
     "soft_start_restart": SoftStartRestart,
     "quiet_defrost_default": QuietDefrostDefault,
     "room_fallback": RoomFallback,
+    "schedule_power_night": SchedulePowerNight,
+    "schedule_restart": ScheduleRestart,
 }
 HA_SCENARIOS: Final = frozenset(
     {

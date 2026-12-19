@@ -55,7 +55,8 @@
     "stove_mode",
     "envelope_correction",
     "dayshift",
-    "pump_power"
+    "pump_power",
+    "schedule"
   ],
   "audit_action": [
     "config_apply",
@@ -123,6 +124,7 @@
     "dayshift",
     "summer",
     "manual",
+    "schedule",
     "quiet",
     "emitter",
     "monitors",
@@ -303,7 +305,8 @@
     "summer",
     "pump_off_panel",
     "pump_power_on",
-    "room_fallback"
+    "room_fallback",
+    "schedule"
   ],
   "release_item_status": [
     "queued",
@@ -350,6 +353,7 @@
   "term": [
     "curve",
     "room_feedback",
+    "schedule",
     "plan",
     "room_target",
     "boost",
@@ -416,6 +420,8 @@
     "input_bounds",
     "integral_time",
     "retention_min",
+    "schedule_condition",
+    "schedule_value",
     "timezone",
     "window_empty",
     "input_topic_reserved",
@@ -447,6 +453,9 @@
     "max_supply_raise",
     "dayshift_windows",
     "dayshift_on_needs_ack",
+    "schedule_id_repeated",
+    "schedule_clash",
+    "schedule_power_off",
     "connection_field",
     "ca_file_missing",
     "password_locked",

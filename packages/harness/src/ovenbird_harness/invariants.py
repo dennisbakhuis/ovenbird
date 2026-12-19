@@ -68,7 +68,10 @@ Commands (``ovenbird.control.adapter``)
     - ownership (``pump_power_on``): ``SetHeatpump 1`` is published only after a
       ``verified`` ``SetHeatpump 0`` of ovenbird's in the same episode, i.e. with no
       report of the pump switched on in between (a wall "on" ends ovenbird's claim, and
-      a pump the panel switched off is never switched on by ovenbird).
+      a pump the panel switched off is never switched on by ovenbird);
+    - the time schedule (``schedule_power``): no ``pump_power`` intent with reason
+      ``schedule`` unless the power-off rule lets the schedule switch the pump
+      (``control_schedule_power``).
 
 Publishes (``ovenbird.control.adapter.CommandLink`` through the harness client)
     - only while the publish guard permits, to an allowlisted topic, QoS 1, never
@@ -453,6 +456,7 @@ class InvariantChecker:
         self._check_bypass(row, record, state)
         self._check_envelope(row, record)
         self._check_queued_against(row, record)
+        self._check_schedule_power(row, record)
         feedback = self.config.feedback
         low, high = -feedback.integral_low_k, feedback.integral_high_k
         integral = _number(state.get("integral_k"))
@@ -468,6 +472,22 @@ class InvariantChecker:
         self._intents = {intent.kind.value: intent.value for intent in record.intents}
         self._just_applied = False
         self._observe(record)
+
+    def _check_schedule_power(self, row: DecisionRow, record: DecisionRecord) -> None:
+        """No schedule power intent unless the power-off rule has the schedule cause."""
+        rule = self.config.power
+        allowed = rule is not None and rule.schedule
+        for intent in record.intents:
+            if (
+                intent.kind is IntentKind.PUMP_POWER
+                and intent.reason is ReasonCode.SCHEDULE
+                and not allowed
+            ):
+                self._fail(
+                    "schedule_power",
+                    row.ts,
+                    f"pump_power {intent.value} for the schedule without control_schedule_power",
+                )
 
     def _observe(self, record: DecisionRecord) -> None:
         """Count the decision's ladder level, refusal or hold reason, defrost or DHW and binding."""

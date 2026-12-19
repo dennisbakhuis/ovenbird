@@ -304,7 +304,7 @@ export const codes: Record<keyof typeof en, string> = {
   explain_reason_pump_off_panel:
     'De pomp staat uit op het bedieningspaneel, dus ovenbird telt het hele systeem als uit en stuurt niets tot de pomp weer aan staat.',
   explain_reason_pump_power_on:
-    'De reden om de pomp uit te laten staan (houtkachel of zomer) is voorbij, dus ovenbird zet de pomp weer aan.',
+    'De reden om de pomp uit te laten staan (houtkachel, zomer of het tijdschema) is voorbij, dus ovenbird zet de pomp weer aan.',
   alarm_pump_off_panel: 'Pomp uitgezet op het paneel',
   alarmText_pump_off_panel: 'De pomp staat uit op het bedieningspaneel, dus ovenbird stuurt niets.',
   alarmWhy_pump_off_panel:

@@ -299,7 +299,7 @@ export const codes = {
   explain_reason_pump_off_panel:
     'The pump is switched off at the wall panel, so ovenbird counts the whole system as off and sends nothing until it is switched on again.',
   explain_reason_pump_power_on:
-    'The reason for the pump to be off (wood stove or summer) is over, so ovenbird switches the pump on again.',
+    'The reason for the pump to be off (wood stove, summer or the time schedule) is over, so ovenbird switches the pump on again.',
   alarm_pump_off_panel: 'Pump off at the panel',
   alarmText_pump_off_panel:
     'The pump is switched off at the wall panel, so ovenbird sends nothing.',

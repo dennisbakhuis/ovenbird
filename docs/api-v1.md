@@ -438,7 +438,8 @@ the mean has one time constant of samples (it does not switch before). The decis
 record carries `controller_state.summer_*`, the `summer` term (K, the cut to the
 safety minimum) and reason `summer` while it holds the water at the minimum; with the
 switch off none of it is present. `power` is the pump's power: `enabled` (the power-off
-rule is configured), `stove` / `summer` (which causes may switch the pump off), `mode`
+rule is configured), `stove` / `summer` / `schedule` (which causes may switch the pump
+off), `mode`
 (`absolute` or `relative`), `off_c` / `on_c` (absolute thresholds), `off_k` / `on_k`
 (margins above the room target in effect), `min_off_s` / `min_on_s`, `pump` (`on`,
 `off_ovenbird`, `off_panel` or `unknown`), `owner` (`stove`, `summer`, `schedule` or
@@ -447,11 +448,46 @@ null: ovenbird's own off episode), `shadow` (the episode is only a shadow decisi
 on until the episode ends), `switching` (`off`, `on` or null: asked, not yet reported)
 and `since` (when ovenbird switched it off). A pump switched off at the panel refuses
 every decision with reason `pump_off_panel` (no intents); with the rule, decisions carry
-the `pump_power` intent (0 with reason `stove` or `summer`, 1 with `pump_power_on`),
+the `pump_power` intent (0 with reason `stove`, `summer` or `schedule`, 1 with
+`pump_power_on`),
 `controller_state.pump_power`, `power_mode`, `power_off_c`, `power_on_c` and the
 `power_*` ownership keys (see `docs/control-interface.md`, Pump power). A boost or away carries `room_override`
 (`room_target` or `away`), `room_override_k` and `room_override_paused` (`stove`,
 `summer` or null), the `room_target` term and reasons `room_target` / `away`.
+`schedule` is the weekly time schedule (`control_schedule_*`, see the `schedule` group of
+`GET config/schema` and `docs/control-interface.md`, Time schedules):
+
+```json
+{"enabled": true, "power": false, "setback_k": 2.0, "timezone": "Europe/Amsterdam",
+ "active": [{"slot": "room", "entry_id": 3, "action": "room_setback", "value": null,
+             "target_c": 19.0, "conditional": false, "since": "2026-12-14T22:00:00Z",
+             "paused": null},
+            {"slot": "quiet", "entry_id": 5, "action": "quiet", "value": 2,
+             "target_c": null, "conditional": false, "since": "2026-12-14T21:00:00Z",
+             "paused": null}],
+ "next": {"slot": "room", "entry_id": 1, "action": "room_comfort", "value": null,
+          "target_c": 21.0, "conditional": false, "at": "2026-12-15T06:00:00Z",
+          "local": "Tue 07:00"}}
+```
+
+`enabled` is false (with `setback_k` and `timezone` null, `active` empty, `next` null)
+while the schedule is off or has no entries. `power`: `pump_power` entries act (needs
+`control_schedule_power` and the power rule). `active` has one item per slot (`room`,
+`quiet`, `power`, `stove`, `summer`, `day_shift`) with an entry in effect, in slot-name
+order: the entry's `entry_id`, `action` and `value`, `target_c` (the room target a room
+entry sets, null for the other slots), `conditional` (it has conditions; it is in effect
+because they held at the last check), `since` (its occurrence in effect, UTC) and `paused`
+(a room entry without effect at the latest tick: `stove`, `summer` or `room_target` for
+a boost or away; null otherwise). `next` is the next change within 8 days (a conditional
+entry counts as if its conditions will hold), with `at` (UTC) and `local` (the zone's
+clock time, with the weekday when it is not today). The decision record carries
+`controller_state.schedule_<slot>_entry` and `schedule_<slot>` (the room target in °C,
+the quiet level, 0 or 1 for a switch) per slot in effect, `schedule_room_paused`, the
+latched `schedule_met` / `schedule_checked_at` / `schedule_sig`, the `schedule` term (K:
+without a trusted room value the scheduled shift mapped to water) and reason `schedule`
+while a room target other than comfort applies; without a schedule none of it is present.
+An entry that takes effect is journalled as an informational `schedule` event in
+`GET alarms` (`started`, `detail` as an item of `active` without `since` and `paused`).
 `controller_state.quiet_start` is true inside the quiet window after a start and
 `controller_state.quiet_start_armed` while the start level is requested ahead of the next
 start (`control_quiet_start_*`; reason `quiet_start` on the quiet-mode intent in both);
@@ -717,6 +753,25 @@ it acts at the latest tick whatever the mode. `experimental` (since 0.6.0) marks
 feature shipped as an opt-in although its simulator evaluation did not pass (only
 `dayshift`); `on_available` says whether it may be switched fully on: always true for the
 others, for `dayshift` only while `control_dayshift_experimental_ok` is set. `409`
+without a control loop.
+
+## `GET api/v1/control/schedule/preview?days=7` (read)
+
+The time schedule's coming changes, `days` 1 to 14 (7 by default; `422` outside):
+
+```json
+{"from": "2026-12-14T21:30:00Z", "to": "2026-12-21T21:30:00Z", "timezone": "Europe/Amsterdam",
+ "changes": [{"slot": "room", "entry_id": 3, "action": "room_setback", "value": null,
+              "target_c": 19.0, "conditional": false, "at": "2026-12-14T22:00:00Z",
+              "local": "23:00"}]}
+```
+
+`changes` is in time order, each as `status.schedule.next`. An occurrence counts only
+when it changes its slot (a daily comfort entry while comfort is in effect is left out);
+a conditional entry always counts, as if its conditions will hold. Times follow the
+zone: an entry at a time that does not exist on a day (daylight saving time starts)
+occurs at the next valid minute, one at a time that exists twice occurs once, at the
+first instance. Empty `changes` (and `timezone` null) while the schedule is off. `409`
 without a control loop.
 
 ## `GET api/v1/control/dayshift` (read)
@@ -985,6 +1040,23 @@ dynamic bounds follow the current emitter and limits).
   `control_stove_power_off_k` / `_on_k` (0.5 to 8 K, 2.0 K; 0 to 8 K, 1.5 K) and the
   advanced `control_stove_power_min_off_s` / `_min_on_s` (0 to 4 h, 20 and 30 min);
   the on value must lie below the off value (`power_hysteresis`).
+  `schedule` (after `manual`) holds the weekly time schedule: `control_schedule_enabled`
+  (off by default), `control_schedule_entries` (type `schedule`, `max_items` 16; JSON
+  list, see below), `control_schedule_power` (off: `pump_power` entries are refused,
+  `schedule_power_off`), `control_schedule_setback_k` (0.5 to 6 K, 2 K: how far
+  `room_setback` lowers the comfort target) and the advanced
+  `control_schedule_recheck_s` (5 min to 2 h, 30 min: how often the entries' conditions
+  are checked again). An entry is
+  `{"id": 3, "enabled": true, "days": ["mon", "tue", "wed", "thu", "fri"], "time": "23:00",
+  "action": "room_setback", "value": null, "outside_above_c": null, "outside_below_c": null,
+  "room_above_c": null, "room_below_c": null}`: `id` 1 to 99 (unique), `days` at least
+  one of `mon` ... `sun`, `time` `HH:MM` local to `control_timezone`, `action` one of
+  `room_comfort`, `room_setback` (no value), `room_target` (°C, 10 to 25), `quiet`
+  (level 0 to 3), `pump_power`, `stove_detection`, `summer_switch`, `day_shift` (0 off,
+  1 on); the four optional conditions (°C) let the entry apply only while each holds.
+  Codes: `schedule_value`, `schedule_condition`, `schedule_id_repeated`,
+  `schedule_clash`, `schedule_power_off` and `room_signal_required` (a room condition
+  without a room signal).
   `manual` holds boost and away (see `POST control/boost`, `PUT control/away`):
   `control_boost_enabled` (on), `control_boost_default_s` (900 to 43200 s, 2 h),
   `control_boost_default_k` (0.5 to 2 K, 1 K), `control_away_enabled` (on),
@@ -1120,7 +1192,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `input_topic_repeated` | error | `path`, `topic` | an MQTT input topic listed twice |
 | `input_signal_reserved` | error | `path`, `signal` | an MQTT input signal id reserved for the pump, Home Assistant or the service: a HeishaMon catalogue signal, `stats`, `LWT`, or an id starting with `main/`, `ha/`, `commands/` or `derived/` |
 | `input_signal_repeated` | error | `path`, `signal` | two MQTT inputs with the same signal id (also when a custom id equals another input's `mqtt/<topic>`) |
-| `room_signal_required` | error | - | liveness, cross-check, the room-sensor fallback or the automatic wood-stove detection without a room signal |
+| `room_signal_required` | error | - | liveness, cross-check, the room-sensor fallback, the automatic wood-stove detection or a room condition of a time-schedule entry without a room signal |
 | `liveness_is_room` | error | - | the room signal listed as its own liveness |
 | `crosscheck_is_room` | error | - | the room signal as its own cross-check |
 | `signal_unknown` | error | `signal` | a signal the service cannot receive |
@@ -1146,6 +1218,11 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `max_supply_raise` | error | `max` | the maximum supply raised above the emitter's default |
 | `dayshift_windows` | error | - | the day shift windows out of order: the day window wraps midnight or is empty, or, going forward from its end, the night does not start, end and reach `control_dayshift_comfort_at` before the next day window |
 | `dayshift_on_needs_ack` | error | - | `control_dayshift_use` = `on` without `control_dayshift_experimental_ok`: switching on, or taking the acknowledgement back while `on` is set |
+| `schedule_value` | error | `path` | a time-schedule entry whose value does not fit its action (none for `room_comfort`/`room_setback`, 10 to 25 °C for `room_target`, 0 to 3 for `quiet`, 0 or 1 for a switch) |
+| `schedule_condition` | error | `path` | a time-schedule entry whose conditions on one value leave no band (`*_above_c` not below `*_below_c`) or lie outside −30…40 °C (outside) or 5…35 °C (room) |
+| `schedule_id_repeated` | error | `id`, `path` | two time-schedule entries with the same id |
+| `schedule_clash` | error | `id`, `other`, `path` | two enabled time-schedule entries of one slot at the same time on a common weekday |
+| `schedule_power_off` | error | `id`, `path` | an enabled `pump_power` entry while `control_schedule_power` is off |
 | `warning_not_acknowledged` | error (`PUT` only) | `warning` | a warning that was not acknowledged |
 | `no_change` | error (`PUT` only) | - | the changes leave the configuration as it is |
 | `comment_too_long` | error (`PUT` only) | - | a comment over 200 characters |
