@@ -34,6 +34,7 @@ class IntentKind(StrEnum):
     WATER_SETPOINT = "water_setpoint"
     MAX_PUMP_DUTY = "max_pump_duty"
     QUIET_MODE = "quiet_mode"
+    PUMP_POWER = "pump_power"
 
 
 class LadderLevel(StrEnum):
@@ -78,6 +79,8 @@ class ReasonCode(StrEnum):
     ROOM_TARGET = "room_target"
     AWAY = "away"
     SUMMER = "summer"
+    PUMP_OFF_PANEL = "pump_off_panel"
+    PUMP_POWER_ON = "pump_power_on"
 
 
 class RoomProfile(StrEnum):
@@ -273,6 +276,8 @@ class PumpActual:
         Heating setpoint mode (0 compensation curve, 1 direct).
     operating_mode
         Operating mode (0 heat, ...).
+    heatpump_state
+        Power state (``Heatpump_State``: 0 off, 1 on).
     """
 
     water_target: ActualValue | None = None
@@ -280,6 +285,7 @@ class PumpActual:
     quiet_mode: ActualValue | None = None
     heating_mode: ActualValue | None = None
     operating_mode: ActualValue | None = None
+    heatpump_state: ActualValue | None = None
 
 
 @dataclass(frozen=True, slots=True)

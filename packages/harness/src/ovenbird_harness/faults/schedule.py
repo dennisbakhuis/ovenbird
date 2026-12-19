@@ -36,6 +36,7 @@ from ovenbird_harness.faults.link import (
 from ovenbird_harness.faults.pump import (
     DhwRun,
     ModeChange,
+    WallPanel,
 )
 from ovenbird_harness.faults.room import (
     HaLinkDown,
@@ -73,6 +74,7 @@ SCENARIOS: Final[dict[str, Callable[[], Scenario]]] = {
     "stove_evening": StoveEvening,
     "envelope_correction": EnvelopeCorrection,
     "room_sensor_fails_high": RoomSensorFailsHigh,
+    "wall_panel": WallPanel,
 }
 HA_SCENARIOS: Final = frozenset(
     {

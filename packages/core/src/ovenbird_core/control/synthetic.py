@@ -46,6 +46,8 @@ class PlantView:
         Applied settings.
     room
         Room temperature.
+    heatpump_state
+        ``Heatpump_State`` (1 on, 0 off; ``None``: not reported).
     alive
         HeishaMon heartbeat alive.
     stale
@@ -64,6 +66,7 @@ class PlantView:
     max_pump_duty: int | None = None
     quiet: int | None = None
     room: float | None = 21.0
+    heatpump_state: int | None = None
     alive: bool = True
     stale: frozenset[SignalId] = field(default_factory=frozenset)
 
@@ -133,6 +136,7 @@ def synthetic_snapshot(
         (HeishaSignal.Z1_WATER_TARGET_TEMP, plant.water_target, SourceKind.HEISHAMON),
         (HeishaSignal.MAX_PUMP_DUTY, plant.max_pump_duty, SourceKind.HEISHAMON),
         (HeishaSignal.QUIET_MODE_LEVEL, plant.quiet, SourceKind.HEISHAMON),
+        (HeishaSignal.HEATPUMP_STATE, plant.heatpump_state, SourceKind.HEISHAMON),
         (room_signal, plant.room, SourceKind.HA),
     )
     views = {

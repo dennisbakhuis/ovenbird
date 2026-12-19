@@ -8,12 +8,25 @@ export const MAX_SHIFT_MIN = 1440;
 
 export type PumpPhase = 'idle' | 'heating' | 'defrost' | 'dhw';
 
+export type PumpScenario = PumpPhase | 'off-panel' | 'off-stove';
+
+/**
+ * The pump phase a `pump` scenario forces in the snapshot: the two switched-off scenarios show an
+ * idle pump.
+ */
+export function pumpPhaseOf(pump: PumpScenario): PumpPhase {
+  return pump === 'off-panel' || pump === 'off-stove' ? 'idle' : pump;
+}
+
 /**
  * Per-browser overrides of the mock data, set with the `ovenbird_mock` cookie so parallel
  * Playwright contexts do not affect each other. Value: `key:value` pairs joined by dots, e.g.
  * `pump:defrost.weather:stale`.
  *
  * - `pump`: heating | idle | defrost | dhw (forces the snapshot and the last 15 min of history)
+ *   | off-panel (the pump is switched off at the wall panel: the last 15 min of decisions refuse with
+ *   `pump_off_panel` and the info alarm is active) | off-stove (ovenbird switched the pump off for
+ *   a wood-stove episode, which `pump:off-stove` also starts unless `stove` says otherwise)
  * - `deice`: 1 | 2 (the pump is the known WH-MXC12J9E8: `pump/settings` names its profile and a
  *   defrost in the snapshot carries that deice mode; without it the model is unknown and a defrost
  *   has no mode). In mode 2 a defrost has no water flow and 25.5 °C return water, as by design.
@@ -89,7 +102,7 @@ export type PumpPhase = 'idle' | 'heating' | 'defrost' | 'dhw';
  * day, so a test can pin a cycle minute or the suite can run at another time of day.
  */
 export interface Scenario {
-  pump?: PumpPhase;
+  pump?: PumpScenario;
   deice?: '1' | '2';
   quiet?: 'on' | 'off';
   dhw?: 'none';
@@ -127,7 +140,7 @@ export const SCENARIO_OPTIONS: {
     Scenario[K]
   >[];
 } = {
-  pump: ['idle', 'heating', 'defrost', 'dhw'],
+  pump: ['idle', 'heating', 'defrost', 'dhw', 'off-panel', 'off-stove'],
   deice: ['1', '2'],
   quiet: ['on', 'off'],
   dhw: ['none'],
@@ -218,5 +231,7 @@ export function parseScenario(cookie: string | undefined | null): Scenario {
     const allowed = SCENARIO_OPTIONS[key as keyof typeof SCENARIO_OPTIONS] as readonly string[];
     if (allowed.includes(option)) scenario[key] = option;
   }
+  if (scenario['pump'] === 'off-stove' && scenario['stove'] === undefined)
+    scenario['stove'] = 'active';
   return scenario as Scenario;
 }

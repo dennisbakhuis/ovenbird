@@ -559,4 +559,7 @@ export const settings = {
   quickResumeStale:
     'A quick change from earlier waits with your unsaved changes until you check and apply.',
   previewOpenReplay: 'Open in Replay',
+  appliedBut_pump_off: 'But the pump is switched off, so nothing is sent to it now.',
+  check_power_hysteresis:
+    'The switch-on threshold must lie below the switch-off threshold, or the pump would switch back and forth.',
 };

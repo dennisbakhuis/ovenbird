@@ -29,7 +29,7 @@ class PumpActualSignals:
 
     Parameters
     ----------
-    water_target, max_pump_duty, quiet_mode, heating_mode, operating_mode
+    water_target, max_pump_duty, quiet_mode, heating_mode, operating_mode, heatpump_state
         Signal ids; the defaults are the HeishaMon ``main/*`` topics.
     """
 
@@ -38,6 +38,7 @@ class PumpActualSignals:
     quiet_mode: SignalId = HeishaSignal.QUIET_MODE_LEVEL
     heating_mode: SignalId = HeishaSignal.HEATING_MODE
     operating_mode: SignalId = HeishaSignal.OPERATING_MODE_STATE
+    heatpump_state: SignalId = HeishaSignal.HEATPUMP_STATE
 
 
 def as_number(value: Value | None) -> float | None:
@@ -81,6 +82,7 @@ def pump_actual(snapshot: Snapshot, signals: PumpActualSignals | None = None) ->
         quiet_mode=_actual(snapshot.get(ids.quiet_mode)),
         heating_mode=_actual(snapshot.get(ids.heating_mode)),
         operating_mode=_actual(snapshot.get(ids.operating_mode)),
+        heatpump_state=_actual(snapshot.get(ids.heatpump_state)),
     )
 
 

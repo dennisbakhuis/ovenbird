@@ -1,6 +1,6 @@
 """The adapter's broker side: the closed topic allowlist and the publishing link.
 
-:class:`AdapterConfig` names the six command topics and builds their payloads;
+:class:`AdapterConfig` names the seven command topics and builds their payloads;
 :class:`CommandLink` is the only code in the service that publishes. Both live in this
 one module, so the publishing guarantee (one publish call, one module naming command
 topics) can be checked on a single file.
@@ -40,6 +40,8 @@ SETPOINT_COMMANDS: Final = {
     "z1_heat_request_temperature": "SetZ1HeatRequestTemperature",
 }
 QUIET_RANGE: Final = (0, 3)
+POWER_RANGE: Final = (0, 1)
+POWER_COMMAND: Final = "SetHeatpump"
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +92,9 @@ class AdapterConfig:
         The safety limits the HeishaMon envelope rule enforces when the owner declared
         it installed; ``None`` otherwise (every read-back mismatch is then a foreign
         writer).
+    power_off
+        Whether the controller may switch the pump off (``SetHeatpump`` 0, the opt-in
+        power-off rule); switching it on (``SetHeatpump`` 1) is always allowed.
     """
 
     base: str
@@ -113,6 +118,7 @@ class AdapterConfig:
     direct_heating_mode: int = 1
     allowed_operating_modes: frozenset[int] = frozenset({0})
     envelope_rule: SafetyLimits | None = None
+    power_off: bool = False
 
     def __post_init__(self) -> None:
         """Validate the register and the ranges."""
@@ -145,6 +151,7 @@ class AdapterConfig:
             latch_after=settings.command_latch_after,
             require_simulated_board=settings.simulation,
             envelope_rule=safety if settings.envelope_rule_installed else None,
+            power_off=settings.controller_config().power is not None,
         )
 
     def command_name(self, kind: CommandKind) -> str:
@@ -158,6 +165,8 @@ class AdapterConfig:
                 return "SetMaxPumpDuty"
             case IntentKind.QUIET_MODE:
                 return "SetQuietMode"
+            case IntentKind.PUMP_POWER:
+                return POWER_COMMAND
 
     def topic(self, kind: CommandKind) -> str:
         """Full command topic of ``kind``."""
@@ -166,8 +175,8 @@ class AdapterConfig:
     def topics(self) -> frozenset[str]:
         """Return the closed set of topics the adapter may publish to.
 
-        The controller's three intents and the operator's three pump settings: six
-        topics, one per setting.
+        The controller's four intents (water setpoint, maximum duty, quiet level, pump
+        power) and the operator's three pump settings: seven topics, one per setting.
         """
         return frozenset(self.topic(kind) for kind in (*IntentKind, *PumpSetting))
 
@@ -187,6 +196,8 @@ class AdapterConfig:
                 return self.pump_duty_range
             case IntentKind.QUIET_MODE:
                 return self.quiet_range
+            case IntentKind.PUMP_POWER:
+                return POWER_RANGE
 
     def payload(self, kind: CommandKind, value: int) -> str:
         """Payload of ``kind`` carrying ``value``."""

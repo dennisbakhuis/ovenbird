@@ -1752,6 +1752,7 @@ export interface components {
       interval_s: number;
       mode: components['schemas']['ModeName'];
       paused: boolean;
+      power: components['schemas']['PowerStatus'];
       publishing: boolean;
       refusals: string[];
       releasing: boolean;
@@ -2784,6 +2785,31 @@ export interface components {
     /** @enum {string} */
     PointUseName: 'used' | 'outlier' | 'near_balance';
     /** @enum {string} */
+    PowerCauseName: 'stove' | 'summer' | 'schedule';
+    /** @enum {string} */
+    PowerModeName: 'absolute' | 'relative';
+    /** @description The pump's power: the wall panel, ovenbird's power-off rule and its episode. */
+    PowerStatus: {
+      enabled: boolean;
+      min_off_s: number;
+      min_on_s: number;
+      mode: components['schemas']['PowerModeName'];
+      off_c: number;
+      off_k: number;
+      on_c: number;
+      on_k: number;
+      owner: components['schemas']['PowerCauseName'] | null;
+      pump: components['schemas']['PumpPowerName'];
+      shadow: boolean;
+      since: string | null;
+      stove: boolean;
+      summer: boolean;
+      switching: components['schemas']['PowerSwitchName'] | null;
+      wall_override: boolean;
+    };
+    /** @enum {string} */
+    PowerSwitchName: 'off' | 'on';
+    /** @enum {string} */
     PresetName: 'short' | 'standard' | 'long' | 'unlimited';
     /** @description The current tick decided with the active and the candidate configuration. */
     PreviewNow: {
@@ -2806,6 +2832,8 @@ export interface components {
       valid: boolean;
       warnings: components['schemas']['ValidationIssue'][];
     };
+    /** @enum {string} */
+    PumpPowerName: 'on' | 'off_ovenbird' | 'off_panel' | 'unknown';
     /** @description The model profile matched by ``Heat_Pump_Model``. */
     PumpProfileInfo: {
       name: string;

@@ -1829,6 +1829,9 @@
           "paused": {
             "type": "boolean"
           },
+          "power": {
+            "$ref": "#/components/schemas/PowerStatus"
+          },
           "publishing": {
             "type": "boolean"
           },
@@ -1897,7 +1900,8 @@
           "stove",
           "boost",
           "away",
-          "summer"
+          "summer",
+          "power"
         ],
         "type": "object"
       },
@@ -6884,6 +6888,121 @@
         ],
         "type": "string"
       },
+      "PowerCauseName": {
+        "enum": [
+          "stove",
+          "summer",
+          "schedule"
+        ],
+        "type": "string"
+      },
+      "PowerModeName": {
+        "enum": [
+          "absolute",
+          "relative"
+        ],
+        "type": "string"
+      },
+      "PowerStatus": {
+        "description": "The pump's power: the wall panel, ovenbird's power-off rule and its episode.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "min_off_s": {
+            "type": "number"
+          },
+          "min_on_s": {
+            "type": "number"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PowerModeName"
+          },
+          "off_c": {
+            "type": "number"
+          },
+          "off_k": {
+            "type": "number"
+          },
+          "on_c": {
+            "type": "number"
+          },
+          "on_k": {
+            "type": "number"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PowerCauseName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pump": {
+            "$ref": "#/components/schemas/PumpPowerName"
+          },
+          "shadow": {
+            "type": "boolean"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stove": {
+            "type": "boolean"
+          },
+          "summer": {
+            "type": "boolean"
+          },
+          "switching": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PowerSwitchName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wall_override": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "stove",
+          "summer",
+          "mode",
+          "off_c",
+          "on_c",
+          "off_k",
+          "on_k",
+          "min_off_s",
+          "min_on_s",
+          "pump",
+          "owner",
+          "shadow",
+          "wall_override",
+          "switching",
+          "since"
+        ],
+        "type": "object"
+      },
+      "PowerSwitchName": {
+        "enum": [
+          "off",
+          "on"
+        ],
+        "type": "string"
+      },
       "PresetName": {
         "enum": [
           "short",
@@ -6963,6 +7082,15 @@
           "effective"
         ],
         "type": "object"
+      },
+      "PumpPowerName": {
+        "enum": [
+          "on",
+          "off_ovenbird",
+          "off_panel",
+          "unknown"
+        ],
+        "type": "string"
       },
       "PumpProfileInfo": {
         "description": "The model profile matched by ``Heat_Pump_Model``.",

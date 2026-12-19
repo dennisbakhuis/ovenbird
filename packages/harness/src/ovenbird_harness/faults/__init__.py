@@ -12,7 +12,7 @@ are grouped by family:
     The HeishaMon and broker link (``heishamon_restart``, ``broker_drop``,
     ``topic_stale``).
 ``pump``
-    Pump states (``mode_change``, ``dhw_run``).
+    Pump states (``mode_change``, ``dhw_run``, ``wall_panel``).
 ``actions``
     Operator actions and restarts (``ovenbird_restart``, ``config_apply``,
     ``pump_setting_write``).
@@ -52,7 +52,7 @@ from ovenbird_harness.faults.commands import (
     SetpointAboveMax,
 )
 from ovenbird_harness.faults.link import BrokerDrop, HeishaMonRestart, TopicStale
-from ovenbird_harness.faults.pump import DhwRun, ModeChange
+from ovenbird_harness.faults.pump import DhwRun, ModeChange, WallPanel
 from ovenbird_harness.faults.room import (
     HA_LINK_ALARM,
     HOLD_START_S,
@@ -141,6 +141,7 @@ __all__ = [
     "SetpointAboveMax",
     "StoveEvening",
     "TopicStale",
+    "WallPanel",
     "expected_authority",
     "seen",
     "verdict",

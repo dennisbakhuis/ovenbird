@@ -139,7 +139,7 @@ def test_the_second_allowlist_is_exactly_three_settings() -> None:
         f"{BASE}/commands/SetPumpFlowrateMode",
         f"{BASE}/commands/SetHeatingOffOutdoorTemp",
     }
-    assert len(config.topics()) == 6
+    assert len(config.topics()) == 7
     assert config.clamp_range(PumpSetting.HEAT_DELTA) == (3, 10)
     assert config.clamp_range(PumpSetting.PUMP_FLOWRATE_MODE) == (0, 1)
     assert config.clamp_range(PumpSetting.HEATING_OFF_OUTDOOR) == (10, 35)

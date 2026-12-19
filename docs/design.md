@@ -118,7 +118,15 @@ unsupported topology. Capabilities per model are data-driven.
   mechanical floor limit thermostat.
 - Flow: alarm on `Pump_Flow` below a model-dependent minimum while the compressor runs;
   docs require at least one always-open loop (closed radiator valves → H62).
-- Never `SetHeatpump 0` as a control action (frost); "off" is a low setpoint.
+- Pump power (owner decisions 2026-12-19): the wall panel is the general override. A
+  pump switched off at the panel (`Heatpump_State` 0 that ovenbird did not cause) turns
+  the whole system off: the controller refuses (`pump_off_panel`), sends nothing, holds
+  its integrator and the stove detection, the comfort-floor alarm is suspended and the
+  info alarm `pump_off_panel` shows; switched on again, control resumes (start ramp,
+  integrator kept). ovenbird itself switches the pump off (`SetHeatpump 0`) only through
+  the opt-in power-off rule below; otherwise "off" is a low setpoint. Frost protection
+  is no reason against it: the pump runs its own frost protection while it has mains
+  power, switched off or not.
 - Defrost and DHW: freeze PI, start ramp and setpoint decreases; exclude from COP and
   energy-signature fits. Pump duty: during a defrost the pump sets its own duty and ignores
   the setting, so no pump-duty command is sent at all (neither direction; the desired duty
@@ -158,8 +166,11 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   sits ≥ 1.5 K above comfort (or rises ≥ 1 K within 30 min while above comfort), or on a
   manual request, the room PI pauses with its integrator held (it resumes from the same
   value), the cross-check is suspended (no `room_implausible`), and the setpoint is the
-  curve lowered by a fixed back-off (3 K, or down to the safety minimum). The pump is
-  never switched off; ramp, cycling, safety, defrost and DHW work as before. A reference
+  curve lowered by a fixed back-off (3 K, or down to the safety minimum). Ramp, cycling,
+  safety, defrost and DHW work as before. The pump stays on unless the power-off rule
+  (`control_stove_power_off`, off by default) is on: then ovenbird switches it off
+  while the room is at or above an off threshold and on again below an on threshold
+  (see "Pump power-off rule" below). A reference
   room (the hall) below its floor shrinks the back-off. The episode lasts while the
   room stays above the exit threshold (1 K below the entry threshold, at least 60 min)
   with an 8 h hard cap, and ends at once when the room sensor stops being trusted.
@@ -189,9 +200,26 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   day and night, so a warm afternoon or a mild night does not toggle it; it waits one
   time constant of samples before it may switch) above 18 °C stops space heating the safe
   way: the setpoint goes to the safety minimum and the room PI is frozen, exactly as the
-  stove's "to minimum"; no new command, never `SetHeatpump 0`. Below 16 °C (2 K
-  hysteresis) heating resumes. The pump's own `Heating_Off_Outdoor_Temp` stays reported
-  only.
+  stove's "to minimum"; no new command. With `control_summer_power_off` (off by
+  default) ovenbird also switches the pump off while the switch is on and on again when
+  it ends (no room threshold). Below 16 °C (2 K hysteresis) heating resumes. The pump's
+  own `Heating_Off_Outdoor_Temp` stays reported only.
+- Pump power-off rule (opt-in, owner decisions 2026-12-19): intent `pump_power` (0/1,
+  HeishaMon `SetHeatpump`, verified against `Heatpump_State`). Causes: a stove episode
+  with a trusted room at or above the off threshold, or the summer switch. Thresholds
+  `absolute` (off at 23.0 °C, on below 22.5 °C) or `relative` to the room target in
+  effect (comfort plus a boost or away: off at target + 2 K, on below target + 1.5 K);
+  minimum off 20 min and minimum on 30 min. The pump comes on again when the episode or
+  summer ends, the room falls below the on threshold, the room loses trust, the rule is
+  switched off or the mode becomes manual. Ownership (cause, sent, seen off, wall
+  override, times) lives in the controller state and survives a restart, also past the
+  state's staleness limit. A switch-on at the panel during ovenbird's off episode wins
+  until that episode ends. Off, paused or stopped while ovenbird has the pump off: no
+  power command, the pump stays off. Shadow only records "would switch off/on" and never
+  claims the off. No switch-off during a defrost or DHW run; the adapter allows only 0
+  and 1, 0 only with the rule configured, never during any hold; duty and quiet
+  commands wait while the pump is off; a power change ovenbird did not make is never a
+  foreign writer.
 - Quiet around a start (opt-in): many units run the compressor fast for the first minutes
   of a run whatever the setpoint, and only settle later; quiet mode caps that. The start level (3 by
   default) applies for the first minutes after a detected start, the quieter of it and a

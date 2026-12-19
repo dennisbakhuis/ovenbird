@@ -44,6 +44,7 @@ const DYNAMIC_PREFIXES = [
   'cmd_',
   'cfg.',
   'control_',
+  'powerCause_',
   'counter_',
   'dayshiftMode_',
   'energyRange_',

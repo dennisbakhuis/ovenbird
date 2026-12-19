@@ -27,6 +27,8 @@ VERIFY_SIGNALS: Final[dict[IntentKind, SignalId]] = {
     IntentKind.MAX_PUMP_DUTY: HeishaSignal.MAX_PUMP_DUTY,
     IntentKind.QUIET_MODE: HeishaSignal.QUIET_MODE_LEVEL,
 }
+POWER_SIGNAL: Final[SignalId] = HeishaSignal.HEATPUMP_STATE
+CONTROLLER_KINDS: Final = frozenset({*VERIFY_SIGNALS, IntentKind.PUMP_POWER})
 SAFETY_REASON: Final = "safety_correction"
 OPERATOR_REASON: Final = "operator"
 OPERATOR_PREFIX: Final = "operator: "
@@ -42,6 +44,8 @@ def verify_signal(kind: CommandKind) -> SignalId:
     """Return the read-back signal a command of ``kind`` is verified against."""
     if isinstance(kind, PumpSetting):
         return PUMP_SETTINGS[kind].signal
+    if kind is IntentKind.PUMP_POWER:
+        return POWER_SIGNAL
     return VERIFY_SIGNALS[kind]
 
 

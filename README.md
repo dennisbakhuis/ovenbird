@@ -39,8 +39,9 @@ and nothing is sent to the pump until you have watched it decide for a while.
   follows the outside temperature, and inside hard minimum and maximum water temperatures.
 - **What it writes.** Only the water setpoint, and with their features on, the maximum
   pump duty and the quiet-mode level. Pump settings on Insights → Heat pump are written only when
-  you ask. ovenbird never switches the pump off and never changes the heating mode or hot
-  water.
+  you ask. ovenbird switches the pump off only when you turn that on for the wood stove or
+  the summer switch, and never changes the heating mode or hot water. A pump switched off
+  at its wall panel always wins: ovenbird then sends nothing until it is switched on.
 - **What it reads.** HeishaMon's MQTT topics, a room temperature (Home Assistant or MQTT),
   and a weather forecast.
 - **When something is wrong** it holds instead of guessing: inputs missing → keep the last

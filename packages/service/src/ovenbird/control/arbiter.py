@@ -5,7 +5,8 @@ Intents are desired states. For every intent the arbiter decides one action:
 - ``none``: nothing to do — the pump already reports the value, or the adapter has
   the same value in flight or queued;
 - ``skip``: do not write now — the pump's current value is unknown or stale (never
-  write blind), or the adapter holds after an alarm;
+  write blind), the adapter holds after an alarm, or the pump is switched off
+  (``Heatpump_State`` 0) and the intent is a maximum duty or quiet level;
 - ``send``: hand the value to the command adapter (in ``shadow`` the decision is only
   recorded as what would have been sent).
 
@@ -90,6 +91,17 @@ def actual_for(actual: PumpActual, kind: IntentKind) -> ActualValue | None:
             return actual.max_pump_duty
         case IntentKind.QUIET_MODE:
             return actual.quiet_mode
+        case IntentKind.PUMP_POWER:
+            return actual.heatpump_state
+
+
+def _switched_off(actual: PumpActual) -> bool:
+    """Return whether the pump freshly reports itself switched off."""
+    power = actual.heatpump_state
+    return power is not None and power.fresh and power.value == 0
+
+
+IDLE_WHEN_OFF = frozenset({IntentKind.MAX_PUMP_DUTY, IntentKind.QUIET_MODE})
 
 
 def arbitrate(
@@ -115,10 +127,13 @@ def arbitrate(
     """
     view = adapter or AdapterView()
     decisions: list[Arbitration] = []
+    off = _switched_off(actual)
     for intent in intents:
         reported = actual_for(actual, intent.kind)
         value = reported.value if reported is not None else None
-        if reported is None or not reported.fresh:
+        if off and intent.kind in IDLE_WHEN_OFF:
+            decisions.append(Arbitration(intent, value, Action.SKIP, "the pump is switched off"))
+        elif reported is None or not reported.fresh:
             decisions.append(Arbitration(intent, value, Action.SKIP, "actual unknown or stale"))
         elif reported.value == intent.value:
             decisions.append(Arbitration(intent, value, Action.NONE, "already applied"))

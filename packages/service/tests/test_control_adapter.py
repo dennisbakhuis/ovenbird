@@ -122,17 +122,18 @@ class Rig:
 
 
 def test_allowlist_topics_and_payloads() -> None:
-    """The adapter allows exactly six command topics and builds the expected payloads."""
+    """The adapter allows exactly seven command topics and builds the expected payloads."""
     cfg = config()
     assert cfg.topics() == {
         f"{BASE}/commands/SetCurves",
         f"{BASE}/commands/SetMaxPumpDuty",
         f"{BASE}/commands/SetQuietMode",
+        f"{BASE}/commands/SetHeatpump",
         f"{BASE}/commands/SetFloorHeatDelta",
         f"{BASE}/commands/SetPumpFlowrateMode",
         f"{BASE}/commands/SetHeatingOffOutdoorTemp",
     }
-    assert len(cfg.topics()) == 6
+    assert len(cfg.topics()) == 7
     assert json.loads(cfg.payload(IntentKind.WATER_SETPOINT, 31)) == {
         "zone1": {"heat": {"target": {"high": 31}}}
     }
@@ -992,3 +993,85 @@ def test_the_rule_is_declared_through_the_settings(make_settings: Any) -> None:
     declared = AdapterConfig.from_settings(make_settings(envelope_rule_installed=True), ENVELOPE)
     assert declared.envelope_rule is ENVELOPE
     assert AdapterConfig.from_settings(make_settings(), ENVELOPE).envelope_rule is None
+
+
+def power(rig: Rig, value: int) -> tuple[CommandEvent, ...]:
+    """Submit a pump power intent of the stove power-off rule."""
+    reason = ReasonCode.STOVE if value == 0 else ReasonCode.PUMP_POWER_ON
+    intent = CommandIntent(IntentKind.PUMP_POWER, value, reason)
+    return rig.adapter.submit([intent], rig.clock())
+
+
+def test_pump_power_goes_out_as_set_heatpump_0_or_1() -> None:
+    """With the power-off rule the adapter switches the pump off and on via SetHeatpump."""
+    rig = Rig(power_off=True)
+    rig.pump.values[HeishaSignal.HEATPUMP_STATE] = 1
+    rig.pump.observed[HeishaSignal.HEATPUMP_STATE] = rig.clock()
+    power(rig, 0)
+    command = rig.tick()
+    assert command is not None
+    assert command.topic == f"{BASE}/commands/SetHeatpump"
+    assert command.payload == "0"
+    rig.pump.report(HeishaSignal.HEATPUMP_STATE, 0)
+    rig.tick(1.0)
+    assert rig.adapter.status()["verified"]["pump_power"] == 0
+    power(rig, 1)
+    command = rig.tick(10.0)
+    assert command is not None
+    assert command.payload == "1"
+
+
+def test_switching_off_needs_the_rule_and_other_values_are_refused() -> None:
+    """Without the rule only SetHeatpump 1 goes out; values other than 0 and 1 never."""
+    rig = Rig()
+    refused = power(rig, 0)
+    assert refused[0].status is CommandStatus.REFUSED
+    assert refused[0].detail == "switching the pump off is not configured"
+    command, note = rig.adapter.build(CommandIntent(IntentKind.PUMP_POWER, 2, ReasonCode.STOVE))
+    assert command is None
+    assert "neither 0 (off) nor 1 (on)" in note
+    assert power(rig, 1)[0].status is CommandStatus.QUEUED
+    rig.adapter.set_power_off(True)
+    assert power(rig, 0)[0].status is CommandStatus.QUEUED
+
+
+def test_a_power_change_at_the_panel_is_not_a_foreign_writer() -> None:
+    """The panel switching the pump after ovenbird's verified write only forgets the value."""
+    rig = Rig(power_off=True)
+    rig.pump.values[HeishaSignal.HEATPUMP_STATE] = 1
+    rig.pump.observed[HeishaSignal.HEATPUMP_STATE] = rig.clock()
+    power(rig, 0)
+    rig.tick()
+    rig.pump.report(HeishaSignal.HEATPUMP_STATE, 0)
+    rig.tick(1.0)
+    rig.pump.report(HeishaSignal.HEATPUMP_STATE, 1)
+    rig.tick(60.0)
+    assert not rig.alarms.is_active(AlarmCode.FOREIGN_WRITER)
+    assert rig.adapter.hold_reason is None
+    assert "pump_power" not in rig.adapter.status()["verified"]
+
+
+def test_the_switch_off_waits_for_a_defrost() -> None:
+    """A queued switch-off is not released while the pump defrosts, a setpoint still is."""
+    rig = Rig(power_off=True)
+    rig.pump.values[HeishaSignal.DEFROSTING_STATE] = 1
+    rig.pump.observed[HeishaSignal.DEFROSTING_STATE] = rig.clock()
+    power(rig, 0)
+    assert rig.tick() is None
+    assert rig.adapter.view().queued == {IntentKind.PUMP_POWER: 0}
+    rig.pump.report(HeishaSignal.DEFROSTING_STATE, 0)
+    command = rig.tick(1.0)
+    assert command is not None
+    assert command.kind is IntentKind.PUMP_POWER
+
+
+def test_duty_and_quiet_are_not_sent_while_the_pump_is_off() -> None:
+    """Queued duty and quiet commands are dropped while Heatpump_State reads 0."""
+    rig = Rig()
+    rig.pump.values[HeishaSignal.HEATPUMP_STATE] = 0
+    rig.pump.observed[HeishaSignal.HEATPUMP_STATE] = rig.clock()
+    rig.submit(IntentKind.MAX_PUMP_DUTY, 102)
+    rig.submit(IntentKind.QUIET_MODE, 2)
+    assert rig.tick() is None
+    assert [e.detail for e in rig.events[-2:]] == ["the pump is switched off; not sent"] * 2
+    assert rig.adapter.view().queued == {}

@@ -75,3 +75,18 @@ def test_arbiter_is_pure_and_ordered() -> None:
     assert first == arbitrate([DUTY, SETPOINT], pump())
     assert [d.intent.kind for d in first] == [IntentKind.MAX_PUMP_DUTY, IntentKind.WATER_SETPOINT]
     assert arbitrate([], pump()) == ()
+
+
+def test_duty_and_quiet_wait_while_the_pump_is_switched_off() -> None:
+    """While the pump reports itself off only the water setpoint and the power are compared."""
+    off = PumpActual(
+        water_target=actual(30),
+        max_pump_duty=actual(159),
+        quiet_mode=actual(0),
+        heatpump_state=actual(0),
+    )
+    on = CommandIntent(IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON)
+    decisions = arbitrate([SETPOINT, DUTY, QUIET, on], off)
+    assert [d.action for d in decisions] == [Action.SEND, Action.SKIP, Action.SKIP, Action.SEND]
+    assert decisions[1].reason == "the pump is switched off"
+    assert decisions[3].actual == 0

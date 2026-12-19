@@ -447,7 +447,12 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_CONTROL_STOVE_ENABLED` | `false` | wood-stove mode (`docs/control-interface.md`): room feedback paused with its integrator held and the curve lowered while a stove heats the sensor's room; manual start/stop through `POST api/v1/control/stove` |
 | `OVENBIRD_CONTROL_STOVE_AUTO` / `_ENTER_ABOVE_K` / `_EXIT_HYSTERESIS_K` | `true` / `1.5` / `1.0` | automatic detection (needs a room signal): enter at comfort + 1.5 K, leave 1 K lower |
 | `OVENBIRD_CONTROL_STOVE_RISE_ENABLED` / `_RISE_K` / `_RISE_WINDOW_S` | `true` / `1.0` / `1800` | also enter on a fast rise above comfort |
-| `OVENBIRD_CONTROL_STOVE_BACKOFF_K` / `_TO_MINIMUM` | `3.0` / `false` | how far the curve is lowered (or down to the safety minimum); the pump is never switched off |
+| `OVENBIRD_CONTROL_STOVE_BACKOFF_K` / `_TO_MINIMUM` | `3.0` / `false` | how far the curve is lowered (or down to the safety minimum); the pump stays on unless the power-off rule below is on |
+| `OVENBIRD_CONTROL_STOVE_POWER_OFF` / `_POWER_MODE` | `false` / `absolute` | switch the pump off (`SetHeatpump` 0) during an episode while the room is at or above the off threshold, and on again below the on threshold; thresholds `absolute` or `relative` to the room target in effect |
+| `OVENBIRD_CONTROL_STOVE_POWER_OFF_C` / `_POWER_ON_C` | `23.0` / `22.5` | absolute thresholds (°C) |
+| `OVENBIRD_CONTROL_STOVE_POWER_OFF_K` / `_POWER_ON_K` | `2.0` / `1.5` | relative thresholds (K above the room target) |
+| `OVENBIRD_CONTROL_STOVE_POWER_MIN_OFF_S` / `_POWER_MIN_ON_S` | `1200` / `1800` | shortest off and on time of the power-off rule (also for the summer switch's power-off) |
+| `OVENBIRD_CONTROL_SUMMER_POWER_OFF` | `false` | switch the pump off while the summer switch is on, and on again when it ends |
 | `OVENBIRD_CONTROL_STOVE_MIN_ACTIVE_S` / `_MAX_ACTIVE_S` | `3600` / `28800` | shortest automatic episode / hard cap (an automatic episode lasts while the room stays above the exit threshold; after the cap only a new fast rise enters until the room has cooled) |
 | `OVENBIRD_CONTROL_STOVE_REENTRY_HOLD_S` | `900` | after an episode ended on an untrusted room value, how long the value must be trusted again before the detection re-enters |
 | `OVENBIRD_CONTROL_STOVE_REFERENCE_SIGNAL` / `_REFERENCE_FLOOR_C` / `_REFERENCE_BAND_K` | unset / `19` / `1.0` | a second room (e.g. the hall): below its floor the back-off shrinks, to none at floor − band; stale: the full back-off |

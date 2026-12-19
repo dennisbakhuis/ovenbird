@@ -1,7 +1,8 @@
 """The command adapter: queue, de-duplication, release, verification and retries.
 
 :class:`CommandAdapter` (pure state machine, no I/O) turns arbiter requests into
-commands: a closed allowlist of three settings, integer clamps to the safety limits,
+commands: a closed allowlist of four settings (the pump's power only as ``0``/``1``, and
+``0`` only with the power-off rule configured), integer clamps to the safety limits,
 a serial queue (one command in flight, the newest value per setting queued, values
 the controller no longer wants dropped) with a minimum spacing, effect verification
 with retries and an alarm plus hold when they run out, a per-day write budget, and
@@ -21,9 +22,10 @@ from ovenbird.control.adapter.base import (
     _Pending,
 )
 from ovenbird.control.adapter.model import (
+    CONTROLLER_KINDS,
     LOGGER,
+    POWER_SIGNAL,
     SAFETY_REASON,
-    VERIFY_SIGNALS,
     Command,
     CommandEvent,
     CommandKind,
@@ -86,10 +88,15 @@ class CommandAdapter(SettingsMixin):
         tuple
             The command (``None`` when refused) and a note (clamp or refusal reason).
         """
-        if intent.kind not in VERIFY_SIGNALS:
+        if intent.kind not in CONTROLLER_KINDS:
             return None, f"{intent.kind!r} is not an allowed setting"
         if type(intent.value) is not int:
             return None, f"value {intent.value!r} is not an integer"
+        if intent.kind is IntentKind.PUMP_POWER:
+            if intent.value not in (0, 1):
+                return None, f"pump power {intent.value} is neither 0 (off) nor 1 (on)"
+            if intent.value == 0 and not self.config.power_off:
+                return None, "switching the pump off is not configured"
         low, high = self.config.clamp_range(intent.kind)
         value = min(max(intent.value, low), high)
         note = "" if value == intent.value else f"clamped from {intent.value} to [{low}, {high}]"
@@ -469,6 +476,27 @@ class CommandAdapter(SettingsMixin):
         self._emit(now, command, CommandStatus.QUEUED, 0, detail)
         return self._release(now, command, 1)
 
+    def set_power_off(self, allowed: bool) -> None:
+        """Follow a new configuration's power-off rule (whether ``SetHeatpump`` 0 may go out)."""
+        self.config = replace(self.config, power_off=allowed)
+
+    def _drop_while_pump_off(self, now: Instant, read: Reader) -> None:
+        """Drop queued duty and quiet commands while the pump reports itself switched off."""
+        if reported_int(read(POWER_SIGNAL)) != 0:
+            return
+        for kind in (IntentKind.MAX_PUMP_DUTY, IntentKind.QUIET_MODE):
+            pending = self._queue.pop(kind, None)
+            if pending is None:
+                continue
+            self.counters.superseded += 1
+            self._emit(
+                now,
+                pending.command,
+                CommandStatus.DROPPED,
+                pending.attempt - 1,
+                "the pump is switched off; not sent",
+            )
+
     def _drop_duty_in_defrost(self, now: Instant, read: Reader) -> None:
         """Drop a queued maximum-duty command while the pump defrosts and sets its own duty."""
         pending = self._queue.get(IntentKind.MAX_PUMP_DUTY)
@@ -487,10 +515,14 @@ class CommandAdapter(SettingsMixin):
     def _next(self, read: Reader) -> CommandKind | None:
         """Return the kind of the next queued command that may be sent now.
 
-        During a safety hold only a lowered water setpoint may go out.
+        During a safety hold only a lowered water setpoint may go out; while the pump
+        defrosts it is not switched off (the switch-off waits in the queue).
         """
         held = self.safety_hold
+        defrosting = reported_int(read(HeishaSignal.DEFROSTING_STATE)) == 1
         for kind, pending in self._queue.items():
+            if kind is IntentKind.PUMP_POWER and pending.command.value == 0 and defrosting:
+                continue
             if not held:
                 return kind
             if kind is not IntentKind.WATER_SETPOINT:
@@ -530,7 +562,9 @@ class CommandAdapter(SettingsMixin):
            instead (no hold, see :meth:`_rule_correction`);
         3. nothing during a mode problem or a foreign-writer/verification hold; a
            queued maximum pump duty is dropped while ``Defrosting_State`` reads 1
-           (the pump drives its own duty during a defrost and ignores the setting);
+           (the pump drives its own duty during a defrost and ignores the setting),
+           queued duty and quiet commands while ``Heatpump_State`` reads 0 (the pump
+           is switched off), and a switch-off waits while the pump defrosts;
         4. during the **safety hold** (any other critical alarm) only queued water
            setpoint decreases (below the reported value) are released;
         5. otherwise the oldest queued command, subject to spacing and budget.
@@ -573,6 +607,7 @@ class CommandAdapter(SettingsMixin):
         if correction is not None:
             return correction
         self._drop_duty_in_defrost(now, read)
+        self._drop_while_pump_off(now, read)
         self._drop_operator(now, read)
         if self.hold_reason is not None or self._in_flight is not None or not self._queue:
             return None

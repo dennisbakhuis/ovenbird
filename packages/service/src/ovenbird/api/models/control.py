@@ -44,6 +44,10 @@ type DayShiftReasonName = Literal[
     "away",
 ]
 type AwayPhaseName = Literal["away", "returning"]
+type PumpPowerName = Literal["on", "off_ovenbird", "off_panel", "unknown"]
+type PowerCauseName = Literal["stove", "summer", "schedule"]
+type PowerModeName = Literal["absolute", "relative"]
+type PowerSwitchName = Literal["off", "on"]
 type FeatureName = Literal[
     "weather_compensation",
     "room_feedback",
@@ -362,6 +366,27 @@ class SummerStatus(ApiModel):
     warming_up: bool
 
 
+class PowerStatus(ApiModel):
+    """The pump's power: the wall panel, ovenbird's power-off rule and its episode."""
+
+    enabled: bool
+    stove: bool
+    summer: bool
+    mode: PowerModeName
+    off_c: Number
+    on_c: Number
+    off_k: Number
+    on_k: Number
+    min_off_s: Number
+    min_on_s: Number
+    pump: PumpPowerName
+    owner: PowerCauseName | None
+    shadow: bool
+    wall_override: bool
+    switching: PowerSwitchName | None
+    since: str | None
+
+
 class ControlStatus(ApiModel):
     """The control loop's state."""
 
@@ -385,6 +410,7 @@ class ControlStatus(ApiModel):
     boost: BoostStatus
     away: AwayStatus
     summer: SummerStatus
+    power: PowerStatus
 
 
 class ConfigMode(ApiModel):

@@ -19,6 +19,7 @@ import {
   type ConfigAt,
   type StoveMock,
 } from './decisions.ts';
+import { powerStatus, withPowerAlarms, withPumpOff } from './power.ts';
 import {
   apply,
   configDoc,
@@ -829,15 +830,20 @@ export function mockApi(): Plugin {
         ? stored
         : null;
     const decisionAt = (ms: number) =>
-      withOutsideDecision(
-        scenarioDecision(
-          makeDecision(ms, now, mode(), decisionOptions),
-          scenario,
-          holdActive(),
-          paused(),
+      withPumpOff(
+        withOutsideDecision(
+          scenarioDecision(
+            makeDecision(ms, now, mode(), decisionOptions),
+            scenario,
+            holdActive(),
+            paused(),
+          ),
+          outsideSignal,
+          scenario.outside === 'stale',
         ),
-        outsideSignal,
-        scenario.outside === 'stale',
+        scenario,
+        ms,
+        now,
       );
     const pumpWater = () => pumpWaterOf(decisionAt, now);
     const envelopeFacts = () =>
@@ -861,7 +867,12 @@ export function mockApi(): Plugin {
         release() === 'releasing',
       );
       const extra = scenario.alarms === 'none' ? [] : integrationAlarms(mqtt(), scenario, now);
-      return extra.length > 0 ? { ...current, alarms: [...current.alarms, ...extra] } : current;
+      const withExtra =
+        extra.length > 0 ? { ...current, alarms: [...current.alarms, ...extra] } : current;
+      return {
+        ...withPowerAlarms(withExtra, scenario, now),
+        power: powerStatus(scenario, doc(), now),
+      };
     };
 
     if (

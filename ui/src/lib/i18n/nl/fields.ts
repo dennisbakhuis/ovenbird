@@ -377,4 +377,33 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.pv_power_signal.help': 'Actueel vermogen (W of kW) van de zonnepanelen.',
   'cfg.pv_energy_signal.label': 'Zonne-energieteller',
   'cfg.pv_energy_signal.help': 'Teller (Wh of kWh) van de energie die de zonnepanelen opwekten.',
+  'cfg.control_stove_power_off.label': 'Pomp uitzetten tijdens een houtkacheluur',
+  'cfg.control_stove_power_off.help':
+    'Zolang de kachel de kamer warmer maakt dan de uitschakelwaarde, zet ovenbird de pomp uit en onder de inschakelwaarde weer aan. Standaard uit. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
+  'cfg.control_stove_power_mode.label': 'Drempels zijn',
+  'cfg.control_stove_power_mode.help':
+    'Absoluut: vaste kamertemperaturen. Relatief: een marge boven het geldende kamerdoel (comfort plus boost of afwezig), zodat de drempels meebewegen.',
+  'cfg.control_stove_power_mode.opt.absolute': 'Absoluut (°C)',
+  'cfg.control_stove_power_mode.opt.relative': 'Relatief aan het kamerdoel (K)',
+  'cfg.control_stove_power_off_c.label': 'Uitzetten boven',
+  'cfg.control_stove_power_off_c.help':
+    'De pomp gaat uit zolang de kamer warmer is dan deze temperatuur.',
+  'cfg.control_stove_power_on_c.label': 'Weer aanzetten onder',
+  'cfg.control_stove_power_on_c.help':
+    'De pomp gaat weer aan als de kamer kouder is dan deze temperatuur. Houd haar onder de uitschakelwaarde.',
+  'cfg.control_stove_power_off_k.label': 'Uitzetten boven het doel met',
+  'cfg.control_stove_power_off_k.help':
+    'De pomp gaat uit als de kamer zoveel K boven het geldende kamerdoel zit.',
+  'cfg.control_stove_power_on_k.label': 'Weer aanzetten boven het doel met',
+  'cfg.control_stove_power_on_k.help':
+    'De pomp gaat weer aan als de kamer minder dan zoveel K boven het kamerdoel zit. Houd haar onder de uitschakelmarge.',
+  'cfg.control_stove_power_min_off_s.label': 'Kortste tijd uit',
+  'cfg.control_stove_power_min_off_s.help':
+    'Eenmaal uitgezet blijft de pomp minstens zo lang uit. Geldt ook voor de zomerschakelaar.',
+  'cfg.control_stove_power_min_on_s.label': 'Kortste tijd aan',
+  'cfg.control_stove_power_min_on_s.help':
+    'Eenmaal aangezet blijft de pomp minstens zo lang aan voordat ovenbird haar weer mag uitzetten. Geldt ook voor de zomerschakelaar.',
+  'cfg.control_summer_power_off.label': 'Pomp uitzetten in de zomer',
+  'cfg.control_summer_power_off.help':
+    'Zolang de zomerschakelaar aan staat zet ovenbird de pomp uit en weer aan als hij eindigt. Gebruikt de kortste tijden van het houtkachelblok. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
 };

@@ -356,7 +356,10 @@ start; the start times survive a restart; off with `safety_starts_alarm_enabled`
 (warning);
 `heishamon_restarted`, `backup_heater_allowed`, `heating_off_outdoor`,
 `pump_setting_changed` (a writable pump setting changed without ovenbird, e.g. on the
-Panasonic remote; clears 24 h after the last such change) (info). An alarm clears only
+Panasonic remote; clears 24 h after the last such change), `pump_off_panel` (the pump
+reports `Heatpump_State` 0 without ovenbird having switched it off: switched off at the
+wall panel; the whole system counts as off, nothing is sent and `room_below_floor` stays
+ok; clears when the pump reports 1) (info). An alarm clears only
 when its condition is gone. `verification_failed` is also raised when an operator's
 pump-setting write is not confirmed after its retries ("not supported by this
 model?"); that does not hold setpoint control and clears once the pump reports the
@@ -392,7 +395,19 @@ resumes below `on_c` = `off_c` - `control_summer_hysteresis_k`), `warming_up` tr
 the mean has one time constant of samples (it does not switch before). The decision
 record carries `controller_state.summer_*`, the `summer` term (K, the cut to the
 safety minimum) and reason `summer` while it holds the water at the minimum; with the
-switch off none of it is present. A boost or away carries `room_override`
+switch off none of it is present. `power` is the pump's power: `enabled` (the power-off
+rule is configured), `stove` / `summer` (which causes may switch the pump off), `mode`
+(`absolute` or `relative`), `off_c` / `on_c` (absolute thresholds), `off_k` / `on_k`
+(margins above the room target in effect), `min_off_s` / `min_on_s`, `pump` (`on`,
+`off_ovenbird`, `off_panel` or `unknown`), `owner` (`stove`, `summer`, `schedule` or
+null: ovenbird's own off episode), `shadow` (the episode is only a shadow decision),
+`wall_override` (switched on at the panel during ovenbird's episode: ovenbird leaves it
+on until the episode ends), `switching` (`off`, `on` or null: asked, not yet reported)
+and `since` (when ovenbird switched it off). A pump switched off at the panel refuses
+every decision with reason `pump_off_panel` (no intents); with the rule, decisions carry
+the `pump_power` intent (0 with reason `stove` or `summer`, 1 with `pump_power_on`),
+`controller_state.pump_power`, `power_mode`, `power_off_c`, `power_on_c` and the
+`power_*` ownership keys (see `docs/control-interface.md`, Pump power). A boost or away carries `room_override`
 (`room_target` or `away`), `room_override_k` and `room_override_paused` (`stove`,
 `summer` or null), the `room_target` term and reasons `room_target` / `away`.
 `controller_state.quiet_start` is true inside the quiet window after a start and
@@ -484,6 +499,9 @@ Boost and away journal informational `boost` and `away_mode` entries (`started`;
 boost), a manual wood-stove start (for a boost) or switching the feature off; `detail`
 the request). The summer switch journals informational `summer_mode` entries (`started`
 when space heating stops, `expired` when it resumes; `detail`: `mean_c`, `setpoint`).
+The power-off rule journals informational `pump_power` entries (`started` when ovenbird
+switches the pump off, `recognised` when it is switched on at the panel during that
+episode, `expired` when the episode is over; `detail`: `owner`).
 `recognised` for the informational `envelope_correction` entries (the HeishaMon envelope
 rule corrected ovenbird's water setpoint and ovenbird adopted it; `detail`: `setting`,
 `signal`, `ovenbird_value`, `seen_value`, `outside_c`, `low_c`, `high_c` (the band),
@@ -895,7 +913,15 @@ dynamic bounds follow the current emitter and limits).
   resumes below `off_c` minus it) and `control_summer_mean_s` (6 h to 3 d, 24 h: the
   time constant of the slow mean; a full day and night, so one warm afternoon does not
   stop heating). While it holds, the controller asks for the safety minimum setpoint with
-  the room feedback frozen; no other command, the pump is never switched off.
+  the room feedback frozen; no other command. `control_summer_power_off` (off by
+  default) also switches the pump off while the switch is on (`SetHeatpump` 0, on again
+  when it ends; the dwell times are the stove's). `stove` holds the power-off rule of
+  wood-stove mode: `control_stove_power_off` (off by default), `control_stove_power_mode`
+  (`absolute` default, or `relative` to the room target in effect),
+  `control_stove_power_off_c` / `_on_c` (15 to 30 °C, 23.0 and 22.5 °C),
+  `control_stove_power_off_k` / `_on_k` (0.5 to 8 K, 2.0 K; 0 to 8 K, 1.5 K) and the
+  advanced `control_stove_power_min_off_s` / `_min_on_s` (0 to 4 h, 20 and 30 min);
+  the on value must lie below the off value (`power_hysteresis`).
   `manual` holds boost and away (see `POST control/boost`, `PUT control/away`):
   `control_boost_enabled` (on), `control_boost_default_s` (900 to 43200 s, 2 h),
   `control_boost_default_k` (0.5 to 2 K, 1 K), `control_away_enabled` (on),
@@ -1010,6 +1036,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `pump_duty_order` | error | - | idle duty above heat duty |
 | `pump_duty_clamp` | error | `min`, `max` | a duty outside `command_pump_duty_min`/`_max` |
 | `stove_hysteresis` | error | `max` | wood-stove exit hysteresis above the entry threshold (it would end below comfort) |
+| `power_hysteresis` | error | `max` | pump power-off: the power-on temperature (or margin) is not below the power-off one |
 | `stove_min_above_max` | error | `max` | wood-stove minimum episode longer than the maximum |
 | `stove_reference_is_room` | error | - | the room signal as the wood-stove reference room |
 | `signal_not_temperature` | error | `signal` | the wood-stove reference room is not a temperature in °C (an HA entity outside `sensor`, `input_number`, `number`, or an MQTT input with another unit) |

@@ -285,4 +285,19 @@ export const codes = {
     'The new MQTT broker delivered no HeishaMon data and going back to the previous broker failed.',
   audit_mqtt_connection: 'MQTT broker connection changed',
   audit_mqtt_connection_reverted: 'MQTT broker change reverted',
+  reason_pump_off_panel: 'Pump off at the panel',
+  reason_pump_power_on: 'Pump switched on again',
+  explain_reason_pump_off_panel:
+    'The pump is switched off at the wall panel, so ovenbird counts the whole system as off and sends nothing until it is switched on again.',
+  explain_reason_pump_power_on:
+    'The reason for the pump to be off (wood stove or summer) is over, so ovenbird switches the pump on again.',
+  alarm_pump_off_panel: 'Pump off at the panel',
+  alarmText_pump_off_panel:
+    'The pump is switched off at the wall panel, so ovenbird sends nothing.',
+  alarmWhy_pump_off_panel:
+    'Someone switched the pump off on the wall panel. The panel is the general override, so ovenbird treats the whole system as off.',
+  alarm_pump_power: 'Pump switched off or on',
+  alarmText_pump_power:
+    'ovenbird switched the pump off or on again, or the pump was switched on at the panel during that time.',
+  kind_pump_power: 'Pump on/off',
 };

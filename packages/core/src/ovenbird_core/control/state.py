@@ -37,6 +37,17 @@ class StoveTrigger(StrEnum):
     HANDOVER = "handover"
 
 
+class PowerCause(StrEnum):
+    """Why ovenbird has the pump switched off (its own power-off episode).
+
+    ``schedule`` is reserved for time schedules and not used yet.
+    """
+
+    STOVE = "stove"
+    SUMMER = "summer"
+    SCHEDULE = "schedule"
+
+
 @dataclass(frozen=True, slots=True)
 class OvenbirdState:
     """Controller state carried from tick to tick (monotonic seconds for times).
@@ -125,6 +136,26 @@ class OvenbirdState:
         When the slow mean took its first sample (the switch waits one time constant).
     summer_active
         The summer switch is on.
+    power_owner
+        ovenbird switches (or has switched) the pump off for this cause; ``None``
+        outside such an episode. Kept until the pump reports on again after ovenbird
+        asked for it, or until the episode ends after a wall override.
+    power_sent
+        The off intent of the episode was issued in a sending mode (not in shadow).
+    power_off_seen
+        The pump reported off during the episode after the off intent was issued.
+    power_wall_override
+        The pump was switched on at the panel during the episode; ovenbird leaves it on
+        until the episode ends.
+    power_on_wanted
+        The episode is over and ovenbird asks the pump on again.
+    power_off_at
+        When ovenbird decided to switch the pump off (the minimum off time counts from
+        here).
+    power_on_at
+        When the pump was last seen switching on (the minimum on time counts from here).
+    power_panel_off
+        The pump was off at the panel at the last tick.
     """
 
     setpoint: int | None = None
@@ -167,11 +198,33 @@ class OvenbirdState:
     summer_mean_at: float | None = None
     summer_mean_from: float | None = None
     summer_active: bool = False
+    power_owner: PowerCause | None = None
+    power_sent: bool = False
+    power_off_seen: bool = False
+    power_wall_override: bool = False
+    power_on_wanted: bool = False
+    power_off_at: float | None = None
+    power_on_at: float | None = None
+    power_panel_off: bool = False
 
     @property
     def stove_active(self) -> bool:
         """Whether a wood-stove episode is active."""
         return self.stove_source is not None
+
+    @property
+    def power_tracked(self) -> bool:
+        """Whether any pump power entry differs from its default."""
+        return (
+            self.power_owner is not None
+            or self.power_sent
+            or self.power_off_seen
+            or self.power_wall_override
+            or self.power_on_wanted
+            or self.power_off_at is not None
+            or self.power_on_at is not None
+            or self.power_panel_off
+        )
 
     @property
     def held_integral_k(self) -> float:
@@ -182,7 +235,8 @@ class OvenbirdState:
         """Return the state as a flat, JSON-friendly mapping.
 
         The summer switch's entries are present only once its slow mean has a value,
-        so a configuration without the switch records exactly what it did before.
+        and the pump power entries only once one of them left its default, so a
+        configuration without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
             "setpoint": self.setpoint,
@@ -228,5 +282,16 @@ class OvenbirdState:
                 "summer_mean_at": self.summer_mean_at,
                 "summer_mean_from": self.summer_mean_from,
                 "summer_active": self.summer_active,
+            }
+        if self.power_tracked:
+            flat |= {
+                "power_owner": None if self.power_owner is None else self.power_owner.value,
+                "power_sent": self.power_sent,
+                "power_off_seen": self.power_off_seen,
+                "power_wall_override": self.power_wall_override,
+                "power_on_wanted": self.power_on_wanted,
+                "power_off_at": self.power_off_at,
+                "power_on_at": self.power_on_at,
+                "power_panel_off": self.power_panel_off,
             }
         return flat

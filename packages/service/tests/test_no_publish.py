@@ -252,7 +252,7 @@ async def test_link_publishes_allowlisted_topics_unretained_and_rechecks_the_gua
     )
     async with link:
         await link.send(good)
-        other = dataclasses.replace(good, topic="panasonic_heat_pump/commands/SetHeatpump")
+        other = dataclasses.replace(good, topic="panasonic_heat_pump/commands/SetOperationMode")
         with pytest.raises(CommandsRefusedError, match="allowlisted"):
             await link.send(other)
         object.__setattr__(link._guard, "allow_commands", False)

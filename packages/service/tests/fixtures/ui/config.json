@@ -808,6 +808,62 @@
       "stored": null,
       "value": 3600.0
     },
+    "control_stove_power_min_off_s": {
+      "default": 1200.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 1200.0
+    },
+    "control_stove_power_min_on_s": {
+      "default": 1800.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 1800.0
+    },
+    "control_stove_power_mode": {
+      "default": "absolute",
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": "absolute"
+    },
+    "control_stove_power_off": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
+    "control_stove_power_off_c": {
+      "default": 23.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 23.0
+    },
+    "control_stove_power_off_k": {
+      "default": 2.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 2.0
+    },
+    "control_stove_power_on_c": {
+      "default": 22.5,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 22.5
+    },
+    "control_stove_power_on_k": {
+      "default": 1.5,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 1.5
+    },
     "control_stove_reentry_hold_s": {
       "default": 900.0,
       "locked": false,
@@ -891,6 +947,13 @@
       "source": "default",
       "stored": null,
       "value": 18.0
+    },
+    "control_summer_power_off": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
     },
     "control_timezone": {
       "default": "UTC",

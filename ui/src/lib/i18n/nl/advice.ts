@@ -137,4 +137,8 @@ export const advice = {
   alarmNow_mqtt_connection_reverted: 'Draait door op de vorige broker, zoals voor de wijziging.',
   alarmYou_mqtt_connection_reverted:
     'Controleer adres, poort, gebruikersnaam en HeishaMon-basis van de nieuwe broker, test opnieuw bij MQTT en sla op zodra de test HeishaMon-gegevens vindt.',
+  alarmNow_pump_off_panel:
+    'Telt het hele systeem als uit: elke ronde wordt geweigerd en er wordt niets gestuurd. Meelezen en opslaan gaan door.',
+  alarmYou_pump_off_panel:
+    'Zet de pomp op het bedieningspaneel weer aan als je weer wilt verwarmen. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
 };

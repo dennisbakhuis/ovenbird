@@ -7,6 +7,7 @@
   `children` when given, otherwise its own fields from `group` (basic in view, advanced in a fold).
 
   Props: spec (FeatureSpec), schema, config, group (schema group of the feature's fields),
+  hide (field ids left out for now, such as the thresholds of the mode not chosen),
   children (custom body), headingLevel (2 or 3).
 -->
 <script lang="ts">
@@ -31,16 +32,26 @@
     schema: ConfigSchema;
     config: ConfigDoc;
     group?: string;
+    hide?: string[];
     headingLevel?: 2 | 3;
     help?: string;
     children?: Snippet;
   }
 
-  let { spec, schema, config, group, headingLevel = 2, help, children }: Props = $props();
+  let {
+    spec,
+    schema,
+    config,
+    group,
+    hide = [],
+    headingLevel = 2,
+    help,
+    children,
+  }: Props = $props();
 
   const entry = $derived(featureStatus.entry(spec.id));
   const dayshift = $derived(featureStatus.dayshift);
-  const own = $derived(featureFieldIds(schema, spec));
+  const own = $derived(featureFieldIds(schema, spec).filter((id) => !hide.includes(id)));
   const name = $derived(t(`feature_${spec.id}` as 'feature_stove'));
   const issues = (id: string) => ({
     errors: cfg.validation?.errors.filter((e) => e.field === id) ?? [],

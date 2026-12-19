@@ -143,7 +143,7 @@ def test_unknown_foreign_and_overflowing_commands() -> None:
     """Unknown, foreign-base, state-topic and overflowing commands are ignored or dropped."""
     board = make_board()
     board.cycle()
-    assert not board.receive(f"{CMD}/SetHeatpump", "0")
+    assert not board.receive(f"{CMD}/SetOperationMode", "0")
     assert not board.receive("other_base/commands/SetCurves", SETCURVES % 25)
     assert not board.receive(f"{BASE}/main/Heating_Mode", "0")
     accepted = [board.receive(f"{CMD}/SetMaxPumpDuty", str(100 + i)) for i in range(11)]
@@ -293,3 +293,40 @@ def test_dhw_flag_silenced_topics_and_reboot() -> None:
     dump = main_topics(board.cycle())
     assert "Outside_Temp" in dump
     assert len(dump) > 30
+
+
+def test_set_heatpump_switches_the_pump_off_and_on() -> None:
+    """SetHeatpump 0 stops compressor and circulation; 1 (and only 1) switches it on."""
+    board = make_board(target_lag_cycles=0)
+    board.cycle()
+    board.receive(f"{CMD}/SetCurves", SETCURVES % 40)
+    for _ in range(12 * 10):
+        board.cycle()
+    assert board.state.running
+    board.receive(f"{CMD}/SetHeatpump", "0")
+    main = main_topics(board.cycle())
+    assert main["Heatpump_State"] == "0"
+    for _ in range(12 * 5):
+        main = main_topics(board.cycle())
+    assert not board.state.running
+    assert board.observation is not None
+    assert board.observation.pump_flow == 0.0
+    assert board.observation.heat_power_consumption == 0
+    assert board.observation.compressor_freq == 0
+    board.receive(f"{CMD}/SetHeatpump", "2")
+    board.cycle()
+    assert board.registers.heatpump_state == 0
+    board.receive(f"{CMD}/SetHeatpump", "1")
+    board.cycle()
+    assert board.registers.heatpump_state == 1
+    assert board.stats.applied["SetHeatpump"] == 3
+
+
+def test_the_wall_panel_is_an_injection() -> None:
+    """The injection register/heatpump_state switches the pump as the wall panel does."""
+    board = make_board()
+    board.cycle()
+    assert board.inject("register/heatpump_state", "0")
+    assert main_topics(board.cycle())["Heatpump_State"] == "0"
+    assert board.inject("register/heatpump_state", "1")
+    assert main_topics(board.cycle())["Heatpump_State"] == "1"
