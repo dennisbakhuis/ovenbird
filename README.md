@@ -213,7 +213,7 @@ page that explains the terms it uses.
 
 ## Hot water
 
-The author does not use domestic hot water (DHW) on his installation, so ovenbird does not
+Domestic hot water (DHW) is not used on the author's own installation, so ovenbird does not
 control it. It does monitor hot-water runs: while the three-way valve is on hot water, control
 is frozen and the energy is accounted separately from space heating. The hot-water parts are
 deliberately kept open, and pull requests from people who do use hot water are very welcome.
