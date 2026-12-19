@@ -29,7 +29,13 @@ from typing import Final
 from ovenbird_core.control.config import RoomSensorProfile
 from ovenbird_core.control.ovenbird import STATS_SIGNAL
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue
-from ovenbird_core.control.state import OvenbirdState, RampPhase, StoveSource, StoveTrigger
+from ovenbird_core.control.state import (
+    OvenbirdState,
+    PowerCause,
+    RampPhase,
+    StoveSource,
+    StoveTrigger,
+)
 from ovenbird_core.control.types import (
     ActualValue,
     ControlInputs,
@@ -59,6 +65,8 @@ STATE_TIME_FIELDS: Final = frozenset(
         "stove_step_low_at",
         "summer_mean_at",
         "summer_mean_from",
+        "power_off_at",
+        "power_on_at",
     }
 )
 FLAT_NAMES: Final = MappingProxyType(
@@ -75,6 +83,7 @@ ACTUAL_SIGNALS: Final = MappingProxyType(
         "main/Quiet_Mode_Level": "quiet_mode",
         "main/Heating_Mode": "heating_mode",
         "main/Operating_Mode_State": "operating_mode",
+        "main/Heatpump_State": "heatpump_state",
     }
 )
 
@@ -120,6 +129,8 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             values[item.name] = None if raw is None else StoveSource(str(raw))
         elif item.name == "stove_trigger":
             values[item.name] = None if raw is None else StoveTrigger(str(raw))
+        elif item.name == "power_owner":
+            values[item.name] = None if raw is None else PowerCause(str(raw))
         elif item.name == "running":
             values[item.name] = None if raw is None else bool(raw)
         elif item.name in (
@@ -128,6 +139,11 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             "stove_reentry_wait",
             "stove_fault",
             "summer_active",
+            "power_sent",
+            "power_off_seen",
+            "power_wall_override",
+            "power_on_wanted",
+            "power_panel_off",
         ):
             values[item.name] = bool(raw)
         elif item.name in ("setpoint", "pump_duty", "quiet_level"):
@@ -300,5 +316,6 @@ def replay_inputs(
             quiet_mode=actual.get("quiet_mode"),
             heating_mode=actual.get("heating_mode"),
             operating_mode=actual.get("operating_mode"),
+            heatpump_state=actual.get("heatpump_state"),
         ),
     )

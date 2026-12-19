@@ -4,6 +4,8 @@ from ovenbird_core.control.config import (
     CyclingConfig,
     OutsideSource,
     OvenbirdConfig,
+    PowerConfig,
+    PowerMode,
     PumpDutyConfig,
     QuietModeConfig,
     QuietStartConfig,
@@ -37,6 +39,7 @@ from ovenbird_core.control.ovenbird import (
     carry_state,
     curve_outside,
 )
+from ovenbird_core.control.power import PumpPower
 from ovenbird_core.control.protocol import Controller, StepResult
 from ovenbird_core.control.record import (
     DECISION_SCHEMA_VERSION,
@@ -58,6 +61,7 @@ from ovenbird_core.control.safety import Bound, EmitterType, SafetyBounds, Safet
 from ovenbird_core.control.stages import round_half_up
 from ovenbird_core.control.state import (
     OvenbirdState,
+    PowerCause,
     RampPhase,
     StoveSource,
     StoveTrigger,
@@ -110,9 +114,13 @@ __all__ = [
     "OverrideKind",
     "PlanSlice",
     "PlanSource",
+    "PowerCause",
+    "PowerConfig",
+    "PowerMode",
     "PumpActual",
     "PumpActualSignals",
     "PumpDutyConfig",
+    "PumpPower",
     "QuietModeConfig",
     "QuietStartConfig",
     "QuietWindow",

@@ -2,9 +2,9 @@
 
 The integrator integrates only when nothing saturates in the direction of the error
 (feedback clamp, safety clamp, start ramp, cycling floor) and nothing freezes it
-(defrost, DHW, stale or implausible room, wood stove, the summer switch, override,
-reduced cooling authority). Once an ``on_change`` room sensor has been silent beyond
-``alive_decay_start_s``, or its value went stale or implausible, the cooling
+(defrost, DHW, stale or implausible room, wood stove, the summer switch, a pump
+switched off, override, reduced cooling authority). Once an ``on_change`` room sensor
+has been silent beyond ``alive_decay_start_s``, or its value went stale or implausible, the cooling
 integrated since its last proof of life is undone.
 """
 
@@ -29,6 +29,7 @@ def freezes(
     stove: bool,
     manual: bool,
     summer: bool = False,
+    pump_off: bool = False,
 ) -> list[str]:
     """Return what freezes the integrator this tick, in the order the record lists it.
 
@@ -50,6 +51,8 @@ def freezes(
         A manual setpoint override is active.
     summer
         The summer switch is on.
+    pump_off
+        The pump is switched off (by ovenbird; an off at the panel refuses control).
     """
     frozen_by: list[str] = []
     if defrost:
@@ -64,6 +67,8 @@ def freezes(
         frozen_by.append("stove")
     if summer:
         frozen_by.append("summer")
+    if pump_off:
+        frozen_by.append("pump_off")
     if manual:
         frozen_by.append("override")
     return frozen_by

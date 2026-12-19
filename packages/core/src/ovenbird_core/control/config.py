@@ -38,7 +38,8 @@ default, range, unit and description live on the field, ``__post_init__`` enforc
 range (:func:`~ovenbird_core.setting.check_settings`) and the service derives its
 settings fields from the same metadata. Only the cross-field rules are written out.
 The wood-stove settings (:class:`StoveConfig`) live next to the stove logic in
-:mod:`ovenbird_core.control.stove` and are re-exported here.
+:mod:`ovenbird_core.control.stove` and the pump power-off rule (:class:`PowerConfig`) in
+:mod:`ovenbird_core.control.power`; both are re-exported here.
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ from typing import Any, Final
 from zoneinfo import ZoneInfo
 
 from ovenbird_core.control.curve import HeatingCurve
+from ovenbird_core.control.power import POWER_MAX_DWELL_S, PowerConfig, PowerMode
 from ovenbird_core.control.safety import (
     ABSOLUTE_MAX_SUPPLY_C,
     ABSOLUTE_MIN_SETPOINT_C,
@@ -90,6 +92,7 @@ __all__ = [
     "PERIODIC_AGE_FACTOR",
     "PERIODIC_STEP_K",
     "PLAN_RULE_MAX_K",
+    "POWER_MAX_DWELL_S",
     "REPORT_INTERVAL_S",
     "SILENCE_LIMIT_S",
     "STOVE_MAX_BACKOFF_K",
@@ -105,6 +108,8 @@ __all__ = [
     "STOVE_REFERENCE_MISSING_SHARE",
     "CyclingConfig",
     "OvenbirdConfig",
+    "PowerConfig",
+    "PowerMode",
     "PumpDutyConfig",
     "QuietModeConfig",
     "QuietStartConfig",
@@ -815,6 +820,9 @@ class OvenbirdConfig:
         Optional summer switch; ``None`` disables it.
     quiet_start
         Optional quiet mode after a compressor start; ``None`` disables it.
+    power
+        Optional pump power-off rule (wood stove, summer); ``None`` disables it. The
+        wall panel is respected without it.
     """
 
     emitter: EmitterType
@@ -869,6 +877,7 @@ class OvenbirdConfig:
     outside: OutsideSource | None = None
     summer: SummerConfig | None = None
     quiet_start: QuietStartConfig | None = None
+    power: PowerConfig | None = None
 
     def __post_init__(self) -> None:
         """Validate the settings and the cross-field constraints."""
