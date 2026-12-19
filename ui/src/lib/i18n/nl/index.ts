@@ -1,4 +1,5 @@
 import type { Dictionary } from '$lib/i18n';
+import { board as nlBoard } from './board';
 import { activity as nlActivity } from './activity';
 import { setup as nlSetup } from './setup';
 import { status as nlStatus } from './status';
@@ -49,4 +50,5 @@ export const nl: Dictionary = {
   ...nlHotwater,
   ...nlIntegrations,
   ...nlNotify,
+  ...nlBoard,
 };

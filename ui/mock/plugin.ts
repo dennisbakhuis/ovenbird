@@ -19,6 +19,7 @@ import {
   type ConfigAt,
   type StoveMock,
 } from './decisions.ts';
+import { makeBoardHistory, makeBoardSettings, makeHeishamon, withBoardAlarms } from './board.ts';
 import { powerStatus, withPowerAlarms, withPumpOff } from './power.ts';
 import {
   apply,
@@ -141,6 +142,8 @@ const WAVE3_PATHS = [
   '/shadow/episodes/explain',
   '/trial/envelope-proof',
   '/system/about',
+  '/system/heishamon',
+  '/system/heishamon/settings',
   '/diagnostics',
   '/history/signals',
   '/history/storage',
@@ -870,7 +873,7 @@ export function mockApi(): Plugin {
       const withExtra =
         extra.length > 0 ? { ...current, alarms: [...current.alarms, ...extra] } : current;
       return {
-        ...withPowerAlarms(withExtra, scenario, now),
+        ...withBoardAlarms(withPowerAlarms(withExtra, scenario, now), scenario, now),
         power: powerStatus(scenario, doc(), now),
       };
     };
@@ -1104,6 +1107,15 @@ export function mockApi(): Plugin {
         scenario,
         now,
       );
+      const board = makeBoardHistory(
+        ids,
+        from,
+        Math.min(to, now),
+        step === null ? null : Number(step),
+        now,
+        scenario,
+      );
+      Object.assign(history.series, board);
       if (csv)
         return sendCsv(
           res,
@@ -1329,6 +1341,12 @@ export function mockApi(): Plugin {
       return send(makeNotifications(now, scenario, key, notifyInputs(configState, scenario)));
     if (path.endsWith('/api/v1/system/about'))
       return send(makeAbout(now, scenario, doc(), paused(), release() === 'releasing', key));
+    if (path.endsWith('/api/v1/system/heishamon/settings')) {
+      if (scenario.role === 'viewer')
+        return send({ detail: 'this action needs the admin role' }, 403);
+      return send(makeBoardSettings(scenario));
+    }
+    if (path.endsWith('/api/v1/system/heishamon')) return send(makeHeishamon(now, scenario));
     if (path.endsWith('/api/v1/diagnostics')) {
       const format = param('format') ?? 'json';
       if (format !== 'json') return send({ detail: 'the mock serves format=json only' }, 422);

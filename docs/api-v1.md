@@ -371,6 +371,14 @@ default 30, in 24 h; counted from `Compressor_Freq`, a restart after a defrost i
 start; the start times survive a restart; off with `safety_starts_alarm_enabled`)
 (warning);
 `heishamon_restarted`, `backup_heater_allowed`, `heating_off_outdoor`,
+the board alarms `heishamon_read_errors` (more than `board_read_error_pct_max`, default
+5 %, of the pump reads failed in the last hour; `detail` has the rate per kind),
+`heishamon_reconnects` (`board_reconnects_per_hour_max`, default 6, MQTT reconnects in
+the last hour) and `heishamon_low_heap` (free heap below `board_free_heap_min_bytes`,
+default 12000) (warning), and `heishamon_weak_wifi` (Wi-Fi signal below
+`board_wifi_min_pct`, default 25 %; never on a board without Wi-Fi) (info); they clear
+once the number is well inside its limit and are switched off with
+`board_alarms_enabled`; see `system/heishamon`,
 `pump_setting_changed` (a writable pump setting changed without ovenbird, e.g. on the
 Panasonic remote; clears 24 h after the last such change), `pump_off_panel` (the pump
 reports `Heatpump_State` 0 without ovenbird having switched it off: switched off at the
@@ -954,7 +962,13 @@ dynamic bounds follow the current emitter and limits).
   (filtered curve temperature) and during hot water it is not used; held through a
   defrost (sent through the same quiet-mode path). `monitors` adds `safety_starts_alarm_enabled` (on),
   `safety_starts_per_hour_max` (1 to 20, 4) and `safety_starts_per_day_max` (1 to 200,
-  30) for `compressor_starts`. `control_cycling_max_raise_k` is an advanced field of
+  30) for `compressor_starts`, and the board alarm limits `board_alarms_enabled` (on),
+  `board_read_error_pct_max` (above 0 to 100 %, 5), `board_reconnects_per_hour_max` (1 to
+  100, 6), `board_free_heap_min_bytes` (1000 to 500000, 12000) and `board_wifi_min_pct`
+  (1 to 100, 25). `mqtt` also holds `heishamon_host`, the optional web address of the
+  board (`host`, `host:port` or an http(s) URL, kept as `scheme://host[:port]`; no
+  credentials, path or query, no link-local or multicast address; empty is unset), used
+  only by `system/heishamon/settings`. `control_cycling_max_raise_k` is an advanced field of
   `cycling`.
 - `feature`: the feature a field tunes (the ids of `GET control/features`), null for a
   general field. `read_only`: true for a field the API does not change (the expert tier),
@@ -2512,6 +2526,64 @@ frozen matches, `409` for the open month (it can be deleted once frozen), `400` 
 malformed period. Audited as `archive_delete`.
 
 ## System
+
+### `GET api/v1/system/heishamon` (read)
+
+The HeishaMon board's health and the heat pump's lifetime counters.
+
+```json
+{"board": {"known": true, "age_s": 4.2, "firmware": "v4.2.1", "board": "ESP32",
+           "uptime_s": 86400.0, "wired": true, "wifi_pct": null, "voltage_v": 3.3,
+           "free_memory_pct": 68.0, "free_heap_bytes": 231480, "mqtt_reconnects": 7,
+           "rules_active": 0, "restarts_seen": 0,
+           "reads": {"window_s": 3600, "reads": 1800, "error_pct": 0.222,
+                     "kinds": {"bad_crc_reads": 0.0, "bad_header_reads": 0.111,
+                               "too_short_reads": 0.0, "too_long_reads": 0.111,
+                               "timeout_reads": 0.0}},
+           "reconnects_hour": 0,
+           "lwt_offline_days": [{"date": "2026-12-19", "count": 0}],
+           "limits": {"enabled": true, "read_error_pct_max": 5.0,
+                      "reconnects_per_hour_max": 6, "free_heap_min_bytes": 12000,
+                      "wifi_min_pct": 25}},
+ "lifetime": {"days": 410, "first_day": "2025-11-01", "last_day": "2026-12-18",
+              "starts": 5120, "defrosts": 880, "run_hours": 6120.5,
+              "max_compressor_hz": 74.0, "max_compressor_hz_day": "2026-01-12"}}
+```
+
+`board` comes from the live `stats` messages (`known` false and everything else `null`
+before the first one; retained ones are ignored). `wired` is true when the board reports
+Wi-Fi `-1`; `wifi_pct` is then `null`, never a weak signal. `reads` and `reconnects_hour`
+come from differences of the board's counters over the last hour, kept once a minute; a
+board restart (uptime or a counter going back) starts them again, so they are `null`
+until the new run has 50 reads (`reads`) or a second sample (`reconnects_hour`). `kinds`
+are the failed reads per kind in percent of all reads. `lwt_offline_days` lists the last
+30 local days, oldest first, with the live (not retained) `Offline` notices of the
+board's last will; kept 60 days across restarts as the fact `heishamon_lwt_days`. The
+30-day graphs use the history signals `heishamon/<field>` of `GET api/v1/history` (step 900 or 3600, no 1 min rollups).
+`lifetime` sums the `daily` table (completed local days, so today is missing): compressor
+starts, defrosts, compressor run hours and the highest compressor frequency with the day
+it was first seen; zeros and `null` without rows.
+
+### `GET api/v1/system/heishamon/settings` (admin)
+
+The board's own options, read-only, for the expert view.
+
+```json
+{"configured": true, "host": "http://192.168.1.20", "ok": true, "error": null,
+ "options": {"listenonly": false, "use_1wire": false, "use_s0": false,
+             "opentherm": false, "optionalPCB": true}}
+```
+
+ovenbird does a `GET <heishamon_host>/getsettings` and keeps only the on/off options
+(`listenonly`, `use_1wire`, `use_s0`, `optionalPCB`, `opentherm`, `proxy`, `hotspot`,
+`force_rules`, `mqtt_tls_enabled`, `logMqtt`, `logHexdump`, `logSerial1`); the board's
+passwords, SSID and user names are never read out. Only the configured `heishamon_host`
+is contacted (http or https, no credentials, redirects refused, proxies ignored,
+3 s timeout, 64 KiB at most) and the answer is cached for 30 s, so the board is not
+hammered; the address is expected on the private network. A failure is an answer, not an
+error: `ok` false with `error` `timeout`, `unreachable`, `too_large` or `bad_response`;
+`configured` false without a host. It runs in a worker thread and never blocks the
+service.
 
 ### `GET api/v1/system/about` (read)
 

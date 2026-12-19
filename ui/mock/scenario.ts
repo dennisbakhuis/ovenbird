@@ -73,6 +73,10 @@ export function pumpPhaseOf(pump: PumpScenario): PumpPhase {
  * - `envelope`: recorded (the envelope rule was seen acting, not yet confirmed by an admin) |
  *   proven (seen acting and confirmed) | none (not declared installed); default: declared, not
  *   seen acting yet. `POST trial/envelope-proof` confirms or clears it per scenario cookie
+ * - `heishamon`: warn (the HeishaMon board reads the pump badly: 9.4 % failed reads in the last hour,
+ *   a burst of 8 reconnects, low heap and offline notices; the alarms `heishamon_read_errors`,
+ *   `heishamon_reconnects` and `heishamon_low_heap` are active, the history shows the last six hours)
+ *   | unknown (the board has sent no `stats` yet and its settings page is unreachable)
  * - `newapi`: missing (every endpoint added in UI wave 3 answers 404, as an older service does)
  * - `archive`: empty (the yearly archive holds no month yet) | error (its last step failed)
  * - `role`: viewer (the admin-only data actions, `POST history/compact`, `GET export/archive` and
@@ -124,6 +128,7 @@ export interface Scenario {
   notify?: 'off' | 'failing' | 'mixed' | 'legacy' | 'env';
   snapshot?: 'none';
   envelope?: 'recorded' | 'proven' | 'none';
+  heishamon?: 'warn' | 'unknown';
   newapi?: 'missing';
   archive?: 'empty' | 'error';
   role?: 'viewer';
@@ -162,6 +167,7 @@ export const SCENARIO_OPTIONS: {
   notify: ['off', 'failing', 'mixed', 'legacy', 'env'],
   snapshot: ['none'],
   envelope: ['recorded', 'proven', 'none'],
+  heishamon: ['warn', 'unknown'],
   newapi: ['missing'],
   archive: ['empty', 'error'],
   role: ['viewer'],

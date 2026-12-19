@@ -62,6 +62,13 @@ export const topic: HelpTopic = {
       body: '- **Kritiek**: een veiligheidsgrens, zoals te heet water, te weinig debiet of een pompfout. Totdat het opgelost is, laat ovenbird de watertemperatuur alleen nog dalen.\n- **Waarschuwing**: iets om naar te kijken, zoals een stille kamersensor of iemand anders die de pomp wijzigde.\n- **Info**: goed om te weten, je hoeft niets te doen, zoals een herstart van HeishaMon.',
     },
     {
+      id: 'board',
+      kind: 'see',
+      title: 'HeishaMon-bord',
+      body: 'De gezondheid van het bord dat met de pomp praat, uit zijn eigen statistieken: firmware, looptijd, netwerk (een bord op een kabel zegt **Bedraad**), voedingsspanning, vrij geheugen en **MQTT-herverbindingen**.\n\n**Pompmetingen in het laatste uur** is het aandeel metingen dat mislukte, per soort (controlegetal, kop, te kort, te lang, time-out). Het komt uit verschillen van tellers en begint opnieuw na een herstart van het bord. Een hoog percentage wijst meestal op een slechte kabel of stekker tussen het bord en de pomp (CN-CNT). **Offline-meldingen** telt hoe vaak het bord offline ging op MQTT, per lokale dag.\n\n**Levensduur van de warmtepomp** telt elke afgeronde dag op: compressorstarts, ontdooiingen, draaiuren en de hoogste compressorfrequentie. **Laatste 30 dagen** tekent de mislukte metingen, herverbindingen, vrije heap en het wifi-signaal. In de expertweergave toont **Opties van het bord** wat het bord zelf heeft ingesteld (alleen luisteren, 1-wire, S0, OpenTherm); stel het adres in onder [Instellingen → Verbindingen](#/settings/connections?field=heishamon_host). De alarmen en hun grenzen staan onder [Instellingen → Meldingen](#/settings/alerts).',
+      target: 'status.board',
+    },
+    {
       id: 'monitors',
       kind: 'see',
       title: 'Veiligheidsbewakers',

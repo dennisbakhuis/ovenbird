@@ -47,6 +47,7 @@
   import Health from './Health.svelte';
   import Details from '$ui/Details.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
+  import HeishaMonCard from '$components/status/HeishaMonCard.svelte';
   import ProblemCard from '$components/status/ProblemCard.svelte';
   import RollbackDialog from '$components/settings/RollbackDialog.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
@@ -442,6 +443,10 @@
 
 <div class="grid top">
   <div class="span-12" data-help="status.mode"><ModeCard {ctl} {live} /></div>
+</div>
+
+<div class="grid top">
+  <div class="span-12"><HeishaMonCard {live} /></div>
 </div>
 
 <Details summary={t('statusHealthDetails')} id="status-health" testid="status-health-details">

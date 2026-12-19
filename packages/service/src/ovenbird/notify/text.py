@@ -242,6 +242,28 @@ EN: Final[dict[str, AlarmText]] = {
         "Nothing, if you switched it off yourself. Switch it on at the panel to let ovenbird "
         "control again.",
     ),
+    "heishamon_read_errors": AlarmText(
+        "HeishaMon cannot read the pump well",
+        "Keeps controlling on the values it still receives; failed reads leave gaps in the "
+        "pump data.",
+        "Check the cable between HeishaMon and the pump (CN-CNT) and its connector; see the "
+        "HeishaMon card under Status for the kind of failed reads.",
+    ),
+    "heishamon_reconnects": AlarmText(
+        "HeishaMon keeps reconnecting",
+        "Keeps controlling; each reconnect can delay the pump data for a moment.",
+        "Check the Wi-Fi signal or network cable of HeishaMon and the MQTT broker's log.",
+    ),
+    "heishamon_low_heap": AlarmText(
+        "HeishaMon is low on memory",
+        "Keeps controlling; a board short of memory may restart by itself.",
+        "Check the HeishaMon rules and logging options; restart the board if it stays low.",
+    ),
+    "heishamon_weak_wifi": AlarmText(
+        "HeishaMon has a weak Wi-Fi signal",
+        "Keeps controlling; a weak signal can cause lost messages and reconnects.",
+        "Move the access point closer or connect the board with a network cable.",
+    ),
 }
 
 NL: Final[dict[str, AlarmText]] = {
@@ -460,6 +482,29 @@ NL: Final[dict[str, AlarmText]] = {
         "Stuurt niets zolang de pomp uit staat; de pomp beschermt zichzelf nog tegen vorst.",
         "Niets, als je hem zelf hebt uitgezet. Zet hem aan op het paneel om ovenbird weer te "
         "laten regelen.",
+    ),
+    "heishamon_read_errors": AlarmText(
+        "HeishaMon leest de pomp slecht",
+        "Regelt door op de waarden die nog binnenkomen; mislukte leesacties laten gaten in de "
+        "pompgegevens.",
+        "Controleer de kabel tussen HeishaMon en de pomp (CN-CNT) en de stekker; zie de "
+        "HeishaMon-kaart onder Status voor de soort mislukte leesacties.",
+    ),
+    "heishamon_reconnects": AlarmText(
+        "HeishaMon maakt steeds opnieuw verbinding",
+        "Regelt door; elke herverbinding kan de pompgegevens even vertragen.",
+        "Controleer het wifi-signaal of de netwerkkabel van HeishaMon en het logboek van de "
+        "MQTT-broker.",
+    ),
+    "heishamon_low_heap": AlarmText(
+        "HeishaMon heeft weinig geheugen",
+        "Regelt door; een bord met te weinig geheugen kan zelf herstarten.",
+        "Controleer de regels en logopties van HeishaMon; herstart het bord als het laag blijft.",
+    ),
+    "heishamon_weak_wifi": AlarmText(
+        "HeishaMon heeft een zwak wifi-signaal",
+        "Regelt door; een zwak signaal kan berichten kwijtraken en herverbindingen veroorzaken.",
+        "Zet het toegangspunt dichterbij of sluit het bord met een netwerkkabel aan.",
     ),
 }
 

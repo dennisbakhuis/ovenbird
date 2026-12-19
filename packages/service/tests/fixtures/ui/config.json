@@ -22,6 +22,41 @@
       "stored": null,
       "value": true
     },
+    "board_alarms_enabled": {
+      "default": true,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": true
+    },
+    "board_free_heap_min_bytes": {
+      "default": 12000,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 12000
+    },
+    "board_read_error_pct_max": {
+      "default": 5.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 5.0
+    },
+    "board_reconnects_per_hour_max": {
+      "default": 6,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 6
+    },
+    "board_wifi_min_pct": {
+      "default": 25,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 25
+    },
     "clock_speed": {
       "default": 1.0,
       "locked": true,
@@ -1052,6 +1087,13 @@
       "source": "default",
       "stored": null,
       "value": "panasonic_heat_pump"
+    },
+    "heishamon_host": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
     },
     "history_15m_days": {
       "default": null,

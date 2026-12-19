@@ -36,7 +36,11 @@
     "archive_failing",
     "archive_rebuilt",
     "compressor_starts",
-    "pump_off_panel"
+    "pump_off_panel",
+    "heishamon_read_errors",
+    "heishamon_reconnects",
+    "heishamon_low_heap",
+    "heishamon_weak_wifi"
   ],
   "alarm_event": [
     "raised",

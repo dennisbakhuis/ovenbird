@@ -177,7 +177,7 @@ const PHONE_BUDGET: Record<string, number> = {
   status: 4500,
   'status-holds': 3400,
   'status-commands': 3800,
-  'status-audit': 3350,
+  'status-audit': 3400,
   setup: 2900,
   'advanced-signals': 1600,
   'settings-comfort': 3000,
