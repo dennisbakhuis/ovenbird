@@ -64,7 +64,7 @@ def test_signals_are_subscribed_and_classified() -> None:
     """Configured grid and solar entities are subscribed and read as power or energy."""
     settings = Settings(
         **HA,
-        grid_import_energy_signals=f"ha/{IMPORT_1}, ha/{IMPORT_2}",
+        grid_import_energy_signals=(f"ha/{IMPORT_1}", f"ha/{IMPORT_2}"),
         grid_net_power_signal=f"ha/{NET}",
         pv_power_signal=f"ha/{PV}",
     )
@@ -97,7 +97,7 @@ def test_unit_conversion_and_history() -> None:
     """kW becomes W, Wh becomes kWh, and both land in history like other HA signals."""
     settings = Settings(
         **HA,
-        grid_import_energy_signals=f"ha/{IMPORT_1}",
+        grid_import_energy_signals=(f"ha/{IMPORT_1}",),
         grid_net_power_signal=f"ha/{NET}",
     )
     sink = Sink()
