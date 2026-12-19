@@ -27,8 +27,22 @@ MQTT deliveries carry no time and are never stored.
 
 Raw samples are stored when a value **changes** (a number, enum or flag in `sample`, text
 in `text_sample`); rollups of 1 min, 15 min and 1 h hold time-weighted means. The
-`daily` table holds one row per completed local day (energy, heat, starts, defrosts, run
-time, highest compressor frequency, outside mean) and is kept forever.
+record-only HeishaMon signals (every `main/*` topic the controller does not read, `extra/*`,
+`optional/*`, `1wire/*`, `s0/*`, `opentherm/*`) and the `heishamon/*` stats get **no 1 min
+rollups**, only 15 min and 1 h ones: about 120,000 rows a day less. Their 1 min values
+(`GET history?step=60`, `export/series?step=60`) are rebuilt from the raw samples, so they
+exist only within the raw retention; for a lossless copy pull them raw (`step=raw`).
+
+The `daily` table holds one row per completed local day (energy, heat, starts, defrosts,
+run time, highest compressor frequency, outside mean) and is kept forever. It reads only
+control signals, which keep their 1 min rollups. A day's row is final once its coverage
+(the share of the day with both heating power estimates) reaches 0.99. A row below that
+is provisional: it remembers a fingerprint of its source (the number of 1 min rollup rows
+of the heating power signals in `history.db`, or the month's archive file), and is
+recomputed whenever that fingerprint changes, for example after a restore or when the
+month's archive appears later. A day without any data is therefore never frozen empty. A
+recomputation never lowers the coverage: once retention removed a day's data and no archive
+has it, the row stays as it was.
 
 ## Retention
 
@@ -47,7 +61,7 @@ and stream with `Accept-Encoding: gzip`.
 | Endpoint | Use |
 | --- | --- |
 | `export/series?signals=all&step=raw&format=ndjson&carry=false&from=..&to=..` | every stored change in the window, one JSON object per value: `{"at", "signal", "unit", "value"}` |
-| `export/series?signals=all&step=60&format=ndjson&from=..&to=..` | 1 min rollups with `min` and `max` |
+| `export/series?signals=all&step=60&format=ndjson&from=..&to=..` | 1 min rollups with `min` and `max` (rebuilt from raw samples for record-only signals, see above) |
 | `export/capture?from=..&to=..` | the same changes as capture-format JSONL (`{"t", "k", "p"}` per line after a header), for the replay and simulation tools of `capture/` and `packages/sim` |
 | `export/journal/{decisions,commands,alarms,forecast}?format=ndjson&from=..&to=..` | the controller's journals |
 | `history/signals` | the signal inventory |

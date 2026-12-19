@@ -16,6 +16,17 @@ day have reached its rollups). A day whose 1 min rollups are no longer complete 
 archive (:mod:`ovenbird.history.archive`) when there is one; otherwise from what
 ``history.db`` still holds. ``source`` says which (``rollup`` or ``archive``).
 
+A row is final once its coverage reaches :data:`SETTLED_COVERAGE`. A row below it
+(an outage, a day before the first data, a day computed while its month was not
+archived yet) is provisional: it keeps ``basis``, a fingerprint of the source it was
+computed from (the number of 1 min rollup rows of the heating power signals in
+``history.db``, or the name, size and time of the month's archive file). Once no day
+is missing, each step recomputes the provisional rows whose source now has another
+fingerprint, so a restored database, a late archive month or data written later
+fill them, and a day without data is never frozen empty. A recomputation never
+lowers the coverage: when the source holds less than before (retention reached into
+the day and no archive has it), the row is kept and only its ``basis`` follows.
+
 Retention never touches the table. The grid, PV and degree-day columns are left
 ``NULL`` here; later features fill them.
 """
@@ -29,14 +40,15 @@ import sqlite3
 import tempfile
 import zipfile
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 from zoneinfo import ZoneInfo
 
 from ovenbird.history.archive import BUILD_PREFIX, ArchiveFolder, Month, read_only
-from ovenbird.insight.daily import STEP, LocalDay, day_items, local_day
+from ovenbird.insight.daily import ELECTRIC, HEAT, STEP, LocalDay, day_items, local_day
+from ovenbird.sql import sql
 
 LOGGER = logging.getLogger("ovenbird.history")
 SETTLE_S: Final = 3600.0
@@ -44,6 +56,8 @@ INTERVAL_S: Final = 900.0
 CHUNK_DAYS: Final = 31
 SOURCE_ROLLUP: Final = "rollup"
 SOURCE_ARCHIVE: Final = "archive"
+SETTLED_COVERAGE: Final = 0.99
+BASIS_SIGNALS: Final = (ELECTRIC, HEAT)
 FIGURES: Final = {
     "coverage": "coverage",
     "electric_kwh": "electric_kwh",
@@ -65,6 +79,7 @@ COLUMNS: Final = (
     *FIGURES,
     "source",
     "computed_at",
+    "basis",
 )
 UPSERT_DAY: Final = (
     f"INSERT OR REPLACE INTO daily ({', '.join(COLUMNS)}) "  # noqa: S608
@@ -88,6 +103,8 @@ class DayRow:
         ``rollup`` (``history.db``) or ``archive`` (a month of the archive).
     computed_at
         When it was computed, unix seconds.
+    basis
+        Fingerprint of the source data (see the module notes); ``None`` when unknown.
     """
 
     day: LocalDay
@@ -95,6 +112,7 @@ class DayRow:
     figures: dict[str, Any]
     source: str
     computed_at: float
+    basis: str | None = None
 
     def values(self) -> tuple[Any, ...]:
         """Return the row's values in :data:`COLUMNS` order."""
@@ -106,6 +124,7 @@ class DayRow:
             *(self.figures[name] for name in FIGURES),
             self.source,
             self.computed_at,
+            self.basis,
         )
 
 
@@ -157,6 +176,30 @@ def _first_bucket(conn: sqlite3.Connection) -> float | None:
     """Return the first 1 min rollup bucket of a database, ``None`` without one."""
     row = conn.execute("SELECT min(bucket) FROM rollup WHERE step = ?", (STEP,)).fetchone()
     return None if row is None or row[0] is None else float(row[0])
+
+
+def _live_basis(conn: sqlite3.Connection, window: LocalDay) -> str:
+    """Return the fingerprint of a day in ``history.db``: its heating power rollup rows."""
+    row = conn.execute(
+        sql(
+            "SELECT count(*) FROM rollup WHERE step = ? AND bucket >= ? AND bucket < ? "
+            "AND signal_id IN (SELECT id FROM signal WHERE name IN ({marks}))",
+            marks=len(BASIS_SIGNALS),
+        ),
+        (STEP, window.start, window.end, *BASIS_SIGNALS),
+    ).fetchone()
+    return f"{SOURCE_ROLLUP}:{int(row[0])}"
+
+
+def _archive_basis(path: Path) -> str:
+    """Return the fingerprint of an archived month: file name, size and modification time."""
+    stat = path.stat()
+    return f"{SOURCE_ARCHIVE}:{path.name}:{stat.st_size}:{stat.st_mtime_ns}"
+
+
+def _coverage(value: Any) -> float:
+    """Return a stored coverage for comparing, ``-1`` for none."""
+    return -1.0 if value is None else float(value)
 
 
 def _days(first: date, last: date) -> Iterator[date]:
@@ -277,8 +320,90 @@ class DailyBook:
         stored = {str(row[0]) for row in conn.execute("SELECT day FROM daily")}
         return [day for day in _days(first, last) if day.isoformat() not in stored]
 
+    def _source(
+        self,
+        conn: sqlite3.Connection,
+        window: LocalDay,
+        live_first: float | None,
+        months: dict[Month, Path],
+    ) -> tuple[Month | None, str]:
+        """Return where a day is read from (its archived month, ``None`` for history.db).
+
+        A day whose 1 min rollups ``history.db`` no longer holds completely is read from
+        its archived month when there is one.
+
+        Parameters
+        ----------
+        conn
+            The writer's ``history.db`` connection.
+        window
+            The day.
+        live_first
+            First 1 min bucket of ``history.db``.
+        months
+            Archive files by month.
+
+        Returns
+        -------
+        tuple
+            The month (or ``None``) and the source's fingerprint.
+        """
+        month = Month(window.date.year, window.date.month)
+        complete = live_first is not None and live_first <= window.start
+        if not complete and month in months:
+            with contextlib.suppress(OSError):
+                return month, _archive_basis(months[month])
+        return None, _live_basis(conn, window)
+
+    def _compute(
+        self, conn: sqlite3.Connection, windows: Sequence[LocalDay], now: float
+    ) -> list[DayRow]:
+        """Compute the rows of ``windows``, each from its source, with its fingerprint."""
+        live_first = _first_bucket(conn)
+        months = self._archived()
+        live: list[LocalDay] = []
+        archived: dict[Month, list[LocalDay]] = {}
+        bases: dict[date, str] = {}
+        for window in windows:
+            month, bases[window.date] = self._source(conn, window, live_first, months)
+            if month is None:
+                live.append(window)
+            else:
+                archived.setdefault(month, []).append(window)
+        rows = compute_rows(conn, live, self.timezone, source=SOURCE_ROLLUP, now=now)
+        for month, chosen in archived.items():
+            with _month_database(months[month]) as month_conn:
+                rows += compute_rows(
+                    month_conn, chosen, self.timezone, source=SOURCE_ARCHIVE, now=now
+                )
+        return [replace(row, basis=bases[row.day.date]) for row in rows]
+
+    def stale(self, conn: sqlite3.Connection) -> list[tuple[date, float | None]]:
+        """Return the provisional rows whose source changed, with their coverage, oldest first.
+
+        Parameters
+        ----------
+        conn
+            The writer's ``history.db`` connection.
+        """
+        rows = conn.execute(
+            "SELECT day, coverage, basis FROM daily "
+            "WHERE coverage IS NULL OR coverage < ? ORDER BY day",
+            (SETTLED_COVERAGE,),
+        ).fetchall()
+        if not rows:
+            return []
+        live_first = _first_bucket(conn)
+        months = self._archived()
+        found = []
+        for text, coverage, basis in rows:
+            window = local_day(date.fromisoformat(str(text)), self.timezone)
+            if self._source(conn, window, live_first, months)[1] != basis:
+                found.append((window.date, coverage))
+        return found
+
     def step(self, conn: sqlite3.Connection, now: float) -> bool:
-        """Compute and store the next chunk of missing days.
+        """Compute and store the next chunk of missing days, else of stale provisional rows.
 
         Parameters
         ----------
@@ -290,34 +415,52 @@ class DailyBook:
         Returns
         -------
         bool
-            Whether more days are missing after this step.
+            Whether more days are missing (or, without missing days, more rows are
+            stale) after this step.
         """
         missing = self.missing(conn, now)
-        if not missing:
+        if missing:
+            chunk = [local_day(day, self.timezone) for day in missing[: self.chunk_days]]
+            write_rows(conn, self._compute(conn, chunk, now))
+            LOGGER.info(
+                "daily table: %d day(s) from %s to %s stored",
+                len(chunk),
+                chunk[0].date.isoformat(),
+                chunk[-1].date.isoformat(),
+            )
+            return len(missing) > len(chunk)
+        stale = self.stale(conn)
+        if not stale:
             return False
-        chunk = [local_day(day, self.timezone) for day in missing[: self.chunk_days]]
-        live_first = _first_bucket(conn)
-        months = self._archived()
-        live: list[LocalDay] = []
-        archived: dict[Month, list[LocalDay]] = {}
-        for window in chunk:
-            month = Month(window.date.year, window.date.month)
-            complete = live_first is not None and live_first <= window.start
-            if not complete and month in months:
-                archived.setdefault(month, []).append(window)
-            else:
-                live.append(window)
-        rows = compute_rows(conn, live, self.timezone, source=SOURCE_ROLLUP, now=now)
-        for month, windows in archived.items():
-            with _month_database(months[month]) as month_conn:
-                rows += compute_rows(
-                    month_conn, windows, self.timezone, source=SOURCE_ARCHIVE, now=now
-                )
-        write_rows(conn, rows)
+        chosen = stale[: self.chunk_days]
+        before = dict(chosen)
+        rows = self._compute(conn, [local_day(day, self.timezone) for day, _ in chosen], now)
+        better = [
+            row
+            for row in rows
+            if _coverage(row.figures["coverage"]) >= _coverage(before[row.day.date])
+        ]
+        kept = [row for row in rows if row not in better]
+        write_rows(conn, better)
+        _rebase(conn, kept)
         LOGGER.info(
-            "daily table: %d day(s) from %s to %s stored",
-            len(rows),
-            chunk[0].date.isoformat(),
-            chunk[-1].date.isoformat(),
+            "daily table: %d provisional day(s) recomputed, %d kept", len(better), len(kept)
         )
-        return len(missing) > len(chunk)
+        return len(stale) > len(chosen)
+
+
+def _rebase(conn: sqlite3.Connection, rows: Sequence[DayRow]) -> None:
+    """Store only the new fingerprint of rows whose recomputation is kept out."""
+    if not rows:
+        return
+    conn.execute("BEGIN")
+    try:
+        conn.executemany(
+            "UPDATE daily SET basis = ? WHERE day = ?",
+            [(row.basis, row.day.date.isoformat()) for row in rows],
+        )
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise

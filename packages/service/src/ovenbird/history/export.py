@@ -25,8 +25,22 @@ from pathlib import Path
 from typing import Any, Final
 
 from ovenbird.clock import iso_from_unix
-from ovenbird.history.database import HEARTBEAT_PREFIX, ROLLUP_STEPS, SECONDS_PER_DAY, SampleKind
-from ovenbird.history.query import DECIMALS, HistoryQueryError, staleness_limit
+from ovenbird.history.database import (
+    HEARTBEAT_PREFIX,
+    MINUTE,
+    ROLLUP_STEPS,
+    SECONDS_PER_DAY,
+    SampleKind,
+    minute_rollups,
+)
+from ovenbird.history.query import (
+    DECIMALS,
+    QUARTER,
+    HistoryQueryError,
+    hold_limit,
+    raw_minutes,
+    staleness_limit,
+)
 from ovenbird.history.schema import connect
 from ovenbird.sql import sql
 from ovenbird_core import CATALOGUE, StalenessPolicy, ValueKind
@@ -268,15 +282,25 @@ def data_range(path: Path, signals: Sequence[SignalInfo], step: int) -> tuple[fl
             row = (min(firsts), max(lasts)) if firsts else None
             extra = 1e-6
         else:
-            row = conn.execute(
-                sql(
-                    "SELECT min(bucket), max(bucket) FROM rollup WHERE step = ? "
-                    "AND signal_id IN ({marks})",
-                    marks=len(ids),
-                ),
-                (step, *ids),
-            ).fetchone()
-            extra = float(step)
+            groups: dict[int, list[int]] = {}
+            for info in signals:
+                read = QUARTER if step == MINUTE and not minute_rollups(info.name) else step
+                groups.setdefault(read, []).append(info.db_id)
+            found = [
+                conn.execute(
+                    sql(
+                        "SELECT min(bucket), max(bucket) + ? FROM rollup WHERE step = ? "
+                        "AND signal_id IN ({marks})",
+                        marks=len(members),
+                    ),
+                    (read, read, *members),
+                ).fetchone()
+                for read, members in groups.items()
+            ]
+            firsts = [item[0] for item in found if item[0] is not None]
+            lasts = [item[1] for item in found if item[1] is not None]
+            row = (min(firsts), max(lasts)) if firsts else None
+            extra = 0.0
     finally:
         conn.close()
     if row is None or row[0] is None:
@@ -300,7 +324,10 @@ def series_chunks(
     is false the first day starts with the value each signal held at ``start`` (as
     ``GET api/v1/history`` reports it). Rollup points are
     the stored buckets (``start`` rounded down to the step); empty buckets are left
-    out. Points of one timestamp follow the order of ``signals``.
+    out. A signal without 1 min rollups (record-only HeishaMon signals and
+    ``heishamon/*``) gets its step 60 points rebuilt from its raw samples
+    (:func:`ovenbird.history.query.raw_minutes`). Points of one timestamp follow the
+    order of ``signals``.
 
     Parameters
     ----------
@@ -331,8 +358,9 @@ def series_chunks(
         return
     order = {info.db_id: index for index, info in enumerate(signals)}
     kinds = {info.db_id: SampleKind(info.kind) for info in signals}
-    ids = list(order)
     policy = staleness or StalenessPolicy()
+    rebuilt = [info for info in signals if step == MINUTE and not minute_rollups(info.name)]
+    ids = [info.db_id for info in signals if info not in rebuilt]
     seeded = not carry
     chunk_start = math.floor(min(first_data, high) / CHUNK_S) * CHUNK_S
     while chunk_start < high:
@@ -360,10 +388,20 @@ def series_chunks(
                     ),
                     (step, lo, hi, *ids),
                 ).fetchall()
-                points = sorted(
-                    (_rollup_point(order[sid], kinds[sid], *rest) for sid, *rest in rows),
-                    key=lambda p: (p.ts, p.signal),
-                )
+                points = [_rollup_point(order[sid], kinds[sid], *rest) for sid, *rest in rows]
+                for info in rebuilt:
+                    minutes = raw_minutes(
+                        conn,
+                        info.db_id,
+                        kinds[info.db_id],
+                        lo,
+                        hi,
+                        hold_limit(info.name, policy),
+                    )
+                    points += [
+                        Point(ts, order[info.db_id], *values) for ts, values in minutes.items()
+                    ]
+                points.sort(key=lambda p: (p.ts, p.signal))
         finally:
             conn.close()
         if points:

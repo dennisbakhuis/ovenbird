@@ -196,6 +196,14 @@ is too long for the step; a signal that does not exist gets an empty series.
 
 Numeric signals are averaged per step; enum/boolean signals take the last value per step.
 
+The record-only HeishaMon signals (catalogued topics the controller never reads, `extra/*`,
+`optional/*`, `1wire/*`, `s0/*`, `opentherm/*`) and the `heishamon/*` stats have no 1 min
+rollups, only 15 min and 1 h ones. Their `step` 60 series is rebuilt from their raw samples
+(the value held since the last change, time-weighted per minute) in the quarter hours that
+have a 15 min rollup, up to the signal's staleness limit after the quarter's last reading.
+At the edges of an outage such a minute can show a value a real 1 min rollup would not
+have; minutes older than the raw retention are empty.
+
 ## `GET api/v1/decisions?from=<iso>&to=<iso>&limit=<n>`
 
 The decision log: one entry per controller tick (every 60 s), whatever the mode. Default
@@ -2199,7 +2207,8 @@ exports and the yearly archive's list are open to the `read` role, like `history
 `decisions`; compaction, the archive and the yearly archive's downloads and deletion need
 `admin`.
 
-`history.db` keeps raw samples (on change), 1 min, 15 min and 1 h rollups per signal,
+`history.db` keeps raw samples (on change), 1 min, 15 min and 1 h rollups per signal
+(no 1 min rollups for record-only HeishaMon signals and `heishamon/*`, see `GET history`),
 the journals (decisions, commands, alarms) and the issued forecasts. A decision row
 keeps its JSON texts deflated in one BLOB with a per-database dictionary (an earlier
 decision; a new one each day), about an eighth of the plain text; the API returns the

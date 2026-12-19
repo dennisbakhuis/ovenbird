@@ -9,7 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from ovenbird.history.database import ROLLUP_STEPS, SampleKind
+from ovenbird.history.database import (
+    HEARTBEAT_HOLD_S,
+    HEARTBEAT_PREFIX,
+    MINUTE,
+    ROLLUP_STEPS,
+    SampleKind,
+    minute_rollups,
+)
 from ovenbird.history.schema import connect
 from ovenbird_core import CATALOGUE, SourceKind, StalenessPolicy
 
@@ -20,7 +27,10 @@ MAX_RAW_POINTS: Final = 100_000
 MAX_TOTAL_POINTS: Final = 200_000
 DECIMALS: Final = 4
 
+QUARTER: Final = 900
+
 type Point = tuple[float, float | None]
+type Minute = tuple[float, float, float]
 
 
 class HistoryQueryError(ValueError):
@@ -63,6 +73,13 @@ def staleness_limit(signal: str, policy: StalenessPolicy) -> float:
     return policy.max_age(signal, source)
 
 
+def hold_limit(signal: str, policy: StalenessPolicy) -> float:
+    """Return how long the history writer holds a value of ``signal`` after its last reading."""
+    if signal.startswith(HEARTBEAT_PREFIX):
+        return HEARTBEAT_HOLD_S
+    return staleness_limit(signal, policy)
+
+
 def _round(value: float) -> float:
     """Round a value to the stored decimals."""
     return round(value, DECIMALS)
@@ -90,7 +107,9 @@ def query_series(
         0 for raw samples (value changes, at their own timestamps), otherwise a rollup
         step; every rollup series (also of unknown signals) covers the same grid of
         bucket starts, with ``None`` for buckets without data. Numbers are
-        time-weighted means, enums and flags the last value. A raw series starts
+        time-weighted means, enums and flags the last value. A signal without 1 min
+        rollups (record-only HeishaMon signals and ``heishamon/*``) gets its step 60
+        series rebuilt from its raw samples (:func:`raw_minutes`). A raw series starts
         with the value held at ``start`` (the last change before it, reported at
         ``start``), so a signal unchanged inside the window still has a point; the
         seed is omitted when that last change is older than the signal's staleness
@@ -151,6 +170,12 @@ def query_series(
                     min(MAX_RAW_POINTS, budget),
                 )
                 budget -= len(points)
+            elif step == MINUTE and not minute_rollups(signal):
+                minutes = raw_minutes(
+                    conn, signal_id, kind, first_bucket, end, hold_limit(signal, policy)
+                )
+                values = {int(bucket): item[0] for bucket, item in minutes.items()}
+                points = _grid(values, first_bucket, end, step)
             else:
                 points = _rollup(conn, signal_id, kind, first_bucket, end, step)
             result[signal] = Series(unit, points)
@@ -240,6 +265,94 @@ def _rollup(
         else:
             values[int(bucket)] = _round(float(last))
     return _grid(values, first_bucket, end, step)
+
+
+def raw_minutes(
+    conn: sqlite3.Connection,
+    signal_id: int,
+    kind: SampleKind,
+    start: float,
+    end: float,
+    max_hold: float,
+) -> dict[float, Minute]:
+    """Rebuild the 1 min buckets of a signal without 1 min rollups from its raw samples.
+
+    The raw samples are the value changes, so the value of a minute is the one held
+    since the last change before it (no age bound); its 15 min rollups say when it
+    was held. A minute counts when its quarter has a rollup and it starts before the
+    end of the hold there: ``max_hold`` after the quarter's last reading, or, in a
+    quarter without a reading, the held duration from the quarter's start. At the edge
+    of an outage a minute can therefore show a value the 1 min rollups would not have.
+
+    Parameters
+    ----------
+    conn
+        Open history connection.
+    signal_id
+        Signal to read.
+    kind
+        Sample kind: numbers get the time-weighted mean, other kinds the last value.
+    start, end
+        Window in unix seconds; minutes from ``start`` rounded down to the minute.
+    max_hold
+        Longest time a value is held after a reading.
+
+    Returns
+    -------
+    dict
+        ``(value, minimum, maximum)`` by bucket start, for the minutes that count.
+    """
+    first = math.floor(start / MINUTE) * MINUTE
+    if first >= end:
+        return {}
+    quarters = conn.execute(
+        "SELECT bucket, duration, last_ts FROM rollup "
+        "WHERE step = ? AND signal_id = ? AND bucket >= ? AND bucket < ? ORDER BY bucket",
+        (QUARTER, signal_id, math.floor(first / QUARTER) * QUARTER, end),
+    ).fetchall()
+    if not quarters:
+        return {}
+    seed = conn.execute(
+        "SELECT ts, value FROM sample WHERE signal_id = ? AND ts < ? ORDER BY ts DESC LIMIT 1",
+        (signal_id, first),
+    ).fetchone()
+    changes = [
+        (float(ts), float(value))
+        for ts, value in conn.execute(
+            "SELECT ts, value FROM sample WHERE signal_id = ? AND ts >= ? AND ts < ? ORDER BY ts",
+            (signal_id, first, end),
+        ).fetchall()
+    ]
+    index = 0
+    held = None if seed is None else float(seed[1])
+    minutes: dict[float, Minute] = {}
+    for quarter, duration, last_ts in quarters:
+        bound = last_ts + max_hold if last_ts > quarter else quarter + duration
+        minute = max(first, float(quarter))
+        stop = min(float(quarter + QUARTER), end, bound)
+        while minute < stop:
+            minute_end = minute + MINUTE
+            cursor, weighted, covered = minute, 0.0, 0.0
+            low, high = math.inf, -math.inf
+            while index < len(changes) and changes[index][0] < minute:
+                held = changes[index][1]
+                index += 1
+            while True:
+                change_at = changes[index][0] if index < len(changes) else math.inf
+                segment_end = min(change_at, minute_end)
+                if held is not None and segment_end > cursor:
+                    weighted += held * (segment_end - cursor)
+                    covered += segment_end - cursor
+                    low, high = min(low, held), max(high, held)
+                if change_at >= minute_end:
+                    break
+                cursor, held = change_at, changes[index][1]
+                index += 1
+            if held is not None and covered > 0:
+                mean = weighted / covered if kind is SampleKind.NUMBER else held
+                minutes[minute] = (_round(mean), _round(low), _round(high))
+            minute = minute_end
+    return minutes
 
 
 def _grid(values: dict[int, float], first_bucket: int, end: float, step: int) -> tuple[Point, ...]:
