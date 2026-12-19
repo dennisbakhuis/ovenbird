@@ -5,11 +5,15 @@ The figures come from the rollups of the grid and solar signals (settings
 
 - **Counters first.** Cumulative energy counters give the day's energy as the sum of
   their increments on the 1 min rollups. The counters of several tariffs are added
-  before the increments are taken; a negative increment is a counter reset and counts as
-  no energy; the series starts at the last value before local midnight (the first value
-  of the day when a counter has nothing within a week before). A day without a rollup of the counter
-  is ``None``, never zero; energy a gap hides lands on the day the data resumes, so
-  nothing is lost or counted twice.
+  before the increments are taken. A drop of a counter that recovers to at or above the
+  value before the drop within :data:`GLITCH_MAX_S` is a glitch (a reading of zero, a
+  hiccup of the meter) and is ignored; a drop that stays low is a genuine reset and counts
+  as no energy, the series going on from the new value. The series starts at the last
+  value before local midnight (the first value of the day when a counter has nothing
+  within a week before). A day without a rollup of the counter is ``None``, never zero; a
+  day above :data:`MAX_DAY_KWH` (more than a household connection can carry in 24 h) is
+  implausible and also ``None``, never stored as energy. Energy a gap hides lands on the
+  day the data resumes, so nothing is lost or counted twice.
 - **Power as fallback.** Without a counter the day's energy is the integral of the power
   signal (net power split into its import and export part by sign). Such a figure is
   flagged ``estimated``.
@@ -36,6 +40,8 @@ if TYPE_CHECKING:
 
 JOULES_PER_KWH: Final = 3_600_000.0
 LOOKBACK_S: Final = 7 * 86_400.0
+GLITCH_MAX_S: Final = 6 * 3_600.0
+MAX_DAY_KWH: Final = 25.0 * 24.0
 FULL_QUARTER: Final = 0.9
 SIGNATURE_VERSION: Final = "g1"
 
@@ -173,8 +179,39 @@ def _value_before(conn: sqlite3.Connection, name: str, start: float) -> float | 
     return None if row is None else float(row[0])
 
 
+def drop_glitches(series: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Return a counter's readings without the dips that recover to the value before them.
+
+    Parameters
+    ----------
+    series
+        ``(time, value)`` pairs in time order.
+    """
+    kept: list[tuple[float, float]] = []
+    reference: float | None = None
+    index = 0
+    while index < len(series):
+        t, value = series[index]
+        if reference is not None and value < reference:
+            recovery = next(
+                (
+                    j
+                    for j in range(index + 1, len(series))
+                    if series[j][0] - t <= GLITCH_MAX_S and series[j][1] >= reference
+                ),
+                None,
+            )
+            if recovery is not None:
+                index = recovery
+                continue
+        kept.append((t, value))
+        reference = value
+        index += 1
+    return kept
+
+
 def counter_kwh(conn: sqlite3.Connection, names: Sequence[str], window: LocalDay) -> float | None:
-    """Return a day's energy from cumulative counters, ``None`` without data.
+    """Return a day's energy from cumulative counters, ``None`` without data or implausible.
 
     Parameters
     ----------
@@ -188,10 +225,20 @@ def counter_kwh(conn: sqlite3.Connection, names: Sequence[str], window: LocalDay
     series: list[list[tuple[float, float]]] = []
     before: list[float | None] = []
     for name in names:
-        before.append(_value_before(conn, name, window.start))
-        series.append(
-            [(b, last) for b, last, _, _ in _buckets(conn, name, STEP, window.start, window.end)]
+        value_before = _value_before(conn, name, window.start - GLITCH_MAX_S)
+        raw = [
+            (b, last)
+            for b, last, _, _ in _buckets(
+                conn, name, STEP, window.start - GLITCH_MAX_S, window.end + GLITCH_MAX_S
+            )
+        ]
+        if value_before is not None:
+            raw.insert(0, (window.start - GLITCH_MAX_S - 1.0, value_before))
+        cleaned = drop_glitches(raw)
+        before.append(
+            next((v for t, v in reversed(cleaned) if t < window.start), None),
         )
+        series.append([(t, v) for t, v in cleaned if window.start <= t < window.end])
     if not any(series):
         return None
     events = sorted({(t, i) for i, rows in enumerate(series) for t, _ in rows})
@@ -211,7 +258,9 @@ def counter_kwh(conn: sqlite3.Connection, names: Sequence[str], window: LocalDay
         if previous is not None and now >= previous:
             total += now - previous
         previous = now
-    return total if points >= 2 else None
+    if points < 2 or total > MAX_DAY_KWH:
+        return None
+    return total
 
 
 def power_kwh(
@@ -245,7 +294,8 @@ def power_kwh(
             joules += max(0.0, mean) * duration
         else:
             joules += max(0.0, -mean) * duration
-    return joules / JOULES_PER_KWH
+    kwh = joules / JOULES_PER_KWH
+    return None if kwh > MAX_DAY_KWH else kwh
 
 
 def _quarter_means(conn: sqlite3.Connection, name: str, window: LocalDay) -> dict[float, float]:
