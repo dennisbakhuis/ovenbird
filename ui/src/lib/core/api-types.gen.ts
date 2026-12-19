@@ -1245,7 +1245,7 @@ export interface paths {
     };
     /**
      * Snapshot
-     * @description Return the latest value of every signal.
+     * @description Return the latest value of the signals; ``all=true`` adds the record-only ones.
      */
     get: operations['snapshot_api_v1_snapshot_get'];
     put?: never;
@@ -5236,7 +5236,9 @@ export interface operations {
   };
   snapshot_api_v1_snapshot_get: {
     parameters: {
-      query?: never;
+      query?: {
+        all?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -5250,6 +5252,15 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Snapshot'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

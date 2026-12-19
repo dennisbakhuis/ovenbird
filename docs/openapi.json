@@ -13183,8 +13183,19 @@
     },
     "/api/v1/snapshot": {
       "get": {
-        "description": "Return the latest value of every signal.",
+        "description": "Return the latest value of the signals; ``all=true`` adds the record-only ones.",
         "operationId": "snapshot_api_v1_snapshot_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13195,6 +13206,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Snapshot"
