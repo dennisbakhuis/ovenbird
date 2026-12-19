@@ -108,6 +108,14 @@ WHERE c.step = ? AND c.signal_id = ? AND c.bucket >= ? AND c.bucket < ?
 ORDER BY c.bucket
 """
 
+MAXIMUM_SQL: Final = """
+WITH {days}
+SELECT days.idx, MAX(r.maximum)
+FROM days JOIN rollup AS r
+    ON r.step = ? AND r.signal_id = ? AND r.bucket >= days.start AND r.bucket < days.stop
+GROUP BY days.idx
+"""
+
 WRITES_SQL: Final = """
 WITH {days}
 SELECT days.idx, COUNT(c.ts)
@@ -214,6 +222,25 @@ def local_days(now: datetime, days: int, timezone: str) -> list[LocalDay]:
         day = today - timedelta(days=back)
         found.append(LocalDay(day, midnight(day), midnight(day + timedelta(days=1))))
     return found
+
+
+def local_day(day: date, timezone: str) -> LocalDay:
+    """Return the local day ``day`` with its bounds in ``timezone``, as :func:`local_days` does.
+
+    Parameters
+    ----------
+    day
+        Local date.
+    timezone
+        IANA time zone of the day boundaries.
+    """
+    zone = ZoneInfo(timezone)
+    after = day + timedelta(days=1)
+    return LocalDay(
+        day,
+        datetime(day.year, day.month, day.day, tzinfo=zone).timestamp(),
+        datetime(after.year, after.month, after.day, tzinfo=zone).timestamp(),
+    )
 
 
 def _days_cte(windows: Sequence[LocalDay]) -> tuple[str, list[float]]:
@@ -461,6 +488,41 @@ def _collect(
         _writes(conn, windows),
     )
     return [_DayData(*values) for values in zip(*columns, strict=True)]
+
+
+def day_items(
+    conn: sqlite3.Connection, windows: Sequence[LocalDay], now: float
+) -> list[dict[str, Any]]:
+    """Return the ``GET api/v1/insight/daily`` entry of each window, without room figures.
+
+    The figures are computed exactly as :func:`daily_payload` computes them, plus
+    ``max_compressor_hz``, the highest compressor frequency of the day's 1 min
+    rollups (``None`` without data).
+
+    Parameters
+    ----------
+    conn
+        Open history (or archived month) database with a ``rollup`` table.
+    windows
+        Local days to read.
+    now
+        Current Unix time, to bound the elapsed part of a day.
+    """
+    if not windows:
+        return []
+    data = _collect(conn, windows, None, 0.0)
+    compressor = _signal_ids(conn, [COMPRESSOR]).get(COMPRESSOR)
+    maxima: dict[int, float] = {}
+    if compressor is not None:
+        cte, params = _days_cte(windows)
+        rows = conn.execute(MAXIMUM_SQL.format(days=cte), [*params, STEP, compressor])
+        maxima = {int(idx): float(top) for idx, top in rows.fetchall() if top is not None}
+    items = []
+    for idx, (day, item) in enumerate(zip(windows, data, strict=True)):
+        body = _day_json(day, item, now, None)
+        body["max_compressor_hz"] = maxima.get(idx)
+        items.append(body)
+    return items
 
 
 def daily_payload(

@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from ovenbird_core.capture import CaptureRecord, parse_capture_line, replay_results
-from ovenbird_core.catalogue import CATALOGUE, HeishaSignal
+from ovenbird_core.catalogue import CATALOGUE, CONTROL_SIGNALS, HeishaSignal
 from ovenbird_core.derived import compressor_running, defrost_active, heat_delivered_w
 from ovenbird_core.heishamon import Heartbeat
 from ovenbird_core.inputs import InputRouter, MqttSignal
@@ -28,6 +28,18 @@ from ovenbird_core.store import StateStore
 ROOM_TOPIC = "climate_manager_capture/room_temp"
 ROUTER = InputRouter(mqtt_signals={ROOM_TOPIC: MqttSignal("room_temperature", "°C", -10, 45)})
 NOT_ON_THIS_MODEL = frozenset({HeishaSignal.HEATING_CONTROL, HeishaSignal.QUIET_MODE_PRIORITY})
+ABSENT_SENSOR = frozenset({"-78", "-128", "-0.02"})
+
+
+def expected_error(error: ParseError) -> bool:
+    """Whether ``error`` is a value this model does not have or a sensor it lacks."""
+    if error.kind is ParseErrorKind.UNKNOWN_ENUM and error.payload == "-1":
+        return error.signal in NOT_ON_THIS_MODEL or CATALOGUE[error.signal].recorded_only
+    return (
+        error.kind is ParseErrorKind.OUT_OF_RANGE
+        and error.payload in ABSENT_SENSOR
+        and CATALOGUE[error.signal].recorded_only
+    )
 
 
 def records(path: Path) -> Iterator[CaptureRecord]:
@@ -150,26 +162,21 @@ def test_fixture_is_small(capture_slice: Path) -> None:
 
 
 def test_no_parse_errors_on_catalogued_topics(summary: ReplaySummary) -> None:
-    """Only signals this model lacks give parse errors; every other catalogued signal is read."""
-    unexpected = [
-        error
-        for error in summary.errors
-        if not (
-            error.signal in NOT_ON_THIS_MODEL
-            and error.kind is ParseErrorKind.UNKNOWN_ENUM
-            and error.payload == "-1"
-        )
-    ]
+    """Only values this model lacks give parse errors; every other control signal is read."""
+    unexpected = [error for error in summary.errors if not expected_error(error)]
     assert unexpected == []
-    assert {error.signal for error in summary.errors} <= NOT_ON_THIS_MODEL
-    assert set(summary.readings) >= set(CATALOGUE) - NOT_ON_THIS_MODEL
+    assert {error.signal for error in summary.errors} & CONTROL_SIGNALS <= NOT_ON_THIS_MODEL
+    assert set(summary.readings) >= CONTROL_SIGNALS - NOT_ON_THIS_MODEL
     assert summary.readings["room_temperature"] >= 1
 
 
-def test_uncatalogued_topics_are_ignored_not_errors(summary: ReplaySummary) -> None:
-    """Uncatalogued topics and command echoes are ignored rather than reported as errors."""
-    assert summary.ignored["uncatalogued"] > 0
+def test_every_firmware_topic_is_read_and_commands_are_ignored(summary: ReplaySummary) -> None:
+    """Every ``main/*`` topic is catalogued; command echoes are ignored, not errors."""
+    assert summary.ignored["uncatalogued"] == 0
     assert summary.ignored["command"] > 0
+    assert any(
+        CATALOGUE[signal].recorded_only for signal in summary.readings if signal in CATALOGUE
+    )
 
 
 def test_heishamon_alive_throughout(summary: ReplaySummary) -> None:

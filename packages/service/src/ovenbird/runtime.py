@@ -14,12 +14,16 @@ from ovenbird.clock import Clock, system_clock
 from ovenbird.history.database import (
     HEAT_INPUTS,
     Sample,
+    TextSample,
     gap_sample,
+    heartbeat_samples,
     heat_sample,
     sample_from_reading,
+    text_from_reading,
 )
 from ovenbird.payloads import Json, health_payload, snapshot_payload
 from ovenbird_core import (
+    Heartbeat,
     Instant,
     ParseError,
     ParseResult,
@@ -31,13 +35,14 @@ from ovenbird_core import (
 
 LOGGER = logging.getLogger("ovenbird.runtime")
 CRASH_LIMIT: Final = 5
+STATS_SAMPLE_S: Final = 60.0
 
 
 class HistorySink(Protocol):
     """What the runtime needs from the history writer."""
 
-    def offer(self, sample: Sample) -> None:
-        """Queue a sample."""
+    def offer(self, sample: Sample | TextSample) -> None:
+        """Queue a sample or text sample."""
         ...
 
     def healthy(self) -> bool:
@@ -83,23 +88,29 @@ class Runtime:
         self.alarm_level: str | None = None
         self.weather_check: Callable[[Instant], str] | None = None
         self.defrost: Callable[[Snapshot], Json] | None = None
+        self._stats_sampled: tuple[float, float | None] | None = None
 
     def apply(self, item: ParseResult) -> None:
         """Apply one parse result to the store and pass it on to history.
 
-        Live readings become samples; a parse error that invalidated a value ends
-        the value's held interval in history (a gap instead of a plateau). Every
-        live reading of a loop-heat input also stores the derived loop heat
-        (:func:`ovenbird.history.database.heat_sample`).
+        Live readings become samples (text readings text samples); a parse error that
+        invalidated a value ends the value's held interval in history (a gap instead
+        of a plateau). Every live reading of a loop-heat input also stores the
+        derived loop heat (:func:`ovenbird.history.database.heat_sample`). The numbers
+        of a live HeishaMon ``stats`` message are stored once every
+        :data:`STATS_SAMPLE_S`, and at once after a board restart.
         """
         changed = self.store.apply(item)
         if changed:
             self.version += 1
         if self.history is None:
             return
-        sample: Sample | None = None
+        if isinstance(item, Heartbeat):
+            self._record_stats(item)
+            return
+        sample: Sample | TextSample | None = None
         if isinstance(item, Reading):
-            sample = sample_from_reading(item, self.store.policy)
+            sample = sample_from_reading(item, self.store.policy) or text_from_reading(item)
         elif isinstance(item, ParseError) and changed:
             sample = gap_sample(item)
         if sample is not None:
@@ -107,6 +118,30 @@ class Runtime:
         if isinstance(item, Reading) and not item.retained and item.signal in HEAT_INPUTS:
             snapshot = self.store.snapshot(item.observed)
             self.history.offer(heat_sample(snapshot, self.store.policy))
+
+    def _record_stats(self, heartbeat: Heartbeat) -> None:
+        """Offer the stats numbers of a live heartbeat when a minute passed or the board restarted.
+
+        Parameters
+        ----------
+        heartbeat
+            A parsed ``stats`` message.
+        """
+        if self.history is None or heartbeat.retained:
+            return
+        ts = heartbeat.observed.wall.timestamp()
+        last = self._stats_sampled
+        restarted = (
+            last is not None
+            and last[1] is not None
+            and heartbeat.uptime_s is not None
+            and heartbeat.uptime_s < last[1]
+        )
+        if last is not None and not restarted and 0.0 <= ts - last[0] < STATS_SAMPLE_S:
+            return
+        self._stats_sampled = (ts, heartbeat.uptime_s)
+        for sample in heartbeat_samples(heartbeat):
+            self.history.offer(sample)
 
     def refuse(self, reading: Reading, error: ParseError) -> None:
         """Show a refused reading with its reason, without using or recording its value.

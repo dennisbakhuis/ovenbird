@@ -14,7 +14,7 @@ from pydantic import Field
 from ovenbird.api.models.base import ApiModel, Number
 
 type ResolutionId = Literal["raw", "60", "900", "3600", "journal", "forecast"]
-type SignalKindName = Literal["number", "enum", "bool"]
+type SignalKindName = Literal["number", "enum", "bool", "text"]
 type AutoVacuumName = Literal["none", "full", "incremental"]
 type PresetName = Literal["short", "standard", "long", "unlimited"]
 type ArchiveMonthState = Literal["frozen", "open"]

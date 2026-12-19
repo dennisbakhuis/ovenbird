@@ -2,9 +2,18 @@ from __future__ import annotations
 
 import pytest
 
-from ovenbird_core.catalogue import CATALOGUE, HeishaSignal, ValueKind
+from ovenbird_core.catalogue import (
+    CATALOGUE,
+    CONTROL_SIGNALS,
+    EXTRA_PREFIX,
+    MAIN_PREFIX,
+    OPTIONAL_PREFIX,
+    HeishaSignal,
+    ValueKind,
+)
 from ovenbird_core.heishamon import (
     DEFAULT_BASE,
+    HEARTBEAT_METRICS,
     Heartbeat,
     HeishaMonParser,
     LwtNotice,
@@ -38,9 +47,11 @@ def error(suffix: str, payload: str | bytes) -> ParseError:
 
 
 def test_catalogue_and_signal_enum_agree() -> None:
-    """The catalogue and the HeishaSignal enum list the same signals, with sane ranges."""
-    assert set(CATALOGUE) == {str(signal) for signal in HeishaSignal}
+    """The control catalogue is the HeishaSignal enum; every entry has sane ranges."""
+    assert {str(signal) for signal in HeishaSignal} == CONTROL_SIGNALS
+    assert set(CATALOGUE) >= CONTROL_SIGNALS
     for signal, spec in CATALOGUE.items():
+        assert spec.recorded_only is (signal not in CONTROL_SIGNALS)
         assert spec.signal == signal
         if spec.kind is ValueKind.ENUM:
             assert spec.meanings
@@ -48,6 +59,112 @@ def test_catalogue_and_signal_enum_agree() -> None:
             assert spec.minimum is not None
             assert spec.maximum is not None
             assert spec.minimum < spec.maximum
+
+
+def test_catalogue_holds_every_firmware_topic() -> None:
+    """All 144 ``main``, 6 ``extra`` and 7 ``optional`` topics of HeishaMon are catalogued."""
+    prefixes = [spec.prefix for spec in CATALOGUE.values()]
+    assert prefixes.count(MAIN_PREFIX) == 144
+    assert prefixes.count(EXTRA_PREFIX) == 6
+    assert prefixes.count(OPTIONAL_PREFIX) == 7
+
+
+@pytest.mark.parametrize(
+    ("suffix", "payload", "value", "unit"),
+    [
+        ("main/Buffer_Temp", "45", 45, "°C"),
+        ("main/DHW_Temp", "52", 52, "°C"),
+        ("main/Z1_Temp", "31", 31, "°C"),
+        ("main/High_Pressure", "10.4", 10.4, "kgf/cm²"),
+        ("main/Water_Pressure", "1.42", 1.42, "bar"),
+        ("main/Fan1_Motor_Speed", "540", 540, "r/min"),
+        ("main/Expansion_Valve", "167", 167, "steps"),
+        ("main/Z1_Valve_PID", "12.5", 12.5, "%"),
+        ("main/Bivalent_Advanced_Start_Delay", "30", 30, "min"),
+        ("extra/Heat_Power_Consumption_Extra", "1234", 1234, "W"),
+    ],
+)
+def test_recorded_only_numeric_topics(
+    suffix: str, payload: str, value: float, unit: str | None
+) -> None:
+    """Topics catalogued for recording parse like the control ones."""
+    result = reading(suffix, payload)
+    assert result.value == value
+    assert result.unit == unit
+    assert result.signal == suffix
+    assert CATALOGUE[suffix].recorded_only
+
+
+@pytest.mark.parametrize(
+    ("suffix", "payload", "meaning"),
+    [
+        ("main/Solar_Mode", "2", "dhw"),
+        ("main/TwoWay_Valve_State", "1", "heat"),
+        ("main/Bivalent_Mode", "2", "advanced_parallel"),
+        ("optional/Z1_Mixing_Valve", "2", "increase"),
+        ("optional/Alarm_State", "1", "on"),
+    ],
+)
+def test_recorded_only_enum_topics(suffix: str, payload: str, meaning: str) -> None:
+    """Recorded enum topics carry their code and the catalogue gives its meaning."""
+    result = reading(suffix, payload)
+    assert isinstance(result.value, int)
+    assert CATALOGUE[suffix].meaning(result.value) == meaning
+
+
+@pytest.mark.parametrize(
+    "suffix", ["main/Buffer_Temp", "main/DHW_Temp", "main/Z2_Temp", "main/Water_Pressure"]
+)
+@pytest.mark.parametrize("payload", ["-78", "-128", "-0.02"])
+def test_absent_sensor_values_are_rejected(suffix: str, payload: str) -> None:
+    """The firmware's "no sensor" values of recorded topics are out of range."""
+    if CATALOGUE[suffix].kind is ValueKind.INT and "." in payload:
+        return
+    assert error(suffix, payload).kind is ParseErrorKind.OUT_OF_RANGE
+
+
+@pytest.mark.parametrize(
+    ("suffix", "payload", "value", "unit"),
+    [
+        ("1wire/28ff641e93acb036", "28.69", 28.69, "°C"),
+        ("1wire/28ff641e93acb036", "-3", -3.0, "°C"),
+        ("1wire/28ff641e93acb036/alias", "NOT SET", "NOT SET", None),
+        ("s0/Watt/1", "0", 0.0, "W"),
+        ("s0/Watt/2", "1840", 1840.0, "W"),
+        ("s0/Watthour/1", "0.00", 0.0, "Wh"),
+        ("s0/WatthourTotal/1", "22.50", 22.5, "Wh"),
+        ("opentherm/write/roomTemp", "21.5", 21.5, None),
+        ("opentherm/write/chEnable", "true", True, None),
+        ("opentherm/read/flameState", "false", False, None),
+    ],
+)
+def test_board_extras_become_readings(
+    suffix: str, payload: str, value: float | bool | str, unit: str | None
+) -> None:
+    """1-wire, S0 and OpenTherm topics become readings named after their topic."""
+    result = reading(suffix, payload)
+    assert result.signal == suffix
+    assert result.value == value
+    assert type(result.value) is type(value)
+    assert result.unit == unit
+    assert result.source is SourceKind.HEISHAMON
+
+
+@pytest.mark.parametrize(
+    ("suffix", "payload"),
+    [
+        ("1wire/28ff641e93acb036", "-127"),
+        ("1wire/28ff641e93acb036", "abc"),
+        ("s0/Watt/1", "-5"),
+        ("s0/WatthourTotal/1", "nan"),
+        ("opentherm/write/roomTemp", "warm"),
+        ("1wire/28ff641e93acb036/alias", "x" * 100),
+    ],
+)
+def test_bad_board_extras_are_errors(suffix: str, payload: str) -> None:
+    """Unusable 1-wire, S0 and OpenTherm payloads are parse errors of their signal."""
+    result = error(suffix, payload)
+    assert result.signal == suffix
 
 
 @pytest.mark.parametrize(
@@ -194,10 +311,13 @@ def test_retained_flag_is_carried() -> None:
 @pytest.mark.parametrize(
     ("topic", "reason"),
     [
-        (f"{DEFAULT_BASE}/main/Buffer_Temp", "uncatalogued"),
+        (f"{DEFAULT_BASE}/main/Not_A_Topic", "uncatalogued"),
         (f"{DEFAULT_BASE}/commands/SetCurves", "command"),
-        (f"{DEFAULT_BASE}/1wire/28ff641e93acb036", "not_used"),
-        (f"{DEFAULT_BASE}/s0/Watt/1", "not_used"),
+        (f"{DEFAULT_BASE}/s0/Volt/1", "not_used"),
+        (f"{DEFAULT_BASE}/s0/Watt/one", "not_used"),
+        (f"{DEFAULT_BASE}/1wire/a/b/c", "not_used"),
+        (f"{DEFAULT_BASE}/opentherm/other/x", "not_used"),
+        (f"{DEFAULT_BASE}/ip", "not_used"),
         (f"{DEFAULT_BASE}/log", "not_used"),
         ("other_base/main/Outside_Temp", "outside_base"),
         (DEFAULT_BASE, "outside_base"),
@@ -224,12 +344,13 @@ def test_topic_base_is_configurable() -> None:
 STATS = (
     '{"uptime":2992216346,"voltage":3.3,"free memory":59,"free heap":201508,"wifi":-1,'
     '"mqtt reconnects":4,"total reads":600912,"good reads":600906,"bad crc reads":0,'
+    '"bad header reads":1,"too short reads":0,"too long reads":2,"timeout reads":4,'
     '"version":"v4.2.3","board":"ESP32","rules active":0}'
 )
 
 
 def test_stats_become_a_heartbeat() -> None:
-    """A stats message becomes a Heartbeat with uptime, version and read counts."""
+    """A stats message becomes a Heartbeat with every field HeishaMon publishes."""
     result = parse("stats", STATS)
     assert result == Heartbeat(
         observed=NOW,
@@ -238,7 +359,34 @@ def test_stats_become_a_heartbeat() -> None:
         version="v4.2.3",
         total_reads=600912,
         good_reads=600906,
+        voltage_v=3.3,
+        free_memory_pct=59.0,
+        free_heap_bytes=201508,
+        wifi_pct=-1,
+        mqtt_reconnects=4,
+        bad_crc_reads=0,
+        bad_header_reads=1,
+        too_short_reads=0,
+        too_long_reads=2,
+        timeout_reads=4,
+        board="ESP32",
+        rules_active=0,
     )
+
+
+def test_heartbeat_metrics_are_its_numbers() -> None:
+    """The metrics of a heartbeat are its numeric fields with their units."""
+    result = parse("stats", STATS)
+    assert isinstance(result, Heartbeat)
+    metrics = result.metrics()
+    assert metrics["uptime_s"] == (2992216.346, "s")
+    assert metrics["voltage_v"] == (3.3, "V")
+    assert metrics["free_heap_bytes"] == (201508.0, "B")
+    assert metrics["wifi_pct"] == (-1.0, "%")
+    assert metrics["timeout_reads"] == (4.0, None)
+    assert set(metrics) == set(HEARTBEAT_METRICS)
+    assert parse("stats", "{}") == Heartbeat(NOW, False)
+    assert Heartbeat(NOW, False).metrics() == {}
 
 
 def test_stats_with_unexpected_fields_still_count() -> None:

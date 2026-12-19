@@ -25,7 +25,7 @@ from ovenbird.api.auth import (
 )
 from ovenbird.api.ws import Broadcaster, Channel
 from ovenbird.config import Settings
-from ovenbird.history import HistoryDatabase, Sample, SampleKind, open_history
+from ovenbird.history import HistoryDatabase, Sample, SampleKind, TextSample, open_history
 from ovenbird.runtime import Runtime
 from ovenbird.testing import FakeClock
 from ovenbird_core import Heartbeat, LwtNotice, Reading, SourceKind
@@ -49,7 +49,7 @@ SIGNAL_KEYS = {
 class OkHistory:
     """History stub that accepts samples and reports itself healthy."""
 
-    def offer(self, sample: Sample) -> None:
+    def offer(self, sample: Sample | TextSample) -> None:
         """Discard the sample."""
         return
 

@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from ovenbird.config import Settings
 from ovenbird.runtime import Runtime
-from ovenbird_core import HeishaSignal, Instant, Snapshot, SourceKind
+from ovenbird_core import CONTROL_SIGNALS, HeishaSignal, Instant, Snapshot, SourceKind
 from ovenbird_core.control.observe import as_number
 from ovenbird_core.inputs import (
     CLIMATE_DOMAIN,
@@ -42,7 +42,6 @@ if TYPE_CHECKING:
 TEMPERATURE_UNITS: Final = frozenset({"°C", "°F", "K"})
 TEMPERATURE_CLASS: Final = "temperature"
 CROSSCHECK_SIGNALS: Final = (HeishaSignal.ROOM_THERMOSTAT_TEMP,)
-HEISHAMON_MAIN_PREFIX: Final = "main/"
 MIRROR_MIN_SIGNALS: Final = 3
 MIRROR_TOLERANCE: Final = 0.05
 MIRROR_MAX_SHARED: Final = 3
@@ -152,7 +151,10 @@ def _entity_number(entity_id: str, state: EntityState) -> float | None:
 
 
 def pump_values(snapshot: Snapshot) -> PumpValues:
-    """Return the usable numeric HeishaMon ``main/*`` values, sorted, with their signals.
+    """Return the usable numeric HeishaMon control values, sorted, with their signals.
+
+    Only the control catalogue counts (:data:`ovenbird_core.CONTROL_SIGNALS`); the
+    topics catalogued for recording only never take part in the mirror check.
 
     Parameters
     ----------
@@ -167,7 +169,7 @@ def pump_values(snapshot: Snapshot) -> PumpValues:
     pairs = sorted(
         (number, signal)
         for signal, view in snapshot.signals.items()
-        if signal.startswith(HEISHAMON_MAIN_PREFIX)
+        if signal in CONTROL_SIGNALS
         and view.reason is None
         and (number := as_number(view.value)) is not None
     )

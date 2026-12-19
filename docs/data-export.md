@@ -1,0 +1,93 @@
+# Data export: the contract for a daily pull
+
+ovenbird records everything HeishaMon publishes and keeps it in `history.db`. A scheduled
+job (planned: a Prefect flow that replaces the climate-capture recorder) pulls a day at a
+time and writes it to the Datalake. This page is the contract that job relies on. The
+endpoints themselves are specified in [api-v1.md](api-v1.md).
+
+## What is recorded
+
+| Signal ids | What | Kind |
+| --- | --- | --- |
+| `main/<Topic>` | all 144 HeishaMon `main` topics (`decode.h`); the controller reads only the ones it knows, the rest are recorded only | number, enum, text (`main/Error`, `main/Heat_Pump_Model`) |
+| `extra/<Topic>` | the 6 measured power topics of K/L-series pumps | number (W) |
+| `optional/<Topic>` | the 7 optional-PCB requests | enum |
+| `1wire/<id>` | 1-wire temperatures | number (°C) |
+| `1wire/<id>/alias` | 1-wire aliases | text |
+| `s0/Watt/<n>`, `s0/Watthour/<n>`, `s0/WatthourTotal/<n>` | S0 kWh meters | number (W, Wh) |
+| `opentherm/read/<name>`, `opentherm/write/<name>` | OpenTherm values | number or bool |
+| `heishamon/<field>` | the board's `stats`: `uptime_s`, `voltage_v`, `free_memory_pct`, `free_heap_bytes`, `wifi_pct`, `mqtt_reconnects`, `total_reads`, `good_reads`, `bad_crc_reads`, `bad_header_reads`, `too_short_reads`, `too_long_reads`, `timeout_reads`, `rules_active` | number, stored once a minute and at once after a board restart |
+| `ha/<entity_id>` | Home Assistant entities ovenbird reads (room sensor, ...) | number |
+| `<signal id>` of a plain MQTT input | as configured | number |
+| `derived/heat_delivered_w`, other `derived/*` | values ovenbird computes | number |
+
+`GET api/v1/history/signals` lists what is stored, with unit and kind. Values the
+firmware uses for "no sensor" (`-78`, `-128`) are out of range and not stored. Retained
+MQTT deliveries carry no time and are never stored.
+
+Raw samples are stored when a value **changes** (a number, enum or flag in `sample`, text
+in `text_sample`); rollups of 1 min, 15 min and 1 h hold time-weighted means. The
+`daily` table holds one row per completed local day (energy, heat, starts, defrosts, run
+time, highest compressor frequency, outside mean) and is kept forever.
+
+## Retention
+
+Pick the retention preset **long** (Settings → Data & backup): raw samples 31 days, 1 min
+rollups 366 days, 15 min and 1 h rollups forever, decisions 366 days. A daily pull then
+has a month to catch up after an outage of the job before raw data is gone. The monthly
+archive (`archive/YYYY-MM.zip`) keeps the rollups and journals of every month but not
+the raw samples.
+
+## Endpoints
+
+All are `GET`, open to the `read` role (any authenticated request; use the operate token
+as `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` or the admin's Basic credentials)
+and stream with `Accept-Encoding: gzip`.
+
+| Endpoint | Use |
+| --- | --- |
+| `export/series?signals=all&step=raw&format=ndjson&carry=false&from=..&to=..` | every stored change in the window, one JSON object per value: `{"at", "signal", "unit", "value"}` |
+| `export/series?signals=all&step=60&format=ndjson&from=..&to=..` | 1 min rollups with `min` and `max` |
+| `export/capture?from=..&to=..` | the same changes as capture-format JSONL (`{"t", "k", "p"}` per line after a header), for the replay and simulation tools of `capture/` and `packages/sim` |
+| `export/journal/{decisions,commands,alarms,forecast}?format=ndjson&from=..&to=..` | the controller's journals |
+| `history/signals` | the signal inventory |
+
+## The daily window
+
+- A run pulls one **completed** day: `from` = midnight, `to` = the next midnight. Use
+  UTC days (`2027-01-15T00:00:00Z` to `2027-01-16T00:00:00Z`) to match the Datalake
+  partitions, or local days of the installation's `control_timezone` to match the
+  `daily` table; be consistent per dataset.
+- Run it at least an hour after the window ends (for example 01:30 UTC), so the last
+  held values of the day have reached the rollups.
+- Windows are half-open `[from, to)`. With `carry=false` a raw export holds only the
+  changes inside the window, so consecutive days never repeat a value. To rebuild the
+  state at the start of a day, read the previous day's last value of each signal (or
+  pull once with `carry=true`).
+
+## Suggested Datalake layout
+
+```
+raw/ovenbird/series/signal=<id>/year=YYYY/month=MM/YYYY-MM-DD.parquet
+raw/ovenbird/rollup_60/signal=<id>/year=YYYY/month=MM/YYYY-MM-DD.parquet
+raw/ovenbird/journal/<kind>/year=YYYY/month=MM/YYYY-MM-DD.parquet
+raw/ovenbird/capture/year=YYYY/month=MM/YYYY-MM-DD.jsonl.gz
+```
+
+Partition on the signal id as it is (escape `/` per the writer's rules, for example
+`main%2FOutside_Temp`). Columns of the series files: `at` (UTC timestamp), `value`
+(double; a separate `text` column for text signals), `unit`.
+
+## Idempotency and de-duplication
+
+- A day file is written whole and replaced on a rerun: re-pulling a window returns the
+  same rows as long as retention has not removed them.
+- Keys: `(signal, at)` is unique in a raw series export; `(signal, at)` per step in a
+  rollup export; `(t, k, p)` in a capture export. Rows of the same key in two pulls are
+  the same value.
+- A raw sample can move only when the service restarts in the middle of a value: the
+  first value after a start is stored again with its new time. De-duplicate on
+  consecutive equal values per signal if that matters.
+- `heishamon/*` numbers are stored once a minute, so `export/capture` holds one `stats`
+  record per minute, not one every 5 s as the board publishes it. HeishaMon's 300 s full
+  dumps are not stored either (a value that did not change has no new sample).

@@ -2,7 +2,13 @@
 
 from importlib.metadata import version
 
-from ovenbird_core.catalogue import CATALOGUE, HeishaSignal, TopicSpec, ValueKind
+from ovenbird_core.catalogue import (
+    CATALOGUE,
+    CONTROL_SIGNALS,
+    HeishaSignal,
+    TopicSpec,
+    ValueKind,
+)
 from ovenbird_core.control import (
     ControlInputs,
     Controller,
@@ -21,6 +27,7 @@ from ovenbird_core.derived import (
 )
 from ovenbird_core.heishamon import (
     DEFAULT_BASE,
+    HEARTBEAT_METRICS,
     Heartbeat,
     HeishaMonParser,
     LwtNotice,
@@ -56,7 +63,9 @@ __version__ = version("ovenbird-core")
 
 __all__ = [
     "CATALOGUE",
+    "CONTROL_SIGNALS",
     "DEFAULT_BASE",
+    "HEARTBEAT_METRICS",
     "PUMP_SETTINGS",
     "ControlInputs",
     "Controller",

@@ -2151,7 +2151,12 @@ so the data directory holds about twice the database size.
 
 Every signal with stored history and its range per resolution (`step` 0 is raw, else
 the rollup step in seconds; `points` the stored rows; resolutions without data are left
-out).
+out). `kind` is `number`, `enum`, `bool` or `text`; a `text` signal (`main/Error`, a
+1-wire alias) has raw text samples only, no rollups. Besides the catalogued HeishaMon
+topics (`main/*`, `extra/*`, `optional/*`), the board's 1-wire, S0 and OpenTherm values
+(`1wire/<id>`, `s0/Watt/<n>`, `opentherm/write/<name>`, ...) and its `stats` numbers
+(`heishamon/uptime_s`, `heishamon/wifi_pct`, ... once a minute) are stored; see
+`docs/data-export.md`.
 
 ```json
 {"signals": [{"id": "main/Outlet_Temp", "unit": "°C", "kind": "number",
@@ -2216,7 +2221,7 @@ the database plus `history_min_free_mb`, else `compaction.error` says so. Answer
 `accepted` is false while one is pending or running. Audited as `history_compact`.
 `409` when the service writes no history.
 
-### `GET api/v1/export/series?signals=<ids>|all&from=<iso>&to=<iso>&step=raw|60|900|3600&layout=long|wide&format=csv|ndjson` (read)
+### `GET api/v1/export/series?signals=<ids>|all&from=<iso>&to=<iso>&step=raw|60|900|3600&layout=long|wide&format=csv|ndjson&carry=true|false` (read)
 
 Signal history as a streamed download, read a UTC day at a time; no cap on signals,
 points or range (the range is clamped to the data present, so an open range is cheap).
@@ -2231,14 +2236,48 @@ id without stored history is `400`. `from` defaults to the beginning, `to` to no
   `at,<id>,<id>,...`; NDJSON `{"at": "...", "values": {"<id>": 21.5}}`). Raw lines are
   sparse: a cell is filled only where that signal changed.
 
-Raw values are the stored changes, the first preceded by the value each signal held at
-`from` (as in `history`); rollup values are the time-weighted mean (numbers) or last
+Raw values are the stored changes (text signals included, their values as strings), the
+first preceded by the value each signal held at `from` (as in `history`) unless
+`carry=false` (default `true`): then only the changes inside the window are exported,
+so consecutive windows (a daily pull) never repeat a value. `carry` has no effect on
+rollups. Rollup values are the time-weighted mean (numbers) or last
 value (enums, flags) of each bucket that has data, `at` its start; empty buckets are left
 out. Values are rounded to 4 decimals. Media type `text/csv; charset=utf-8` or
 `application/x-ndjson`, `Content-Disposition: attachment;
 filename="ovenbird-series-<step>-<layout>-<from>.<format>"`, `Cache-Control: no-store`;
 with `Accept-Encoding: gzip` the body is gzip-encoded (`Content-Encoding: gzip`). CSV
 cells get the formula guard of the CSV exports.
+
+### `GET api/v1/export/capture?from=<iso>&to=<iso>&carry=true|false` (read)
+
+The stored changes in the window as capture-format JSONL (the format of `capture/`, which
+the replay and simulation tools read), oldest first, streamed a UTC day at a time.
+`from` defaults to the beginning, `to` to now. The first line is a header:
+
+```json
+{"v": 1, "name": "ovenbird", "broker": null, "filters": ["panasonic_heat_pump/#"],
+ "recorder": "ovenbird 0.9.0", "started": "2027-01-15T00:00:00Z", "to": "2027-01-16T00:00:00Z"}
+```
+
+then one record per stored change, `{"t": <unix s, 3 decimals>, "k": <key>, "p": <payload>}`:
+
+- HeishaMon signals (`main/*`, `extra/*`, `optional/*`, `1wire/*`, `s0/*`, `opentherm/*`)
+  under `<heishamon_base>/<signal>`, payloads as the board publishes them (integers for
+  integer and enum topics, plain decimals otherwise, `true`/`false` for OpenTherm flags,
+  text as is);
+- the stored `heishamon/*` numbers as `<base>/stats`, one HeishaMon `stats` object per
+  stored minute with every field known by then (`uptime` in ms, `voltage`, `free heap`,
+  `total reads`, ...);
+- Home Assistant signals (`ha/<entity_id>`) as `ha/<entity_id>` with
+  `{"state", "unit", "last_updated", "last_reported"}`;
+- plain MQTT inputs under their configured topic. Derived signals are left out.
+
+With `carry=true` (default `false`) the window starts with the value each signal held at
+`from` (within its staleness limit), each record marked `"r": true` as a broker's retained
+store delivers it. History stores changes only, so the records are the changes, not every
+publish of the board (no 300 s full dumps, stats once a minute). Media type
+`application/x-ndjson`, `Content-Disposition: attachment;
+filename="ovenbird-capture-<from>.jsonl"`, gzip as for `export/series`.
 
 ### `GET api/v1/export/journal/{kind}?from=<iso>&to=<iso>&format=csv|ndjson` (read)
 

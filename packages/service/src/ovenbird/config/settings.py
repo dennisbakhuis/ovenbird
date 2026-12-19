@@ -65,7 +65,7 @@ from ovenbird.insight.settings import HouseSettings
 from ovenbird.notify.settings import NotifySettings
 from ovenbird.stove.settings import StoveSettings
 from ovenbird.weather.settings import WeatherSettings
-from ovenbird_core import CATALOGUE, MqttSignal, StalenessPolicy
+from ovenbird_core import CONTROL_SIGNALS, MqttSignal, StalenessPolicy
 from ovenbird_core.control import (
     EmitterType,
     OvenbirdConfig,
@@ -461,7 +461,7 @@ class Settings(
         """Return whether ``signal`` is receivable (HA entity, HeishaMon signal or MQTT input)."""
         if signal.startswith(HA_SIGNAL_PREFIX):
             return self.ha_enabled and valid_ha_signal(signal)
-        if heishamon and signal in CATALOGUE:
+        if heishamon and signal in CONTROL_SIGNALS:
             return True
         return signal in {item.signal_id for item in self.mqtt_inputs}
 
