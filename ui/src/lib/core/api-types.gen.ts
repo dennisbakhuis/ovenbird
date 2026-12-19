@@ -2676,6 +2676,8 @@ export interface components {
       partial: boolean;
       pv_kwh: number | null;
       scop: number | null;
+      self_consumed_kwh: number | null;
+      self_consumption_share: number | null;
       starts: number | null;
       to: string;
     };

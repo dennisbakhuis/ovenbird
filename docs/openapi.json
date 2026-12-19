@@ -6247,6 +6247,26 @@
               }
             ]
           },
+          "self_consumed_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "self_consumption_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "starts": {
             "anyOf": [
               {
@@ -6287,6 +6307,8 @@
           "pv_kwh",
           "hp_pv_kwh",
           "hp_pv_share",
+          "self_consumed_kwh",
+          "self_consumption_share",
           "grid_estimated"
         ],
         "type": "object"
