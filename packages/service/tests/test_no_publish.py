@@ -291,6 +291,7 @@ def test_shadow_service_has_no_publisher_and_records_would_be_commands(
         "mqtt",
         "history",
         "ha",
+        "board-alarms",
         "control",
         "safety",
         "weather",

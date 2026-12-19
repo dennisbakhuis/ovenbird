@@ -107,6 +107,22 @@ describe('PumpSettingRow', () => {
     expect((screen.getByTestId('pump-edit-heat_delta') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('hides the edit button of a pro setting from a non-admin', () => {
+    mount(undefined, { setting: { ...setting, pro: true }, admin: false });
+    expect(screen.queryByTestId('pump-edit-heat_delta')).toBeNull();
+  });
+
+  it.each([
+    'heater_delay_time',
+    'heater_start_delta',
+    'heater_stop_delta',
+    'quiet_mode_priority',
+    'holiday_mode',
+  ])('shows a risk line for %s', (id) => {
+    mount(undefined, { setting: { ...setting, id, pro: true } });
+    expect(screen.getByTestId(`pump-risk-${id}`).textContent?.length).toBeGreaterThan(20);
+  });
+
   const CODES: PumpRefusalCode[] = [
     'unknown_setting',
     'bad_comment',

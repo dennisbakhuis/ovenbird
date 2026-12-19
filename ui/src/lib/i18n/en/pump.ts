@@ -168,6 +168,17 @@ export const pump = {
     'How far the water may fall below its target before the backup heater starts (J-series and later).',
   pumpEffect_heater_stop_delta:
     'How close to its target the water must come before the backup heater stops again (J-series and later).',
+  pumpRisk_heater_on_outdoor:
+    'Changes when the backup heater may switch on; a value that is too high can make the electric heater run often and cost a lot.',
+  pumpRisk_heater_delay_time:
+    'Changes when the backup heater may switch on; a wrong value can make the electric heater run and cost a lot.',
+  pumpRisk_heater_start_delta:
+    'Changes when the backup heater starts; a wrong value can make the electric heater run and cost a lot.',
+  pumpRisk_heater_stop_delta:
+    'Changes when the backup heater stops; a wrong value can leave the electric heater running longer than needed and cost a lot.',
+  pumpRisk_quiet_mode_priority:
+    'Changes what the pump gives up in quiet mode: choosing Sound can leave the house colder, choosing Capacity makes the pump louder.',
+  pumpRisk_holiday_mode: 'The pump keeps the house at its holiday temperature until switched off.',
   pumpProTitle: 'Pro settings',
   pumpProWarning:
     'These settings change how the pump itself behaves, outside ovenbird’s control. Change one only when you know what it does.',

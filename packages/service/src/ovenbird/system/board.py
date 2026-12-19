@@ -3,7 +3,8 @@
 The board publishes a ``stats`` message every few seconds and an ``LWT`` notice when its
 MQTT session ends or starts. :class:`BoardWatch` keeps one counter sample per minute for
 two hours, so the rates of the last hour come from counter differences; a board restart
-(uptime going back, a counter going down) empties the samples, because the counters start
+(uptime going back other than by the 32-bit ``millis()`` wrap after 49.7 days, a counter
+going down) empties the samples, because the counters start
 from zero again. A non-retained ``Offline`` notice is counted per local day (the fact
 ``heishamon_lwt_days``, kept 60 days), so the count survives restarts of the service.
 
@@ -21,6 +22,7 @@ from typing import TYPE_CHECKING, Any, Final
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ovenbird_core import Heartbeat, Instant, LwtNotice
+from ovenbird_core.heishamon import uptime_went_back
 
 if TYPE_CHECKING:
     from ovenbird.system.facts import Facts
@@ -40,6 +42,7 @@ SAMPLE_GAP_S: Final = 55.0
 MIN_READS: Final = 50
 LWT_FACT: Final = "heishamon_lwt_days"
 LWT_KEEP_DAYS: Final = 60
+HEAP_SAMPLES: Final = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +58,8 @@ class BoardLimits:
     reconnects_per_hour_max
         MQTT reconnects within the last hour.
     free_heap_min_bytes
-        Lowest free heap the board may report.
+        Lowest free heap the board may report; it must stay below the free heap of a healthy
+        ESP8266 board, which reports far less than an ESP32.
     wifi_min_pct
         Weakest Wi-Fi signal in percent (not applied without Wi-Fi).
     """
@@ -63,7 +67,7 @@ class BoardLimits:
     enabled: bool = True
     read_error_pct_max: float = 5.0
     reconnects_per_hour_max: int = 6
-    free_heap_min_bytes: int = 12_000
+    free_heap_min_bytes: int = 6_000
     wifi_min_pct: int = 25
 
 
@@ -125,6 +129,7 @@ class BoardWatch:
     timezone: Callable[[], str] = lambda: "UTC"
     _points: deque[_Point] = field(default_factory=deque)
     _memory: dict[str, int] = field(default_factory=dict)
+    _heaps: deque[int | None] = field(default_factory=lambda: deque(maxlen=HEAP_SAMPLES))
 
     def attach(self, facts: Facts, timezone: Callable[[], str]) -> None:
         """Keep the LWT days in ``facts`` and read the local time zone from ``timezone``."""
@@ -155,10 +160,12 @@ class BoardWatch:
         }
         if self._restarted(previous, item, counters):
             self._points.clear()
+            self._heaps.clear()
             self.restarts += 1
         elif self._points and ts - self._points[-1].ts < SAMPLE_GAP_S:
             return False
         self._points.append(_Point(ts, item.mqtt_reconnects, counters))
+        self._heaps.append(item.free_heap_bytes)
         while self._points and ts - self._points[0].ts > KEEP_S:
             self._points.popleft()
         return True
@@ -172,7 +179,7 @@ class BoardWatch:
         if (
             item.uptime_s is not None
             and previous.uptime_s is not None
-            and item.uptime_s < previous.uptime_s
+            and uptime_went_back(previous.uptime_s, item.uptime_s)
         ):
             return True
         last = self._points[-1]
@@ -183,6 +190,10 @@ class BoardWatch:
             and last.reconnects is not None
             and item.mqtt_reconnects < last.reconnects
         )
+
+    def recent_heaps(self) -> list[int | None]:
+        """Return the free heap of the last :data:`HEAP_SAMPLES` counter samples, oldest first."""
+        return list(self._heaps)
 
     def _window(self, window_s: float) -> tuple[_Point, _Point] | None:
         """Return the oldest sample within ``window_s`` of the newest and the newest."""
