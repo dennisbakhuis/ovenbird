@@ -56,8 +56,8 @@ until the matching option is switched on, apart from the wall-panel awareness be
 - **Pro mode for pump settings** (`pump_pro_enabled`, administrators only, off by default): quiet
   mode priority, powerful mode, holiday mode and the backup heater's outdoor temperature, delay,
   start delta and stop delta, plus the one-time actions force defrost and reset the pump error
-  (`POST pump/actions/{id}`). Writes are clamped, verified, spaced and journalled like the
-  existing three pump settings.
+  (`POST pump/actions/{id}`). Out-of-range values are refused, never clamped; writes are
+  verified, spaced and journalled like the existing three pump settings.
 - **HeishaMoNR control options**, all off by default: an upward room-correction limit of up to
   15 K (above 5 K needs pro mode and a confirmation), a frequency-based soft start (restart the
   hold while the compressor runs above 21 Hz, or 36 Hz for a T-CAP pump below 5 °C, at most 7
