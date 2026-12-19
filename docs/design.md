@@ -378,7 +378,11 @@ proposal of 0.5.0 were removed in 0.6.0: see the [note](notes/house-model-attemp
 
 ## Security, reliability, HA presence
 
-- Security: allowlist + integer clamps in the adapter; API auth (v1: one admin login +
+- Security: allowlist + integer clamps in the adapter (the controller's four intents; an
+  operator's three pump settings; in **pro mode**, off by default and admin-only, seven
+  more pump settings and the one-shot actions force defrost and error reset, each refused
+  outside its clamp, compare-and-set, refused in a defrost, DHW run or hold, verified,
+  journalled and budgeted, see `docs/control-interface.md`); API auth (v1: one admin login +
   ingress trust in app mode + an operate-scoped token for the HA integration; finer roles later); secrets outside versioned config; hardened
   container; audit trail; ACLs as hardening guide.
 - Reliability: config.db / history.db separate, WAL, integrity checks; TaskGroup

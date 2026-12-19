@@ -344,6 +344,14 @@ class Settings(
     envelope_rule_installed
         The owner installed the HeishaMon envelope fallback rule (the service
         cannot see the rule; it reports its recognised corrections as evidence).
+    pump_pro_enabled
+        Pro mode for the pump settings (off by default; a configuration change, so
+        admin only): an admin may then also write the seven pro pump settings (quiet
+        mode priority, powerful mode, holiday mode and the backup heater's outdoor
+        temperature, delay and start/stop deltas) and trigger the one-shot actions force
+        defrost and error reset (``POST api/v1/pump/actions/{id}``). These change how the
+        pump itself behaves. Off, they are refused with ``pro_disabled`` and shown
+        read-only.
     config_seed
         Export file whose values become the first configuration version when the
         store is empty.

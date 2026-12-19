@@ -11,9 +11,11 @@ from typing import Any, Final
 
 from ovenbird.clock import iso_z
 from ovenbird_core import (
+    PUMP_ACTIONS,
     PUMP_SETTINGS,
     HeishaSignal,
     Instant,
+    PumpAction,
     PumpSetting,
     SignalId,
     SignalView,
@@ -37,13 +39,16 @@ RESTORE_PREFIX: Final = "release: "
 OPERATOR_WINDOW_S: Final = 86_400.0
 
 type Reader = Callable[[SignalId], SignalView | None]
-type CommandKind = IntentKind | PumpSetting
+type OperatorKind = PumpSetting | PumpAction
+type CommandKind = IntentKind | PumpSetting | PumpAction
 
 
 def verify_signal(kind: CommandKind) -> SignalId:
     """Return the read-back signal a command of ``kind`` is verified against."""
     if isinstance(kind, PumpSetting):
         return PUMP_SETTINGS[kind].signal
+    if isinstance(kind, PumpAction):
+        return PUMP_ACTIONS[kind].signal
     if kind is IntentKind.PUMP_POWER:
         return POWER_SIGNAL
     return VERIFY_SIGNALS[kind]
@@ -106,10 +111,10 @@ class Command:
         Payload text.
     reason
         Why it was requested (``safety_correction`` for safety corrections,
-        ``operator`` for an operator's pump setting, ``release`` for restoring the
-        go-live snapshot).
+        ``operator`` for an operator's pump setting or one-shot action, ``release`` for
+        restoring the go-live snapshot).
     actor
-        Who requested an operator's pump setting or a release.
+        Who requested an operator's pump setting, an action or a release.
     """
 
     kind: CommandKind
@@ -126,8 +131,13 @@ class Command:
 
     @property
     def operator(self) -> bool:
-        """Whether this is an operator's pump setting."""
+        """Whether this is an operator's pump setting or one-shot action."""
         return self.reason == OPERATOR_REASON
+
+    @property
+    def action(self) -> bool:
+        """Whether this is a one-shot pump action (verified by its effect, not a value)."""
+        return isinstance(self.kind, PumpAction)
 
     @property
     def restore(self) -> bool:
@@ -182,7 +192,7 @@ class CommandEvent:
 
 @dataclass(slots=True)
 class OperatorWrite:
-    """The latest operator write of one pump setting.
+    """The latest operator write of one pump setting, or the latest run of an action.
 
     Parameters
     ----------
@@ -191,9 +201,9 @@ class OperatorWrite:
     by
         Who requested it.
     from_value
-        The reported value at the request.
+        The reported value at the request (``None`` for an action).
     to
-        The requested value.
+        The requested value (``1`` for an action).
     status
         Latest life-cycle status of the command.
     """
@@ -302,15 +312,15 @@ class RestoredAdapter:
     hold
         The hold active at shutdown, if any.
     operator_requests
-        Wall-clock unix time and setting of the operator's pump-setting requests of
-        the last 24 h (their rate limits survive a restart).
+        Wall-clock unix time and setting or action of the operator's requests of the
+        last 24 h (their rate limits survive a restart).
     """
 
     day: date | None = None
     sent_today: int = 0
     incidents: tuple[float, ...] = ()
     hold: HoldRecord | None = None
-    operator_requests: tuple[tuple[float, PumpSetting], ...] = ()
+    operator_requests: tuple[tuple[float, OperatorKind], ...] = ()
 
 
 def reported_int(view: SignalView | None) -> int | None:
@@ -321,3 +331,15 @@ def reported_int(view: SignalView | None) -> int | None:
     if number is None or not number.is_integer():
         return None
     return int(number)
+
+
+def reported_value(kind: CommandKind, view: SignalView | None) -> int | None:
+    """Return the value of ``kind`` a fresh view stands for, otherwise ``None``.
+
+    A pump setting whose read-back differs from its setting value (``Holiday_Mode_State``
+    reports 2 while holiday mode is on) is translated through its specification.
+    """
+    reported = reported_int(view)
+    if reported is None or not isinstance(kind, PumpSetting):
+        return reported
+    return PUMP_SETTINGS[kind].setting_value(reported)

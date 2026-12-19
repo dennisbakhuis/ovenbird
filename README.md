@@ -125,6 +125,12 @@ page that explains the terms it uses.
   inside hard minimum and maximum water temperatures.
 - Writes only the water setpoint, and with their features on the maximum pump duty and the
   quiet-mode level; pump settings on Insights → Heat pump only when you ask.
+- Pro mode (off by default, admin only, shown in expert view): seven more pump settings
+  (quiet priority, powerful and holiday mode, the backup heater's outdoor temperature,
+  delay and start/stop deltas) and two confirmed one-shot actions, force defrost and error
+  reset. They go through the same checks as every command: a fixed allowlist, refused
+  outside their range, never during a defrost or hot-water run, verified on the pump's
+  read-back and counted in the daily budget.
 - Checks every command it sends, keeps a daily write budget, and holds its commands when
   someone else changes the pump, when HeishaMon stops answering or inputs go missing.
 - Modes: Shadow (decide, send nothing), Auto, and Pause/Resume from the top bar or Home.

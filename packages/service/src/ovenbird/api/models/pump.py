@@ -23,7 +23,10 @@ class PumpWrite(ApiModel):
 
 
 class PumpSetting(ApiModel):
-    """One row of the pump settings; only the writable rows carry the write keys."""
+    """One row of the pump settings; only the writable rows carry the write keys.
+
+    A pro setting carries ``"pro": true``; it is writable only in pro mode.
+    """
 
     id: str
     signal: str
@@ -39,6 +42,7 @@ class PumpSetting(ApiModel):
     min: int = absent()
     max: int = absent()
     last_write: PumpWrite | None = absent()
+    pro: bool = absent()
 
 
 class PumpProfileInfo(ApiModel):
@@ -48,17 +52,39 @@ class PumpProfileInfo(ApiModel):
     source: str
 
 
+class PumpActionRefusal(ApiModel):
+    """Why a one-shot action cannot be requested now (a refusal code and its message)."""
+
+    code: str
+    message: str
+
+
+class PumpActionInfo(ApiModel):
+    """One one-shot action: its command, the report that verifies it, whether it is possible."""
+
+    id: Literal["force_defrost", "error_reset"]
+    command: str
+    signal: str
+    done: int | str
+    timeout_s: Number
+    available: bool
+    refusal: PumpActionRefusal | None
+    last: PumpWrite | None
+
+
 class PumpSettingsPage(ApiModel):
-    """``GET pump/settings``: whether writes are possible, the model and its profile, every row."""
+    """``GET pump/settings``: writability, the model and its profile, pro mode, rows, actions."""
 
     writable: bool
     refusals: list[str]
     model: Scalar
     profile: PumpProfileInfo | None
+    pro: bool
     settings: list[PumpSetting]
+    actions: list[PumpActionInfo]
 
 
 class PumpWriteResult(ApiModel):
-    """``202`` of ``POST pump/settings/{id}``: the queued command event."""
+    """``202`` of ``POST pump/settings/{id}`` and ``POST pump/actions/{id}``: the queued event."""
 
     command: CommandEvent

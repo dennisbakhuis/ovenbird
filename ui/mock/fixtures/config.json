@@ -1369,6 +1369,13 @@
       "stored": null,
       "value": "unset"
     },
+    "pump_pro_enabled": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
     "pv_energy_signal": {
       "default": null,
       "locked": false,

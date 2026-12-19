@@ -2,12 +2,13 @@
 
 All paths are relative (`api/v1/...`) so the UI works behind a path prefix such as Home
 Assistant ingress. JSON everywhere; timestamps are ISO 8601 UTC strings; ages are seconds.
-The only API path to the pump is an admin's write of one of three pump settings
-(`POST pump/settings/{id}`), which goes through the command adapter like every
-controller command. State-changing endpoints: the configuration (`config/validate`,
+The only API paths to the pump are an admin's write of one of three pump settings
+(`POST pump/settings/{id}`; seven more in pro mode) and, in pro mode, a confirmed
+one-shot action (`POST pump/actions/{id}`), which go through the command adapter like
+every controller command. State-changing endpoints: the configuration (`config/validate`,
 `config/preview`, `PUT config`, `config/rollback`, `config/reset-ack`), the mode
 (`control/pause`, `control/resume`), wood-stove mode (`control/stove`), boost and away
-(`control/boost`, `control/away`), `control/release-hold`, `pump/settings/{id}`, release control (`control/release`,
+(`control/boost`, `control/away`), `control/release-hold`, `pump/settings/{id}`, `pump/actions/{id}`, release control (`control/release`,
 `control/snapshot`), `shadow/episodes/explain`, `notifications/test` and starting or
 cancelling a replay (`replay`, `replay/{id}/cancel`).
 The response bodies are also described in `docs/openapi.json`, generated from the
@@ -468,10 +469,14 @@ allowlist, hold or mode) or `dropped` (queue cleared by a hold or a mode change,
 the controller no longer wants, pre-empted by a safety correction, or an operator's
 write that a defrost, DHW run or hold overtook). Safety corrections are ordinary events
 whose `detail` starts with `safety correction`. `kind` is a controller intent
-(`water_setpoint`, `max_pump_duty`, `quiet_mode`) or an operator's pump setting
-(`heat_delta`, `pump_flowrate_mode`, `heating_off_outdoor`); every event of an
-operator's write has a `detail` starting with `operator: <actor>: ` and counts against
-the same daily budget.
+(`water_setpoint`, `max_pump_duty`, `quiet_mode`, `pump_power`), an operator's pump
+setting (`heat_delta`, `pump_flowrate_mode`, `heating_off_outdoor`, and in pro mode
+`quiet_mode_priority`, `powerful_mode_time`, `holiday_mode`, `heater_on_outdoor`,
+`heater_delay_time`, `heater_start_delta`, `heater_stop_delta`) or a pro one-shot action
+(`force_defrost`, `error_reset`, value `1`); every event of an operator's request has a
+`detail` starting with `operator: <actor>: ` and counts against the same daily budget.
+An action's `verified` or `failed` arrives when its effect is seen or its timeout passes
+(see `POST api/v1/pump/actions/{id}`), possibly after other commands were sent.
 
 ## `GET api/v1/alarms?from=<iso>&to=<iso>&limit=<n>`
 
@@ -1479,12 +1484,14 @@ is known).
 
 ## `GET api/v1/pump/settings` (read)
 
-What HeishaMon reports of the pump's settings, and the operator's three writable ones:
+What HeishaMon reports of the pump's settings, the operator's writable ones and the
+one-shot actions of pro mode:
 
 ```json
 {"writable": true, "refusals": [], "model": "32 D4 0B 88 84 73 90 0C 85 84",
  "profile": {"name": "WH-MXC12J9E8",
              "source": "Panasonic service manual PAPAMY2110029CE (WH-MXC09J3E8/WH-MXC12J9E8), 14.2.2 Deice Operation"},
+ "pro": false,
  "settings": [{"id": "heat_delta", "signal": "main/Heat_Delta", "value": 5, "unit": "K",
                "label": null, "fresh": true, "age": 12.0, "supported": true,
                "access": "write", "owner": "operator", "command": "SetFloorHeatDelta",
@@ -1493,19 +1500,35 @@ What HeishaMon reports of the pump's settings, and the operator's three writable
                               "to": 4, "status": "verified"}},
               {"id": "max_pump_duty", "signal": "main/Max_Pump_Duty", "value": 159,
                "unit": null, "label": null, "fresh": true, "age": 40.0,
-               "supported": true, "access": "read", "owner": "controller"}]}
+               "supported": true, "access": "read", "owner": "controller"},
+              {"id": "heater_delay_time", "signal": "main/Heater_Delay_Time", "value": 20,
+               "unit": "min", "label": null, "fresh": true, "age": 40.0,
+               "supported": true, "access": "read", "owner": "operator", "pro": true}],
+ "actions": [{"id": "force_defrost", "command": "SetForceDefrost",
+              "signal": "main/Defrosting_State", "done": 1, "timeout_s": 600.0,
+              "available": false,
+              "refusal": {"code": "pro_disabled",
+                          "message": "force_defrost needs pro mode (pump_pro_enabled)"},
+              "last": null},
+             {"id": "error_reset", "command": "SetReset", "signal": "main/Error",
+              "done": "No error", "timeout_s": 300.0, "available": false,
+              "refusal": {"code": "pro_disabled", "message": "..."}, "last": null}]}
 ```
 
 - Writable (`access: "write"`, always the first three rows): `heat_delta`
   (`SetFloorHeatDelta`, 3–10 K), `pump_flowrate_mode` (`SetPumpFlowrateMode`, 0
   DeltaT / 1 Max flow), `heating_off_outdoor` (`SetHeatingOffOutdoorTemp`, 10–35 °C).
+- Pro settings (`"pro": true`): writable only in pro mode (`pro` is the server setting
+  `pump_pro_enabled`), read-only rows otherwise; see the table under
+  `POST api/v1/pump/settings/{id}`. They are `quiet_mode_priority`,
+  `powerful_mode_time`, `holiday_mode`, `heater_on_outdoor`, `heater_delay_time`,
+  `heater_start_delta`, `heater_stop_delta`; a writable pro row carries the write keys.
 - Read-only: `max_pump_duty`, `quiet_mode_level` (owner `controller`: ovenbird's own
-  settings), `quiet_mode_priority`, `powerful_mode_time`, `heating_control`,
-  `heater_on_outdoor`, `heater_delay_time`, `heater_start_delta`,
-  `heater_stop_delta`, `room_heater_state`, `heating_mode`, `z1_curve_target_high`,
-  `z1_curve_target_low`, `z1_curve_outside_high`, `z1_curve_outside_low` (owner
-  `operator`: the remote or the installer) and `operating_mode_state`, `zones_state`,
-  `pump_duty`, `pump_flow`, `internal_heater_state`, `error` (owner `pump`: states).
+  settings), `heating_control`, `room_heater_state`, `heating_mode`,
+  `z1_curve_target_high`, `z1_curve_target_low`, `z1_curve_outside_high`,
+  `z1_curve_outside_low` (owner `operator`: the remote or the installer) and
+  `operating_mode_state`, `zones_state`, `pump_duty`, `pump_flow`,
+  `internal_heater_state`, `error` (owner `pump`: states).
 - `label` is the catalogue's enum meaning (e.g. `max_flow`, `sound`, `direct`), `null`
   otherwise. `supported` is false when this model does not report the topic or
   reports an invalid value (HeishaMon's `-1` for an unsupported enum); `value` is
@@ -1519,12 +1542,17 @@ What HeishaMon reports of the pump's settings, and the operator's three writable
 - `last_write`: the newest operator write of the setting (`status` is its latest
   command status), from memory or after a restart from the audit trail and the
   command journal; `null` when there was none.
+- `actions`: the two one-shot actions with the signal and value that verify them
+  (`signal`, `done`), how long that may take (`timeout_s`), whether one may be
+  requested now (`available`; otherwise `refusal` with a code of
+  `POST api/v1/pump/actions/{id}`) and the newest request (`last`, shaped like
+  `last_write`, `to` is `1`).
 
 ## `POST api/v1/pump/settings/{id}` (admin)
 
 Body `{"value": 4, "expect": 5, "comment"?: "<at most 200 characters>"}`, under the
 request rules above. The value goes through the command adapter like a controller
-command — the same publish guard, a **second closed allowlist** (these three settings,
+command — the same publish guard, a **second closed allowlist** (the settings below,
 their topics and clamps), serial queue and spacing, effect verification against the
 read-back topic with retries, daily write budget and journal — but is **refused, not
 clamped**, written only when `expect` equals the fresh reported value
@@ -1532,22 +1560,74 @@ clamped**, written only when `expect` equals the fresh reported value
 A failed verification raises `verification_failed` and does **not** hold setpoint
 control. Accepted writes are audited (`pump_setting`).
 
+The pro settings need pro mode (`pump_pro_enabled`). Commands, payload encodings and
+read-back topics follow HeishaMon (`commands.cpp`, `decode.h`, `MQTT-Topics.md`); where
+HeishaMon gives no range, the range is what HeishaMoNR's dashboard offers:
+
+| id | command | range | read back on |
+| --- | --- | --- | --- |
+| `quiet_mode_priority` | `SetQuietModePriority` | 0 sound, 1 capacity | `Quiet_Mode_Priority` |
+| `powerful_mode_time` | `SetPowerfulMode` | 0 off, 1–3 × 30 min | `Powerful_Mode_Time` |
+| `holiday_mode` | `SetHolidayMode` | 0 off, 1 on | `Holiday_Mode_State` (1 scheduled and 2 active both mean on) |
+| `heater_on_outdoor` | `SetHeaterOnOutdoorTemp` | −15 to 20 °C | `Heater_On_Outdoor_Temp` |
+| `heater_delay_time` | `SetHeaterDelayTime` | 0–60 min (J-series) | `Heater_Delay_Time` |
+| `heater_start_delta` | `SetHeaterStartDelta` | −10 to −2 K (J-series) | `Heater_Start_Delta` |
+| `heater_stop_delta` | `SetHeaterStopDelta` | −8 to 0 K (J-series) | `Heater_Stop_Delta` |
+
+`expect` is always the raw reported value (`holiday_mode`: 0, 1 or 2). The pump ends a
+powerful or holiday run by itself; that return to 0 does not raise
+`pump_setting_changed`. The pro settings are watched for such remote changes only in
+pro mode.
+
 - `202` `{"command": <the queued command event, see commands>}`; the progress
   (`sent`, `verified`, ...) follows in `commands` and `last_write`;
 - refusals `{"detail": {"code", "message", "params"}}`:
   - `404` `unknown_setting` (any other id, the read-only ones included);
   - `400` `bad_comment`;
+  - `409` `pro_disabled` (a pro setting without pro mode);
   - `422` `not_an_integer`, `out_of_range` (params `min`, `max`), `expect_required`;
   - `409` `not_publishing` (the publish guard refuses: not `auto`, paused or shadow,
     commands not allowed), `hold` (a board, mode, foreign-writer, verification or
     safety hold), `defrost`, `dhw`, `state_unknown` (`Defrosting_State` or
     `ThreeWay_Valve_State` not fresh), `not_fresh` (the setting is not freshly
     reported, or not by this model), `value_changed` (params `reported`), `unchanged`
-    (already the reported value), `in_flight` (another write is queued or in flight);
-  - `429` `rate_limited` (one write per setting per 10 min; params `retry_after`),
-    `day_limit` (six writes per 24 h; params `limit`, `retry_after`), `write_budget`
-    (the daily command budget is used up; params `limit`). Measured on the service
-    clock and kept across restarts (from the journal).
+    (already the reported value), `in_flight` (another write or action is queued, in
+    flight or awaiting its effect);
+  - `429` `rate_limited` (one request per setting or action per 10 min; params
+    `retry_after`), `day_limit` (six writes and actions per 24 h; params `limit`,
+    `retry_after`), `write_budget` (the daily command budget is used up; params
+    `limit`). Measured on the service clock and kept across restarts (from the
+    journal).
+
+## `POST api/v1/pump/actions/{id}` (admin)
+
+Pro mode only. Body `{"confirm": true, "comment"?: "<at most 200 characters>"}`, under
+the request rules above. Triggers a one-shot action through the command adapter: the
+same publish guard, queue, spacing, daily budget, rate limits (shared with the
+settings) and journal, one operator request at a time, never during a defrost, a DHW run
+or any hold. The payload is always `1`. Accepted requests are audited (`pump_action`).
+
+| id | command | refused when | verified by | timeout |
+| --- | --- | --- | --- | --- |
+| `force_defrost` | `SetForceDefrost` | the compressor is not running (`Compressor_Freq` 0) | `Defrosting_State` reads 1 | 10 min |
+| `error_reset` | `SetReset` | the pump reports `Error` "No error" | `Error` reads "No error" | 5 min |
+
+An action has no setting to read back. Its turn in flight ends with the publish, so
+ovenbird's own commands go on meanwhile; it is **verified** when the pump reports the
+value above after the publish and within the timeout, and **failed** otherwise. A
+failed action raises no alarm and is never retried: a second defrost or reset is the
+operator's decision. HeishaMon has no separate force-defrost state, and `SetReset`
+is HeishaMon's "error reset (reboot)" frame: the pump restarts its controller, and an
+error whose cause remains comes back.
+
+- `202` `{"command": <the queued command event, kind force_defrost or error_reset>}`;
+- refusals `{"detail": {"code", "message", "params"}}`:
+  - `404` `unknown_action`; `400` `bad_comment`; `422` `confirm_required` (no
+    `"confirm": true`);
+  - `409` `pro_disabled`, `not_publishing`, `hold`, `defrost`, `dhw`, `state_unknown`,
+    `compressor_off`, `no_error`, `not_fresh` (`Compressor_Freq` or `Error` not
+    freshly reported), `in_flight`;
+  - `429` `rate_limited`, `day_limit`, `write_budget` as above.
 
 ## `GET api/v1/insight/daily?days=7` (read)
 

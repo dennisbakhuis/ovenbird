@@ -35,7 +35,7 @@ from ovenbird.control.adapter import (
 )
 from ovenbird.control.alarms import HOLD_JOURNAL_CODE, AlarmEventKind
 from ovenbird.history.journal import alarms_since, command_events_of, count_sent, read_state
-from ovenbird_core import Instant, PumpSetting
+from ovenbird_core import PUMP_SETTINGS, Instant, PumpAction, PumpSetting
 from ovenbird_core.control import (
     OvenbirdState,
     PowerCause,
@@ -248,7 +248,7 @@ def restore_adapter(path: Path, now: Instant) -> RestoredAdapter:
         rows = alarms_since(path, HOLD_JOURNAL_CODE, 0.0)
         requests = command_events_of(
             path,
-            [setting.value for setting in PumpSetting],
+            [kind.value for kind in (*PumpSetting, *PumpAction)],
             stamp - OPERATOR_WINDOW_S,
             stamp + 1.0,
             status="queued",
@@ -274,7 +274,7 @@ def restore_adapter(path: Path, now: Instant) -> RestoredAdapter:
             hold = None
             incidents.clear()
     operator = tuple(
-        (row.ts, PumpSetting(row.kind))
+        (row.ts, PumpSetting(row.kind) if row.kind in PUMP_SETTINGS else PumpAction(row.kind))
         for row in requests
         if row.detail.startswith(OPERATOR_PREFIX)
     )

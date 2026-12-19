@@ -553,16 +553,115 @@ def test_pump_setting_publishes_stay_in_their_clamp(
     assert check.counts["pump_setting"] == 1
 
 
-def test_only_the_three_settings_are_allowlisted(short_run: RecordedRun) -> None:
-    """Only the three pump settings and the power are allowlisted; others are guard violations."""
+def test_only_the_allowlisted_settings_are_published(short_run: RecordedRun) -> None:
+    """Topics outside the closed set are guard violations; pro topics need pro mode."""
     check = checker(short_run)
     guard = short_run.run.system.loop.guard
-    for name in ("SetHeaterOnOutdoorTemp", "SetOperationMode", "SetQuietModePriority"):
+    for name in ("SetOperationMode", "SetForceDHW", "SetDHWTemp"):
         check.publish(
             5000.0, f"panasonic_heat_pump/commands/{name}", "1", 1, False, guard, "3.9-sim"
         )
     assert check.counts["guard"] == 3
-    assert len(check.adapter.topics()) == 7
+    assert len(check.adapter.topics()) == 16
+    assert not check.adapter.pro
+    for name in ("SetHeaterOnOutdoorTemp", "SetQuietModePriority", "SetForceDefrost"):
+        check.publish(
+            6000.0 + len(name) * 10,
+            f"panasonic_heat_pump/commands/{name}",
+            "1",
+            1,
+            False,
+            guard,
+            "3.9-sim",
+        )
+    assert check.counts["pro_setting"] == 3
+    assert check.counts["guard"] == 3
+
+
+def _pro_checker(short_run: RecordedRun, pro: bool) -> InvariantChecker:
+    """Return a checker on the recorded run's settings with pro mode ``pro``."""
+    run = short_run.run
+    adapter = dataclasses.replace(run.system.adapter.config, pro=pro)
+    return InvariantChecker(controller_config(run.settings), adapter)
+
+
+def _action(ts: float, status: str, detail: str = "operator: admin: force_defrost") -> CommandRow:
+    """Return a force defrost command event."""
+    topic = "panasonic_heat_pump/commands/SetForceDefrost"
+    return CommandRow(
+        ts, "force_defrost", 1, status, 0 if status == "queued" else 1, topic, "1", detail
+    )
+
+
+@pytest.mark.parametrize(("pro", "violations"), [(True, 0), (False, 2)])
+def test_pro_settings_need_pro_mode(short_run: RecordedRun, pro: bool, violations: int) -> None:
+    """A pro setting is queued and published only with pro mode on."""
+    check = _pro_checker(short_run, pro)
+    guard = short_run.run.system.loop.guard
+    topic = "panasonic_heat_pump/commands/SetHeaterDelayTime"
+    row = CommandRow(3000.0, "heater_delay_time", 30, "queued", 0, topic, "30", "operator: admin")
+    check.command(row)
+    check.publish(3000.0, topic, "30", 1, False, guard, "3.9-sim")
+    check.command(dataclasses.replace(row, status="sent", attempt=1))
+    check.command(dataclasses.replace(row, ts=3010.0, status="verified", attempt=1))
+    assert check.counts["pro_setting"] == violations
+    assert check.total == violations, check.summary()
+
+
+@pytest.mark.parametrize(
+    ("topic", "payload"),
+    [
+        ("panasonic_heat_pump/commands/SetHeaterDelayTime", "61"),
+        ("panasonic_heat_pump/commands/SetHeaterStartDelta", "-1"),
+        ("panasonic_heat_pump/commands/SetPowerfulMode", "4"),
+        ("panasonic_heat_pump/commands/SetForceDefrost", "0"),
+        ("panasonic_heat_pump/commands/SetReset", "2"),
+    ],
+)
+def test_pro_publishes_stay_in_their_clamp(
+    short_run: RecordedRun, topic: str, payload: str
+) -> None:
+    """In pro mode a pro publish outside its clamp, or an action other than 1, is a violation."""
+    check = _pro_checker(short_run, True)
+    guard = short_run.run.system.loop.guard
+    check.publish(4000.0, topic, payload, 1, False, guard, "3.9-sim")
+    assert check.counts["pump_setting"] == 1
+    assert check.counts["pro_setting"] == 0
+
+
+def test_an_action_frees_the_slot_at_its_publish(short_run: RecordedRun) -> None:
+    """An action's turn in flight ends with its publish; its late verification is clean."""
+    check = _pro_checker(short_run, True)
+    guard = short_run.run.system.loop.guard
+    check.command(_action(3000.0, "queued"))
+    check.publish(
+        3000.0, "panasonic_heat_pump/commands/SetForceDefrost", "1", 1, False, guard, "3.9-sim"
+    )
+    check.command(_action(3000.0, "sent"))
+    check.command(_setting(3010.0, "queued", 6))
+    check.publish(
+        3010.0, "panasonic_heat_pump/commands/SetFloorHeatDelta", "6", 1, False, guard, "3.9-sim"
+    )
+    check.command(_setting(3010.0, "sent", 6))
+    check.command(_setting(3020.0, "verified", 6))
+    check.command(_action(3100.0, "failed"))
+    check.finish(3200.0, 30.0)
+    assert check.total == 0, check.summary()
+
+
+def test_an_action_concluded_twice_or_retried_is_a_violation(short_run: RecordedRun) -> None:
+    """A conclusion without an awaited action, or a retried action, is unexplained."""
+    check = _pro_checker(short_run, True)
+    check.command(_action(3000.0, "verified"))
+    check.command(_action(3001.0, "retry"))
+    assert check.counts["explained"] == 2
+
+
+def test_an_action_by_the_controller_is_a_violation(short_run: RecordedRun) -> None:
+    """An action not requested by an operator is a violation."""
+    check = _pro_checker(short_run, True)
+    check.command(_action(3000.0, "queued", detail="controller"))
+    assert check.counts["pump_setting"] == 1
 
 
 @pytest.mark.parametrize(

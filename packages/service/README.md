@@ -39,7 +39,7 @@ Every event goes to the `command` table (`GET api/v1/commands`).
 
 ### Operator pump settings (the second allowlist)
 
-Besides the controller's three intents, an admin may write exactly three pump
+Besides the controller's intents, an admin may write exactly three pump
 settings (`POST api/v1/pump/settings/{id}`): the heating delta-T (`SetFloorHeatDelta`,
 read back on `main/Heat_Delta`, 3–10 K), the pump flow-rate mode (`SetPumpFlowrateMode`,
 `main/Pump_Flowrate_Mode`, 0 DeltaT / 1 Max flow) and the heating-off outdoor
@@ -47,8 +47,7 @@ temperature (`SetHeatingOffOutdoorTemp`, `main/Heating_Off_Outdoor_Temp`, 10–3
 HeishaMon reads these as integers and passes them to the pump without a range
 check, so only decimal integers inside the clamp are ever sent. The
 write is a one-shot request into the same adapter: the same publish guard, a second
-closed allowlist (`PumpSetting`, so the adapter's topic allowlist is exactly six
-topics), spacing, verification against the read-back topic with retries, daily
+closed allowlist (`PumpSetting`), spacing, verification against the read-back topic with retries, daily
 budget and journal (every event's `detail` starts with `operator: <actor>`). It
 differs from a controller intent in that a value outside the clamp or not an integer is
 **refused** (never clamped), it is written only when the operator's `expect` equals the
@@ -62,6 +61,20 @@ did not make (the Panasonic remote) raises `pump_setting_changed` (info), not a
 foreign-writer hold. The controller's own path can never reach these settings, and
 every other HeishaMon command (operating mode, DHW, zones, backup heater, ...) has no
 code path at all. Each accepted write is audited (`pump_setting`).
+
+**Pro mode** (`OVENBIRD_PUMP_PRO_ENABLED`, a stored setting, off by default) adds seven
+pump settings under the same rules — quiet mode priority (`SetQuietModePriority`, 0–1),
+powerful mode (`SetPowerfulMode`, 0–3), holiday mode (`SetHolidayMode`, 0–1), the backup
+heater's outdoor temperature (`SetHeaterOnOutdoorTemp`, −15 to 20 °C), delay
+(`SetHeaterDelayTime`, 0–60 min), start delta (`SetHeaterStartDelta`, −10 to −2 K) and
+stop delta (`SetHeaterStopDelta`, −8 to 0 K) — and two confirmed one-shot actions
+(`POST api/v1/pump/actions/{id}`, audited `pump_action`): force defrost
+(`SetForceDefrost`, only while the compressor runs, verified by `Defrosting_State` 1
+within 10 min) and error reset (`SetReset`, only while `Error` reports a code, verified
+by "No error" within 5 min). An action leaves the in-flight slot at its publish and is
+never retried. The adapter's topic allowlist is the closed set of sixteen topics; while
+pro mode is off every pro request is refused (`pro_disabled`) and the harness fails any
+pro publish.
 
 ### Holds, escalation and release
 
@@ -487,6 +500,7 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_NOTIFY_DEADMAN_ALLOW_HTTP` | `false` | allow a plain `http` dead-man URL (a local checker) |
 | `OVENBIRD_NOTIFY_LANGUAGE` | `en` | language of the push titles and bodies (`en`, `nl`; store field, group `notify`) |
 | `OVENBIRD_ENVELOPE_RULE_INSTALLED` | `false` | the owner declares the HeishaMon envelope fallback rule installed (trial checklist, `system/about`); the rule text is on the System page and in `system/about`, see `docs/deploy.md` |
+| `OVENBIRD_PUMP_PRO_ENABLED` | `false` | pro mode for the pump settings (Settings → Pump protection, admin): seven more pump settings (quiet priority, powerful and holiday mode, the backup heater's outdoor temperature, delay and start/stop deltas) and the confirmed one-shot actions force defrost and error reset; these change how the pump itself behaves |
 | `OVENBIRD_SAFETY_*` | see Safety monitors | monitor thresholds and interval |
 | `OVENBIRD_SIMULATION` | `false` | environment only: the broker is a simulator (see Publish guard) |
 | `OVENBIRD_CLOCK_SPEED` / `_START` | `1` / now | simulation only: scaled service clock (the dev stack runs 60x from the simulator's start); publishing needs `OVENBIRD_SIMULATION=true` |
