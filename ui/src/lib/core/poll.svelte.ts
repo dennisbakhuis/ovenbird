@@ -1,3 +1,5 @@
+import { onWake } from './wake';
+
 export interface PollOptions {
   /** Delay between the end of one run and the start of the next, fixed or read per run. */
   intervalMs: number | (() => number);
@@ -21,7 +23,8 @@ export function pollDelay(intervalMs: number, failures: number, maxBackoffMs?: n
  * Runs `task` now and again after every interval until stopped. A task that resolves to `'stop'`
  * ends the loop; one that rejects counts as a failure and backs off when `maxBackoffMs` is set.
  * The next run is scheduled when the previous one ends, so runs never overlap, and stopping
- * aborts the signal handed to the running task.
+ * aborts the signal handed to the running task. When the page wakes with stale data (see
+ * `signalWake`), a loop still going runs at once.
  */
 export class Poller {
   failures = $state(0);
@@ -31,6 +34,8 @@ export class Poller {
   #controller: AbortController | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #running = false;
+  #done = false;
+  #unwake: (() => void) | null = null;
 
   constructor(task: PollTask, options: PollOptions) {
     this.#task = task;
@@ -47,6 +52,9 @@ export class Poller {
     const controller = new AbortController();
     this.#controller = controller;
     this.failures = 0;
+    this.#unwake = onWake(() => {
+      if (!this.#done) this.refresh();
+    });
     if (this.#options.immediate === false) this.#schedule(controller);
     else void this.#run(controller);
     return () => this.stop();
@@ -58,6 +66,9 @@ export class Poller {
     this.#controller?.abort();
     this.#controller = null;
     this.#running = false;
+    this.#done = false;
+    this.#unwake?.();
+    this.#unwake = null;
   }
 
   /**
@@ -67,6 +78,7 @@ export class Poller {
     const controller = this.#controller;
     if (!controller || this.#running) return;
     clearTimeout(this.#timer);
+    this.#done = false;
     void this.#run(controller);
   }
 
@@ -81,7 +93,8 @@ export class Poller {
     }
     if (controller.signal.aborted || this.#controller !== controller) return;
     this.#running = false;
-    if (!stop) this.#schedule(controller);
+    if (stop) this.#done = true;
+    else this.#schedule(controller);
   }
 
   #schedule(controller: AbortController): void {
