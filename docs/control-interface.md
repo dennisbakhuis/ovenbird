@@ -39,6 +39,9 @@ class ControlInputs:
                                      # with freshness
     room_override: Override | None = None  # temporary room target (room_target or away),
                                      # next to `override` so a stove request can coexist
+    power_command: PowerCommand = PowerCommand.NONE  # what became of ovenbird's own
+                                     # SetHeatpump 0 of its power-off episode, as the command
+                                     # adapter reports it: none | queued | sent | verified
 ```
 
 The caller resolves the room sensor into a `RoomInput`, so the controller does not need to
@@ -260,32 +263,51 @@ the integrator for afterwards.
 `PumpActual.heatpump_state` carries `main/Heatpump_State` (1 on, 0 off).
 
 - **Wall panel** (always): a pump that reports 0 while ovenbird did not switch it off
-  (no ownership, or a shadow decision) refuses the tick with `pump_off_panel`: no
-  intents at all, the integrator frozen (`frozen_by` `pump_off_panel`), the stove
-  detection held. Switched on again, control resumes with the start ramp and the kept
-  integrator. While ovenbird has the pump off itself the controller keeps deciding
-  (`frozen_by` `pump_off`).
+  refuses the tick with `pump_off_panel`: no intents at all, the integrator frozen
+  (`frozen_by` `pump_off_panel`), the stove detection held, and an episode of ovenbird's
+  whose switch-off was not verified yet is dropped (ovenbird never switches that pump
+  on). Switched on again, control resumes with the start ramp and the kept integrator.
+  While ovenbird has the pump off itself the controller keeps deciding (`frozen_by`
+  `pump_off`).
 - **Power-off rule** (opt-in, `OvenbirdConfig.power`, a `PowerConfig`; `None` or both
   causes off disables it): intent `pump_power` (0 off with reason `stove` or `summer`,
   1 on with `pump_power_on`). Off during a stove episode with a trusted room at or above
   the off threshold (`stove`), or while the summer switch is on (`summer`). Thresholds:
   `mode` `absolute` (`off_c` 23.0 °C, `on_c` 22.5 °C) or `relative` to the room target
   in effect, comfort plus a boost or away shift (`off_k` 2.0 K, `on_k` 1.5 K). Dwell:
-  `min_off_s` 20 min (not for an immediate switch-on), `min_on_s` 30 min. The
-  switch-off waits for a defrost, a DHW run and a known pump power. On again when the
-  episode or summer ends, the room drops below the on threshold or loses trust; at
-  once when the rule is removed or the mode is manual. Shadow records "would switch …"
-  and never claims ownership; in `off` (refused) and shadow no power intent goes out
-  while ovenbird owns the off, so the pump stays off.
+  `min_off_s` 20 min from the verified switch-off (not for an immediate switch-on),
+  `min_on_s` 30 min. The switch-off waits for a defrost, a DHW run, a known pump power
+  and the compressor's minimum-run window (`CyclingConfig.min_run_s` after a start ovenbird
+  saw). On again when the episode or summer ends, the room drops below the on threshold
+  or loses trust; at once when the rule is removed or the mode is manual. A summer
+  switch whose slow mean was reset (a stale restart) does not end a summer off while
+  the mean warms up, unless the young mean already lies below the switch's on
+  threshold. Shadow records "would switch …" and never claims ownership; in `off`
+  (refused) and shadow no power intent goes out while ovenbird owns the off, so the
+  pump stays off.
 - **Ownership** (`OvenbirdState`): `power_owner` (`stove` | `summer` | `schedule`,
-  reserved), `power_sent`, `power_off_seen`, `power_wall_override` (switched on at the
-  panel during ovenbird's episode: it stays on until that episode ends),
-  `power_on_wanted`, `power_off_at`, `power_on_at`, `power_panel_off`. A hold repeats
-  the episode's off (or on) intent.
+  reserved; set while ovenbird asks the pump off), `power_sent` (asked in a sending
+  mode; claims nothing), `power_verified` (the adapter verified ovenbird's own
+  `SetHeatpump 0`: only now is the off ovenbird's), `power_off_seen`,
+  `power_wall_override` (switched on at the panel during ovenbird's own off: it stays on
+  until the stove episode or summer switch ends or the cause is no longer configured;
+  room threshold, room trust and manual mode do not end it), `power_on_wanted`,
+  `power_off_at` (the verification time once verified), `power_on_at`,
+  `power_panel_off`. An off seen while ovenbird's switch-off is `sent` counts as
+  ovenbird's pending the verification; an off seen while it is `none` or `queued` is
+  the panel's. An episode that ends before the verification switches nothing on (one
+  still `sent` is awaited first). Residual race: a wall "off" within the seconds
+  between ovenbird's publish and the read-back is indistinguishable from ovenbird's own
+  and counts as ovenbird's; a restart in that window loses the in-flight state and
+  counts the off as the panel's. A hold repeats the episode's off intent, and its on
+  intent only after a verified off.
 - **Record**: with the rule configured, the pump reporting off or ownership kept, every
   decision adds `pump_power` (`on` | `off_ovenbird` | `off_panel` | `unknown`) and, with
-  the rule, `power_mode`, `power_off_c`, `power_on_c`; the `power_*` state keys appear
-  only while not at their defaults; the note ends with a "Pump power: …" sentence.
+  the rule or during an episode, `power_command`; with the rule also `power_mode`,
+  `power_off_c`, `power_on_c`; the `power_*` state keys appear only while not at their
+  defaults; the note ends with a "Pump power: …" sentence ("asking the pump off",
+  "switching the pump off …: nothing sent yet / the command waits in the queue / sent,
+  waiting for the pump to confirm", "off by ovenbird", "switching the pump on again").
   Records without the rule and with the pump on are unchanged.
 
 ## Plan slices

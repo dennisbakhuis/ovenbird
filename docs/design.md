@@ -209,17 +209,32 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   with a trusted room at or above the off threshold, or the summer switch. Thresholds
   `absolute` (off at 23.0 °C, on below 22.5 °C) or `relative` to the room target in
   effect (comfort plus a boost or away: off at target + 2 K, on below target + 1.5 K);
-  minimum off 20 min and minimum on 30 min. The pump comes on again when the episode or
-  summer ends, the room falls below the on threshold, the room loses trust, the rule is
-  switched off or the mode becomes manual. Ownership (cause, sent, seen off, wall
-  override, times) lives in the controller state and survives a restart, also past the
-  state's staleness limit. A switch-on at the panel during ovenbird's off episode wins
-  until that episode ends. Off, paused or stopped while ovenbird has the pump off: no
-  power command, the pump stays off. Shadow only records "would switch off/on" and never
+  minimum off 20 min (from the verified off) and minimum on 30 min; no switch-off inside
+  the compressor's minimum-run window after a start. The pump comes on again when the
+  episode or summer ends, the room falls below the on threshold, the room loses trust,
+  the rule is switched off or the mode becomes manual; a summer mean reset by a stale
+  restart does not end a summer off while it warms up. **Ownership follows the
+  adapter**: asking the pump off claims nothing; the off becomes ovenbird's only when
+  the adapter verifies its own published `SetHeatpump 0` (the pump read back 0 after
+  it; the loop hands the adapter's queued/sent/verified state to the controller as
+  `ControlInputs.power_command`). An off seen while the switch-off is still unsent -
+  queued behind the spacing, the budget or a defrost, held, refused, dropped or failed
+  - is the panel's: the request is dropped and ovenbird never switches that pump on.
+  An off while the switch-off is in flight counts as ovenbird's pending the
+  verification; a wall "off" in those seconds is indistinguishable from ovenbird's own
+  (accepted race), and a restart in that window counts the off as the panel's (the
+  safe side). The adapter releases a switch-off only while the pump freshly reports
+  on and drops it when the pump already reports off. Ownership (cause, asked,
+  verified, seen off, wall override, times) lives in the controller state and survives
+  a restart, also past the state's staleness limit. A switch-on at the panel during
+  ovenbird's own off wins until that episode ends (the stove episode or the summer
+  switch, or the rule removed); the room threshold, room trust and manual mode no
+  longer end it. Off, paused or stopped while ovenbird has the pump off: no power
+  command, the pump stays off. Shadow only records "would switch off/on" and never
   claims the off. No switch-off during a defrost or DHW run; the adapter allows only 0
   and 1, 0 only with the rule configured, never during any hold; duty and quiet
   commands wait while the pump is off; a power change ovenbird did not make is never a
-  foreign writer.
+  foreign writer. The journal's `pump_power` `started` event marks the verified off.
 - Quiet around a start (opt-in): many units run the compressor fast for the first minutes
   of a run whatever the setpoint, and only settle later; quiet mode caps that. The start level (3 by
   default) applies for the first minutes after a detected start, the quieter of it and a

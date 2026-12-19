@@ -71,6 +71,7 @@ POWER_FIELDS: Final = frozenset(
     {
         "power_owner",
         "power_sent",
+        "power_verified",
         "power_off_seen",
         "power_wall_override",
         "power_on_wanted",

@@ -346,6 +346,7 @@ def test_ovenbird_power_off_survives_a_restart() -> None:
         state(saved_at),
         power_owner=PowerCause.STOVE,
         power_sent=True,
+        power_verified=True,
         power_off_seen=True,
         power_off_at=now.monotonic - 300.0,
     )
@@ -354,6 +355,7 @@ def test_ovenbird_power_off_survives_a_restart() -> None:
     assert restored is not None
     assert restored.power_owner is PowerCause.STOVE
     assert restored.power_sent
+    assert restored.power_verified
     assert restored.power_off_seen
     assert restored.power_off_at == pytest.approx(1_000.0 - 360.0)
 
@@ -365,6 +367,7 @@ def test_a_stale_state_keeps_only_ovenbirds_power_off() -> None:
         state(saved_at),
         power_owner=PowerCause.SUMMER,
         power_sent=True,
+        power_verified=True,
         power_off_seen=True,
         power_off_at=saved_at.t,
     )
@@ -373,6 +376,8 @@ def test_a_stale_state_keeps_only_ovenbirds_power_off() -> None:
     assert restored is not None
     assert "kept only ovenbird's pump power-off" in why
     assert restored.power_owner is PowerCause.SUMMER
+    assert restored.power_verified
+    assert restored.summer_mean_c is None
     assert restored.integral_k == OvenbirdState().integral_k
     assert restored.setpoint is None
 

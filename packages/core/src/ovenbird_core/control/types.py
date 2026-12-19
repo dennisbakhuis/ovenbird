@@ -113,6 +113,24 @@ class PlanSource(StrEnum):
     RULE = "rule"
 
 
+class PowerCommand(StrEnum):
+    """What became of ovenbird's switch-off command of its current power-off episode.
+
+    The command adapter reports it (the service latches its events); ovenbird owns a
+    pump's off only once its own ``SetHeatpump 0`` is ``verified``.
+
+    ``none``: nothing is queued, in flight or verified (not submitted yet, refused,
+    dropped or failed); ``queued``: waiting in the adapter's queue; ``sent``: published
+    and awaiting the pump's read-back; ``verified``: the pump read back off after
+    ovenbird's own command.
+    """
+
+    NONE = "none"
+    QUEUED = "queued"
+    SENT = "sent"
+    VERIFIED = "verified"
+
+
 def _require_finite(name: str, value: float) -> None:
     """Raise ``ValueError`` naming ``name`` unless ``value`` is finite."""
     if not math.isfinite(value):
@@ -311,6 +329,9 @@ class ControlInputs:
     room_override
         A temporary room target (``room_target`` or ``away``), if any; it lives next to
         ``override`` so a wood-stove request and a room target can be active together.
+    power_command
+        What became of ovenbird's switch-off command of its current power-off episode
+        (from the command adapter; ``none`` without one).
     """
 
     now: Instant
@@ -321,6 +342,7 @@ class ControlInputs:
     override: Override | None
     actual: PumpActual
     room_override: Override | None = None
+    power_command: PowerCommand = PowerCommand.NONE
 
 
 @dataclass(frozen=True, slots=True)

@@ -211,6 +211,7 @@ from ovenbird_core.control.types import (
     OverrideKind,
     PlanSlice,
     PlanSource,
+    PowerCommand,
     ReasonCode,
     RoomInput,
     RoomProfile,
@@ -569,7 +570,7 @@ class OvenbirdController:
             New state, intents and the decision record.
         """
         observed = self._observe(inputs)
-        tracked = self._track(state, observed, inputs.now.monotonic)
+        tracked = self._track(state, observed, inputs.now.monotonic, inputs.power_command)
         refusal = self._refusal(inputs, observed, tracked)
         if refusal is not None:
             return self._refuse(tracked, inputs, observed, *refusal)
@@ -662,7 +663,13 @@ class OvenbirdController:
             missing=tuple(str(signal) for signal, value in required if value is None),
         )
 
-    def _track(self, state: OvenbirdState, observed: _Observed, now: float) -> OvenbirdState:
+    def _track(
+        self,
+        state: OvenbirdState,
+        observed: _Observed,
+        now: float,
+        command: PowerCommand = PowerCommand.NONE,
+    ) -> OvenbirdState:
         """Return the state after tracking the compressor run, start-ramp clock and outside filter.
 
         Parameters
@@ -673,6 +680,8 @@ class OvenbirdController:
             What this tick read from the snapshot.
         now
             Monotonic time of this tick, in s.
+        command
+            What became of ovenbird's switch-off command (pump power ownership).
         """
         dt = 0.0 if state.last_tick_at is None else max(0.0, now - state.last_tick_at)
         running, started, stopped = state.running, state.run_started_at, state.stopped_at
@@ -706,7 +715,11 @@ class OvenbirdController:
         summer = self._track_summer(state, observed, now)
         power = self.config.power
         state = power_mode.track(
-            state, observed.pump, now, dwell=power is not None and power.enabled
+            state,
+            observed.pump,
+            now,
+            command=command,
+            dwell=power is not None and power.enabled,
         )
         return replace(
             state,
@@ -772,7 +785,8 @@ class OvenbirdController:
             return ReasonCode.MODE_OFF, "controller is off"
         if not observed.alive:
             return ReasonCode.HEISHAMON_DEAD, "no live HeishaMon heartbeat"
-        if power_mode.pump_power(state, observed.pump) is power_mode.PumpPower.OFF_PANEL:
+        panel = power_mode.PumpPower.OFF_PANEL
+        if power_mode.pump_power(state, observed.pump, inputs.power_command) is panel:
             return (
                 ReasonCode.PUMP_OFF_PANEL,
                 "the pump is switched off at the panel (Heatpump_State 0), not by ovenbird; "
@@ -1105,6 +1119,7 @@ class OvenbirdController:
             What this tick sees (stove, summer, trusted room, defrost, DHW).
         """
         shift = tick.room_shift
+        started = state.run_started_at
         seen = power_mode.PowerInputs(
             pump=observed.pump,
             mode=inputs.mode,
@@ -1117,8 +1132,28 @@ class OvenbirdController:
             defrost=tick.defrost,
             dhw=tick.dhw,
             now=tick.now,
+            command=inputs.power_command,
+            run_for_s=None if not tick.running or started is None else tick.now - started,
+            min_run_s=self.config.cycling.min_run_s,
+            summer_settling=self._summer_settling(state, tick.now),
         )
         return power_mode.decide(self.config.power, state, seen)
+
+    def _summer_settling(self, state: OvenbirdState, now: float) -> bool:
+        """Whether the summer switch's slow mean is too young to say that summer is over.
+
+        After a reset (a restart with a stale state) the mean warms up for one time
+        constant and the switch stays off meanwhile; a summer power-off of ovenbird's
+        is kept through it unless the young mean already lies below the on threshold.
+        """
+        sc = self.config.summer
+        if sc is None:
+            return False
+        since = state.summer_mean_from
+        if since is not None and now - since >= sc.mean_tau_s:
+            return False
+        mean = state.summer_mean_c
+        return mean is None or mean >= sc.on_c - EPSILON
 
     def _tick(
         self,
@@ -1533,7 +1568,7 @@ class OvenbirdController:
         )
         extra |= self._manual_extra(tick)
         extra |= self._summer_extra(tick)
-        extra |= self._power_extra(state, observed, power)
+        extra |= self._power_extra(state, inputs, observed, power)
         if cfg.quiet_start is not None:
             extra["quiet_start"] = self._quiet_window(state, inputs, observed)
             extra["quiet_start_armed"] = self._quiet_armed(state, observed)
@@ -1616,20 +1651,39 @@ class OvenbirdController:
         }
 
     def _power_extra(
-        self, state: OvenbirdState, observed: _Observed, power: power_mode.PowerStep
+        self,
+        state: OvenbirdState,
+        inputs: ControlInputs,
+        observed: _Observed,
+        power: power_mode.PowerStep,
     ) -> dict[str, StateValue]:
         """Return the pump power entries of the controller state.
 
         Present with the power-off rule, during ovenbird's own off episode and while the
         pump reports off; absent otherwise, so a configuration without the rule records
-        what it did before.
+        what it did before. ``power_command`` (what became of ovenbird's switch-off
+        command) is recorded with the rule or during an episode, so a replay sees it.
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking.
+        inputs
+            Controller inputs of this tick (the switch-off command's state).
+        observed
+            What this tick read from the snapshot (the pump's power).
+        power
+            The tick's pump power decision (its thresholds).
         """
         cfg = self.config.power
         if cfg is None and not state.power_tracked and observed.pump is not False:
             return {}
+        command = inputs.power_command
         extra: dict[str, StateValue] = {
-            "pump_power": power_mode.pump_power(state, observed.pump).value,
+            "pump_power": power_mode.pump_power(state, observed.pump, command).value,
         }
+        if cfg is not None or state.power_owner is not None:
+            extra["power_command"] = command.value
         if cfg is not None:
             extra |= {
                 "power_mode": cfg.mode.value,

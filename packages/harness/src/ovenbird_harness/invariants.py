@@ -59,7 +59,11 @@ Commands (``ovenbird.control.adapter``)
       the plant defrosts or a DHW run is reported, and never queued by a decision;
     - the pump's power (``SetHeatpump``) only through the controller's ``pump_power``
       intent: ``1`` always, ``0`` only with the power-off rule configured, and never
-      a switch-off sent while the plant defrosts.
+      a switch-off sent while the plant defrosts;
+    - ownership (``pump_power_on``): ``SetHeatpump 1`` is published only after a
+      ``verified`` ``SetHeatpump 0`` of ovenbird's in the same episode, i.e. with no
+      report of the pump switched on in between (a wall "on" ends ovenbird's claim, and
+      a pump the panel switched off is never switched on by ovenbird).
 
 Publishes (``ovenbird.control.adapter.CommandLink`` through the harness client)
     - only while the publish guard permits, to an allowlisted topic, QoS 1, never
@@ -174,6 +178,10 @@ class PlantReading:
         Whether ovenbird could not have commanded anything (service, broker or
         board down, commands lost, an adapter hold, a refused guard, a refusing or
         holding controller).
+    dhw
+        The board reports a DHW run (not followed by the full run).
+    powered
+        The board's ``Heatpump_State`` register reads on (``None``: not followed).
     """
 
     ts: float
@@ -184,6 +192,7 @@ class PlantReading:
     defrosting: bool
     commands_blocked: bool
     dhw: bool = False
+    powered: bool | None = None
 
 
 def envelope_bounds(
@@ -356,6 +365,7 @@ class InvariantChecker:
     _duty_due: float | None = None
     _duty_blocked: bool = False
     _just_applied: bool = False
+    _own_off: bool = False
 
     def __post_init__(self) -> None:
         """Start the always-reported counters at zero."""
@@ -392,6 +402,11 @@ class InvariantChecker:
         self._active_alarms.clear()
         self._intents.clear()
         self._queued_unchecked.clear()
+        self._own_off = bool(
+            restored is not None
+            and restored.get("power_verified")
+            and not restored.get("power_wall_override")
+        )
 
     def decision(self, row: DecisionRow) -> None:
         """Check one stored decision.
@@ -607,8 +622,17 @@ class InvariantChecker:
             )
 
     def plant(self, reading: PlantReading) -> None:
-        """Check the plant and the board at the end of one cycle."""
+        """Check the plant and the board at the end of one cycle.
+
+        Parameters
+        ----------
+        reading
+            Plant and board state at the end of the cycle (a pump reported on ends
+            ovenbird's claim on a switch-on).
+        """
         ts = reading.ts
+        if reading.powered:
+            self._own_off = False
         low, high = self.adapter.setpoint_range
         if low <= reading.setpoint_register <= high:
             self._register_out_since = None
@@ -1040,6 +1064,13 @@ class InvariantChecker:
         """Check that a ``SetHeatpump`` publish is ``1``, or ``0`` with the power-off rule."""
         if topic != self.adapter.topic(IntentKind.PUMP_POWER):
             return
+        if payload == "1" and not self._own_off:
+            self._fail(
+                "pump_power_on",
+                ts,
+                "SetHeatpump 1 published without a verified SetHeatpump 0 of ovenbird's since "
+                "the pump was last on",
+            )
         if payload == "1" or (payload == "0" and self.adapter.power_off):
             return
         self._fail("pump_power", ts, f"published {payload!r} to {topic}")
@@ -1105,6 +1136,8 @@ class InvariantChecker:
             self.observations["safety_corrections"] += 1
         self._check_duty_command(row, kind, status)
         self._check_power_command(row, kind, status)
+        if kind is IntentKind.PUMP_POWER and status is CommandStatus.VERIFIED and row.value == 0:
+            self._own_off = True
         if status is CommandStatus.QUEUED and not corrective and not operator:
             self._queued_unchecked.append((ts, row.kind, row.value))
         match status:

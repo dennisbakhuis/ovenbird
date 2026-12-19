@@ -141,17 +141,21 @@ class OvenbirdState:
         outside such an episode. Kept until the pump reports on again after ovenbird
         asked for it, or until the episode ends after a wall override.
     power_sent
-        The off intent of the episode was issued in a sending mode (not in shadow).
+        The off intent of the episode was issued in a sending mode (not in shadow):
+        ovenbird asks the pump off. This alone claims nothing.
+    power_verified
+        The command adapter verified ovenbird's own ``SetHeatpump 0`` of the episode
+        (the pump read back off after it): from here on the off is ovenbird's.
     power_off_seen
-        The pump reported off during the episode after the off intent was issued.
+        The pump reported off as ovenbird's own off during the episode.
     power_wall_override
         The pump was switched on at the panel during the episode; ovenbird leaves it on
         until the episode ends.
     power_on_wanted
         The episode is over and ovenbird asks the pump on again.
     power_off_at
-        When ovenbird decided to switch the pump off (the minimum off time counts from
-        here).
+        When ovenbird decided to switch the pump off, and once verified, when the pump
+        confirmed it (the minimum off time counts from there).
     power_on_at
         When the pump was last seen switching on (the minimum on time counts from here).
     power_panel_off
@@ -200,6 +204,7 @@ class OvenbirdState:
     summer_active: bool = False
     power_owner: PowerCause | None = None
     power_sent: bool = False
+    power_verified: bool = False
     power_off_seen: bool = False
     power_wall_override: bool = False
     power_on_wanted: bool = False
@@ -218,6 +223,7 @@ class OvenbirdState:
         return (
             self.power_owner is not None
             or self.power_sent
+            or self.power_verified
             or self.power_off_seen
             or self.power_wall_override
             or self.power_on_wanted
@@ -235,8 +241,9 @@ class OvenbirdState:
         """Return the state as a flat, JSON-friendly mapping.
 
         The summer switch's entries are present only once its slow mean has a value,
-        and the pump power entries only once one of them left its default, so a
-        configuration without these features records exactly what it did before.
+        and the pump power entries only once one of them left its default
+        (``power_verified`` only during an episode of ovenbird's), so a configuration
+        without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
             "setpoint": self.setpoint,
@@ -294,4 +301,6 @@ class OvenbirdState:
                 "power_on_at": self.power_on_at,
                 "power_panel_off": self.power_panel_off,
             }
+            if self.power_owner is not None or self.power_verified:
+                flat["power_verified"] = self.power_verified
         return flat

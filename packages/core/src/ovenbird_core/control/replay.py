@@ -40,6 +40,7 @@ from ovenbird_core.control.types import (
     ActualValue,
     ControlInputs,
     Mode,
+    PowerCommand,
     PumpActual,
     RoomInput,
 )
@@ -140,6 +141,7 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             "stove_fault",
             "summer_active",
             "power_sent",
+            "power_verified",
             "power_off_seen",
             "power_wall_override",
             "power_on_wanted",
@@ -318,4 +320,13 @@ def replay_inputs(
             operating_mode=actual.get("operating_mode"),
             heatpump_state=actual.get("heatpump_state"),
         ),
+        power_command=_power_command(record.controller_state.get("power_command")),
     )
+
+
+def _power_command(value: StateValue) -> PowerCommand:
+    """Return the recorded state of ovenbird's switch-off command (``none`` when absent)."""
+    try:
+        return PowerCommand(str(value)) if value is not None else PowerCommand.NONE
+    except ValueError:
+        return PowerCommand.NONE

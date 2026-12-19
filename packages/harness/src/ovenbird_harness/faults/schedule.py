@@ -33,6 +33,11 @@ from ovenbird_harness.faults.link import (
     HeishaMonRestart,
     TopicStale,
 )
+from ovenbird_harness.faults.power import (
+    StovePowerCompressor,
+    StovePowerHold,
+    StovePowerWallOn,
+)
 from ovenbird_harness.faults.pump import (
     DhwRun,
     ModeChange,
@@ -75,6 +80,9 @@ SCENARIOS: Final[dict[str, Callable[[], Scenario]]] = {
     "envelope_correction": EnvelopeCorrection,
     "room_sensor_fails_high": RoomSensorFailsHigh,
     "wall_panel": WallPanel,
+    "stove_power_hold": StovePowerHold,
+    "stove_power_wall_on": StovePowerWallOn,
+    "stove_power_compressor": StovePowerCompressor,
 }
 HA_SCENARIOS: Final = frozenset(
     {
