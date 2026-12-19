@@ -39,10 +39,14 @@ when it resumes).
 
 Pump power (:mod:`ovenbird_core.control.power`): a pump switched off at the panel raises
 the informational ``pump_off_panel`` alarm until it reports on again (the controller
-refuses meanwhile, and the safety monitor suspends the comfort floor); ovenbird's own
-power switching is journalled as an informational ``pump_power`` event (``started`` when
-it switches the pump off, ``recognised`` when the panel switches it on during that
-episode, ``expired`` when the episode is over).
+refuses meanwhile, and the safety monitor suspends the comfort floor). The loop follows
+the adapter's events of ovenbird's own ``SetHeatpump 0`` during a power-off episode
+(``queued``, ``sent``, ``verified``; ``dropped``, ``refused`` or ``failed`` forget it) and
+hands that to the controller as ``ControlInputs.power_command``: the off is ovenbird's
+only once verified. ovenbird's own power switching is journalled as an informational
+``pump_power`` event (``started`` when the pump confirmed ovenbird's switch-off,
+``recognised`` when the panel switches it on during that episode, ``expired`` when the
+episode is over).
 
 The loop raises five alarms from what each tick saw: ``room_implausible`` (the
 controller's cross-check, which keeps running with a wider threshold during a
@@ -87,7 +91,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from ovenbird.clock import Sleep, iso_z
-from ovenbird.control.adapter import CommandAdapter, CommandEvent
+from ovenbird.control.adapter import CommandAdapter, CommandEvent, CommandStatus
 from ovenbird.control.alarms import (
     POWER_JOURNAL_CODE,
     AlarmBoard,
@@ -119,6 +123,7 @@ from ovenbird_core.control import (
     OvenbirdController,
     OvenbirdState,
     PlanSlice,
+    PowerCommand,
     RoomSensorProfile,
     carry_state,
     control_inputs,
@@ -373,6 +378,9 @@ class ControlLoop:
         self.envelope: EnvelopeWatch | None = None
         self.plan_rule: PlanRule | None = None
         self.dayshift: DayShiftRunner | None = None
+        self.power_command = PowerCommand.NONE
+        if adapter is not None:
+            adapter.listeners.append(self._power_feedback)
 
     @property
     def effective_mode(self) -> Mode:
@@ -473,10 +481,13 @@ class ControlLoop:
         plan = self._plan(moment, inputs)
         if plan is not None:
             inputs = replace(inputs, plan=plan)
+        inputs = replace(inputs, power_command=self.power_command)
         summer_before = self.state.summer_active
         power_before = self.state
         result = self.controller.step(self.state, inputs)
         self.state = result.state
+        if self.state.power_owner is None or not self.state.power_sent:
+            self.power_command = PowerCommand.NONE
         self.stove.after(result.decision, moment)
         self._summer_event(summer_before, result.decision, moment)
         self._power_event(power_before, moment)
@@ -764,7 +775,7 @@ class ControlLoop:
         if state.power_owner is not None and not state.power_wall_override:
             if state.power_on_wanted:
                 switching = "on"
-            elif state.power_sent and not state.power_off_seen:
+            elif state.power_sent and not state.power_verified:
                 switching = "off"
         since: str | None = None
         last = self.last_tick
@@ -782,7 +793,7 @@ class ControlLoop:
             "on_k": rule.on_k,
             "min_off_s": rule.min_off_s,
             "min_on_s": rule.min_on_s,
-            "pump": power_mode.pump_power(state, pump).value,
+            "pump": power_mode.pump_power(state, pump, self.power_command).value,
             "owner": None if state.power_owner is None else state.power_owner.value,
             "shadow": state.power_owner is not None and not state.power_sent,
             "wall_override": state.power_wall_override,
@@ -821,16 +832,16 @@ class ControlLoop:
         message = ""
         owner = after.power_owner or before.power_owner
         cause = "unknown" if owner is None else power_mode.CAUSE_TEXT[owner]
-        if after.power_sent and not before.power_sent and after.power_owner is not None:
+        if after.power_verified and not before.power_verified and after.power_owner is not None:
             kind = AlarmEventKind.STARTED
-            message = f"ovenbird switches the pump off for {cause}"
+            message = f"ovenbird switched the pump off for {cause}; the pump confirmed it"
         elif after.power_wall_override and not before.power_wall_override:
             kind = AlarmEventKind.RECOGNISED
             message = (
                 f"the pump was switched on at the panel while ovenbird had it off for {cause}; "
                 "ovenbird leaves it on until that ends"
             )
-        elif before.power_sent and after.power_owner is None:
+        elif before.power_verified and after.power_owner is None:
             kind = AlarmEventKind.EXPIRED
             message = f"ovenbird's power-off for {cause} is over; the pump is on"
         if kind is None:
@@ -840,6 +851,27 @@ class ControlLoop:
         self.alarms.record(
             AlarmEvent(moment, POWER_JOURNAL_CODE, Severity.INFO, kind, message, detail)
         )
+
+    def _power_feedback(self, event: CommandEvent) -> None:
+        """Follow the adapter's events of ovenbird's own switch-off during a power-off episode.
+
+        Events outside an episode that asks the pump off (or after its verification)
+        are ignored, so a late event of an earlier episode cannot claim a later off.
+        """
+        if event.kind is not IntentKind.PUMP_POWER or event.value != 0:
+            return
+        state = self.state
+        if state.power_owner is None or not state.power_sent or state.power_verified:
+            return
+        match event.status:
+            case CommandStatus.QUEUED | CommandStatus.RETRY:
+                self.power_command = PowerCommand.QUEUED
+            case CommandStatus.SENT:
+                self.power_command = PowerCommand.SENT
+            case CommandStatus.VERIFIED:
+                self.power_command = PowerCommand.VERIFIED
+            case CommandStatus.DROPPED | CommandStatus.REFUSED | CommandStatus.FAILED:
+                self.power_command = PowerCommand.NONE
 
     def _summer_event(self, before: bool, decision: DecisionRecord, moment: Instant) -> None:
         """Journal a switch of the summer state as an informational ``summer_mode`` event."""

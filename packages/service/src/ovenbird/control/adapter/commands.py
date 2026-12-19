@@ -497,6 +497,27 @@ class CommandAdapter(SettingsMixin):
                 "the pump is switched off; not sent",
             )
 
+    def _drop_switch_off_when_off(self, now: Instant, read: Reader) -> None:
+        """Drop a queued switch-off while the pump already reports itself off.
+
+        The off is not ovenbird's to claim (the panel or another controller switched it
+        off first); the controller sees the panel's off and asks nothing more.
+        """
+        pending = self._queue.get(IntentKind.PUMP_POWER)
+        if pending is None or pending.command.value != 0:
+            return
+        if reported_int(read(POWER_SIGNAL)) != 0:
+            return
+        del self._queue[IntentKind.PUMP_POWER]
+        self.counters.superseded += 1
+        self._emit(
+            now,
+            pending.command,
+            CommandStatus.DROPPED,
+            pending.attempt - 1,
+            "the pump already reports off (switched off at the panel); not sent",
+        )
+
     def _drop_duty_in_defrost(self, now: Instant, read: Reader) -> None:
         """Drop a queued maximum-duty command while the pump defrosts and sets its own duty."""
         pending = self._queue.get(IntentKind.MAX_PUMP_DUTY)
@@ -515,13 +536,15 @@ class CommandAdapter(SettingsMixin):
     def _next(self, read: Reader) -> CommandKind | None:
         """Return the kind of the next queued command that may be sent now.
 
-        During a safety hold only a lowered water setpoint may go out; while the pump
-        defrosts it is not switched off (the switch-off waits in the queue).
+        During a safety hold only a lowered water setpoint may go out; a switch-off waits
+        in the queue while the pump defrosts or does not freshly report itself on.
         """
         held = self.safety_hold
         defrosting = reported_int(read(HeishaSignal.DEFROSTING_STATE)) == 1
+        powered = reported_int(read(POWER_SIGNAL)) == 1
         for kind, pending in self._queue.items():
-            if kind is IntentKind.PUMP_POWER and pending.command.value == 0 and defrosting:
+            switch_off = kind is IntentKind.PUMP_POWER and pending.command.value == 0
+            if switch_off and (defrosting or not powered):
                 continue
             if not held:
                 return kind
@@ -563,8 +586,11 @@ class CommandAdapter(SettingsMixin):
         3. nothing during a mode problem or a foreign-writer/verification hold; a
            queued maximum pump duty is dropped while ``Defrosting_State`` reads 1
            (the pump drives its own duty during a defrost and ignores the setting),
-           queued duty and quiet commands while ``Heatpump_State`` reads 0 (the pump
-           is switched off), and a switch-off waits while the pump defrosts;
+           queued duty and quiet commands and a queued switch-off while
+           ``Heatpump_State`` reads 0 (the pump is switched off; an off ovenbird did not
+           publish is not its own), and a switch-off waits while the pump defrosts or
+           does not freshly report itself on (so a later read-back of 0 is a change
+           after ovenbird's publish, never an off that was already there);
         4. during the **safety hold** (any other critical alarm) only queued water
            setpoint decreases (below the reported value) are released;
         5. otherwise the oldest queued command, subject to spacing and budget.
@@ -608,6 +634,7 @@ class CommandAdapter(SettingsMixin):
             return correction
         self._drop_duty_in_defrost(now, read)
         self._drop_while_pump_off(now, read)
+        self._drop_switch_off_when_off(now, read)
         self._drop_operator(now, read)
         if self.hold_reason is not None or self._in_flight is not None or not self._queue:
             return None

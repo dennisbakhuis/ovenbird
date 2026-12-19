@@ -1054,6 +1054,8 @@ def test_a_power_change_at_the_panel_is_not_a_foreign_writer() -> None:
 def test_the_switch_off_waits_for_a_defrost() -> None:
     """A queued switch-off is not released while the pump defrosts, a setpoint still is."""
     rig = Rig(power_off=True)
+    rig.pump.values[HeishaSignal.HEATPUMP_STATE] = 1
+    rig.pump.observed[HeishaSignal.HEATPUMP_STATE] = rig.clock()
     rig.pump.values[HeishaSignal.DEFROSTING_STATE] = 1
     rig.pump.observed[HeishaSignal.DEFROSTING_STATE] = rig.clock()
     power(rig, 0)
@@ -1063,6 +1065,34 @@ def test_the_switch_off_waits_for_a_defrost() -> None:
     command = rig.tick(1.0)
     assert command is not None
     assert command.kind is IntentKind.PUMP_POWER
+
+
+def test_the_switch_off_waits_for_a_pump_reporting_on() -> None:
+    """A switch-off goes out only while the pump freshly reports itself on."""
+    rig = Rig(power_off=True)
+    power(rig, 0)
+    assert rig.tick() is None
+    assert rig.adapter.view().queued == {IntentKind.PUMP_POWER: 0}
+    rig.pump.report(HeishaSignal.HEATPUMP_STATE, 1)
+    command = rig.tick(1.0)
+    assert command is not None
+    assert command.payload == "0"
+
+
+def test_a_queued_switch_off_is_dropped_when_the_pump_is_already_off() -> None:
+    """The panel switched the pump off first: ovenbird's switch-off is dropped, never sent."""
+    rig = Rig(power_off=True)
+    rig.pump.values[HeishaSignal.HEATPUMP_STATE] = 1
+    rig.pump.observed[HeishaSignal.HEATPUMP_STATE] = rig.clock()
+    rig.adapter._last_sent_at = rig.clock().monotonic
+    power(rig, 0)
+    assert rig.tick() is None
+    rig.pump.report(HeishaSignal.HEATPUMP_STATE, 0)
+    assert rig.tick(1.0) is None
+    assert rig.adapter.view().queued == {}
+    dropped = rig.events[-1]
+    assert dropped.status is CommandStatus.DROPPED
+    assert dropped.detail == "the pump already reports off (switched off at the panel); not sent"
 
 
 def test_duty_and_quiet_are_not_sent_while_the_pump_is_off() -> None:

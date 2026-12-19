@@ -19,6 +19,7 @@ from ovenbird_core.control import (
     Override,
     OverrideKind,
     PowerCause,
+    PowerCommand,
     PowerConfig,
     PowerMode,
     PumpPower,
@@ -29,7 +30,7 @@ from ovenbird_core.control import (
     replay_inputs,
     state_from_flat,
 )
-from ovenbird_core.control.power import held_intent
+from ovenbird_core.control.power import CAUSE_REASON, held_intent
 from ovenbird_core.control.synthetic import PlantView, synthetic_inputs
 from ovenbird_core.instant import Instant
 
@@ -47,13 +48,19 @@ def config(power: PowerConfig | None = None, **overrides: Any) -> OvenbirdConfig
 
 
 class Run:
-    """Step a controller once a minute through pump power states and room values."""
+    """Step a controller once a minute through pump power states and room values.
+
+    Without an explicit ``command`` the run plays a perfect command adapter: a
+    switch-off the controller asks for in ``auto`` is published at once and verified
+    as soon as the pump reports off.
+    """
 
     def __init__(self, cfg: OvenbirdConfig, state: OvenbirdState | None = None) -> None:
         """Start a run of a controller with ``cfg`` from ``state`` at time zero."""
         self.ctrl = OvenbirdController(cfg)
         self.state = state or self.ctrl.initial_state()
         self.t = 0.0
+        self.command = PowerCommand.NONE
 
     def step(
         self,
@@ -63,9 +70,15 @@ class Run:
         mode: Mode = Mode.AUTO,
         override: Override | None = STOVE_ON,
         room_override: Override | None = None,
+        command: PowerCommand | None = None,
         **plant: Any,
     ) -> StepResult[OvenbirdState]:
         """Step once with the pump reporting ``pump`` and the room at ``room``, then a minute on."""
+        if command is None:
+            if self.command is PowerCommand.SENT and pump == 0:
+                self.command = PowerCommand.VERIFIED
+        else:
+            self.command = command
         view = PlantView(room=room, heatpump_state=pump, **plant)
         inputs = synthetic_inputs(
             Instant.from_unix(T0 + self.t),
@@ -74,10 +87,24 @@ class Run:
             override=override,
             room_override=room_override,
         )
+        inputs = replace(inputs, power_command=self.command)
         result = self.ctrl.step(self.state, inputs)
         self.state = result.state
         self.t += MINUTE
+        self._adapter(result, mode, explicit=command is not None)
         return result
+
+    def _adapter(self, result: StepResult[OvenbirdState], mode: Mode, *, explicit: bool) -> None:
+        """Follow the switch-off command as a perfect adapter would (unless given explicitly)."""
+        state = result.state
+        if state.power_owner is None or not state.power_sent:
+            self.command = PowerCommand.NONE
+            return
+        asked = power_intent(result) == CommandIntent(
+            IntentKind.PUMP_POWER, 0, CAUSE_REASON[state.power_owner]
+        )
+        if not explicit and asked and mode is Mode.AUTO and self.command is PowerCommand.NONE:
+            self.command = PowerCommand.SENT
 
     def steps(self, minutes: int, *args: Any, **kwargs: Any) -> list[StepResult[OvenbirdState]]:
         """Step ``minutes`` times with the same inputs."""
@@ -154,13 +181,15 @@ def test_stove_switches_the_pump_off_and_on_again() -> None:
     assert power_intent(off) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
     assert run.state.power_owner is PowerCause.STOVE
     assert run.state.power_sent
-    assert "switching the pump off for the wood stove" in off.decision.note
+    assert "asking the pump off for the wood stove" in off.decision.note
     own = run.step(23.2, 0)
     assert own.decision.ladder is not LadderLevel.REFUSE
     assert own.decision.controller_state["pump_power"] == "off_ovenbird"
     assert "pump_off" in str(own.decision.controller_state["frozen_by"])
     assert power_intent(own) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
-    waiting = run.steps(18, 22.4, 0)
+    assert run.state.power_verified
+    assert run.state.power_off_at == pytest.approx(own.decision.at.monotonic)
+    waiting = run.steps(19, 22.4, 0)
     assert all(power_intent(r) == off.intents[-1] for r in waiting)
     assert "minimum off time" in waiting[-1].decision.note
     on = run.step(22.4, 0)
@@ -386,3 +415,184 @@ def test_power_config_validates_its_thresholds() -> None:
         PowerConfig(off_k=1.0, on_k=1.5)
     assert PowerConfig(mode="relative").mode is PowerMode.RELATIVE  # type: ignore[arg-type]
     assert PumpPower.OFF_PANEL.value == "off_panel"
+
+
+def power_intents(results: list[StepResult[OvenbirdState]]) -> list[int]:
+    """Return the values of every pump power intent of ``results``."""
+    return [i.value for r in results for i in r.intents if i.kind is IntentKind.PUMP_POWER]
+
+
+@pytest.mark.parametrize("command", [PowerCommand.NONE, PowerCommand.QUEUED])
+def test_a_wall_off_before_the_switch_off_went_out_is_the_panels(command: PowerCommand) -> None:
+    """Asked off but nothing published (a hold, the queue): a pump that goes off is the panel's.
+
+    ovenbird drops its request and never switches the pump on, not after the stove
+    episode either.
+    """
+    run = Run(config(PowerConfig(stove=True, min_off_s=0.0)))
+    asked = run.step(23.5, command=command)
+    assert power_intent(asked) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
+    assert not run.state.power_verified
+    wall = run.steps(5, 23.5, 0, command=command)
+    assert all(r.decision.reason is ReasonCode.PUMP_OFF_PANEL for r in wall)
+    assert all(r.intents == () for r in wall)
+    assert wall[-1].decision.controller_state["pump_power"] == "off_panel"
+    assert run.state.power_owner is None
+    assert run.state.power_panel_off
+    after = run.steps(30, 21.0, 0, override=Override(OverrideKind.STOVE, 0.0))
+    assert power_intents(after) == []
+    back = run.step(21.0, 1, override=None)
+    assert back.decision.ladder is not LadderLevel.REFUSE
+    assert power_intent(back) is None
+
+
+def test_the_off_becomes_ovenbirds_only_once_verified() -> None:
+    """In flight, an off counts as ovenbird's pending; the verification claims it."""
+    run = Run(config(STOVE_RULE))
+    asked = run.step(23.5, command=PowerCommand.NONE)
+    assert "asking the pump off for the wood stove" in asked.decision.note
+    unsent = run.step(23.5, command=PowerCommand.NONE)
+    assert "nothing sent yet" in unsent.decision.note
+    queued = run.step(23.5, command=PowerCommand.QUEUED)
+    assert "waits in the queue" in queued.decision.note
+    sent = run.step(23.5, command=PowerCommand.SENT)
+    assert "sent, waiting for the pump to confirm" in sent.decision.note
+    pending = run.step(23.5, 0, command=PowerCommand.SENT)
+    assert pending.decision.ladder is not LadderLevel.REFUSE
+    assert pending.decision.controller_state["pump_power"] == "off_ovenbird"
+    assert pending.decision.controller_state["power_command"] == "sent"
+    assert not run.state.power_verified
+    verified = run.step(23.5, 0, command=PowerCommand.VERIFIED)
+    assert run.state.power_verified
+    assert run.state.power_off_at == pytest.approx(verified.decision.at.monotonic)
+    assert "off by ovenbird for the wood stove" in verified.decision.note
+    restored = state_from_flat(run.state.as_flat())
+    assert restored.power_verified
+
+
+def test_a_dropped_switch_off_claims_nothing_and_is_asked_again() -> None:
+    """A switch-off that was sent and then dropped or failed leaves no claim."""
+    run = Run(config(STOVE_RULE))
+    run.step(23.5, command=PowerCommand.SENT)
+    lost = run.step(23.5, 1, command=PowerCommand.NONE)
+    assert power_intent(lost) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
+    assert not run.state.power_verified
+    wall = run.step(23.5, 0, command=PowerCommand.NONE)
+    assert wall.decision.reason is ReasonCode.PUMP_OFF_PANEL
+    assert run.state.power_owner is None
+
+
+def test_an_episode_that_ends_before_the_verification_switches_nothing_on() -> None:
+    """The stove ends while the switch-off is queued: the request is dropped, no switch-on."""
+    run = Run(config(PowerConfig(stove=True, min_off_s=0.0)))
+    run.step(23.5, command=PowerCommand.QUEUED)
+    end = run.step(21.0, command=PowerCommand.QUEUED, override=Override(OverrideKind.STOVE, 0.0))
+    assert power_intent(end) is None
+    assert "no longer asks the pump off" in end.decision.note
+    assert run.state.power_owner is None
+
+
+def test_an_episode_end_waits_for_a_switch_off_in_flight() -> None:
+    """Ended while the switch-off is in flight: wait; once verified, switch on as usual."""
+    run = Run(config(PowerConfig(stove=True, min_off_s=0.0)))
+    stop = Override(OverrideKind.STOVE, 0.0)
+    run.step(23.5, command=PowerCommand.SENT)
+    wait = run.step(21.0, command=PowerCommand.SENT, override=stop)
+    assert power_intent(wait) is None
+    assert "in flight, waiting for its outcome" in wait.decision.note
+    assert run.state.power_owner is PowerCause.STOVE
+    on = run.step(21.0, 0, command=PowerCommand.VERIFIED, override=stop)
+    assert power_intent(on) == CommandIntent(IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON)
+
+
+def test_a_hold_repeats_a_switch_on_only_after_a_verified_off() -> None:
+    """``held_intent`` never asks the pump on for an off ovenbird has not verified."""
+    asked_on = OvenbirdState(power_owner=PowerCause.STOVE, power_sent=True, power_on_wanted=True)
+    assert held_intent(asked_on) is None
+    verified = replace(asked_on, power_verified=True)
+    assert held_intent(verified) == CommandIntent(
+        IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON
+    )
+
+
+def test_a_wall_on_wins_through_a_room_dip_and_a_lost_room() -> None:
+    """The wall override ends only with the stove episode, not on the room's threshold or trust."""
+    run = Run(config(PowerConfig(stove=True, min_off_s=0.0, min_on_s=0.0)))
+    switched_off(run)
+    run.step(23.5, 1)
+    assert run.state.power_wall_override
+    dip = run.steps(3, 22.0, 1)
+    lost = run.steps(3, 23.5, 1, stale=frozenset({"ha/sensor.living_room_temperature"}))
+    hot = run.steps(30, 23.5, 1)
+    assert power_intents([*dip, *lost, *hot]) == []
+    assert run.state.power_wall_override
+    assert run.state.power_owner is PowerCause.STOVE
+    run.step(21.0, 1, override=Override(OverrideKind.STOVE, 0.0))
+    assert run.state.power_owner is None
+    assert not run.state.power_wall_override
+
+
+def test_a_wall_on_wins_through_manual_mode() -> None:
+    """Manual mode in between does not end the wall override of the stove episode."""
+    run = Run(config(PowerConfig(stove=True, min_off_s=0.0, min_on_s=0.0)))
+    switched_off(run)
+    run.step(23.5, 1)
+    run.step(23.5, 1, mode=Mode.MANUAL, override=Override(OverrideKind.SETPOINT, 30.0))
+    assert run.state.power_wall_override
+    assert power_intents(run.steps(5, 23.5, 1)) == []
+
+
+def test_no_switch_off_inside_the_compressors_minimum_run() -> None:
+    """A compressor that started minutes ago runs its minimum-run window before the switch-off."""
+    cfg = config(PowerConfig(stove=True, min_on_s=0.0))
+    run = Run(cfg)
+    run.step(21.0, 1, override=None, compressor_hz=0)
+    run.steps(2, 21.0, 1, override=None, compressor_hz=40)
+    early = run.step(23.5, 1, compressor_hz=40)
+    assert power_intent(early) is None
+    assert "the compressor started less than 30 min ago" in early.decision.note
+    window = run.steps(27, 23.5, 1, compressor_hz=40)
+    assert power_intents(window) == []
+    late = run.step(23.5, 1, compressor_hz=40)
+    assert power_intent(late) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
+
+
+def test_a_stopped_compressor_may_be_switched_off_at_once() -> None:
+    """A compressor that stopped is no reason to wait."""
+    run = Run(config(PowerConfig(stove=True, min_on_s=0.0)))
+    run.steps(2, 21.0, 1, override=None, compressor_hz=40)
+    result = run.step(23.5, 1, compressor_hz=0)
+    assert power_intent(result) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
+
+
+def summer_off(state: OvenbirdState) -> OvenbirdState:
+    """Return ``state`` inside ovenbird's verified summer off, as a stale restart keeps it."""
+    return replace(
+        state,
+        power_owner=PowerCause.SUMMER,
+        power_sent=True,
+        power_verified=True,
+        power_off_seen=True,
+        power_off_at=-7200.0,
+    )
+
+
+def test_a_reset_summer_mean_keeps_the_summer_off() -> None:
+    """After a stale restart the young summer mean does not switch the pump on."""
+    summer = SummerConfig()
+    run = Run(config(PowerConfig(summer=True, min_off_s=0.0), summer=summer))
+    run.state = summer_off(run.state)
+    warming = run.steps(120, None, 0, override=None, outside=25.0)
+    assert power_intents(warming) == [0] * 120
+    assert run.state.power_owner is PowerCause.SUMMER
+    assert not run.state.summer_active
+
+
+def test_a_cold_young_summer_mean_ends_the_summer_off() -> None:
+    """A young mean already below the summer switch's on threshold ends the off."""
+    summer = SummerConfig()
+    run = Run(config(PowerConfig(summer=True, min_off_s=0.0), summer=summer))
+    run.state = summer_off(run.state)
+    on = run.step(None, 0, override=None, outside=5.0)
+    assert power_intent(on) == CommandIntent(IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON)
+    assert "summer switch ended" in on.decision.note
