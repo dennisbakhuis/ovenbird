@@ -510,7 +510,11 @@ Every pro request follows the operator rules: refused (never clamped) outside it
 compare-and-set on the fresh reported value, refused during a defrost, a DHW run or any
 hold, one operator request at a time, verified on the read-back topic, journalled,
 counted against the budget and the rate limits. An action is verified by its effect
-(`Defrosting_State` 1 within 10 min, `Error` "No error" within 5 min) and never retried.
+(`Defrosting_State` 1 within 10 min, `Error` "No error" within 5 min) and never retried,
+also not after a publish that raised (it may have reached the pump: `failed`, the budget
+counts it once). An operator request not sent within `OPERATOR_EXPIRY_S` (2 min) of the
+request is dropped as expired (`expired: ...`), also while the command link is down (the
+control loop expires it then), so it never goes out after a broker outage.
 The harness invariants (`pro_setting`) fail any pro topic, queue or publish while pro
 mode is off.
 

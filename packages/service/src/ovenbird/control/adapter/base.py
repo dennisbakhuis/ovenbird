@@ -42,10 +42,15 @@ from ovenbird_core.control import IntentKind
 
 @dataclass(slots=True)
 class _Pending:
-    """A queued command and the number of the attempt it is on."""
+    """A queued command, the number of the attempt it is on and when an operator asked.
+
+    ``queued_at`` (monotonic s) is set for an operator's pump setting or action only;
+    such a request expires (see :meth:`~.settings.SettingsMixin.expire_operator`).
+    """
 
     command: Command
     attempt: int
+    queued_at: float | None = None
 
 
 @dataclass(slots=True)

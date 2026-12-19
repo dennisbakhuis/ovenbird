@@ -19,6 +19,12 @@ its effect after the publish (``Defrosting_State`` 1, ``Error`` "No error"), ``f
 when it does not within the action's timeout. A failed action raises no alarm and is
 never retried (a second defrost or reboot is the operator's decision).
 
+An operator's request belongs to the moment it was made: one not sent within
+``OPERATOR_EXPIRY_S`` (2 min) is dropped as expired (:meth:`SettingsMixin.expire_operator`),
+so a force defrost queued before a broker outage does not go out hours later. A publish of
+an action that raised (a PUBACK timeout: it may have reached the pump) concludes the action
+as ``failed``, not retried; the budget counts it once.
+
 A third kind of request restores the pump-state snapshot taken at go-live
 (:meth:`SettingsMixin.request_restore`, "Release control").
 """
@@ -66,6 +72,7 @@ from ovenbird_core.control.observe import as_number
 
 OPERATOR_SPACING_S: Final = 600.0
 OPERATOR_DAY_LIMIT: Final = 6
+OPERATOR_EXPIRY_S: Final = 120.0
 CHANGE_NOTICE_S: Final = 86_400.0
 
 
@@ -343,7 +350,7 @@ class SettingsMixin(LinkMixin):
         self.operator_writes[setting] = OperatorWrite(
             now.wall, actor, reported, value, CommandStatus.QUEUED
         )
-        self._queue[setting] = _Pending(command, 1)
+        self._queue[setting] = _Pending(command, 1, now.monotonic)
         detail = f"{OPERATOR_PREFIX}{actor}: {setting.value} {reported} → {value}"
         if comment:
             detail += f" ({comment})"
@@ -415,7 +422,7 @@ class SettingsMixin(LinkMixin):
         )
         self._operator_requests.append((now.wall.timestamp(), action))
         self.operator_writes[action] = OperatorWrite(now.wall, actor, None, 1, CommandStatus.QUEUED)
-        self._queue[action] = _Pending(command, 1)
+        self._queue[action] = _Pending(command, 1, now.monotonic)
         detail = (
             f"{OPERATOR_PREFIX}{actor}: {action.value} (waits up to "
             f"{spec.timeout_s / 60:.0f} min for {spec.signal.removeprefix('main/')} {spec.done})"
@@ -639,6 +646,39 @@ class SettingsMixin(LinkMixin):
             f"(it reports {seen}); not retried"
         )
         self._emit(now, command, CommandStatus.FAILED, watched.attempt, detail)
+
+    def expire_operator(self, now: Instant) -> tuple[CommandEvent, ...]:
+        """Drop the operator requests queued longer than ``OPERATOR_EXPIRY_S`` ago.
+
+        The adapter ticks only while the command link is up; the control loop calls
+        this on every tick too, so the status shows the expiry during an outage.
+
+        Parameters
+        ----------
+        now
+            Current instant.
+
+        Returns
+        -------
+        tuple of CommandEvent
+            One ``dropped`` event (detail ``expired: ...``) per expired request.
+        """
+        events: list[CommandEvent] = []
+        for kind, pending in list(self._queue.items()):
+            since = pending.queued_at
+            if since is None or now.monotonic - since < OPERATOR_EXPIRY_S:
+                continue
+            del self._queue[kind]
+            waited = now.monotonic - since
+            detail = (
+                f"expired: not sent within {OPERATOR_EXPIRY_S / 60:.0f} min of the request "
+                f"(waited {waited / 60:.0f} min; the command link was down or the queue busy)"
+            )
+            LOGGER.warning("operator request %s %s", kind.value, detail)
+            events.append(
+                self._emit(now, pending.command, CommandStatus.DROPPED, pending.attempt - 1, detail)
+            )
+        return tuple(events)
 
     def _drop_operator(self, now: Instant, read: Reader) -> None:
         """Drop queued operator requests the pump state or pro mode no longer allows."""

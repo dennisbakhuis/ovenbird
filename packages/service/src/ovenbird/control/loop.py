@@ -468,6 +468,8 @@ class ControlLoop:
         """
         moment = now or self.runtime.clock()
         self._apply_pending(moment)
+        if self.adapter is not None:
+            self.adapter.expire_operator(moment)
         mode = self.effective_mode
         snapshot = self.runtime.store.snapshot(moment)
         request = self.stove.live(moment)

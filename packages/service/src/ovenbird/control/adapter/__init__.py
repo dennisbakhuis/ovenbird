@@ -101,6 +101,7 @@ from ovenbird.control.adapter.publish import (
 from ovenbird.control.adapter.settings import (
     CHANGE_NOTICE_S,
     OPERATOR_DAY_LIMIT,
+    OPERATOR_EXPIRY_S,
     OPERATOR_SPACING_S,
     restore_target,
 )
@@ -114,6 +115,7 @@ __all__ = [
     "CONFIRM_CODES",
     "LOGGER",
     "OPERATOR_DAY_LIMIT",
+    "OPERATOR_EXPIRY_S",
     "OPERATOR_PREFIX",
     "OPERATOR_REASON",
     "OPERATOR_SPACING_S",

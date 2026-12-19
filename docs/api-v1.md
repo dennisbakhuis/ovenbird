@@ -484,8 +484,9 @@ The command journal (audit trail), same window and limit rules as `decisions`.
 
 `status`: `queued`, `sent`, `verified`, `retry`, `failed`, `refused` (publish guard,
 allowlist, hold or mode) or `dropped` (queue cleared by a hold or a mode change, a value
-the controller no longer wants, pre-empted by a safety correction, or an operator's
-write that a defrost, DHW run or hold overtook). Safety corrections are ordinary events
+the controller no longer wants, pre-empted by a safety correction, an operator's
+write that a defrost, DHW run or hold overtook, or an operator's request not sent within
+2 min of the request, `detail` `expired: ...`). Safety corrections are ordinary events
 whose `detail` starts with `safety correction`. `kind` is a controller intent
 (`water_setpoint`, `max_pump_duty`, `quiet_mode`, `pump_power`), an operator's pump
 setting (`heat_delta`, `pump_flowrate_mode`, `heating_off_outdoor`, and in pro mode
@@ -1603,7 +1604,9 @@ read-back topic with retries, daily write budget and journal — but is **refuse
 clamped**, written only when `expect` equals the fresh reported value
 (compare-and-set), never during a defrost, a DHW run or any hold, one write at a time.
 A failed verification raises `verification_failed` and does **not** hold setpoint
-control. Accepted writes are audited (`pump_setting`).
+control. A write not sent within **2 min** of the request (`OPERATOR_EXPIRY_S`, for
+example while the broker is down) is dropped as expired (`dropped`, `detail`
+`expired: ...`). Accepted writes are audited (`pump_setting`).
 
 The pro settings need pro mode (`pump_pro_enabled`). Commands, payload encodings and
 read-back topics follow HeishaMon (`commands.cpp`, `decode.h`, `MQTT-Topics.md`); where
@@ -1660,8 +1663,13 @@ or any hold. The payload is always `1`. Accepted requests are audited (`pump_act
 An action has no setting to read back. Its turn in flight ends with the publish, so
 ovenbird's own commands go on meanwhile; it is **verified** when the pump reports the
 value above after the publish and within the timeout, and **failed** otherwise. A
-failed action raises no alarm and is never retried: a second defrost or reset is the
-operator's decision. HeishaMon has no separate force-defrost state, and `SetReset`
+publish that raised (a PUBACK timeout: the frame may have reached the pump) also ends
+the action as **failed** (`detail` "... may have reached the pump; not retried"),
+counted once against the budget. A failed action raises no alarm and is never retried:
+a second defrost or reset is the operator's decision. A request, like a pump-setting
+write, expires when it is not sent within **2 min** (`OPERATOR_EXPIRY_S`; for example
+while the broker is down): it ends as `dropped` with `detail` `expired: ...`, also in
+`last`, so a force defrost asked before an outage never goes out hours later. HeishaMon has no separate force-defrost state, and `SetReset`
 is HeishaMon's "error reset (reboot)" frame: the pump restarts its controller, and an
 error whose cause remains comes back.
 

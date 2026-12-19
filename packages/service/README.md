@@ -72,7 +72,9 @@ stop delta (`SetHeaterStopDelta`, −8 to 0 K) — and two confirmed one-shot ac
 (`SetForceDefrost`, only while the compressor runs, verified by `Defrosting_State` 1
 within 10 min) and error reset (`SetReset`, only while `Error` reports a code, verified
 by "No error" within 5 min). An action leaves the in-flight slot at its publish and is
-never retried. The adapter's topic allowlist is the closed set of sixteen topics; while
+never retried, not even after a publish that raised (it ends `failed`). An operator
+request not sent within 2 min (`OPERATOR_EXPIRY_S`, for example during a broker outage)
+is dropped as expired. The adapter's topic allowlist is the closed set of sixteen topics; while
 pro mode is off every pro request is refused (`pro_disabled`) and the harness fails any
 pro publish.
 

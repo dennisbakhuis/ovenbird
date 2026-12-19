@@ -615,6 +615,7 @@ class CommandAdapter(SettingsMixin):
             :meth:`published` or :meth:`publish_failed`.
         """
         self._roll_day(now)
+        self.expire_operator(now)
         self._watch_board(now, board)
         self._expire_hold(now)
         self._watch_settings(now, read)
@@ -676,14 +677,29 @@ class CommandAdapter(SettingsMixin):
         self._start_watch(command, now)
 
     def publish_failed(self, command: Command, now: Instant, error: str) -> None:
-        """Put ``command`` back at the head of the queue after a failed publish."""
+        """Put ``command`` back at the head of the queue after a failed publish.
+
+        A one-shot action is not put back: the publish may have reached the pump (a
+        PUBACK timeout), so it concludes as ``failed`` and is never sent again. An
+        operator's setting goes back with a new request time, so it expires when the
+        link stays down.
+        """
         flying = self._in_flight
         if flying is None or flying.command != command:
             return
         self._in_flight = None
-        if not command.corrective and command.kind not in self._queue:
-            self._queue = {command.kind: _Pending(command, flying.attempt), **self._queue}
         LOGGER.warning("publishing %s failed: %s", command.topic, error)
+        if command.action:
+            self.counters.failed += 1
+            detail = (
+                f"publishing to {command.topic} failed ({error}); it may have reached the "
+                "pump; not retried"
+            )
+            self._emit(now, command, CommandStatus.FAILED, flying.attempt, detail)
+            return
+        if not command.corrective and command.kind not in self._queue:
+            since = now.monotonic if command.operator else None
+            self._queue = {command.kind: _Pending(command, flying.attempt, since), **self._queue}
 
     def status(self, now: Instant | None = None) -> dict[str, Any]:
         """Return the API form of the adapter state."""
