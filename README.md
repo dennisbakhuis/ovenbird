@@ -211,6 +211,13 @@ page that explains the terms it uses.
   Home Assistant app wrapper.
 - A simulated heat pump and HeishaMon for development, and a stack that runs without a pump.
 
+## Hot water
+
+The author does not use domestic hot water (DHW) on his installation, so ovenbird does not
+control it. It does monitor hot-water runs: while the three-way valve is on hot water, control
+is frozen and the energy is accounted separately from space heating. The hot-water parts are
+deliberately kept open, and pull requests from people who do use hot water are very welcome.
+
 ## Status
 
 Pre-alpha. The whole system runs closed loop on a simulated plant fitted to recorded heat

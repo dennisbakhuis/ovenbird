@@ -76,8 +76,9 @@ As seen in the recorded data:
 
 One heating zone, heating only, Direct mode, °C, no buffer tank or mixing valves; tested on
 one Aquarea J monobloc first. Not supported in v1: zone 2, cooling, buffer tanks, bivalent/backup
-heater logic, DHW optimisation. **DHW**: the controller never writes DHW; DHW runs
-(`ThreeWay_Valve_State`) are treated like defrost (all feedback frozen). The wizard reads
+heater logic, DHW optimisation. **DHW**: DHW control is out of scope for now and open for
+contributions (the author does not use hot water). Today the controller never writes DHW
+settings; DHW runs (`ThreeWay_Valve_State`) are treated like defrost (all feedback frozen). The wizard reads
 `main/*` (`Heat_Pump_Model`, zones, operating mode, buffer) and refuses or warns on
 unsupported topology. Capabilities per model are data-driven.
 
