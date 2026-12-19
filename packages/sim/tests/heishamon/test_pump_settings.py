@@ -1,4 +1,4 @@
-"""The three operator pump settings on the simulated board, parsed as HeishaMon parses them."""
+"""The operator pump settings on the simulated board, parsed as HeishaMon parses them."""
 
 from __future__ import annotations
 
@@ -37,10 +37,18 @@ def test_heating_off_outdoor_temp_follows_the_frame_byte(payload: str, expected:
     assert registers.topics()["Heating_Off_Outdoor_Temp"] == str(expected)
 
 
-def test_the_board_knows_every_allowlisted_command_and_topic() -> None:
-    """Every allow-listed pump setting has a command and a main topic on the board."""
+def test_the_board_knows_every_operator_command_and_topic() -> None:
+    """Every non-pro pump setting has a command and a main topic on the board."""
     topics = Registers().topics()
     for spec in PUMP_SETTINGS.values():
+        if spec.pro:
+            continue
         assert Command(spec.command).value == spec.command
         assert spec.signal.removeprefix("main/") in topics
     assert set(PUMP_SETTINGS) == set(PumpSetting)
+
+
+def test_the_board_leaves_the_pro_settings_out() -> None:
+    """Pro settings are tested at unit and harness level, so the board does not simulate them."""
+    known = {command.value for command in Command}
+    assert all(spec.command not in known for spec in PUMP_SETTINGS.values() if spec.pro)
