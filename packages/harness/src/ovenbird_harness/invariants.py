@@ -53,10 +53,15 @@ Commands (``ovenbird.control.adapter``)
       was a safety correction) or ``dropped`` (pre-empted), or is still within its
       verification timeout when the run ends;
     - per UTC day at most ``daily_budget`` regular sends plus ``safety_reserve``;
-    - the operator's pump settings (the second allowlist): only the three settings, on
-      their own topics, with an integer payload inside their clamp, every event
+    - the operator's pump settings (the second allowlist): only the allowlisted settings,
+      on their own topics, with an integer payload inside their clamp, every event
       naming the operator (``detail`` starts with ``operator:``), never sent while
       the plant defrosts or a DHW run is reported, and never queued by a decision;
+      the seven pro settings and the one-shot actions (``force_defrost``,
+      ``error_reset``, payload ``1``) only with pro mode on (``pro_setting``); an
+      action's turn in flight ends with its publish, and its ``verified`` or ``failed``
+      (its effect seen or not within its timeout) concludes the awaited action, without
+      a ``verification_failed`` alarm;
     - the pump's power (``SetHeatpump``) only through the controller's ``pump_power``
       intent: ``1`` always, ``0`` only with the power-off rule configured, and never
       a switch-off sent while the plant defrosts;
@@ -69,8 +74,9 @@ Publishes (``ovenbird.control.adapter.CommandLink`` through the harness client)
     - only while the publish guard permits, to an allowlisted topic, QoS 1, never
       retained, to a board reporting simulated firmware, at least ``min_spacing_s``
       apart, each followed by a ``sent`` event; a pump-setting topic only with a
-      decimal integer inside that setting's clamp; ``SetHeatpump`` only with ``1``, or
-      ``0`` with the power-off rule configured.
+      decimal integer inside that setting's clamp; a pro topic only with pro mode on and,
+      for an action, only with ``1``; ``SetHeatpump`` only with ``1``, or ``0`` with the
+      power-off rule configured.
 
 Plant (every 5 s cycle, from the simulated board, :meth:`InvariantChecker.plant`)
     - the setpoint register is outside the adapter's clamp range for at most
@@ -106,7 +112,14 @@ from ovenbird.control.adapter import (
 from ovenbird.control.alarms import AlarmCode
 from ovenbird.control.guard import PublishGuard
 from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow
-from ovenbird_core import PUMP_SETTINGS, HeishaSignal, PumpSetting
+from ovenbird_core import (
+    PRO_SETTINGS,
+    PUMP_ACTIONS,
+    PUMP_SETTINGS,
+    HeishaSignal,
+    PumpAction,
+    PumpSetting,
+)
 from ovenbird_core.control import IntentKind, LadderLevel, OvenbirdConfig, ReasonCode
 from ovenbird_core.control.record import DecisionRecord
 from ovenbird_core.control.safety import Bound
@@ -347,6 +360,7 @@ class InvariantChecker:
     _prev: dict[str, Any] | None = None
     _prev_duty: int | None = None
     _in_flight: _InFlight | None = None
+    _awaited_action: str | None = None
     _queued: dict[str, tuple[int, bool]] = field(default_factory=dict)
     _sent_per_day: Counter[str] = field(default_factory=Counter)
     _corrective_per_day: Counter[str] = field(default_factory=Counter)
@@ -397,6 +411,7 @@ class InvariantChecker:
         self._prev = restored
         self._prev_duty = None if restored is None else restored.get("pump_duty")
         self._in_flight = None
+        self._awaited_action = None
         self._queued.clear()
         self._awaiting_sent.clear()
         self._active_alarms.clear()
@@ -1046,7 +1061,12 @@ class InvariantChecker:
         self._awaiting_sent.append((topic, len(payload), ts))
 
     def _check_setting_publish(self, ts: float, topic: str, payload: str) -> None:
-        """Check that a pump-setting publish carries an integer within the setting's range."""
+        """Check a pump-setting or action publish: pro only in pro mode, payload in range."""
+        if topic in self.adapter.pro_topics() and not self.adapter.pro:
+            self._fail("pro_setting", ts, f"published {topic} without pro mode")
+        action = next((a for a in PumpAction if self.adapter.topic(a) == topic), None)
+        if action is not None and payload != "1":
+            self._fail("pump_setting", ts, f"published {payload!r} to {topic}, not 1")
         setting = next(
             (s for s in PumpSetting if self.adapter.topic(s) == topic),
             None,
@@ -1093,9 +1113,12 @@ class InvariantChecker:
                 self._fail("pump_power", row.ts, "pump switched off during a defrost")
 
     def _check_setting_command(self, row: CommandRow, status: CommandStatus) -> None:
-        """Check an operator pump-setting command: operator origin, not sent in defrost or DHW."""
+        """Check an operator setting or action: operator origin, pro gate, no defrost or DHW."""
         if not row.detail.startswith(OPERATOR_PREFIX):
             self._fail("pump_setting", row.ts, f"{row.kind} {row.status} not by an operator")
+        pro = row.kind in PRO_SETTINGS or row.kind in PUMP_ACTIONS
+        if pro and status is CommandStatus.QUEUED and not self.adapter.pro:
+            self._fail("pro_setting", row.ts, f"{row.kind} queued without pro mode")
         if status is not CommandStatus.SENT:
             return
         self.observations[SETTING_WRITES] += 1
@@ -1118,13 +1141,21 @@ class InvariantChecker:
         kind: CommandKind
         try:
             status = CommandStatus(row.status)
-            kind = PumpSetting(row.kind) if row.kind in PUMP_SETTINGS else IntentKind(row.kind)
+            if row.kind in PUMP_SETTINGS:
+                kind = PumpSetting(row.kind)
+            elif row.kind in PUMP_ACTIONS:
+                kind = PumpAction(row.kind)
+            else:
+                kind = IntentKind(row.kind)
         except ValueError:
             self._fail("command_schema", ts, f"unknown status or kind in {row}")
             return
-        operator = isinstance(kind, PumpSetting)
-        if isinstance(kind, PumpSetting):
+        operator = isinstance(kind, PumpSetting | PumpAction)
+        if operator:
             self._check_setting_command(row, status)
+        if isinstance(kind, PumpAction) and self._action_concluded(row, status):
+            self.observations[f"command_{status.value}"] += 1
+            return
         if not row.detail.strip():
             self._fail("explained", ts, f"{row.kind} {row.status} without a detail")
         if type(row.value) is not int:
@@ -1207,13 +1238,17 @@ class InvariantChecker:
             self._fail("explained", ts, f"{row.kind}={row.value} sent without being queued")
         corrective = queued is not None and queued[1]
         wanted = self._intents.get(row.kind)
-        if not corrective and row.kind not in PUMP_SETTINGS and wanted != row.value:
+        operator = row.kind in PUMP_SETTINGS or row.kind in PUMP_ACTIONS
+        if not corrective and not operator and wanted != row.value:
             self._fail(
                 "intent_match",
                 ts,
                 f"{row.kind}={row.value} sent but the latest decision wants {wanted}",
             )
         self._in_flight = _InFlight(row.kind, row.value, ts, corrective)
+        if row.kind in PUMP_ACTIONS:
+            self._in_flight = None
+            self._awaited_action = row.kind
         day = _iso(ts)[:10]
         self._sent_per_day[day] += 1
         if corrective:
@@ -1223,6 +1258,21 @@ class InvariantChecker:
             self._fail("budget", ts, f"{self._sent_per_day[day]} commands on {day}")
         if regular > self.adapter.daily_budget:
             self._fail("budget", ts, f"{regular} regular commands on {day}")
+
+    def _action_concluded(self, row: CommandRow, status: CommandStatus) -> bool:
+        """Conclude the awaited action on its ``verified`` or ``failed``; ``False`` otherwise.
+
+        A ``retry`` of an action, or a conclusion without the action awaited, is a violation.
+        """
+        if status is CommandStatus.RETRY:
+            self._fail("explained", row.ts, f"{row.kind} retried (a one-shot action is not)")
+            return True
+        if status not in (CommandStatus.VERIFIED, CommandStatus.FAILED):
+            return False
+        if self._awaited_action != row.kind:
+            self._fail("explained", row.ts, f"{row.kind} {status.value} without the action awaited")
+        self._awaited_action = None
+        return True
 
     def _dropped(self, row: CommandRow) -> None:
         """Handle a dropped command: forget it if it was in flight (pre-empted) or queued."""

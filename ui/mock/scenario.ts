@@ -37,6 +37,10 @@ export function pumpPhaseOf(pump: PumpScenario): PumpPhase {
  *   forces a run, to show it while hot water is hidden)
  * - `weather`: off | stale
  * - `pumpsettings`: missing (GET pump/settings answers 404)
+ * - `pro`: on (pro mode is on, `pump_pro_enabled` stored true, and the pump is a J-series that
+ *   reports the backup heater's delay and deltas: the seven pro rows are writable and force
+ *   defrost is offered) | error (the same, and the pump reports error H76, so error reset is
+ *   offered too)
  * - `alarms`: none | critical
  * - `room`: stale (room sensor not fresh for 2.5 h) | old (held so long that ovenbird trusts it
  *   at 45 %) | untrusted (cooling authority 0)
@@ -96,9 +100,9 @@ export function pumpPhaseOf(pump: PumpScenario): PumpPhase {
  *   the `OVENBIRD_MOCK_APPLY_SPACING_S` environment variable (default 60 s, the service's rule)
  * - `applies`: applies (0 … 100) the mock takes per day before it answers 429 without
  *   `retry_after`; overrides `OVENBIRD_MOCK_APPLY_DAY_LIMIT` (default 30). 0 for either is no limit
- * - `tag`: any short word ([a-z0-9], up to 12): keeps a test's own wood-stove requests, releases
- *   and the pause a release leaves apart from other browsers (the mock stores them per scenario
- *   cookie)
+ * - `tag`: any short word ([a-z0-9], up to 12): keeps a test's own wood-stove requests, releases,
+ *   the pause a release leaves and the pump settings it writes apart from other browsers (the
+ *   mock stores them per scenario cookie)
  *
  * The configuration (stored values, versions) is kept per scenario cookie, so a test that applies
  * a change never moves the version of another browser; without a cookie it is shared.
@@ -114,6 +118,7 @@ export interface Scenario {
   dhw?: 'none';
   weather?: 'off' | 'stale';
   pumpsettings?: 'missing';
+  pro?: 'on' | 'error';
   alarms?: 'none' | 'critical';
   room?: 'stale' | 'old' | 'untrusted';
   clock?: 'behind';
@@ -154,6 +159,7 @@ export const SCENARIO_OPTIONS: {
   dhw: ['none'],
   weather: ['off', 'stale'],
   pumpsettings: ['missing'],
+  pro: ['on', 'error'],
   alarms: ['none', 'critical'],
   room: ['stale', 'old', 'untrusted'],
   clock: ['behind'],

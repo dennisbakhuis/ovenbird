@@ -445,6 +445,7 @@ class CommandSettings(FeatureSettings):
     """Command publishing, holds, the envelope fallback rule and the saved controller state."""
 
     envelope_rule_installed: bool = False
+    pump_pro_enabled: bool = False
     allow_commands: bool = False
     command_brokers: Annotated[tuple[str, ...], NoDecode] = ()
     command_setpoint_register: SetpointRegister = "setcurves_target_high"

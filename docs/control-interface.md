@@ -483,6 +483,35 @@ room_target, away, summer, pump_off_panel, pump_power_on, room_fallback
 periodic, on_change
 ```
 
+## Operator settings and pro mode (outside the controller)
+
+The controller's intents are its only output; pump settings an operator writes never
+pass through it. The service's command adapter keeps a second closed allowlist for those
+(`ovenbird_core.PumpSetting`, `PUMP_SETTINGS`): three always (`heat_delta`,
+`pump_flowrate_mode`, `heating_off_outdoor`), seven more only in **pro mode**
+(`pump_pro_enabled`, off by default; `PRO_SETTINGS`), and two pro one-shot actions
+(`PumpAction`: `force_defrost` → `SetForceDefrost`, `error_reset` → `SetReset`). The
+pump's power, the water setpoint, the maximum duty and the quiet level stay controller
+intents and are never on that list.
+
+| setting | command | range | read back on | HeishaMon source |
+| --- | --- | --- | --- | --- |
+| `quiet_mode_priority` | `SetQuietModePriority` | 0–1 | `Quiet_Mode_Priority` (TOP141) | `commands.cpp` `set_quiet_mode_priority`, byte 11 |
+| `powerful_mode_time` | `SetPowerfulMode` | 0–3 (× 30 min) | `Powerful_Mode_Time` (TOP17) | `set_powerful_mode`, byte 7 |
+| `holiday_mode` | `SetHolidayMode` | 0–1 | `Holiday_Mode_State` (TOP19; 1 and 2 = on) | `set_holiday_mode`, byte 5 |
+| `heater_on_outdoor` | `SetHeaterOnOutdoorTemp` | −15 to 20 °C | `Heater_On_Outdoor_Temp` (TOP78) | `set_heater_on_outdoor_temp`, byte 85; `MQTT-Topics.md` SET46 |
+| `heater_delay_time` | `SetHeaterDelayTime` | 0–60 min | `Heater_Delay_Time` (TOP96) | `set_heater_delay_time`, byte 104; range from HeishaMoNR |
+| `heater_start_delta` | `SetHeaterStartDelta` | −10 to −2 K | `Heater_Start_Delta` (TOP97) | `set_heater_start_delta`, byte 105; range from HeishaMoNR |
+| `heater_stop_delta` | `SetHeaterStopDelta` | −8 to 0 K | `Heater_Stop_Delta` (TOP98) | `set_heater_stop_delta`, byte 106; range from HeishaMoNR |
+
+Every pro request follows the operator rules: refused (never clamped) outside its range,
+compare-and-set on the fresh reported value, refused during a defrost, a DHW run or any
+hold, one operator request at a time, verified on the read-back topic, journalled,
+counted against the budget and the rate limits. An action is verified by its effect
+(`Defrosting_State` 1 within 10 min, `Error` "No error" within 5 min) and never retried.
+The harness invariants (`pro_setting`) fail any pro topic, queue or publish while pro
+mode is off.
+
 ## Safety envelope
 
 `SafetyLimits` (max supply temperature per emitter, min setpoint, envelope band around a

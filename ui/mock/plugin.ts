@@ -60,7 +60,7 @@ import { makeBasics } from './basics.ts';
 import { makeInsightDaily } from './insight.ts';
 import { makePeriods } from './periods.ts';
 import { parseScenario, scenarioKey, scenarioNow, type Scenario } from './scenario.ts';
-import { initialPumpState, pumpSettings, writeSetting } from './pump.ts';
+import { initialPumpState, pumpSettings, triggerAction, writeSetting } from './pump.ts';
 import { makeWeather } from './weather.ts';
 import { sendCsv } from './csv.ts';
 import {
@@ -736,12 +736,24 @@ export function mockApi(): Plugin {
           : {}),
         ...(scenario.dayshift === 'on' ? { control_dayshift_experimental_ok: true } : {}),
         ...(scenario.summer ? { control_summer_enabled: true } : {}),
+        ...(scenario.pro ? { pump_pro_enabled: true } : {}),
       });
       configStates.set(scenarioCookie, found);
     }
     return found;
   };
-  const pump = initialPumpState();
+  const pumps = new Map<string, ReturnType<typeof initialPumpState>>();
+  const pumpFor = (scenarioCookie: string, scenario: Scenario) => {
+    let found = pumps.get(scenarioCookie);
+    if (!found) {
+      found = initialPumpState(Date.now(), {
+        jSeries: scenario.pro !== undefined,
+        error: scenario.pro === 'error' ? 'H76' : scenario.pro ? 'No error' : null,
+      });
+      pumps.set(scenarioCookie, found);
+    }
+    return found;
+  };
   const pausedKeys = new Set<string>();
   const stoveRequests = new Map<string, StoveRequestState>();
   const boostRequests = new Map<string, BoostRequestState | null>();
@@ -957,7 +969,26 @@ export function mockApi(): Plugin {
           return send({ detail: 'no configuration reset is pending' }, 409);
         const pumpMatch = /\/pump\/settings\/([a-z_]+)$/.exec(path);
         if (pumpMatch) {
-          const result = writeSetting(pump, pumpMatch[1] as string, body, now, paused());
+          const result = writeSetting(
+            pumpFor(key, scenario),
+            pumpMatch[1] as string,
+            body,
+            now,
+            paused(),
+            doc().fields['pump_pro_enabled']?.value === true,
+          );
+          return send(result.body, result.status);
+        }
+        const actionMatch = /\/pump\/actions\/([a-z_]+)$/.exec(path);
+        if (actionMatch) {
+          const result = triggerAction(
+            pumpFor(key, scenario),
+            actionMatch[1] as string,
+            body,
+            now,
+            paused(),
+            doc().fields['pump_pro_enabled']?.value === true,
+          );
           return send(result.body, result.status);
         }
         if (path.endsWith('/control/release-hold')) {
@@ -1259,7 +1290,15 @@ export function mockApi(): Plugin {
     if (path.endsWith('/api/v1/pump/settings'))
       return scenario.pumpsettings === 'missing'
         ? send({ detail: 'Not Found' }, 404)
-        : send(pumpSettings(pump, now, paused(), scenario.deice !== undefined));
+        : send(
+            pumpSettings(
+              pumpFor(key, scenario),
+              now,
+              paused(),
+              scenario.deice !== undefined,
+              doc().fields['pump_pro_enabled']?.value === true,
+            ),
+          );
     if (path.endsWith('/api/v1/insight/daily')) {
       const days = Number(param('days') ?? 7);
       if (!Number.isInteger(days) || days < 1 || days > 90)

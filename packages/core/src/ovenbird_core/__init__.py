@@ -40,7 +40,12 @@ from ovenbird_core.heishamon import (
 from ovenbird_core.inputs import InputRouter, MqttSignal, ha_reading, ha_signal
 from ovenbird_core.instant import Instant
 from ovenbird_core.pumpsettings import (
+    NO_ERROR,
+    PRO_SETTINGS,
+    PUMP_ACTIONS,
     PUMP_SETTINGS,
+    PumpAction,
+    PumpActionSpec,
     PumpSetting,
     PumpSettingSpec,
     pump_setting_spec,
@@ -69,6 +74,9 @@ __all__ = [
     "CONTROL_SIGNALS",
     "DEFAULT_BASE",
     "HEARTBEAT_METRICS",
+    "NO_ERROR",
+    "PRO_SETTINGS",
+    "PUMP_ACTIONS",
     "PUMP_SETTINGS",
     "ControlInputs",
     "Controller",
@@ -90,6 +98,8 @@ __all__ = [
     "ParseError",
     "ParseErrorKind",
     "ParseResult",
+    "PumpAction",
+    "PumpActionSpec",
     "PumpSetting",
     "PumpSettingSpec",
     "Reading",

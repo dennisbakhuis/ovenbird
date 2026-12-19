@@ -18,6 +18,9 @@ export const settings: Record<keyof typeof en, string> = {
   group_cycling: 'Pendelbeveiliging',
   group_pump: 'Pompfuncties',
   group_pump_duty: 'Pompvermogen',
+  group_pump_pro: 'Pro-modus',
+  proModeWarning:
+    'Met de pro-modus kan een beheerder op de pagina Warmtepomp (in de expertweergave) nog zeven eigen instellingen van de pomp wijzigen, en een ontdooiing forceren of een pompfout resetten. Die veranderen hoe de pomp zelf werkt, buiten de regeling van ovenbird om. Elke wijziging wordt nog steeds gecontroleerd, gespreid, geteld en vastgelegd.',
   group_stove: 'Houtkachel',
   group_quiet: 'Stille modus',
   group_emitter: 'Soort verwarming',

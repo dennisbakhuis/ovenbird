@@ -443,6 +443,7 @@ class ControlLoop:
             )
             self.adapter.set_envelope_rule(safety)
             self.adapter.set_power_off(new.power is not None)
+            self.adapter.set_pro(settings.pump_pro_enabled)
         if self.safety is not None:
             self.safety.config = monitor_config(settings, safety.max_supply_c)
         for hook in self.reconfigure_hooks:

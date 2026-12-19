@@ -1,6 +1,6 @@
 """The adapter's broker side: the closed topic allowlist and the publishing link.
 
-:class:`AdapterConfig` names the seven command topics and builds their payloads;
+:class:`AdapterConfig` names the sixteen command topics and builds their payloads;
 :class:`CommandLink` is the only code in the service that publishes. Both live in this
 one module, so the publishing guarantee (one publish call, one module naming command
 topics) can be checked on a single file.
@@ -26,7 +26,10 @@ from ovenbird.control.adapter.model import (
 from ovenbird.control.guard import CommandsRefusedError, PublishGuard
 from ovenbird.mqtt import CONNECT_TIMEOUT_S, KEEPALIVE_S, tls_context
 from ovenbird_core import (
+    PRO_SETTINGS,
+    PUMP_ACTIONS,
     PUMP_SETTINGS,
+    PumpAction,
     PumpSetting,
 )
 from ovenbird_core.control import IntentKind, SafetyLimits
@@ -42,6 +45,7 @@ SETPOINT_COMMANDS: Final = {
 QUIET_RANGE: Final = (0, 3)
 POWER_RANGE: Final = (0, 1)
 POWER_COMMAND: Final = "SetHeatpump"
+ACTION_RANGE: Final = (1, 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +99,9 @@ class AdapterConfig:
     power_off
         Whether the controller may switch the pump off (``SetHeatpump`` 0, the opt-in
         power-off rule); switching it on (``SetHeatpump`` 1) is always allowed.
+    pro
+        Pro mode (``pump_pro_enabled``): whether an operator may write the pro pump
+        settings and trigger the one-shot actions.
     """
 
     base: str
@@ -119,6 +126,7 @@ class AdapterConfig:
     allowed_operating_modes: frozenset[int] = frozenset({0})
     envelope_rule: SafetyLimits | None = None
     power_off: bool = False
+    pro: bool = False
 
     def __post_init__(self) -> None:
         """Validate the register and the ranges."""
@@ -152,12 +160,15 @@ class AdapterConfig:
             require_simulated_board=settings.simulation,
             envelope_rule=safety if settings.envelope_rule_installed else None,
             power_off=settings.controller_config().power is not None,
+            pro=settings.pump_pro_enabled,
         )
 
     def command_name(self, kind: CommandKind) -> str:
         """HeishaMon command carrying ``kind``."""
         if isinstance(kind, PumpSetting):
             return PUMP_SETTINGS[kind].command
+        if isinstance(kind, PumpAction):
+            return PUMP_ACTIONS[kind].command
         match kind:
             case IntentKind.WATER_SETPOINT:
                 return SETPOINT_COMMANDS[self.setpoint_register]
@@ -173,22 +184,31 @@ class AdapterConfig:
         return f"{self.base}/{COMMANDS}/{self.command_name(kind)}"
 
     def topics(self) -> frozenset[str]:
-        """Return the closed set of topics the adapter may publish to.
+        """Return the closed set of topics the adapter may ever publish to.
 
         The controller's four intents (water setpoint, maximum duty, quiet level, pump
-        power) and the operator's three pump settings: seven topics, one per setting.
+        power), the operator's ten pump settings and the two one-shot actions: sixteen
+        topics, one per setting. The pro topics are in the set whether pro mode is on or
+        not (the publishing link is built once, and pro mode can be switched on later);
+        the adapter refuses a pro request while :attr:`pro` is off.
         """
-        return frozenset(self.topic(kind) for kind in (*IntentKind, *PumpSetting))
+        return frozenset(self.topic(kind) for kind in (*IntentKind, *PumpSetting, *PumpAction))
 
     def setting_topics(self) -> frozenset[str]:
         """Return the topics of the operator's pump settings (the second allowlist)."""
         return frozenset(self.topic(setting) for setting in PumpSetting)
+
+    def pro_topics(self) -> frozenset[str]:
+        """Return the topics only pro mode may publish to (pro settings and actions)."""
+        return frozenset(self.topic(kind) for kind in (*PRO_SETTINGS, *PumpAction))
 
     def clamp_range(self, kind: CommandKind) -> tuple[int, int]:
         """Inclusive integer range of ``kind``."""
         if isinstance(kind, PumpSetting):
             spec = PUMP_SETTINGS[kind]
             return spec.low, spec.high
+        if isinstance(kind, PumpAction):
+            return ACTION_RANGE
         match kind:
             case IntentKind.WATER_SETPOINT:
                 return self.setpoint_range

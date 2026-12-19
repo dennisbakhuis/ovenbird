@@ -184,6 +184,9 @@ export const fields = {
   'cfg.command_pump_duty_min.help': 'Hard lower limit for commanded pump duty.',
   'cfg.command_pump_duty_max.label': 'Highest pump duty allowed',
   'cfg.command_pump_duty_max.help': 'Hard upper limit for commanded pump duty.',
+  'cfg.pump_pro_enabled.label': 'Pro mode for pump settings',
+  'cfg.pump_pro_enabled.help':
+    'Allows changing quiet mode priority, powerful mode, holiday mode and the backup heater settings on the pump, and the one-time actions force defrost and error reset. Off by default.',
   'cfg.hot_water.label': 'Hot water',
   'cfg.hot_water.help':
     'Whether the app shows hot water, the pump heating a tank. Automatic follows what the pump reports. Hidden, a hot-water run still shows, as “Pump busy elsewhere”. It changes nothing in how ovenbird controls the pump.',

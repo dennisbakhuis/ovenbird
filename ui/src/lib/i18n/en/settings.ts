@@ -16,6 +16,9 @@ export const settings = {
   group_cycling: 'Minimum run',
   group_pump: 'Pump features',
   group_pump_duty: 'Pump duty',
+  group_pump_pro: 'Pro mode',
+  proModeWarning:
+    'Pro mode lets an administrator change seven more of the pump’s own settings on the Heat pump page (in expert view), and force a defrost or reset a pump error. These change how the pump itself behaves, outside ovenbird’s control. Every change is still checked, spaced, counted and logged.',
   group_stove: 'Wood stove',
   group_quiet: 'Quiet mode',
   group_emitter: 'Heating type',

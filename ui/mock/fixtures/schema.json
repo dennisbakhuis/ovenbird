@@ -4218,6 +4218,26 @@
       "type": "secret",
       "unit": null
     },
+    "pump_pro_enabled": {
+      "display": null,
+      "editable": true,
+      "env": "OVENBIRD_PUMP_PRO_ENABLED",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": null,
+      "group": "pump_pro",
+      "max": null,
+      "min": null,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": false,
+      "soft_max": null,
+      "soft_min": null,
+      "step": null,
+      "tier": "basic",
+      "type": "boolean",
+      "unit": null
+    },
     "pv_energy_signal": {
       "display": null,
       "editable": true,
@@ -4759,6 +4779,12 @@
         "hot_water"
       ],
       "id": "pump"
+    },
+    {
+      "fields": [
+        "pump_pro_enabled"
+      ],
+      "id": "pump_pro"
     },
     {
       "fields": [

@@ -122,8 +122,26 @@ class Rig:
 
 
 def test_allowlist_topics_and_payloads() -> None:
-    """The adapter allows exactly seven command topics and builds the expected payloads."""
+    """The adapter allows exactly sixteen command topics and builds the expected payloads.
+
+    Seven are always in use; the nine pro topics (seven settings, two actions) are in the
+    closed set too, and the adapter refuses them while pro mode is off.
+    """
     cfg = config()
+    pro = {
+        f"{BASE}/commands/{name}"
+        for name in (
+            "SetQuietModePriority",
+            "SetPowerfulMode",
+            "SetHolidayMode",
+            "SetHeaterOnOutdoorTemp",
+            "SetHeaterDelayTime",
+            "SetHeaterStartDelta",
+            "SetHeaterStopDelta",
+            "SetForceDefrost",
+            "SetReset",
+        )
+    }
     assert cfg.topics() == {
         f"{BASE}/commands/SetCurves",
         f"{BASE}/commands/SetMaxPumpDuty",
@@ -132,8 +150,10 @@ def test_allowlist_topics_and_payloads() -> None:
         f"{BASE}/commands/SetFloorHeatDelta",
         f"{BASE}/commands/SetPumpFlowrateMode",
         f"{BASE}/commands/SetHeatingOffOutdoorTemp",
+        *pro,
     }
-    assert len(cfg.topics()) == 7
+    assert cfg.pro_topics() == pro
+    assert len(cfg.topics()) == 16
     assert json.loads(cfg.payload(IntentKind.WATER_SETPOINT, 31)) == {
         "zone1": {"heat": {"target": {"high": 31}}}
     }

@@ -32,6 +32,7 @@ from ovenbird.control.adapter.model import (
     CommandStatus,
     Reader,
     reported_int,
+    reported_value,
     verify_signal,
 )
 from ovenbird.control.adapter.settings import SettingsMixin
@@ -42,6 +43,7 @@ from ovenbird_core import (
     HeishaMonStatus,
     HeishaSignal,
     Instant,
+    PumpAction,
     PumpSetting,
 )
 from ovenbird_core.control import CommandIntent, IntentKind, SafetyLimits
@@ -266,11 +268,11 @@ class CommandAdapter(SettingsMixin):
             Signal reader.
         """
         flying = self._in_flight
-        if flying is None:
+        if flying is None or flying.command.action:
             return
         command = flying.command
         view = read(verify_signal(command.kind))
-        reported = reported_int(view)
+        reported = reported_value(command.kind, view)
         took = now.monotonic - flying.sent_at.monotonic
         timed_out = took >= self.config.verify_timeout_s
         shown = view is not None and reported == command.value and flying.sent_at < view.observed
@@ -290,6 +292,8 @@ class CommandAdapter(SettingsMixin):
             if isinstance(command.kind, PumpSetting):
                 self._known[command.kind] = command.value
                 self._confirm_setting(now, command.kind, why)
+                return
+            if isinstance(command.kind, PumpAction):
                 return
             self._verified[command.kind] = command.value
             self._own[command.kind] = command.value
@@ -614,6 +618,7 @@ class CommandAdapter(SettingsMixin):
         self._watch_board(now, board)
         self._expire_hold(now)
         self._watch_settings(now, read)
+        self._watch_action(now, read)
         if self.guard.hold.active:
             self._verify(now, read)
             self._verified.clear()
@@ -668,6 +673,7 @@ class CommandAdapter(SettingsMixin):
         attempt = flying.attempt if flying is not None and flying.command == command else 1
         self._emit(now, command, CommandStatus.SENT, attempt, f"published to {command.topic}")
         LOGGER.info("command %s=%d sent (attempt %d)", command.kind.value, command.value, attempt)
+        self._start_watch(command, now)
 
     def publish_failed(self, command: Command, now: Instant, error: str) -> None:
         """Put ``command`` back at the head of the queue after a failed publish."""

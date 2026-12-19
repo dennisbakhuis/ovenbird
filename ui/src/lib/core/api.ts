@@ -387,6 +387,9 @@ export const writePumpSetting = (
   body: { value: number; expect: number | null; comment?: string },
 ) => postJson<PumpWriteResult>(`api/v1/pump/settings/${id}`, body);
 
+export const triggerPumpAction = (id: string, body: { confirm: true; comment?: string }) =>
+  postJson<PumpWriteResult>(`api/v1/pump/actions/${id}`, body);
+
 export const acknowledgeReset = () => postJson<ResetAckResult>('api/v1/config/reset-ack', {});
 
 export const fetchHistorySignals = (signal?: AbortSignal) =>

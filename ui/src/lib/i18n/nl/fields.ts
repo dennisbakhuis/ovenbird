@@ -191,6 +191,9 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.command_pump_duty_min.help': 'Harde ondergrens voor het opgedragen pompvermogen.',
   'cfg.command_pump_duty_max.label': 'Hoogst toegestane pompvermogen',
   'cfg.command_pump_duty_max.help': 'Harde bovengrens voor het opgedragen pompvermogen.',
+  'cfg.pump_pro_enabled.label': 'Pro-modus voor pompinstellingen',
+  'cfg.pump_pro_enabled.help':
+    'Maakt het wijzigen mogelijk van de prioriteit van de stille modus, de krachtige modus, de vakantiemodus en de instellingen van de bijverwarming op de pomp, en de eenmalige acties ontdooien forceren en foutreset. Standaard uit.',
   'cfg.hot_water.label': 'Tapwater',
   'cfg.hot_water.help':
     'Of de app tapwater toont: de pomp die een boiler opwarmt. Automatisch volgt wat de pomp meldt. Verborgen blijft een tapwaterrun zichtbaar, als “Pomp elders bezig”. Het verandert niets aan hoe ovenbird de pomp regelt.',

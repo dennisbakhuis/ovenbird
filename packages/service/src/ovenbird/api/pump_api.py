@@ -1,8 +1,9 @@
-"""Pump settings endpoints: what HeishaMon reports, and the operator's three writable settings.
+"""Pump settings endpoints: what HeishaMon reports, the operator's settings and actions.
 
-``GET pump/settings`` is open to every role; ``POST pump/settings/{id}`` needs ``admin``
-and follows the request rules of :mod:`ovenbird.api.deps`. Refusals answer with
-``{"detail": {"code", "message", "params"}}`` (see ``docs/api-v1.md``).
+``GET pump/settings`` is open to every role; ``POST pump/settings/{id}`` and, in pro mode,
+``POST pump/actions/{id}`` need ``admin`` and follow the request rules of
+:mod:`ovenbird.api.deps`. Refusals answer with ``{"detail": {"code", "message",
+"params"}}`` (see ``docs/api-v1.md``).
 """
 
 from __future__ import annotations
@@ -53,6 +54,19 @@ def build_pump_router(settings: Settings, pumps: PumpSettings, audit: RefusalAud
         body = await read_json(request)
         try:
             result = pumps.write(setting_id, body, who.actor)
+        except SettingRefusedError as exc:
+            return JSONResponse({"detail": exc.to_json()}, status_code=exc.status)
+        return JSONResponse(result, status_code=202)
+
+    @router.post(
+        "/pump/actions/{action_id}", status_code=202, **returns(PumpWriteResult, encoder=True)
+    )
+    async def act(action_id: str, request: Request) -> JSONResponse:
+        """Trigger a one-shot pump action (pro mode, ``confirm`` required), or say why not."""
+        who = require_role(request, settings, Role.ADMIN, audit)
+        body = await read_json(request)
+        try:
+            result = pumps.act(action_id, body, who.actor)
         except SettingRefusedError as exc:
             return JSONResponse({"detail": exc.to_json()}, status_code=exc.status)
         return JSONResponse(result, status_code=202)

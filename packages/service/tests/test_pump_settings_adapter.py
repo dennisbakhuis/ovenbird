@@ -17,11 +17,22 @@ from ovenbird.control.adapter import (
 from ovenbird.control.alarms import AlarmBoard, AlarmCode
 from ovenbird.control.guard import ModeHold, PublishGuard
 from ovenbird.testing import FakeClock
-from ovenbird_core import PUMP_SETTINGS, HeishaSignal, Instant, PumpSetting, SignalView, SourceKind
+from ovenbird_core import (
+    PRO_SETTINGS,
+    PUMP_ACTIONS,
+    PUMP_SETTINGS,
+    HeishaSignal,
+    Instant,
+    PumpAction,
+    PumpSetting,
+    SignalView,
+    SourceKind,
+)
 from ovenbird_core.control import CommandIntent, IntentKind, Mode, ReasonCode
 
 BASE = "panasonic_heat_pump"
 ACTOR = "admin from 192.168.1.20"
+BASIC = [setting for setting in PumpSetting if setting not in PRO_SETTINGS]
 
 
 def guard(mode: Mode = Mode.AUTO, hold: ModeHold | None = None) -> PublishGuard:
@@ -37,7 +48,7 @@ class Pump:
     def __init__(self, clock: FakeClock) -> None:
         """Start with healthy default values, all observed now and none stale."""
         self.clock = clock
-        self.values: dict[str, int] = {
+        self.values: dict[str, int | str] = {
             HeishaSignal.HEATING_MODE: 1,
             HeishaSignal.OPERATING_MODE_STATE: 0,
             HeishaSignal.Z1_WATER_TARGET_TEMP: 30,
@@ -48,11 +59,20 @@ class Pump:
             HeishaSignal.HEAT_DELTA: 5,
             HeishaSignal.PUMP_FLOWRATE_MODE: 0,
             HeishaSignal.HEATING_OFF_OUTDOOR_TEMP: 18,
+            HeishaSignal.QUIET_MODE_PRIORITY: 0,
+            HeishaSignal.POWERFUL_MODE_TIME: 0,
+            HeishaSignal.HOLIDAY_MODE_STATE: 0,
+            HeishaSignal.HEATER_ON_OUTDOOR_TEMP: -5,
+            HeishaSignal.HEATER_DELAY_TIME: 20,
+            HeishaSignal.HEATER_START_DELTA: -5,
+            HeishaSignal.HEATER_STOP_DELTA: -2,
+            HeishaSignal.COMPRESSOR_FREQ: 40,
+            HeishaSignal.ERROR: "No error",
         }
         self.observed: dict[str, Instant] = dict.fromkeys(self.values, clock())
         self.stale: set[str] = set()
 
-    def report(self, signal: str, value: int) -> None:
+    def report(self, signal: str, value: int | str) -> None:
         """Report a new value for the signal half a second later."""
         self.clock.advance(0.5)
         self.values[signal] = value
@@ -131,22 +151,27 @@ class Rig:
         return caught.value
 
 
-def test_the_second_allowlist_is_exactly_three_settings() -> None:
-    """The operator allowlist holds three settings with their topics, clamp ranges and payloads."""
+def test_the_second_allowlist_is_three_settings_without_pro_mode() -> None:
+    """Without pro mode the operator allowlist holds three settings, their clamps and payloads."""
     config = AdapterConfig(BASE, "setcurves_target_high", (20, 40), (80, 200))
-    assert config.setting_topics() == {
+    assert config.setting_topics() - config.pro_topics() == {
         f"{BASE}/commands/SetFloorHeatDelta",
         f"{BASE}/commands/SetPumpFlowrateMode",
         f"{BASE}/commands/SetHeatingOffOutdoorTemp",
     }
-    assert len(config.topics()) == 7
+    assert BASIC == [
+        PumpSetting.HEAT_DELTA,
+        PumpSetting.PUMP_FLOWRATE_MODE,
+        PumpSetting.HEATING_OFF_OUTDOOR,
+    ]
+    assert not config.pro
     assert config.clamp_range(PumpSetting.HEAT_DELTA) == (3, 10)
     assert config.clamp_range(PumpSetting.PUMP_FLOWRATE_MODE) == (0, 1)
     assert config.clamp_range(PumpSetting.HEATING_OFF_OUTDOOR) == (10, 35)
     assert config.payload(PumpSetting.HEAT_DELTA, 4) == "4"
 
 
-@pytest.mark.parametrize("setting", list(PumpSetting))
+@pytest.mark.parametrize("setting", BASIC)
 def test_each_setting_is_written_and_verified(setting: PumpSetting) -> None:
     """Each setting is queued, sent and verified, journalled and counted against the budget."""
     rig = Rig()
@@ -341,13 +366,13 @@ def _write(rig: Rig, setting: PumpSetting) -> None:
 def test_rate_limits_per_setting_and_per_day() -> None:
     """Writes are limited per setting and per day."""
     rig = Rig()
-    for setting in PumpSetting:
+    for setting in BASIC:
         _write(rig, setting)
     refused = rig.refusal(PumpSetting.HEAT_DELTA, 9)
     assert (refused.status, refused.code) == (429, "rate_limited")
     assert 0 < refused.params["retry_after"] <= 600
     rig.clock.advance(600.0)
-    for setting in PumpSetting:
+    for setting in BASIC:
         _write(rig, setting)
     rig.clock.advance(600.0)
     refused = rig.refusal(PumpSetting.HEAT_DELTA, 9)
@@ -425,3 +450,338 @@ def test_the_controller_cannot_write_a_pump_setting() -> None:
     (event,) = rig.adapter.submit([intent], rig.clock())
     assert event.status is CommandStatus.REFUSED
     assert "not an allowed setting" in event.detail
+
+
+PRO = sorted(PRO_SETTINGS)
+
+
+def pro_rig(**overrides: Any) -> Rig:
+    """Build a rig with pro mode on."""
+    return Rig(pro=True, **overrides)
+
+
+def _other(setting: PumpSetting, current: int) -> int:
+    """Return a value inside the clamp of ``setting`` that differs from ``current``."""
+    spec = PUMP_SETTINGS[setting]
+    return spec.high if current != spec.high else spec.low
+
+
+def _act(rig: Rig, action: PumpAction) -> CommandEvent:
+    """Request a one-shot action as the test operator."""
+    return rig.adapter.request_action(action, ACTOR, rig.clock(), rig.pump.read)
+
+
+def _act_refusal(rig: Rig, action: PumpAction) -> SettingRefusedError:
+    """Request an action that must be refused and return the refusal."""
+    with pytest.raises(SettingRefusedError) as caught:
+        _act(rig, action)
+    return caught.value
+
+
+@pytest.mark.parametrize("setting", PRO)
+def test_pro_settings_are_refused_without_pro_mode(setting: PumpSetting) -> None:
+    """Without pro mode every pro setting is refused with 409 pro_disabled and nothing queues."""
+    rig = Rig()
+    current = rig.pump.values[PUMP_SETTINGS[setting].signal]
+    assert isinstance(current, int)
+    refused = rig.refusal(setting, _other(setting, current))
+    assert (refused.status, refused.code) == (409, "pro_disabled")
+    assert rig.events == []
+    assert rig.tick() is None
+
+
+@pytest.mark.parametrize("action", list(PumpAction))
+def test_actions_are_refused_without_pro_mode(action: PumpAction) -> None:
+    """Without pro mode both one-shot actions are refused with 409 pro_disabled."""
+    rig = Rig()
+    rig.pump.report(HeishaSignal.ERROR, "H76")
+    refused = _act_refusal(rig, action)
+    assert (refused.status, refused.code) == (409, "pro_disabled")
+    assert rig.events == []
+
+
+@pytest.mark.parametrize("setting", PRO)
+def test_each_pro_setting_is_written_and_verified(setting: PumpSetting) -> None:
+    """In pro mode each pro setting is queued, sent on its own command and verified."""
+    rig = pro_rig()
+    spec = PUMP_SETTINGS[setting]
+    current = rig.pump.values[spec.signal]
+    assert isinstance(current, int)
+    value = _other(setting, current)
+    assert rig.request(setting, value).status is CommandStatus.QUEUED
+    command = rig.tick()
+    assert command.kind is setting
+    assert command.topic == f"{BASE}/commands/{spec.command}"
+    assert command.payload == str(value)
+    rig.pump.report(spec.signal, value)
+    rig.tick(1.0)
+    statuses = [event.status for event in rig.events]
+    assert statuses == [CommandStatus.QUEUED, CommandStatus.SENT, CommandStatus.VERIFIED]
+    assert rig.adapter.operator_writes[setting].status is CommandStatus.VERIFIED
+    assert rig.adapter.status()["budget"]["used"] == 1
+    assert rig.alarms.active() == ()
+
+
+def test_the_pro_commands_and_ranges_follow_heishamon() -> None:
+    """Commands, read-back topics and ranges match HeishaMon and HeishaMoNR's dashboard."""
+    expected = {
+        PumpSetting.QUIET_MODE_PRIORITY: ("SetQuietModePriority", "Quiet_Mode_Priority", 0, 1),
+        PumpSetting.POWERFUL_MODE_TIME: ("SetPowerfulMode", "Powerful_Mode_Time", 0, 3),
+        PumpSetting.HOLIDAY_MODE: ("SetHolidayMode", "Holiday_Mode_State", 0, 1),
+        PumpSetting.HEATER_ON_OUTDOOR: (
+            "SetHeaterOnOutdoorTemp",
+            "Heater_On_Outdoor_Temp",
+            -15,
+            20,
+        ),
+        PumpSetting.HEATER_DELAY_TIME: ("SetHeaterDelayTime", "Heater_Delay_Time", 0, 60),
+        PumpSetting.HEATER_START_DELTA: ("SetHeaterStartDelta", "Heater_Start_Delta", -10, -2),
+        PumpSetting.HEATER_STOP_DELTA: ("SetHeaterStopDelta", "Heater_Stop_Delta", -8, 0),
+    }
+    assert set(expected) == PRO_SETTINGS
+    for setting, (command, signal, low, high) in expected.items():
+        spec = PUMP_SETTINGS[setting]
+        assert (spec.command, spec.signal, spec.low, spec.high) == (
+            command,
+            f"main/{signal}",
+            low,
+            high,
+        )
+    assert PUMP_ACTIONS[PumpAction.FORCE_DEFROST].command == "SetForceDefrost"
+    assert PUMP_ACTIONS[PumpAction.ERROR_RESET].command == "SetReset"
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        (PumpSetting.QUIET_MODE_PRIORITY, 2),
+        (PumpSetting.POWERFUL_MODE_TIME, 4),
+        (PumpSetting.POWERFUL_MODE_TIME, -1),
+        (PumpSetting.HOLIDAY_MODE, 2),
+        (PumpSetting.HEATER_ON_OUTDOOR, -16),
+        (PumpSetting.HEATER_ON_OUTDOOR, 21),
+        (PumpSetting.HEATER_DELAY_TIME, 61),
+        (PumpSetting.HEATER_START_DELTA, -1),
+        (PumpSetting.HEATER_START_DELTA, -11),
+        (PumpSetting.HEATER_STOP_DELTA, 1),
+        (PumpSetting.HEATER_STOP_DELTA, -9),
+    ],
+)
+def test_pro_values_are_refused_not_clamped(setting: PumpSetting, value: int) -> None:
+    """Pro values outside their clamp are refused with 422, never clamped."""
+    rig = pro_rig()
+    refused = rig.refusal(setting, value)
+    assert (refused.status, refused.code) == (422, "out_of_range")
+    assert rig.events == []
+
+
+def test_pro_compare_and_set_on_the_reported_value() -> None:
+    """A pro write needs the fresh reported value as ``expect`` and must change it."""
+    rig = pro_rig()
+    refused = rig.refusal(PumpSetting.HEATER_STOP_DELTA, -4, expect=-3)
+    assert (refused.code, refused.params) == ("value_changed", {"reported": -2})
+    assert rig.refusal(PumpSetting.HEATER_STOP_DELTA, -2).code == "unchanged"
+    rig.pump.stale.add(HeishaSignal.HEATER_STOP_DELTA)
+    assert rig.refusal(PumpSetting.HEATER_STOP_DELTA, -4).code == "not_fresh"
+
+
+def test_holiday_mode_reads_scheduled_and_active_as_on() -> None:
+    """Holiday mode 1 is verified by "scheduled" or "active"; "active" already counts as on."""
+    rig = pro_rig()
+    rig.request(PumpSetting.HOLIDAY_MODE, 1)
+    rig.tick()
+    rig.pump.report(HeishaSignal.HOLIDAY_MODE_STATE, 2)
+    rig.tick(1.0)
+    assert rig.events[-1].status is CommandStatus.VERIFIED
+    assert rig.refusal(PumpSetting.HOLIDAY_MODE, 1, expect=2).code == "unchanged"
+    assert rig.refusal(PumpSetting.HOLIDAY_MODE, 0, expect=1).code == "value_changed"
+    rig.clock.advance(600.0)
+    assert rig.request(PumpSetting.HOLIDAY_MODE, 0, expect=2).status is CommandStatus.QUEUED
+    assert rig.adapter.operator_writes[PumpSetting.HOLIDAY_MODE].from_value == 2
+
+
+@pytest.mark.parametrize(
+    ("signal", "code"),
+    [(HeishaSignal.DEFROSTING_STATE, "defrost"), (HeishaSignal.THREEWAY_VALVE_STATE, "dhw")],
+)
+def test_pro_requests_are_refused_during_a_defrost_or_a_dhw_run(signal: str, code: str) -> None:
+    """Pro settings and actions are refused during a defrost or a DHW run."""
+    rig = pro_rig()
+    rig.pump.report(signal, 1)
+    assert rig.refusal(PumpSetting.HEATER_DELAY_TIME, 30).code == code
+    assert _act_refusal(rig, PumpAction.FORCE_DEFROST).code == code
+    rig.pump.report(HeishaSignal.ERROR, "H76")
+    assert _act_refusal(rig, PumpAction.ERROR_RESET).code == code
+
+
+def test_pro_requests_are_refused_during_a_hold_and_in_shadow() -> None:
+    """Pro settings and actions are refused during a safety hold and while not publishing."""
+    rig = pro_rig()
+    rig.adapter.safety_update(frozenset({AlarmCode.LOW_FLOW}), rig.clock())
+    assert rig.refusal(PumpSetting.POWERFUL_MODE_TIME, 1).code == "hold"
+    assert _act_refusal(rig, PumpAction.FORCE_DEFROST).code == "hold"
+    shadow = Rig(guard(Mode.SHADOW), pro=True)
+    assert shadow.refusal(PumpSetting.POWERFUL_MODE_TIME, 1).code == "not_publishing"
+    assert _act_refusal(shadow, PumpAction.FORCE_DEFROST).code == "not_publishing"
+
+
+def test_a_powerful_run_ending_is_not_a_remote_change() -> None:
+    """The pump ending a powerful run raises nothing; a remote starting one is noticed."""
+    rig = pro_rig()
+    rig.request(PumpSetting.POWERFUL_MODE_TIME, 2)
+    rig.tick()
+    rig.pump.report(HeishaSignal.POWERFUL_MODE_TIME, 2)
+    rig.tick(1.0)
+    rig.pump.report(HeishaSignal.POWERFUL_MODE_TIME, 0)
+    rig.tick(3600.0)
+    assert not rig.alarms.is_active(AlarmCode.PUMP_SETTING_CHANGED)
+    rig.pump.report(HeishaSignal.POWERFUL_MODE_TIME, 1)
+    rig.tick(1.0)
+    assert rig.alarms.is_active(AlarmCode.PUMP_SETTING_CHANGED)
+
+
+def test_pro_settings_are_not_watched_without_pro_mode() -> None:
+    """Without pro mode a remote change of a pro setting raises nothing (as before)."""
+    rig = Rig()
+    rig.tick()
+    rig.pump.report(HeishaSignal.HEATER_DELAY_TIME, 30)
+    rig.tick(1.0)
+    assert not rig.alarms.is_active(AlarmCode.PUMP_SETTING_CHANGED)
+
+
+def test_switching_pro_mode_off_drops_a_queued_pro_write() -> None:
+    """A queued pro write is dropped when pro mode goes off before it is sent."""
+    rig = pro_rig()
+    rig.adapter.submit(
+        [CommandIntent(IntentKind.WATER_SETPOINT, 31, ReasonCode.CURVE)], rig.clock()
+    )
+    rig.tick()
+    rig.request(PumpSetting.HEATER_DELAY_TIME, 30)
+    rig.adapter.set_pro(False)
+    rig.pump.report(HeishaSignal.Z1_WATER_TARGET_TEMP, 31)
+    assert rig.tick(7.0) is None
+    dropped = rig.events[-1]
+    assert (dropped.kind, dropped.status) == (PumpSetting.HEATER_DELAY_TIME, CommandStatus.DROPPED)
+    assert "pro mode" in dropped.detail
+
+
+def test_a_force_defrost_is_sent_once_and_verified_by_the_defrost() -> None:
+    """A force defrost publishes 1, frees the queue at once and is verified by the defrost."""
+    rig = pro_rig()
+    queued = _act(rig, PumpAction.FORCE_DEFROST)
+    assert queued.status is CommandStatus.QUEUED
+    assert queued.detail.startswith(f"operator: {ACTOR}: force_defrost")
+    command = rig.tick()
+    assert (command.topic, command.payload) == (f"{BASE}/commands/SetForceDefrost", "1")
+    assert rig.adapter.in_flight is None
+    assert rig.adapter.operator_busy() is PumpAction.FORCE_DEFROST
+    assert rig.refusal(PumpSetting.HEAT_DELTA, 4).code == "in_flight"
+    rig.adapter.submit([CommandIntent(IntentKind.QUIET_MODE, 1, ReasonCode.CURVE)], rig.clock())
+    assert rig.tick(7.0).kind is IntentKind.QUIET_MODE
+    rig.pump.report(HeishaSignal.QUIET_MODE_LEVEL, 1)
+    rig.pump.report(HeishaSignal.DEFROSTING_STATE, 1)
+    rig.tick(60.0)
+    events = [e for e in rig.events if e.kind is PumpAction.FORCE_DEFROST]
+    assert [e.status for e in events] == [
+        CommandStatus.QUEUED,
+        CommandStatus.SENT,
+        CommandStatus.VERIFIED,
+    ]
+    assert "Defrosting_State 1" in events[-1].detail
+    assert rig.adapter.operator_writes[PumpAction.FORCE_DEFROST].status is CommandStatus.VERIFIED
+    assert rig.adapter.operator_busy() is None
+    assert rig.adapter.status()["budget"]["used"] == 2
+
+
+def test_a_force_defrost_without_effect_fails_without_retry_or_alarm() -> None:
+    """A force defrost the pump does not start fails after its timeout, not retried, no alarm."""
+    rig = pro_rig()
+    _act(rig, PumpAction.FORCE_DEFROST)
+    rig.tick()
+    assert rig.tick(599.0) is None
+    assert [e.status for e in rig.events] == [CommandStatus.QUEUED, CommandStatus.SENT]
+    assert rig.tick(2.0) is None
+    assert rig.events[-1].status is CommandStatus.FAILED
+    assert "not retried" in rig.events[-1].detail
+    assert rig.alarms.active() == ()
+    assert rig.adapter.hold_reason is None
+    assert rig.tick(60.0) is None
+
+
+def test_a_force_defrost_needs_a_running_compressor() -> None:
+    """A force defrost is refused while the compressor stands still or is not reported."""
+    rig = pro_rig()
+    rig.pump.report(HeishaSignal.COMPRESSOR_FREQ, 0)
+    refused = _act_refusal(rig, PumpAction.FORCE_DEFROST)
+    assert (refused.status, refused.code) == (409, "compressor_off")
+    rig.pump.stale.add(HeishaSignal.COMPRESSOR_FREQ)
+    assert _act_refusal(rig, PumpAction.FORCE_DEFROST).code == "not_fresh"
+
+
+def test_a_queued_force_defrost_is_dropped_when_the_compressor_stops() -> None:
+    """A force defrost waiting behind another command is dropped when the compressor stops."""
+    rig = pro_rig()
+    rig.adapter.submit(
+        [CommandIntent(IntentKind.WATER_SETPOINT, 31, ReasonCode.CURVE)], rig.clock()
+    )
+    rig.tick()
+    _act(rig, PumpAction.FORCE_DEFROST)
+    rig.pump.report(HeishaSignal.Z1_WATER_TARGET_TEMP, 31)
+    rig.pump.report(HeishaSignal.COMPRESSOR_FREQ, 0)
+    assert rig.tick(7.0) is None
+    assert rig.events[-1].status is CommandStatus.DROPPED
+    assert "compressor" in rig.events[-1].detail
+
+
+def test_an_error_reset_needs_an_error_and_is_verified_by_no_error() -> None:
+    """An error reset is refused without an error and verified when the error clears."""
+    rig = pro_rig()
+    refused = _act_refusal(rig, PumpAction.ERROR_RESET)
+    assert (refused.status, refused.code) == (409, "no_error")
+    rig.pump.report(HeishaSignal.ERROR, "H76")
+    _act(rig, PumpAction.ERROR_RESET)
+    command = rig.tick()
+    assert (command.topic, command.payload) == (f"{BASE}/commands/SetReset", "1")
+    rig.pump.report(HeishaSignal.ERROR, "No error")
+    rig.tick(1.0)
+    assert rig.events[-1].status is CommandStatus.VERIFIED
+    assert rig.adapter.operator_writes[PumpAction.ERROR_RESET].to_json()["status"] == "verified"
+
+
+def test_an_error_reset_fails_when_the_error_stays() -> None:
+    """An error reset that leaves the error in place fails after five minutes."""
+    rig = pro_rig()
+    rig.pump.report(HeishaSignal.ERROR, "F12")
+    _act(rig, PumpAction.ERROR_RESET)
+    rig.tick()
+    rig.pump.report(HeishaSignal.ERROR, "F12")
+    rig.tick(301.0)
+    assert rig.events[-1].status is CommandStatus.FAILED
+    assert "F12" in rig.events[-1].detail
+
+
+def test_actions_share_the_rate_limits_and_budget() -> None:
+    """An action counts against the per-kind spacing, the daily limit and the budget."""
+    rig = pro_rig(daily_budget=2)
+    _act(rig, PumpAction.FORCE_DEFROST)
+    rig.tick()
+    rig.pump.report(HeishaSignal.DEFROSTING_STATE, 1)
+    rig.tick(1.0)
+    rig.pump.report(HeishaSignal.DEFROSTING_STATE, 0)
+    refused = _act_refusal(rig, PumpAction.FORCE_DEFROST)
+    assert (refused.status, refused.code) == (429, "rate_limited")
+    rig.clock.advance(600.0)
+    _write(rig, PumpSetting.HEAT_DELTA)
+    rig.clock.advance(600.0)
+    refused = _act_refusal(rig, PumpAction.FORCE_DEFROST)
+    assert (refused.status, refused.code) == (429, "write_budget")
+
+
+def test_restored_actions_keep_the_rate_limit() -> None:
+    """Actions restored from the journal keep their spacing after a restart."""
+    rig = pro_rig()
+    stamp = rig.clock().wall.timestamp()
+    rig.adapter.restore(
+        RestoredAdapter(operator_requests=((stamp - 60.0, PumpAction.FORCE_DEFROST),)), rig.clock()
+    )
+    assert _act_refusal(rig, PumpAction.FORCE_DEFROST).code == "rate_limited"
