@@ -27,8 +27,14 @@ fill them, and a day without data is never frozen empty. A recomputation never
 lowers the coverage: when the source holds less than before (retention reached into
 the day and no archive has it), the row is kept and only its ``basis`` follows.
 
-Retention never touches the table. The grid, PV and degree-day columns are left
-``NULL`` here; later features fill them.
+Retention never touches the table. The grid columns (``grid_import_kwh``,
+``grid_export_kwh``, ``pv_kwh``, ``hp_pv_kwh``, ``grid_estimated``) come from
+:mod:`ovenbird.grid.day` when grid or solar signals are configured; ``grid_signature``
+fingerprints the configuration they were computed under, and rows with another
+fingerprint get their grid columns recomputed (a chunk per step) once the table is
+otherwise complete. Without configuration they stay ``NULL``. Degree days are not
+stored: ``hdd`` stays ``NULL`` and :mod:`ovenbird.insight.periods` computes them from
+``outside_mean_c`` when read, so a changed base applies to the whole history.
 """
 
 from __future__ import annotations
@@ -40,12 +46,13 @@ import sqlite3
 import tempfile
 import zipfile
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 from zoneinfo import ZoneInfo
 
+from ovenbird.grid.day import GridConfig, GridDay, grid_day
 from ovenbird.history.archive import BUILD_PREFIX, ArchiveFolder, Month, read_only
 from ovenbird.insight.daily import ELECTRIC, HEAT, STEP, LocalDay, day_items, local_day
 from ovenbird.sql import sql
@@ -71,12 +78,21 @@ FIGURES: Final = {
     "compressor_run_s": "run_s",
     "max_compressor_hz": "max_compressor_hz",
 }
+GRID_COLUMNS: Final = (
+    "grid_import_kwh",
+    "grid_export_kwh",
+    "pv_kwh",
+    "hp_pv_kwh",
+    "grid_estimated",
+    "grid_signature",
+)
 COLUMNS: Final = (
     "day",
     "start_ts",
     "end_ts",
     "timezone",
     *FIGURES,
+    *GRID_COLUMNS,
     "source",
     "computed_at",
     "basis",
@@ -105,6 +121,8 @@ class DayRow:
         When it was computed, unix seconds.
     basis
         Fingerprint of the source data (see the module notes); ``None`` when unknown.
+    grid
+        The grid and solar figures (empty without configured signals).
     """
 
     day: LocalDay
@@ -113,6 +131,7 @@ class DayRow:
     source: str
     computed_at: float
     basis: str | None = None
+    grid: GridDay = field(default_factory=GridDay)
 
     def values(self) -> tuple[Any, ...]:
         """Return the row's values in :data:`COLUMNS` order."""
@@ -122,10 +141,24 @@ class DayRow:
             self.day.end,
             self.timezone,
             *(self.figures[name] for name in FIGURES),
+            *grid_values(self.grid),
             self.source,
             self.computed_at,
             self.basis,
         )
+
+
+def grid_values(grid: GridDay) -> tuple[Any, ...]:
+    """Return a day's grid columns in :data:`GRID_COLUMNS` order."""
+    estimated = None if grid.signature is None else int(grid.estimated)
+    return (
+        grid.import_kwh,
+        grid.export_kwh,
+        grid.pv_kwh,
+        grid.hp_pv_kwh,
+        estimated,
+        grid.signature,
+    )
 
 
 def compute_rows(
@@ -135,6 +168,7 @@ def compute_rows(
     *,
     source: str,
     now: float,
+    grid: GridConfig | None = None,
 ) -> list[DayRow]:
     """Compute the rows of ``windows`` from a database with 1 min rollups.
 
@@ -150,10 +184,19 @@ def compute_rows(
         Value of the ``source`` column.
     now
         Unix time of the computation.
+    grid
+        Grid and solar signals; ``None`` or an unconfigured one leaves the grid columns empty.
     """
     items = day_items(conn, windows, now)
     return [
-        DayRow(day, timezone, {name: item[key] for name, key in FIGURES.items()}, source, now)
+        DayRow(
+            day,
+            timezone,
+            {name: item[key] for name, key in FIGURES.items()},
+            source,
+            now,
+            grid=grid_day(conn, grid, day) if grid is not None and grid.configured else GridDay(),
+        )
         for day, item in zip(windows, items, strict=True)
     ]
 
@@ -260,10 +303,13 @@ class DailyBook:
         self.timezone = timezone
         self.chunk_days = chunk_days
         self.settle_s = settle_s
+        self.grid = GridConfig()
 
-    def configure(self, *, timezone: str) -> None:
-        """Set the time zone of the days computed from now on."""
+    def configure(self, *, timezone: str, grid: GridConfig | None = None) -> None:
+        """Set the time zone and the grid signals of the days computed from now on."""
         self.timezone = timezone
+        if grid is not None:
+            self.grid = grid
 
     def _archived(self) -> dict[Month, Path]:
         """Return the archived months and their files (a frozen zip before a working copy)."""
@@ -370,11 +416,18 @@ class DailyBook:
                 live.append(window)
             else:
                 archived.setdefault(month, []).append(window)
-        rows = compute_rows(conn, live, self.timezone, source=SOURCE_ROLLUP, now=now)
+        rows = compute_rows(
+            conn, live, self.timezone, source=SOURCE_ROLLUP, now=now, grid=self.grid
+        )
         for month, chosen in archived.items():
             with _month_database(months[month]) as month_conn:
                 rows += compute_rows(
-                    month_conn, chosen, self.timezone, source=SOURCE_ARCHIVE, now=now
+                    month_conn,
+                    chosen,
+                    self.timezone,
+                    source=SOURCE_ARCHIVE,
+                    now=now,
+                    grid=self.grid,
                 )
         return [replace(row, basis=bases[row.day.date]) for row in rows]
 
@@ -431,7 +484,7 @@ class DailyBook:
             return len(missing) > len(chunk)
         stale = self.stale(conn)
         if not stale:
-            return False
+            return self._refill_grid(conn)
         chosen = stale[: self.chunk_days]
         before = dict(chosen)
         rows = self._compute(conn, [local_day(day, self.timezone) for day, _ in chosen], now)
@@ -447,6 +500,59 @@ class DailyBook:
             "daily table: %d provisional day(s) recomputed, %d kept", len(better), len(kept)
         )
         return len(stale) > len(chosen)
+
+    def _refill_grid(self, conn: sqlite3.Connection) -> bool:
+        """Recompute the grid columns of rows computed under another configuration.
+
+        Parameters
+        ----------
+        conn
+            The writer's ``history.db`` connection.
+
+        Returns
+        -------
+        bool
+            Whether more rows are left for the next step.
+        """
+        if not self.grid.configured:
+            return False
+        rows = conn.execute(
+            "SELECT day FROM daily WHERE grid_signature IS NOT ? ORDER BY day DESC LIMIT ?",
+            (self.grid.signature, self.chunk_days + 1),
+        ).fetchall()
+        if not rows:
+            return False
+        live_first = _first_bucket(conn)
+        months = self._archived()
+        updates = []
+        for (text,) in rows[: self.chunk_days]:
+            window = local_day(date.fromisoformat(str(text)), self.timezone)
+            month, _ = self._source(conn, window, live_first, months)
+            if month is None:
+                found = grid_day(conn, self.grid, window)
+            else:
+                with _month_database(months[month]) as month_conn:
+                    found = grid_day(month_conn, self.grid, window)
+            updates.append(_grid_update_values(window.date, found))
+        assignments = ", ".join(f"{name} = ?" for name in GRID_COLUMNS)
+        conn.execute("BEGIN")
+        try:
+            conn.executemany(
+                f"UPDATE daily SET {assignments} WHERE day = ?",  # noqa: S608
+                updates,
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+        LOGGER.info("daily table: grid columns of %d day(s) recomputed", len(updates))
+        return len(rows) > self.chunk_days
+
+
+def _grid_update_values(day: date, grid: GridDay) -> tuple[Any, ...]:
+    """Return the parameters of the statement that stores a day's grid columns."""
+    return (*grid_values(grid), day.isoformat())
 
 
 def _rebase(conn: sqlite3.Connection, rows: Sequence[DayRow]) -> None:

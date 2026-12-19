@@ -44,6 +44,15 @@ month's archive appears later. A day without any data is therefore never frozen 
 recomputation never lowers the coverage: once retention removed a day's data and no archive
 has it, the row stays as it was.
 
+With grid or solar signals configured (`grid_*`, `pv_*`) the row also holds
+`grid_import_kwh`, `grid_export_kwh`, `pv_kwh`, `hp_pv_kwh` (the heat pump's electricity
+attributed to solar) and `grid_estimated` (a figure integrated from power, not read from a
+counter); `grid_signature` fingerprints the signals they were computed under, and rows with
+another signature are recomputed. `hdd` stays empty: degree days are computed when read from
+`outside_mean_c` (`GET api/v1/insight/periods`), so a changed base applies to the whole history.
+The table `weather_day` of `history.db` holds the daily mean temperatures of the weather
+archive (1991 on; only with the weather switch on).
+
 ## Retention
 
 Pick the retention preset **long** (Settings → Data & backup): raw samples 31 days, 1 min

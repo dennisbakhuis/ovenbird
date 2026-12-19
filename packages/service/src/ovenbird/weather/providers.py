@@ -22,12 +22,18 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Final, Protocol
 
 from ovenbird import __version__
 
 OPEN_METEO_URL: Final = "https://api.open-meteo.com/v1/forecast"
+ARCHIVE_URL: Final = "https://archive-api.open-meteo.com/v1/archive"
+ARCHIVE_FIELD: Final = "temperature_2m_mean"
+ARCHIVE_LAG_DAYS: Final = 6
+ARCHIVE_CHUNK_DAYS: Final = 5 * 366
+ARCHIVE_MAX_BODY_BYTES: Final = 4 * 1024 * 1024
 HOURLY_FIELDS: Final = ("temperature_2m", "shortwave_radiation", "cloud_cover", "wind_speed_10m")
 PAST_DAYS: Final = 1
 FORECAST_DAYS: Final = 3
@@ -129,6 +135,63 @@ def forecast_url(latitude: float, longitude: float) -> str:
         }
     )
     return f"{OPEN_METEO_URL}?{query}"
+
+
+def archive_url(latitude: float, longitude: float, start: date, end: date) -> str:
+    """Return the Open-Meteo archive request for the daily mean from ``start`` to ``end``.
+
+    The coordinates are rounded to 0.01° and the days follow the location's own time zone.
+
+    Parameters
+    ----------
+    latitude, longitude
+        Location in decimal degrees.
+    start, end
+        First and last day.
+    """
+    query = urllib.parse.urlencode(
+        {
+            "latitude": f"{rounded(latitude):.2f}",
+            "longitude": f"{rounded(longitude):.2f}",
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "daily": ARCHIVE_FIELD,
+            "timezone": "auto",
+        }
+    )
+    return f"{ARCHIVE_URL}?{query}"
+
+
+def parse_archive(body: Mapping[str, Any]) -> dict[date, float]:
+    """Return the daily mean temperatures of an archive response, days without a value left out.
+
+    Parameters
+    ----------
+    body
+        The decoded JSON response.
+
+    Raises
+    ------
+    WeatherError
+        When the response lacks the daily block.
+    """
+    daily = body.get("daily")
+    if not isinstance(daily, Mapping):
+        raise WeatherError("the archive response has no daily block")
+    times = daily.get("time")
+    values = daily.get(ARCHIVE_FIELD)
+    if not isinstance(times, list) or not isinstance(values, list) or len(times) != len(values):
+        raise WeatherError("the archive response is malformed")
+    found: dict[date, float] = {}
+    for text, raw in zip(times, values, strict=True):
+        value = _number(raw)
+        if value is None:
+            continue
+        try:
+            found[date.fromisoformat(str(text))] = value
+        except ValueError:
+            continue
+    return found
 
 
 def _number(value: Any) -> float | None:
@@ -250,6 +313,60 @@ class OpenMeteoProvider:
         if not isinstance(body, dict):
             raise WeatherError("the response is not a JSON object")
         return parse_open_meteo(body, now_ts)
+
+
+@dataclass(frozen=True, slots=True)
+class OpenMeteoArchive:
+    """The Open-Meteo archive API: daily mean temperatures of past days.
+
+    Parameters
+    ----------
+    opener
+        Returns the body of a GET request (injectable; tests never use the network).
+    """
+
+    opener: Opener = _urlopen
+    name: str = "open-meteo-archive"
+
+    def fetch_daily(
+        self, latitude: float, longitude: float, start: date, end: date
+    ) -> dict[date, float]:
+        """Fetch the daily mean temperatures from ``start`` to ``end``, both included.
+
+        Parameters
+        ----------
+        latitude, longitude
+            Location in decimal degrees.
+        start, end
+            First and last day.
+
+        Raises
+        ------
+        WeatherError
+            On a network, HTTP or format problem, or a range over :data:`ARCHIVE_CHUNK_DAYS`.
+        """
+        if (end - start).days >= ARCHIVE_CHUNK_DAYS:
+            raise WeatherError("the archive range is too long for one request")
+        try:
+            body = json.loads(self.opener(archive_url(latitude, longitude, start, end)))
+        except WeatherError:
+            raise
+        except (OSError, ValueError) as exc:
+            raise WeatherError(f"Open-Meteo archive request failed: {type(exc).__name__}") from None
+        if not isinstance(body, dict):
+            raise WeatherError("the response is not a JSON object")
+        return parse_archive(body)
+
+
+def archive_chunks(first: date, last: date) -> list[tuple[date, date]]:
+    """Split ``first`` to ``last`` into ranges the archive request accepts, oldest first."""
+    chunks = []
+    start = first
+    while start <= last:
+        end = min(last, start + timedelta(days=ARCHIVE_CHUNK_DAYS - 1))
+        chunks.append((start, end))
+        start = end + timedelta(days=1)
+    return chunks
 
 
 @dataclass(frozen=True, slots=True)

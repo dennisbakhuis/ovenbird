@@ -12,6 +12,9 @@ export const FACT_FIELDS = [
   'house_window_orientation',
 ] as const;
 
+/** The degree day settings of Insights → Energy; they live in the house group but are no facts. */
+export const DEGREE_DAY_FIELDS = ['insight_hdd_base_c', 'insight_hdd_weighted'] as const;
+
 /**
  * Whether at least one fact about the house is set.
  */

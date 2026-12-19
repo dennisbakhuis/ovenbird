@@ -1,4 +1,4 @@
-"""House settings: the owner's facts (`house_*`), the house basics and the hot-water display."""
+"""House settings: facts (`house_*`), the basics, the hot-water display, degree days."""
 
 from __future__ import annotations
 
@@ -26,3 +26,5 @@ class HouseSettings(FeatureSettings):
     house_occupants: int | None = Field(default=None, ge=0, le=12)
     house_basics_enabled: bool = True
     hot_water: HotWater = "auto"
+    insight_hdd_base_c: float = Field(default=18.0, ge=5.0, le=25.0)
+    insight_hdd_weighted: bool = False

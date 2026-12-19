@@ -144,6 +144,7 @@ CASES = (
     ),
     Case("weather", "GET", "/weather", {"back_h": 4, "ahead_h": 6}),
     Case("insight_daily", "GET", "/insight/daily", {"days": 2}),
+    Case("insight_periods", "GET", "/insight/periods", {"by": "season"}),
     Case("divergence", "GET", "/shadow/divergence", WINDOW),
     Case(
         "explain",

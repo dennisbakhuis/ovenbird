@@ -382,6 +382,26 @@ one room sensor the figure is **apparent** (ventilation and infiltration include
 that sensor sees it) and no sun is modelled. No number is shown before about 10 qualifying
 heating days.
 
+Periods (`GET api/v1/insight/periods`, [contract](api-v1.md)): heat, electricity, COP, degree days,
+grid and solar per month, year and heating season (August to July, whose COP is the SCOP). They are
+summed from the `daily` table, which keeps one row per completed local day forever. **Degree days** are
+`max(0, base - daily mean outside)` (base 18 °C, `insight_hdd_base_c`; the optional Dutch weighting
+`insight_hdd_weighted` takes 0.8 from April to September, 1.0 in March and October, 1.1 from November
+to February). They are computed when read, never stored, so a changed base applies to the whole
+history at once. The **history** before ovenbird's first day and the **30-year normals** (1991-2020,
+monthly mean of each month's total) come from Open-Meteo's archive: with the weather switch on and a
+location known, the weather component fetches the daily means in requests of at most five years
+(two per minute, oldest first, then once a day) into the table `weather_day` of `history.db`; a day
+with a measurement of the pump's own sensor always wins over its archive day, and `archive_days` of a
+period says how many days came from the archive. Without the switch nothing leaves the house.
+**Grid and solar per day** (`grid_*`, `pv_*` signals) fill the `daily` columns: meter counters first
+(tariffs summed before the increments; a negative increment is a reset, not consumption; the baseline is
+the last value before local midnight, so a silent gap lands on the day the data resumes and is never
+zero), integrated power only without a counter (the day is then flagged estimated). The heat pump's
+solar share reads the 15 min rollups: per quarter the load is solar + import - export, solar covers
+`min(solar, load) / load` of it, and the pump's electricity is assumed to share that proportion; it
+needs solar power and grid power, and is empty with counters only.
+
 The learned three-node house model, its learner, the insulation score and the curve
 proposal of 0.5.0 were removed in 0.6.0: see the [note](notes/house-model-attempt.md).
 

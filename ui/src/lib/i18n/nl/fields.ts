@@ -353,6 +353,12 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.house_window_orientation.opt.south': 'Zuid',
   'cfg.house_window_orientation.opt.west': 'West',
   'cfg.house_window_orientation.opt.mixed': 'Gemengd',
+  'cfg.insight_hdd_base_c.label': 'Basistemperatuur graaddagen',
+  'cfg.insight_hdd_base_c.help':
+    'Een daggemiddelde buiten onder deze temperatuur telt mee als stookbehoefte in de graaddagen bij Inzichten → Energie (standaard 18 °C). Een wijziging geldt voor de hele geschiedenis.',
+  'cfg.insight_hdd_weighted.label': 'Gewogen graaddagen (Nederlands)',
+  'cfg.insight_hdd_weighted.help':
+    'Weeg de graaddagen van elke dag naar seizoen: 0,8 van april tot en met september, 1,0 in maart en oktober, 1,1 van november tot en met februari.',
   'cfg.house_occupants.label': 'Bewoners',
   'cfg.house_occupants.help':
     'Hoeveel mensen er in het huis wonen. Mensen geven warmte af; dat is een beginpunt voor de schatting van het warmteverlies.',

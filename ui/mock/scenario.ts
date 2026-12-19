@@ -54,6 +54,8 @@ export function pumpPhaseOf(pump: PumpScenario): PumpPhase {
  * - `house`: facts (house facts already stored in the configuration: build period and occupants)
  * - `basics`: collecting | provisional | off | error (`GET insight/basics`: no figure yet, a figure with
  *   the wide band, the feature switched off (the stored setting too), or a 500); default: credible
+ * - `periods`: grid (`GET insight/periods` carries grid and solar figures) | missing (404, an older
+ *   backend); default: heat and degree days only
  * - `boost`: active (a +1 K boost begun 30 min ago, 90 min left)
  * - `away`: active (set 5 h ago, ends in two days, comfort again 6 h before) | returning (inside the
  *   return lead: the comfort target applies again, 3 h to the end)
@@ -121,6 +123,7 @@ export interface Scenario {
   stove?: 'active' | 'manual' | 'waiting' | 'disabled';
   house?: 'facts';
   basics?: 'collecting' | 'provisional' | 'off' | 'error';
+  periods?: 'grid' | 'missing';
   boost?: 'active';
   away?: 'active' | 'returning';
   summer?: 'on' | 'warming';
@@ -160,6 +163,7 @@ export const SCENARIO_OPTIONS: {
   stove: ['active', 'manual', 'waiting', 'disabled'],
   house: ['facts'],
   basics: ['collecting', 'provisional', 'off', 'error'],
+  periods: ['grid', 'missing'],
   boost: ['active'],
   away: ['active', 'returning'],
   summer: ['on', 'warming'],
