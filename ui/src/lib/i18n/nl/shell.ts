@@ -200,7 +200,7 @@ export const shell: Record<keyof typeof en, string> = {
   control_switching_on: 'ovenbird zet de pomp aan',
   control_wallOverride:
     'Je zette de pomp aan op het bedieningspaneel: ovenbird laat hem aan tot de {cause} voorbij is',
-  powerEnd_stove: 'houtkacheluur',
+  powerEnd_stove: 'houtkachelperiode',
   powerEnd_summer: 'zomerperiode',
   powerEnd_schedule: 'geplande uitperiode',
   powerEnd_unknown: 'uitperiode',

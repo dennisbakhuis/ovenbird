@@ -377,7 +377,7 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.pv_power_signal.help': 'Actueel vermogen (W of kW) van de zonnepanelen.',
   'cfg.pv_energy_signal.label': 'Zonne-energieteller',
   'cfg.pv_energy_signal.help': 'Teller (Wh of kWh) van de energie die de zonnepanelen opwekten.',
-  'cfg.control_stove_power_off.label': 'Pomp uitzetten tijdens een houtkacheluur',
+  'cfg.control_stove_power_off.label': 'Pomp uitzetten tijdens een houtkachelperiode',
   'cfg.control_stove_power_off.help':
     'Zolang de kachel de kamer tot de uitschakelwaarde of hoger verwarmt, zet ovenbird de pomp uit en onder de inschakelwaarde weer aan. Standaard uit. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
   'cfg.control_stove_power_mode.label': 'Drempels zijn',
