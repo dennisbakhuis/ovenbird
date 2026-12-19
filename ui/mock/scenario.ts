@@ -52,6 +52,10 @@ export function pumpPhaseOf(pump: PumpScenario): PumpPhase {
  *   | timed (the second hold, 35 min left, also after the default hold was released)
  *   | none (the default hold already released, whatever other browsers did to the shared one)
  * - `simulation`: on (the `simulation` config field is true; default false in the mock)
+ * - `schedule`: week (the time schedule is on with a weekday and weekend setback, a quiet night and
+ *   a conditional afternoon target) | power (also may switch the pump: a night power-off, in progress,
+ *   and the wall panel overrode it) | paused (a setback in effect that the wood stove pauses; the stove
+ *   is active too)
  * - `stove`: active (wood-stove mode detected automatically 80 min ago) | manual (started by hand
  *   30 min ago, until 3.5 h from now) | waiting (no episode; the detection waits after an
  *   episode that reached its longest time) | disabled (wood-stove mode switched off)
@@ -129,6 +133,7 @@ export interface Scenario {
   hold?: 'latched' | 'timed' | 'none';
   simulation?: 'on';
   stove?: 'active' | 'manual' | 'waiting' | 'disabled';
+  schedule?: 'week' | 'power' | 'paused';
   house?: 'facts';
   basics?: 'collecting' | 'provisional' | 'off' | 'error';
   periods?: 'grid' | 'missing';
@@ -170,6 +175,7 @@ export const SCENARIO_OPTIONS: {
   hold: ['latched', 'timed', 'none'],
   simulation: ['on'],
   stove: ['active', 'manual', 'waiting', 'disabled'],
+  schedule: ['week', 'power', 'paused'],
   house: ['facts'],
   basics: ['collecting', 'provisional', 'off', 'error'],
   periods: ['grid', 'missing'],
@@ -251,6 +257,8 @@ export function parseScenario(cookie: string | undefined | null): Scenario {
     if (allowed.includes(option)) scenario[key] = option;
   }
   if (scenario['pump'] === 'off-stove' && scenario['stove'] === undefined)
+    scenario['stove'] = 'active';
+  if (scenario['schedule'] === 'paused' && scenario['stove'] === undefined)
     scenario['stove'] = 'active';
   return scenario as Scenario;
 }

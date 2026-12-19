@@ -99,6 +99,7 @@ export type ForecastPoint = Schemas['ForecastPoint'];
 export type WeatherLocation = Schemas['WeatherLocation'];
 export type WeatherOff = Schemas['WeatherOff'];
 export type WeatherOn = Schemas['WeatherOn'];
+export type SchedulePreview = Schemas['SchedulePreview'];
 export type WeatherResponse = Schemas['WeatherReport'];
 
 export type PumpWrite = Schemas['PumpWrite'];

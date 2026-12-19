@@ -24,6 +24,7 @@ import { shadow as nlShadow } from './shadow';
 import { trial as nlTrial } from './trial';
 import { house as nlHouse } from './house';
 import { weather as nlWeather } from './weather';
+import { schedule as nlSchedule } from './schedule';
 
 export const nl: Dictionary = {
   ...nlShell,
@@ -51,4 +52,5 @@ export const nl: Dictionary = {
   ...nlIntegrations,
   ...nlNotify,
   ...nlBoard,
+  ...nlSchedule,
 };

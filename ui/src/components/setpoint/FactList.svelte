@@ -16,6 +16,7 @@
   import { settings, t, tc, tOpt } from '$lib/core/settings.svelte';
   import { signalName } from '$lib/core/signalView';
   import Icon from '$ui/Icon.svelte';
+  import { buildHash } from '$lib/core/location';
 
   const frozenLabel = (name: string) => tOpt(`frozenBy_${name}`) ?? tc('reason_', name);
 
@@ -39,6 +40,7 @@
     stove_exited: 'flame',
     outside_source: 'thermometer',
     outside_fallback: 'warning',
+    schedule: 'clock',
   };
   const TONE: Record<FactKind, string> = {
     defrost: 'frozen',
@@ -58,9 +60,32 @@
     stove_exited: 'normal',
     outside_source: 'normal',
     outside_fallback: 'limited',
+    schedule: 'normal',
   };
 
+  function scheduleText(fact: Fact): string {
+    const slot = String(fact.params['slot']);
+    const value = String(fact.params['value']);
+    const paused = String(fact.params['paused'] ?? '');
+    if (slot === 'room' && paused !== '')
+      return t('fact_schedule_room_paused', { c: value, why: tc('schedulePausedWhy_', paused) });
+    if (slot === 'room') return t('fact_schedule_room', { c: value });
+    if (slot === 'quiet') return t('fact_schedule_quiet', { level: value });
+    const on = value === '1' ? 'on' : 'off';
+    return t('fact_schedule_switch', {
+      feature: tc('scheduleLane_', slot),
+      state: on === 'on' ? t('scheduleOn') : t('scheduleOff'),
+    });
+  }
+
+  const entryHref = (fact: Fact) =>
+    buildHash('settings', ['comfort'], {
+      field: 'control_schedule_entries',
+      entry: String(fact.params['entry']),
+    });
+
   function text(fact: Fact): string {
+    if (fact.kind === 'schedule') return scheduleText(fact);
     if (fact.kind === 'integrator_frozen') {
       const by = String(fact.params['by'] ?? '')
         .split(',')
@@ -95,19 +120,33 @@
 
 {#if facts.length > 0}
   <ul class="fact-list" data-testid="decision-facts">
-    {#each facts as fact (fact.kind)}
+    {#each facts as fact (`${fact.kind}${fact.params['slot'] ?? ''}`)}
       <li class={TONE[fact.kind]} data-fact={fact.kind}>
         <Icon
           name={fact.kind === 'dhw' && !hotWater.shown ? BUSY_ICON : ICON[fact.kind]}
           size={18}
         />
         <span>{text(fact)}</span>
+        {#if fact.kind === 'schedule'}
+          <a
+            class="entry-link"
+            href={entryHref(fact)}
+            data-testid="fact-schedule-entry"
+            data-entry={fact.params['entry']}
+            >{t('scheduleEntryTitle', { id: fact.params['entry'] ?? '' })}</a
+          >
+        {/if}
       </li>
     {/each}
   </ul>
 {/if}
 
 <style>
+  .entry-link {
+    margin-left: auto;
+    font-size: var(--fs-caption);
+    white-space: nowrap;
+  }
   .fact-list {
     list-style: none;
     margin: 0;

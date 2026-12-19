@@ -84,12 +84,13 @@ describe('help topic resolution', () => {
 
   it('lists every topic once and knows their pages, files and links', () => {
     expect(new Set(HELP_TOPICS).size).toBe(HELP_TOPICS.length);
-    expect(HELP_TOPICS).toHaveLength(41);
+    expect(HELP_TOPICS).toHaveLength(42);
     expect(isHelpTopic('settings/pump-duty')).toBe(true);
     expect(isHelpTopic('toString')).toBe(false);
     expect(pageTopic('settings/pump-duty')).toBe('settings');
     expect(topicFile('settings/pump-duty')).toBe('settings-pump-duty');
     const secondary = [
+      'settings/schedule',
       'settings/emitter',
       'settings/pump-duty',
       'settings/ha',

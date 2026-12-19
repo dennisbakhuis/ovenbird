@@ -291,7 +291,8 @@ export type FactKind =
   | 'stove_fault'
   | 'stove_exited'
   | 'outside_source'
-  | 'outside_fallback';
+  | 'outside_fallback'
+  | 'schedule';
 
 export interface Fact {
   kind: FactKind;
@@ -346,11 +347,39 @@ export function decisionFacts(record: DecisionRecord, fmt: NumberFormats): Fact[
   out.push(...stoveDetails(record, fmt));
   const outside = outsideFact(record, fmt);
   if (outside) out.push(outside);
+  out.push(...scheduleFacts(record, fmt));
   const other = frozen.filter(
     (name) => name !== 'defrost' && name !== 'dhw' && !(name === 'stove' && stove),
   );
   if (other.length > 0 && record.ladder !== 'hold' && record.ladder !== 'refuse')
     out.push({ kind: 'integrator_frozen', params: { by: other.join(',') } });
+  return out;
+}
+
+const SCHEDULE_SLOTS = ['room', 'quiet', 'power', 'stove', 'summer', 'day_shift'] as const;
+
+/**
+ * What the time schedule has in effect in this decision, one fact per slot that has an entry
+ * (`schedule_<slot>_entry` and `schedule_<slot>` in the controller state). A room target that a
+ * wood stove, the summer switch, a boost or away pauses carries `paused`.
+ */
+export function scheduleFacts(record: DecisionRecord, fmt: NumberFormats): Fact[] {
+  const out: Fact[] = [];
+  for (const slot of SCHEDULE_SLOTS) {
+    const entry = state(record, `schedule_${slot}_entry`);
+    if (entry === null) continue;
+    const value = state(record, `schedule_${slot}`);
+    const paused = slot === 'room' ? stringState(record, 'schedule_room_paused') : null;
+    out.push({
+      kind: 'schedule',
+      params: {
+        slot,
+        entry,
+        value: value === null ? '–' : fmt.plain(value, 1),
+        paused: paused ?? '',
+      },
+    });
+  }
   return out;
 }
 
