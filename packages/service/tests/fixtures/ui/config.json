@@ -1200,6 +1200,20 @@
       "stored": null,
       "value": null
     },
+    "insight_hdd_base_c": {
+      "default": 18.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 18.0
+    },
+    "insight_hdd_weighted": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
     "log_level": {
       "default": "INFO",
       "locked": true,

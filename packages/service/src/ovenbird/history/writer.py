@@ -66,6 +66,7 @@ from ovenbird.history.journal import (
 from ovenbird.history.packing import DecisionPacker
 from ovenbird.history.schema import open_history
 from ovenbird.history.snapshot import discard_temp, restore_snapshot
+from ovenbird.history.weatherdays import WeatherDayRow, write_weather_days
 
 LOGGER = logging.getLogger("ovenbird.history")
 FLUSH_INTERVAL_S: Final = 1.0
@@ -82,7 +83,7 @@ DAILY_INTERVAL_S: Final = 900.0
 COMPACT_FREE_SHARE: Final = 0.25
 COMPACT_MIN_FREE_BYTES: Final = 1024 * 1024
 
-type JournalItem = DecisionRow | CommandRow | AlarmRow | StateRow | ForecastRow
+type JournalItem = DecisionRow | CommandRow | AlarmRow | StateRow | ForecastRow | WeatherDayRow
 type SampleItem = Sample | TextSample
 type Item = SampleItem | JournalItem
 
@@ -404,6 +405,11 @@ class HistoryWriter:
         for row in rows:
             self._queue.put_journal(row)
 
+    def offer_weather_days(self, rows: Sequence[WeatherDayRow]) -> None:
+        """Queue archive days (daily mean temperatures)."""
+        for row in rows:
+            self._queue.put_journal(row)
+
     def start(self) -> None:
         """Start the writer thread (again, if it died)."""
         if self._thread is not None and self._thread.is_alive():
@@ -687,12 +693,14 @@ class HistoryWriter:
         alarms = [item for item in batch if isinstance(item, AlarmRow)]
         states = [item for item in batch if isinstance(item, StateRow)]
         forecasts = [item for item in batch if isinstance(item, ForecastRow)]
+        weather_days = [item for item in batch if isinstance(item, WeatherDayRow)]
         try:
             result = self._db.write_batch(samples, texts)
             self.stats.journal_written += write_journal(
                 self._db.conn, decisions, commands, alarms, states, self._packer
             )
             self.stats.journal_written += write_forecast(self._db.conn, forecasts)
+            self.stats.journal_written += write_weather_days(self._db.conn, weather_days)
         except Exception as exc:
             self.stats.dropped_failed += len(batch)
             self.stats.error = f"{type(exc).__name__}: {exc}"

@@ -8,6 +8,14 @@ coordinates leave the house rounded to 0.01°. Each issue is written to ``histor
 read it back through :mod:`ovenbird.control.forecastread`). Its health check ``weather`` is
 ``disabled``, ``starting`` (enabled, no issue yet), ``ok`` or ``stale`` (newest issue older than
 3 h); it never affects readiness.
+
+With the same switch and location the component also backfills the **archive**: the
+daily mean temperatures of Open-Meteo's archive API from 1991 on (the 30-year climate
+normals, and the history before ovenbird's first day) into ``history.db`` (table
+``weather_day``). It runs in at most :data:`ARCHIVE_CHUNKS_PER_POLL` requests per
+minute (a request covers up to five years), oldest first, and then once a day for the
+days since; a failure backs off like the forecast. Without the switch, a location, a
+history file or in simulation mode it never touches the network.
 """
 
 from __future__ import annotations
@@ -16,19 +24,25 @@ import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Protocol
 
 from ovenbird.backoff import Backoff
 from ovenbird.clock import Clock, Sleep
 from ovenbird.history.forecast import ForecastRow, latest_issue
+from ovenbird.history.weatherdays import WeatherDayRow, archive_bounds
+from ovenbird.insight.degreedays import NORMAL_FIRST_YEAR
 from ovenbird.weather.providers import (
+    ARCHIVE_LAG_DAYS,
     Forecast,
     HourlySeries,
+    OpenMeteoArchive,
     OpenMeteoProvider,
     SimulatedProvider,
     WeatherError,
     WeatherProvider,
+    archive_chunks,
     rounded,
     synthetic_series,
 )
@@ -45,6 +59,39 @@ RETRY_INITIAL_S: Final = 60.0
 RETRY_CAP_S: Final = 3600.0
 HA_ZONE_HOME: Final = "ha_zone_home"
 STATUSES: Final = ("disabled", "starting", "ok", "stale")
+ARCHIVE_CHUNKS_PER_POLL: Final = 2
+ARCHIVE_REFRESH_S: Final = 86_400.0
+
+
+class ArchiveProvider(Protocol):
+    """Where archive days come from (Open-Meteo's archive API)."""
+
+    def fetch_daily(
+        self, latitude: float, longitude: float, start: date, end: date
+    ) -> dict[date, float]:
+        """Return the daily mean temperatures from ``start`` to ``end``.
+
+        Parameters
+        ----------
+        latitude, longitude
+            Location in decimal degrees.
+        start, end
+            First and last day.
+        """
+        ...
+
+
+class WeatherDaySink(Protocol):
+    """Where archive days go (the history writer)."""
+
+    def offer_weather_days(self, rows: list[WeatherDayRow]) -> None:
+        """Queue archive days."""
+        ...
+
+
+def build_archive(settings: Settings) -> ArchiveProvider | None:
+    """Return the archive provider, ``None`` in simulation mode (it never goes online)."""
+    return None if settings.simulation else OpenMeteoArchive()
 
 
 class ForecastSink(Protocol):
@@ -127,7 +174,11 @@ class WeatherService:
     sleep
         Sleeps on the service clock.
     history_path
-        ``history.db`` (the newest stored issue after a restart).
+        ``history.db`` (the newest stored issue after a restart, the stored archive days).
+    archive
+        Archive provider; ``None`` keeps the archive backfill off.
+    day_sink
+        Receives the archive days; ``None`` keeps the archive backfill off.
     """
 
     def __init__(
@@ -140,6 +191,8 @@ class WeatherService:
         home: Callable[[], tuple[float, float] | None] | None = None,
         sleep: Sleep | None = None,
         history_path: Path | None = None,
+        archive: ArchiveProvider | None = None,
+        day_sink: WeatherDaySink | None = None,
     ) -> None:
         self.settings = settings
         self.clock = clock
@@ -148,6 +201,13 @@ class WeatherService:
         self.home = home
         self._sleep = sleep
         self.history_path = history_path
+        self.archive = archive
+        self.day_sink = day_sink
+        self.archive_error: str | None = None
+        self.archive_days = 0
+        self._archive_due = 0.0
+        self._archive_through: date | None = None
+        self._archive_backoff = Backoff(initial=RETRY_INITIAL_S, cap=RETRY_CAP_S)
         self.latest: Forecast | None = None
         self.issued_ts: float | None = None
         self.last_error: str | None = None
@@ -248,10 +308,66 @@ class WeatherService:
         )
         return True
 
+    def archive_gap(self, now_ts: float) -> tuple[date, date] | None:
+        """Return the first and last archive day still to fetch, ``None`` when it is caught up."""
+        if self.history_path is None:
+            return None
+        last = datetime.fromtimestamp(now_ts, UTC).date() - timedelta(days=ARCHIVE_LAG_DAYS)
+        stored = archive_bounds(self.history_path)
+        through = stored[1] if stored is not None else None
+        if self._archive_through is not None and (
+            through is None or self._archive_through > through
+        ):
+            through = self._archive_through
+        first = date(NORMAL_FIRST_YEAR, 1, 1) if through is None else through + timedelta(days=1)
+        return (first, last) if first <= last else None
+
+    async def poll_archive(self) -> bool:
+        """Fetch the next archive days when due; returns whether days were handed over."""
+        if (
+            self.archive is None
+            or self.day_sink is None
+            or self.history_path is None
+            or not self.enabled
+        ):
+            return False
+        location = self.location()
+        now = self.clock().wall.timestamp()
+        if location is None or now < self._archive_due:
+            return False
+        gap = self.archive_gap(now)
+        if gap is None:
+            self._archive_due = now + ARCHIVE_REFRESH_S
+            return False
+        handed = 0
+        for start, end in archive_chunks(*gap)[:ARCHIVE_CHUNKS_PER_POLL]:
+            try:
+                days = await asyncio.to_thread(
+                    self.archive.fetch_daily, location.latitude, location.longitude, start, end
+                )
+            except WeatherError as exc:
+                delay = self._archive_backoff.next_delay()
+                self._archive_due = now + delay
+                self.archive_error = str(exc)
+                LOGGER.warning("weather archive fetch failed (%s); retrying in %.0f s", exc, delay)
+                return handed > 0
+            self._archive_backoff.reset()
+            self.archive_error = None
+            self.day_sink.offer_weather_days(
+                [WeatherDayRow(day, mean, now) for day, mean in sorted(days.items())]
+            )
+            self._archive_through = end
+            self.archive_days += len(days)
+            handed += len(days)
+            LOGGER.info("weather archive: %d day(s) from %s to %s stored", len(days), start, end)
+        self._archive_due = now if self.archive_gap(now) is not None else now + ARCHIVE_REFRESH_S
+        return handed > 0
+
     async def run(self) -> None:
         """Poll forever on the service clock (the supervisor restarts it after a failure)."""
         if self._sleep is None:
             raise RuntimeError("WeatherService.run needs a sleep function")
         while True:
             await self.poll_once()
+            await self.poll_archive()
             await self._sleep(POLL_S)

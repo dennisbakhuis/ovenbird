@@ -899,8 +899,11 @@ dynamic bounds follow the current emitter and limits).
   50 to 5000; `house_build_period`, one of `before_1945`, `1945_1974`, `1975_1991`,
   `1992_2005`, `2006_2014`, `2015_later`; `house_window_area_m2` 0 to 200;
   `house_window_orientation`, one of `north`, `east`, `south`, `west`, `mixed`;
-  `house_occupants` 0 to 12; all unset by default; and `house_basics_enabled`, on by
-  default, which switches `insight/basics` on or off; the settings of the retired house model,
+  `house_occupants` 0 to 12; all unset by default; `house_basics_enabled`, on by
+  default, which switches `insight/basics` on or off; and the degree day settings
+  `insight_hdd_base_c` (5 to 25, default 18 °C) and `insight_hdd_weighted` (default off, the
+  Dutch weighting 0.8 from April to September, 1.0 in March and October, 1.1 from November to
+  February) of `insight/periods`; the settings of the retired house model,
   `house_ua_*`, `house_time_constant_*`, `house_solar_aperture_*`, `house_internal_gain_*`,
   `house_learn_*` and `control_model_*`, and the older `house_floor_heating_share` are
   gone: a stored value is ignored with a warning in the log, a change that sets one is
@@ -1598,6 +1601,51 @@ its source signal has no data that day.
 - `writes`: command events with status `sent` (all MQTT writes, retries and operator
   writes included); null for days starting before the command journal's retention
   (`OVENBIRD_HISTORY_DECISION_DAYS`) or without a journal.
+
+## `GET api/v1/insight/periods?by=month|year|season` (read)
+
+Energy, COP, degree days, grid and solar per month, year or heating season (August to
+July, id `2026-27`), oldest first (`by` defaults to `month`; `422` for another value). It
+sums the `daily` table (completed local days, kept forever) and the weather archive, so
+today is never part of a period and a current period is `partial`.
+
+```json
+{"by": "season", "timezone": "Europe/Amsterdam", "hdd_base_c": 18.0, "hdd_weighted": false,
+ "periods": [{"id": "2026-27", "label": "2026/27", "from": "2026-08-01", "to": "2027-07-31",
+              "days": 142, "data_days": 140, "coverage": 0.986, "partial": true,
+              "heat_kwh": 5120.4, "electric_kwh": 1480.2, "cop": 3.459, "scop": 3.459,
+              "outside_mean_c": 7.9, "hdd": 1630.5, "hdd_days": 142, "archive_days": 0,
+              "hdd_normal": 1710.2, "kwh_per_hdd": 3.21, "starts": 612, "defrosts": 88,
+              "grid_import_kwh": 6110.0, "grid_export_kwh": 900.1, "pv_kwh": 1500.0,
+              "hp_pv_kwh": 210.5, "hp_pv_share": 0.142, "grid_estimated": false}],
+ "points": [{"date": "2027-01-10", "season": "2026-27", "hdd": 15.0, "heat_kwh": 40.0,
+             "electric_kwh": 10.0, "outside_mean_c": 3.0}],
+ "curves": [{"id": "2026-27", "label": "2026/27", "has_heat": true,
+             "points": [[0, 0.0, 0.0], [1, 8.5, 21.3]]}],
+ "archive": {"enabled": true, "days": 13520, "first": "1991-01-01", "last": "2026-12-13",
+             "normals": true}}
+```
+
+- `cop`: the period's heating heat over its heating electricity, over the days that have
+  both (hot water is not part of it); `scop` is the same figure for a season and `null`
+  otherwise. `coverage`: `data_days` over `days`. `days` counts the days elapsed.
+- `hdd`: degree days (`max(0, base - daily mean outside)`, weighted when
+  `insight_hdd_weighted`) of the days with a temperature (`hdd_days`); `hdd_normal`: the
+  1991-2020 normal of those same days, `null` until the archive holds the reference
+  period. `archive_days`: days whose mean came from the weather archive, not from the
+  pump's sensor. `kwh_per_hdd`: heat over degree days on the days with both.
+- `starts`, `defrosts`: compressor starts and defrosts. `grid_import_kwh`,
+  `grid_export_kwh`, `pv_kwh`, `hp_pv_kwh`: sums over the days that have them (`null`
+  without grid or solar signals, see `grid_*` and `pv_*`); `hp_pv_share`: the heat pump's
+  solar electricity over its electricity on those days (needs solar and grid power);
+  `grid_estimated`: a day was integrated from a power signal instead of a counter.
+- `points`: one per day with heat and a temperature (the scatter of heat against degree
+  days). `curves`: the current and the previous season as `[day of the season, cumulative
+  degree days, cumulative heat kWh]`.
+- `archive`: the stored weather archive. It is fetched by the weather component only with
+  `weather_enabled` and a known location (a few requests per minute at first, then once a day),
+  from Open-Meteo's archive API, rounded to 0.01°; offline it stays empty and the periods
+  show the measured days only.
 
 ## `GET api/v1/insight/basics` (read)
 

@@ -55,6 +55,7 @@ from ovenbird.control.monitors import SafetyMonitor, monitor_config
 from ovenbird.control.persist import load_state, restore_adapter
 from ovenbird.control.roomtarget import TargetLimits, load_away, load_boost
 from ovenbird.control.starts import start_counter
+from ovenbird.grid.day import GridConfig
 from ovenbird.ha import REFRESH_INTERVAL_S, Connector, HaInput
 from ovenbird.history import HistoryWriter
 from ovenbird.history.archive import AlarmHook, ConfigSource, MonthArchiver, clean_build_folders
@@ -75,6 +76,7 @@ from ovenbird.system.facts import Facts
 from ovenbird.trial.release import ReleaseManager
 from ovenbird.trial.supervision import Supervision
 from ovenbird.weather import WeatherProvider, WeatherService, build_provider
+from ovenbird.weather.service import build_archive
 from ovenbird_core import StateStore
 from ovenbird_core.control import Mode, OvenbirdController
 
@@ -174,6 +176,13 @@ class EmbeddedServer(uvicorn.Server):
         return None
 
 
+def build_daily_book(settings: Settings) -> DailyBook:
+    """Return the keeper of the ``daily`` table, set to the time zone and grid signals."""
+    book = DailyBook(settings.archive_dir, timezone=settings.control_timezone)
+    book.configure(timezone=settings.control_timezone, grid=GridConfig.from_settings(settings))
+    return book
+
+
 def follow_retention(writer: HistoryWriter) -> Callable[[Settings], None]:
     """Return a reconfigure hook that hands changed retention and archive settings to the writer."""
 
@@ -181,7 +190,9 @@ def follow_retention(writer: HistoryWriter) -> Callable[[Settings], None]:
         """Apply a new retention and archive configuration to the history writer."""
         writer.set_retention(settings.history_retention(), settings.history_journal_days())
         if isinstance(writer.daily, DailyBook):
-            writer.daily.configure(timezone=settings.control_timezone)
+            writer.daily.configure(
+                timezone=settings.control_timezone, grid=GridConfig.from_settings(settings)
+            )
         if writer.archiver is not None:
             writer.archiver.configure(
                 enabled=settings.history_archive_enabled, timezone=settings.control_timezone
@@ -262,7 +273,7 @@ def build_writer[W: HistoryWriter](
         journal_days=settings.history_journal_days(),
         wall=time.time if wall is None else wall,
         archiver=archiver,
-        daily=DailyBook(settings.archive_dir, timezone=settings.control_timezone),
+        daily=build_daily_book(settings),
     )
 
 
@@ -677,6 +688,8 @@ def build_service(
         home=lambda: ha.home,
         sleep=sleeper(clock),
         history_path=settings.history_path,
+        archive=build_archive(settings) if weather_provider is None else None,
+        day_sink=writer,
     )
     runtime.weather_check = weather.status
     control.reconfigure_hooks.append(weather.reconfigure)

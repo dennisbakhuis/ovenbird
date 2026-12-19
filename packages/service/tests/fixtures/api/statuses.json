@@ -36,6 +36,7 @@
   "pump_write_refused": 422,
   "weather": 200,
   "insight_daily": 200,
+  "insight_periods": 200,
   "divergence": 200,
   "explain": 200,
   "trial_status": 200,

@@ -5,6 +5,10 @@ comfort in the service's time zone (``control_timezone``), ending with today on 
 service clock (the simulated time when the dev stack runs a scaled clock); see
 :mod:`ovenbird.insight.daily`.
 
+``GET insight/periods?by=month|year|season`` (open to every role): heat, electricity, COP
+(SCOP for a season), degree days with their 30-year normal, grid and solar per period,
+plus the scatter points and the season curves; see :mod:`ovenbird.insight.periods`.
+
 ``GET insight/basics`` (open to every role): the heat loss of the house and the heat
 the heat pump puts in, with the live room, outside and heat values; the fits are
 cached for up to an hour (:mod:`ovenbird.insight.basics`). With
@@ -21,7 +25,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from ovenbird.api.models.base import returns
-from ovenbird.api.models.insight import InsightBasics, InsightDaily
+from ovenbird.api.models.insight import InsightBasics, InsightDaily, InsightPeriods
 from ovenbird.config import Settings
 from ovenbird.control.loop import ControlLoop
 from ovenbird.insight.basics import (
@@ -32,6 +36,7 @@ from ovenbird.insight.basics import (
     disabled_payload,
 )
 from ovenbird.insight.daily import MAX_DAYS, daily_payload
+from ovenbird.insight.periods import Grouping, periods_payload
 from ovenbird.payloads import Json
 from ovenbird.runtime import Runtime
 from ovenbird_core import HeishaSignal, Instant, dhw_active, heat_delivered_w
@@ -123,6 +128,21 @@ def build_insight_router(
             room_signal=effective.control_room_signal,
             comfort_c=effective.control_comfort_c,
             journal_days=effective.history_decision_days,
+        )
+
+    @router.get("/insight/periods", **returns(InsightPeriods))
+    async def periods(by: Annotated[Grouping, Query()] = "month") -> Json:
+        """``GET insight/periods``: energy, COP and degree days per month, year or season."""
+        effective = current()
+        return await asyncio.to_thread(
+            periods_payload,
+            effective.history_path,
+            now=runtime.clock().wall,
+            by=by,
+            timezone=effective.control_timezone,
+            base_c=effective.insight_hdd_base_c,
+            weighted=effective.insight_hdd_weighted,
+            archive_enabled=effective.weather_enabled,
         )
 
     @router.get("/insight/basics", **returns(InsightBasics))

@@ -273,6 +273,8 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "house_window_area_m2": FieldMeta("house", A, "m²", step=1.0),
     "house_window_orientation": FieldMeta("house", A),
     "house_occupants": FieldMeta("house", B, step=1.0),
+    "insight_hdd_base_c": FieldMeta("house", A, "°C", step=0.5),
+    "insight_hdd_weighted": FieldMeta("house", A),
     "house_basics_enabled": FieldMeta("house", B),
     "history_raw_days": FieldMeta(
         "history", A, "d", step=1.0, soft_min=1.0, soft_max=90.0, kind="retention"

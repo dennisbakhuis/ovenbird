@@ -314,6 +314,11 @@ class Settings(
         Whether the app shows hot water (DHW): ``auto`` (default) follows the pump's
         ``main/DHW_Installed`` and shows it while that is unknown, ``on`` or ``off``.
         Display only: a DHW run still freezes the corrections.
+    insight_hdd_base_c, insight_hdd_weighted
+        Base temperature of the heating degree days (default 18 °C, 5 to 25) and whether the
+        Dutch weighting applies (0.8 from April to September, 1.0 in March and October, 1.1
+        from November to February). Degree days are computed when read
+        (``GET api/v1/insight/periods``), so a change applies to the whole history.
     operate_token
         Bearer token of the operate role (at least 32 characters); environment only.
     notify_ntfy_url

@@ -3337,6 +3337,46 @@
       "type": "boolean",
       "unit": null
     },
+    "insight_hdd_base_c": {
+      "display": "°C",
+      "editable": true,
+      "env": "OVENBIRD_INSIGHT_HDD_BASE_C",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": null,
+      "group": "house",
+      "max": 25.0,
+      "min": 5.0,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": false,
+      "soft_max": null,
+      "soft_min": null,
+      "step": 0.5,
+      "tier": "advanced",
+      "type": "number",
+      "unit": "°C"
+    },
+    "insight_hdd_weighted": {
+      "display": null,
+      "editable": true,
+      "env": "OVENBIRD_INSIGHT_HDD_WEIGHTED",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": null,
+      "group": "house",
+      "max": null,
+      "min": null,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": false,
+      "soft_max": null,
+      "soft_min": null,
+      "step": null,
+      "tier": "advanced",
+      "type": "boolean",
+      "unit": null
+    },
     "log_level": {
       "display": null,
       "editable": false,
@@ -4438,7 +4478,9 @@
         "house_window_area_m2",
         "house_window_orientation",
         "house_occupants",
-        "house_basics_enabled"
+        "house_basics_enabled",
+        "insight_hdd_base_c",
+        "insight_hdd_weighted"
       ],
       "id": "house"
     },
