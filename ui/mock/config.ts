@@ -1,5 +1,6 @@
 import { asCurve, curveWater, type Curve } from '../src/lib/core/curve.ts';
 import { checkField } from '../src/lib/core/schema.ts';
+import type { QuantityCandidates } from '../src/lib/settings/ha.ts';
 import type {
   ConfigDoc,
   ConfigField,
@@ -877,8 +878,60 @@ const PUMP_SENSORS: Candidate[] = [
   pumpMirror('sensor.panasonic_heat_pump_main_compressor_freq', 'Compressor Freq', 'Hz', 38),
 ];
 
-export const signals: ConfigSignals = {
+function meterCandidate(entity: string, name: string, unit: string, value: number): Candidate {
+  return {
+    signal: `ha/${entity}`,
+    name,
+    unit,
+    value,
+    held_s: 8,
+    source: 'ha',
+    pump_mirror: false,
+    entity_id: entity,
+    area: 'Meter cupboard',
+    device_id: 'dev-p1-meter',
+  };
+}
+
+const POWER_CANDIDATES: Candidate[] = [
+  meterCandidate('sensor.p1_meter_power', 'P1 meter power', 'W', 340),
+  meterCandidate('sensor.p1_meter_power_produced', 'P1 meter power produced', 'W', 0),
+  meterCandidate('sensor.p1_meter_power_consumed', 'P1 meter power consumed', 'W', 340),
+  meterCandidate('sensor.solar_power', 'Solar power', 'kW', 1.8),
+];
+
+const ENERGY_CANDIDATES: Candidate[] = [
+  meterCandidate(
+    'sensor.p1_meter_energy_import_tariff_1',
+    'P1 energy import tariff 1',
+    'kWh',
+    8412.4,
+  ),
+  meterCandidate(
+    'sensor.p1_meter_energy_import_tariff_2',
+    'P1 energy import tariff 2',
+    'kWh',
+    6120.9,
+  ),
+  meterCandidate(
+    'sensor.p1_meter_energy_export_tariff_1',
+    'P1 energy export tariff 1',
+    'kWh',
+    2101.7,
+  ),
+  meterCandidate(
+    'sensor.p1_meter_energy_export_tariff_2',
+    'P1 energy export tariff 2',
+    'kWh',
+    3340.2,
+  ),
+  meterCandidate('sensor.solar_energy_total', 'Solar energy total', 'Wh', 5_442_000),
+];
+
+export const signals: ConfigSignals & Required<QuantityCandidates> = {
   ha: { enabled: true, link_up: true, temperature_unit: '°C' },
+  power: POWER_CANDIDATES,
+  energy: ENERGY_CANDIDATES,
   room: [
     {
       signal: 'ha/sensor.living_room_temperature',
@@ -1294,7 +1347,13 @@ export function testConnection(
   base.temperature_unit = '°C';
   base.metric = true;
   const known = new Map(
-    [...signals.room, ...signals.liveness, ...signals.crosscheck].map((c) => [c.signal, c]),
+    [
+      ...signals.room,
+      ...signals.liveness,
+      ...signals.crosscheck,
+      ...signals.power,
+      ...signals.energy,
+    ].map((c) => [c.signal, c]),
   );
   base.entities = wanted.map((signal) => {
     const candidate = known.get(signal);

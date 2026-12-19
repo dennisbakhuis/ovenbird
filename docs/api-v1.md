@@ -840,8 +840,21 @@ dynamic bounds follow the current emitter and limits).
   reserved signal id (`input_topic_reserved`, `input_signal_reserved`); the core router
   enforces the same at runtime; the signals appear in the signal picker next to the HA
   entities).
+- The `grid` group holds the optional grid and solar inputs, all unset by default (basic
+  fields, shown under Settings → Sensors → Grid & solar). Each is an `ha/<entity_id>` signal
+  (or an MQTT input's signal); they are subscribed, stored in history like any HA signal and
+  not used by the control yet. `grid_import_energy_signals` and `grid_export_energy_signals`
+  (signal lists; several counters, such as tariff 1 and 2, are added up by the consumer);
+  `grid_import_power_signal` and `grid_export_power_signal` (a pair; one without the other is
+  `grid_power_incomplete`), or instead `grid_net_power_signal` (together with the pair:
+  `grid_power_ambiguous`) with `grid_net_positive` (`import`, default, or `export`: the
+  direction a positive net value stands for); `pv_power_signal` and `pv_energy_signal`.
+  Home Assistant values of these signals are converted when they arrive: kW to W, Wh to kWh
+  (`source_unit` keeps the reported unit); W and kWh pass unchanged. With a configured grid
+  power the service stores `derived/grid_surplus_w` (W; export minus import, a gap while an
+  input is missing or stale) in history whenever one of its inputs reports.
 - `tier`: `basic`, `advanced` (both `editable`) or `expert` (displayed only, "fixed by
-  installation"). `groups` are ordered: `curve`, `room`, `feedback`, `limits`,
+  installation"). `groups` are ordered: `curve`, `room`, `grid`, `feedback`, `limits`,
   `behaviour`, `ramp`, `cycling`, `pump_duty`, `pump` (`hot_water`), `stove`, `dayshift`,
   `summer`, `manual`, `quiet`, `emitter`,
   `monitors`, `weather`, `house` (the facts the owner states about the house, for a rough
@@ -992,6 +1005,8 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `liveness_is_room` | error | - | the room signal listed as its own liveness |
 | `crosscheck_is_room` | error | - | the room signal as its own cross-check |
 | `signal_unknown` | error | `signal` | a signal the service cannot receive |
+| `grid_power_ambiguous` | error | - | `grid_net_power_signal` together with an import or export power signal |
+| `grid_power_incomplete` | error | - | only one of `grid_import_power_signal` and `grid_export_power_signal` |
 | `pump_duty_order` | error | - | idle duty above heat duty |
 | `pump_duty_clamp` | error | `min`, `max` | a duty outside `command_pump_duty_min`/`_max` |
 | `stove_hysteresis` | error | `max` | wood-stove exit hysteresis above the entry threshold (it would end below comfort) |
@@ -1093,12 +1108,20 @@ Candidates for the signal pickers:
                "entity_id": "sensor.living_room_humidity", "device_id": "5f0c..."}],
  "crosscheck": [{"signal": "main/Room_Thermostat_Temp", "name": null, "unit": "°C",
                  "value": 22, "held_s": 600.0, "source": "heishamon",
-                 "pump_mirror": false}]}
+                 "pump_mirror": false}],
+ "power": [{"signal": "ha/sensor.p1_power", "name": "P1 power", "unit": "W",
+            "value": 340.0, "held_s": 8.0, "source": "ha", "pump_mirror": false,
+            "entity_id": "sensor.p1_power"}],
+ "energy": [{"signal": "ha/sensor.p1_energy_import_t1", "name": "P1 import tariff 1",
+             "unit": "kWh", "value": 8412.4, "held_s": 60.0, "source": "ha",
+             "pump_mirror": false, "entity_id": "sensor.p1_energy_import_t1"}]}
 ```
 
 Home Assistant candidates come from the `get_states` result the HA input re-reads every
 5 min (read-only): temperature sensors (device class `temperature` or a temperature
-unit) and thermostats for `room` and `crosscheck`, every `sensor.*` for `liveness`. A
+unit) and thermostats for `room` and `crosscheck`, every `sensor.*` for `liveness`; `power` lists sensors with device class `power` or a unit
+W or kW and `energy` those with device class `energy` or a unit Wh or kWh (MQTT inputs with such
+a unit too), for the grid and solar pickers. A
 thermostat (`climate.*`) is offered through its `current_temperature` attribute as the
 signal `ha/climate.<name>#current_temperature`, in HA's temperature unit (converted to
 °C when it arrives); only thermostats that report one are listed. `entity_id` is the

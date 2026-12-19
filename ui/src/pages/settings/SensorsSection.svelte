@@ -126,6 +126,14 @@
   </Card>
 {/if}
 
+{#if schema.fields['grid_net_power_signal']}
+  <Card bare as="div" class="sensors-card" data-testid="grid-solar" data-help="settings/ha.grid">
+    <SectionHeader title={t('gridSolarTitle')} level={2} testid="grid-solar-title" />
+    <p class="muted intro">{t('gridSolarIntro')}</p>
+    <FieldGroup {schema} {config} groups={['grid']} headings={false} testid="grid-solar-fields" />
+  </Card>
+{/if}
+
 <Card bare as="div" class="sensors-card" data-testid="ha-sensors" data-help="settings/ha.sensors">
   <SectionHeader title={t('haSensorsTitle')} level={2} />
   <p class="muted" data-testid="ha-pump-mqtt">{t('haPumpViaMqtt')}</p>

@@ -90,5 +90,33 @@
       "source": "heishamon",
       "pump_mirror": false
     }
+  ],
+  "power": [
+    {
+      "signal": "ha/sensor.p1_meter_power",
+      "name": "P1 meter power",
+      "unit": "W",
+      "value": 340.0,
+      "held_s": 8.0,
+      "source": "ha",
+      "pump_mirror": false,
+      "entity_id": "sensor.p1_meter_power",
+      "area": "Meter cupboard",
+      "device_id": "dev-p1-meter"
+    }
+  ],
+  "energy": [
+    {
+      "signal": "ha/sensor.p1_meter_energy_import_tariff_1",
+      "name": "P1 energy import tariff 1",
+      "unit": "kWh",
+      "value": 8412.4,
+      "held_s": 8.0,
+      "source": "ha",
+      "pump_mirror": false,
+      "entity_id": "sensor.p1_meter_energy_import_tariff_1",
+      "area": "Meter cupboard",
+      "device_id": "dev-p1-meter"
+    }
   ]
 }

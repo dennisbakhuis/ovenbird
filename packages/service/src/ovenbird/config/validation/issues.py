@@ -15,6 +15,7 @@ from pydantic_core import PydanticCustomError
 import ovenbird.stove.validation as stove_validation
 from ovenbird.config.validation.dayshift import dayshift_issues
 from ovenbird.config.validation.duty import duty_issues
+from ovenbird.config.validation.grid import grid_issues
 from ovenbird.config.validation.inputs import input_issues
 from ovenbird.config.validation.limits import limit_issues
 from ovenbird.config.validation.room import outside_issues, room_issues
@@ -51,6 +52,7 @@ def control_issues(settings: Settings) -> list[Issue]:
         *input_issues(settings),
         *room_issues(settings),
         *outside_issues(settings),
+        *grid_issues(settings),
         *duty_issues(settings),
         *stove_validation.stove_issues(settings),
         *limit_issues(settings),

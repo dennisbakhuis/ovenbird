@@ -13,9 +13,11 @@ from ovenbird_core.control import (
 )
 from ovenbird_core.derived import (
     Derived,
+    GridPower,
     compressor_running,
     defrost_active,
     dhw_active,
+    grid_surplus_w,
     heat_delivered_w,
     heat_power_w,
 )
@@ -62,6 +64,7 @@ __all__ = [
     "Controller",
     "DecisionRecord",
     "Derived",
+    "GridPower",
     "Heartbeat",
     "HeishaMonParser",
     "HeishaMonStatus",
@@ -94,6 +97,7 @@ __all__ = [
     "compressor_running",
     "defrost_active",
     "dhw_active",
+    "grid_surplus_w",
     "ha_reading",
     "ha_signal",
     "heat_delivered_w",

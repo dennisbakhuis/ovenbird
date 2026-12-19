@@ -353,4 +353,28 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_outside_max_deviation_k.label': 'Buitensensor mag van de pomp afwijken met',
   'cfg.control_outside_max_deviation_k.help':
     'Hoe ver de gekozen sensor van de eigen buitensensor van de pomp mag liggen. Liggen ze verder uit elkaar, dan klopt een van beide niet en gebruikt de stooklijn de sensor van de pomp tot ze weer overeenkomen.',
+  'cfg.grid_import_energy_signals.label': 'Tellers netafname',
+  'cfg.grid_import_energy_signals.help':
+    'Meterstanden (Wh of kWh) van de energie die het huis van het net afneemt. Kies beide tarieven (1 en 2) als je meter ze heeft; ze worden opgeteld.',
+  'cfg.grid_export_energy_signals.label': 'Tellers netlevering',
+  'cfg.grid_export_energy_signals.help':
+    'Meterstanden (Wh of kWh) van de energie die het huis aan het net teruglevert. Kies beide tarieven als je meter ze heeft.',
+  'cfg.grid_import_power_signal.label': 'Afnamevermogen van het net',
+  'cfg.grid_import_power_signal.help':
+    'Actueel vermogen (W of kW) dat van het net wordt afgenomen. Kies het samen met het leveringsvermogen, of gebruik hieronder één nettovermogen.',
+  'cfg.grid_export_power_signal.label': 'Leveringsvermogen aan het net',
+  'cfg.grid_export_power_signal.help':
+    'Actueel vermogen (W of kW) dat aan het net wordt teruggeleverd. Kies het samen met het afnamevermogen.',
+  'cfg.grid_net_power_signal.label': 'Nettovermogen van het net',
+  'cfg.grid_net_power_signal.help':
+    'Eén vermogen met teken (W of kW) in plaats van het paar afname en levering. Geef hieronder aan welke richting een positieve waarde heeft.',
+  'cfg.grid_net_positive.label': 'Positief nettovermogen betekent',
+  'cfg.grid_net_positive.help':
+    'De meeste meters tellen afname van het net als positief. Kies Levering als die van jou andersom werkt.',
+  'cfg.grid_net_positive.opt.import': 'Afname (van het net)',
+  'cfg.grid_net_positive.opt.export': 'Levering (aan het net)',
+  'cfg.pv_power_signal.label': 'Zonnevermogen',
+  'cfg.pv_power_signal.help': 'Actueel vermogen (W of kW) van de zonnepanelen.',
+  'cfg.pv_energy_signal.label': 'Zonne-energieteller',
+  'cfg.pv_energy_signal.help': 'Teller (Wh of kWh) van de energie die de zonnepanelen opwekten.',
 };

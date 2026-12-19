@@ -305,6 +305,8 @@ def rig(make_settings: Callable[..., Settings], tmp_path: Path) -> Rig:
             "room": [],
             "liveness": [],
             "crosscheck": [],
+            "power": [],
+            "energy": [],
         },
         supervision=supervision,
     )

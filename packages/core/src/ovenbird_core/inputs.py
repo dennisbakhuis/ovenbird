@@ -17,7 +17,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from ovenbird_core.catalogue import CATALOGUE, MAIN_PREFIX
 from ovenbird_core.heishamon import (
@@ -57,6 +57,16 @@ TEMPERATURE_UNITS: Final = {
     KELVIN: KELVIN,
 }
 KELVIN_OFFSET: Final = 273.15
+WATT: Final = "W"
+KILOWATT: Final = "kW"
+WATT_HOUR: Final = "Wh"
+KILOWATT_HOUR: Final = "kWh"
+WATTS_PER_KILOWATT: Final = 1000.0
+POWER_FACTORS: Final = {WATT: 1.0, KILOWATT: WATTS_PER_KILOWATT}
+ENERGY_FACTORS: Final = {WATT_HOUR: 1.0 / 1000.0, KILOWATT_HOUR: 1.0}
+POWER: Final = "power"
+ENERGY: Final = "energy"
+type Quantity = Literal["power", "energy"]
 CONVERTED_DECIMALS: Final = 2
 MQTT_SIGNAL_PREFIX: Final = "mqtt/"
 DERIVED_SIGNAL_PREFIX: Final = "derived/"
@@ -130,6 +140,31 @@ def to_celsius(value: float, unit: str) -> float:
     raise ValueError(f"not a temperature unit: {unit!r}")
 
 
+def to_canonical(value: float, unit: str | None, quantity: Quantity) -> tuple[float, str] | None:
+    """Convert a power to W or an energy to kWh.
+
+    Parameters
+    ----------
+    value
+        Number in ``unit``.
+    unit
+        Reported unit (``W``, ``kW``; ``Wh``, ``kWh``), surrounding spaces ignored.
+    quantity
+        ``power`` (result in W) or ``energy`` (result in kWh).
+
+    Returns
+    -------
+    tuple or None
+        ``(value, canonical unit)``; ``None`` when ``unit`` does not fit ``quantity``.
+    """
+    factors = POWER_FACTORS if quantity == POWER else ENERGY_FACTORS
+    canonical = WATT if quantity == POWER else KILOWATT_HOUR
+    factor = factors.get(unit.strip()) if unit is not None else None
+    if factor is None:
+        return None
+    return value * factor, canonical
+
+
 def mqtt_signal(topic: str) -> SignalId:
     """Return the default signal id of a plain MQTT topic (``mqtt/<topic>``)."""
     return MQTT_SIGNAL_PREFIX + topic
@@ -184,6 +219,7 @@ def ha_reading(
     last_updated: datetime | None = None,
     last_changed: datetime | None = None,
     attribute: str | None = None,
+    quantity: Quantity | None = None,
 ) -> Reading | ParseError:
     """Build a reading from one Home Assistant state.
 
@@ -210,6 +246,10 @@ def ha_reading(
     attribute
         The attribute the state was read from; the signal is then
         ``ha/<entity_id>#<attribute>``.
+    quantity
+        ``power`` or ``energy`` for a grid or solar input: a number in kW becomes W,
+        one in Wh becomes kWh (``source_unit`` keeps the reported unit). Other units
+        are passed on as they are.
 
     Returns
     -------
@@ -231,6 +271,11 @@ def ha_reading(
     if number is not None and canonical is not None and (canonical, unit) != (CELSIUS, CELSIUS):
         value = round(to_celsius(number, canonical), CONVERTED_DECIMALS)
         source_unit, unit = unit, CELSIUS
+    if number is not None and quantity is not None:
+        converted = to_canonical(number, unit, quantity)
+        if converted is not None and converted[1] != unit:
+            value = round(converted[0], CONVERTED_DECIMALS + 1)
+            source_unit, unit = unit, converted[1]
     return Reading(
         signal,
         value,

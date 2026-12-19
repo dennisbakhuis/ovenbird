@@ -78,7 +78,7 @@ from websockets.exceptions import WebSocketException
 from ovenbird.backoff import Backoff
 from ovenbird.runtime import Runtime
 from ovenbird_core import ParseError, ParseErrorKind, Reading, SourceKind, ha_reading
-from ovenbird_core.inputs import CELSIUS, parse_timestamp
+from ovenbird_core.inputs import CELSIUS, ENERGY, POWER, Quantity, ha_signal, parse_timestamp
 from ovenbird_core.readings import echo
 
 LOGGER = logging.getLogger("ovenbird.ha")
@@ -301,6 +301,9 @@ class HaInput:
         ``(entity_id, attribute)`` pairs read as ``ha/<entity_id>#<attribute>``.
     temperature
         Signals used as a temperature (the unit rule of the module docstring).
+    power, energy
+        Grid and solar signals read as a power (kW becomes W) or an energy (Wh becomes
+        kWh).
     connector
         Opens a WebSocket connection (async context manager) for a URL.
     backoff
@@ -319,6 +322,8 @@ class HaInput:
         *,
         attributes: tuple[tuple[str, str], ...] = (),
         temperature: frozenset[str] = frozenset(),
+        power: frozenset[str] = frozenset(),
+        energy: frozenset[str] = frozenset(),
         connector: Connector | None = None,
         backoff: Backoff | None = None,
         refresh_interval: float = REFRESH_INTERVAL_S,
@@ -328,6 +333,8 @@ class HaInput:
         self.entities = entities
         self.attributes = attributes
         self.temperature = temperature
+        self.power = power
+        self.energy = energy
         self.runtime = runtime
         self._connector = connector or _default_connector
         self.backoff = backoff or Backoff(cap=300.0)
@@ -372,6 +379,8 @@ class HaInput:
         *,
         attributes: tuple[tuple[str, str], ...] = (),
         temperature: frozenset[str] = frozenset(),
+        power: frozenset[str] = frozenset(),
+        energy: frozenset[str] = frozenset(),
     ) -> bool:
         """Follow a new configuration: connection, entities, attributes, temperature inputs.
 
@@ -391,6 +400,8 @@ class HaInput:
             ``(entity, attribute)`` pairs read as separate signals.
         temperature
             Signals that carry a temperature and need a known unit.
+        power, energy
+            Signals converted to W and kWh.
 
         Returns
         -------
@@ -407,12 +418,18 @@ class HaInput:
             self.ha_version = None
             self.index = {}
             self.home = None
-        temperature_changed = temperature != self.temperature
+        temperature_changed = (temperature, power, energy) != (
+            self.temperature,
+            self.power,
+            self.energy,
+        )
         self.url = target
         self._token = token
         self.entities = entities
         self.attributes = attributes
         self.temperature = temperature
+        self.power = power
+        self.energy = energy
         if reconnect:
             LOGGER.info(
                 "HA input follows the configuration: %s, %d entities; reconnecting",
@@ -448,6 +465,8 @@ class HaInput:
             entities,
             attributes=self.attributes,
             temperature=self.temperature,
+            power=self.power,
+            energy=self.energy,
         )
 
     def _restart(self) -> None:
@@ -815,6 +834,15 @@ class HaInput:
         for entity_id in list(self._states):
             self._emit(entity_id)
 
+    def _quantity(self, entity_id: str) -> Quantity | None:
+        """Return ``power`` or ``energy`` when the entity's state is a grid or solar input."""
+        signal = ha_signal(entity_id)
+        if signal in self.power:
+            return POWER
+        if signal in self.energy:
+            return ENERGY
+        return None
+
     def _emit(self, entity_id: str) -> None:
         """Turn the state of ``entity_id`` into readings of the entity and its attributes."""
         state = self._states.get(entity_id)
@@ -832,6 +860,7 @@ class HaInput:
                     last_reported=reported,
                     last_updated=updated,
                     last_changed=_utc(state.last_changed),
+                    quantity=self._quantity(entity_id),
                 )
             )
         for owner, attribute in self.attributes:

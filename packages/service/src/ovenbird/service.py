@@ -264,12 +264,14 @@ def build_writer[W: HistoryWriter](
 
 def build_runtime(settings: Settings, clock: Clock, writer: HistoryWriter | None) -> Runtime:
     """Build the shared runtime: state store with the settings' staleness policy, clock, history."""
-    return Runtime(
+    runtime = Runtime(
         StateStore(settings.staleness_policy()),
         clock=clock,
         history=writer,
         ha_enabled=settings.ha_enabled,
     )
+    runtime.grid = settings.grid_power()
+    return runtime
 
 
 @dataclass
@@ -536,12 +538,15 @@ def ha_follower(ha: HaInput, runtime: Runtime) -> Callable[[Settings], None]:
     def hook(settings: Settings) -> None:
         """Apply a new Home Assistant configuration to the connection."""
         runtime.ha_enabled = settings.ha_enabled
+        runtime.grid = settings.grid_power()
         ha.configure(
             settings.ha_url,
             settings.ha_token,
             settings.ha_subscriptions,
             attributes=settings.ha_attributes,
             temperature=settings.ha_temperature_signals,
+            power=settings.ha_power_signals,
+            energy=settings.ha_energy_signals,
         )
 
     return hook
@@ -609,6 +614,8 @@ def build_service(
         runtime,
         attributes=settings.ha_attributes,
         temperature=settings.ha_temperature_signals,
+        power=settings.ha_power_signals,
+        energy=settings.ha_energy_signals,
         connector=ha_connector,
         refresh_interval=REFRESH_INTERVAL_S / settings.clock_speed,
     )

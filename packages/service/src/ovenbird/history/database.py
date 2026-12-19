@@ -31,8 +31,10 @@ from ovenbird_core import (
     Snapshot,
     StalenessPolicy,
     ValueKind,
+    grid_surplus_w,
     heat_delivered_w,
 )
+from ovenbird_core.derived import GRID_SURPLUS_SIGNAL, GridPower
 
 ROLLUP_STEPS: Final = (60, 900, 3600)
 SECONDS_PER_DAY: Final = 86_400.0
@@ -200,6 +202,43 @@ def heat_sample(snapshot: Snapshot, policy: StalenessPolicy) -> Sample:
         snapshot.now.wall.timestamp(),
         value,
         max_hold,
+    )
+
+
+def grid_surplus_sample(snapshot: Snapshot, grid: GridPower, policy: StalenessPolicy) -> Sample:
+    """Turn the grid surplus of a snapshot into a history sample (:data:`GRID_SURPLUS_SIGNAL`).
+
+    Without a usable input (missing, stale) the sample is a gap, so the rollups do not
+    hold the last value across it.
+
+    Parameters
+    ----------
+    snapshot
+        State right after a grid power input changed.
+    grid
+        The configured grid power inputs.
+    policy
+        Staleness policy; the inputs' shortest maximum age bounds how long the value is held.
+
+    Returns
+    -------
+    Sample
+        The surplus sample at the snapshot's time.
+    """
+    derived = grid_surplus_w(snapshot, grid)
+    value = None if derived.value is None else round(derived.value, HEAT_DECIMALS)
+    holds = [
+        policy.max_age(signal, view.source)
+        for signal in derived.inputs
+        if (view := snapshot.signals.get(signal)) is not None
+    ]
+    return Sample(
+        GRID_SURPLUS_SIGNAL,
+        HEAT_UNIT,
+        SampleKind.NUMBER,
+        snapshot.now.wall.timestamp(),
+        value,
+        min(holds) if holds else 0.0,
     )
 
 

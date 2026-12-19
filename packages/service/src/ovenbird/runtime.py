@@ -15,11 +15,13 @@ from ovenbird.history.database import (
     HEAT_INPUTS,
     Sample,
     gap_sample,
+    grid_surplus_sample,
     heat_sample,
     sample_from_reading,
 )
 from ovenbird.payloads import Json, health_payload, snapshot_payload
 from ovenbird_core import (
+    GridPower,
     Instant,
     ParseError,
     ParseResult,
@@ -62,6 +64,11 @@ class Runtime:
         History writer; ``None`` disables history.
     ha_enabled
         Whether the Home Assistant input is configured.
+
+    Attributes
+    ----------
+    grid
+        The configured grid power inputs; a live reading of one stores the derived surplus.
     """
 
     def __init__(
@@ -76,6 +83,7 @@ class Runtime:
         self.clock = clock
         self.history = history
         self.ha_enabled = ha_enabled
+        self.grid = GridPower()
         self.version = 0
         self.mqtt_connected = False
         self.ha_connected = False
@@ -107,6 +115,9 @@ class Runtime:
         if isinstance(item, Reading) and not item.retained and item.signal in HEAT_INPUTS:
             snapshot = self.store.snapshot(item.observed)
             self.history.offer(heat_sample(snapshot, self.store.policy))
+        if isinstance(item, Reading) and not item.retained and item.signal in self.grid.inputs:
+            snapshot = self.store.snapshot(item.observed)
+            self.history.offer(grid_surplus_sample(snapshot, self.grid, self.store.policy))
 
     def refuse(self, reading: Reading, error: ParseError) -> None:
         """Show a refused reading with its reason, without using or recording its value.

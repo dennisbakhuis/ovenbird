@@ -4,9 +4,11 @@ import pytest
 
 from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.derived import (
+    GridPower,
     compressor_running,
     defrost_active,
     dhw_active,
+    grid_surplus_w,
     heat_delivered_w,
     heat_power_w,
 )
@@ -199,3 +201,53 @@ def test_invalidated_input_counts_as_missing_even_when_stale_is_allowed() -> Non
     result = compressor_running(store.snapshot(at(2)), allow_stale=True)
     assert result.value is None
     assert result.missing == (HeishaSignal.COMPRESSOR_FREQ,)
+
+
+def grid_snapshot(values: dict[str, float], *, now: float = 1.0) -> Snapshot:
+    """Build a snapshot of HA readings taken at time zero."""
+    store = StateStore()
+    for signal, value in values.items():
+        store.apply(Reading(signal, value, "W", at(0), SourceKind.HA, False))
+    return store.snapshot(at(now))
+
+
+@pytest.mark.parametrize(
+    ("positive", "net", "surplus"),
+    [("import", 300.0, -300.0), ("import", -450.0, 450.0), ("export", 300.0, 300.0)],
+)
+def test_grid_surplus_from_net(positive: str, net: float, surplus: float) -> None:
+    """A net signal gives the surplus with the configured sign."""
+    grid = GridPower(net="ha/sensor.p1", net_positive=positive)  # type: ignore[arg-type]
+    result = grid_surplus_w(grid_snapshot({"ha/sensor.p1": net}), grid)
+    assert result.value == surplus
+    assert result.inputs == ("ha/sensor.p1",)
+
+
+def test_grid_surplus_from_pair() -> None:
+    """Export minus import."""
+    grid = GridPower(import_power="ha/sensor.imp", export_power="ha/sensor.exp")
+    snapshot = grid_snapshot({"ha/sensor.imp": 100.0, "ha/sensor.exp": 700.0})
+    assert grid_surplus_w(snapshot, grid).value == 600.0
+
+
+def test_grid_surplus_missing_input() -> None:
+    """One missing input of the pair gives no value and names it."""
+    grid = GridPower(import_power="ha/sensor.imp", export_power="ha/sensor.exp")
+    result = grid_surplus_w(grid_snapshot({"ha/sensor.imp": 100.0}), grid)
+    assert result.value is None
+    assert result.missing == ("ha/sensor.exp",)
+
+
+def test_grid_surplus_stale_input() -> None:
+    """A stale input gives no value unless stale values are allowed."""
+    grid = GridPower(net="ha/sensor.p1")
+    snapshot = grid_snapshot({"ha/sensor.p1": 5.0}, now=100_000.0)
+    result = grid_surplus_w(snapshot, grid)
+    assert result.value is None
+    assert result.stale == ("ha/sensor.p1",)
+    assert grid_surplus_w(snapshot, grid, allow_stale=True).value == -5.0
+
+
+def test_grid_surplus_unconfigured() -> None:
+    """Without inputs there is nothing to derive."""
+    assert grid_surplus_w(grid_snapshot({}), GridPower()).value is None

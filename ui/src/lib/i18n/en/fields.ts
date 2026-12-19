@@ -343,4 +343,28 @@ export const fields = {
   'cfg.control_outside_max_deviation_k.label': 'Outside sensor may differ from the pump by',
   'cfg.control_outside_max_deviation_k.help':
     "How far the chosen sensor may be from the pump's own outside sensor. Further apart, one of the two is wrong and the curve uses the pump's sensor until they agree again.",
+  'cfg.grid_import_energy_signals.label': 'Grid import counters',
+  'cfg.grid_import_energy_signals.help':
+    'Meter counters (Wh or kWh) of the energy the house draws from the grid. Choose both tariffs (1 and 2) when your meter has them; they are added up.',
+  'cfg.grid_export_energy_signals.label': 'Grid export counters',
+  'cfg.grid_export_energy_signals.help':
+    'Meter counters (Wh or kWh) of the energy the house feeds back into the grid. Choose both tariffs when your meter has them.',
+  'cfg.grid_import_power_signal.label': 'Grid import power',
+  'cfg.grid_import_power_signal.help':
+    'Momentary power (W or kW) drawn from the grid. Choose it together with the export power, or use one net power below.',
+  'cfg.grid_export_power_signal.label': 'Grid export power',
+  'cfg.grid_export_power_signal.help':
+    'Momentary power (W or kW) fed into the grid. Choose it together with the import power.',
+  'cfg.grid_net_power_signal.label': 'Grid net power',
+  'cfg.grid_net_power_signal.help':
+    'One signed grid power (W or kW) instead of the import and export pair. Say below which direction a positive value means.',
+  'cfg.grid_net_positive.label': 'Positive net power means',
+  'cfg.grid_net_positive.help':
+    'Most meters count power drawn from the grid as positive. Choose Export when yours is the other way round.',
+  'cfg.grid_net_positive.opt.import': 'Import (drawing from the grid)',
+  'cfg.grid_net_positive.opt.export': 'Export (feeding the grid)',
+  'cfg.pv_power_signal.label': 'Solar power',
+  'cfg.pv_power_signal.help': 'Momentary power (W or kW) of the solar panels.',
+  'cfg.pv_energy_signal.label': 'Solar energy counter',
+  'cfg.pv_energy_signal.help': 'Counter (Wh or kWh) of the energy the solar panels produced.',
 };

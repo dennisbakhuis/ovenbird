@@ -39,7 +39,12 @@
   import TextInput from '$ui/TextInput.svelte';
   import TimeInput from '$ui/TimeInput.svelte';
   import SignalPicker from './SignalPicker.svelte';
-  import { sameDeviceFirst } from '$lib/settings/ha';
+  import {
+    ENERGY_FIELDS,
+    POWER_FIELDS,
+    type QuantityCandidates,
+    sameDeviceFirst,
+  } from '$lib/settings/ha';
   import { QUICK_FIELDS } from '$lib/settings/quicksave';
   import { quickSaver } from '$lib/settings/quickSaver.svelte';
   import type { MessageKey } from '$lib/i18n';
@@ -117,6 +122,9 @@
   );
   const candidates = $derived.by(() => {
     if (!signals) return null;
+    const quantities = signals as ConfigSignals & QuantityCandidates;
+    if (POWER_FIELDS.has(id)) return quantities.power ?? [];
+    if (ENERGY_FIELDS.has(id)) return quantities.energy ?? [];
     if (
       id === 'control_room_signal' ||
       id === 'control_stove_reference_signal' ||

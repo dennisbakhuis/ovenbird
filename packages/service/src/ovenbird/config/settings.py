@@ -60,12 +60,13 @@ from ovenbird.control.settings import (
     room_profile,
     safety_limits,
 )
+from ovenbird.grid.settings import GridSettings
 from ovenbird.history.settings import HistorySettings
 from ovenbird.insight.settings import HouseSettings
 from ovenbird.notify.settings import NotifySettings
 from ovenbird.stove.settings import StoveSettings
 from ovenbird.weather.settings import WeatherSettings
-from ovenbird_core import CATALOGUE, MqttSignal, StalenessPolicy
+from ovenbird_core import CATALOGUE, GridPower, MqttSignal, StalenessPolicy
 from ovenbird_core.control import (
     EmitterType,
     OvenbirdConfig,
@@ -89,6 +90,7 @@ class Settings(
     ManualTargetSettings,
     StoveSettings,
     DayShiftSettings,
+    GridSettings,
     ControlSettings,
     HistorySettings,
     InstallationSettings,
@@ -509,8 +511,40 @@ class Settings(
                 else (self.control_stove_reference_signal,)
             ),
             *(() if self.control_outside_signal is None else (self.control_outside_signal,)),
+            *self.ha_power_signals,
+            *self.ha_energy_signals,
         )
         return tuple(dict.fromkeys(s for s in signals if s.startswith(HA_SIGNAL_PREFIX)))
+
+    @property
+    def ha_power_signals(self) -> frozenset[str]:
+        """The ``ha/`` signals read as a power: grid import, export or net, and solar."""
+        candidates = (
+            self.grid_import_power_signal,
+            self.grid_export_power_signal,
+            self.grid_net_power_signal,
+            self.pv_power_signal,
+        )
+        return frozenset(s for s in candidates if s is not None and s.startswith(HA_SIGNAL_PREFIX))
+
+    @property
+    def ha_energy_signals(self) -> frozenset[str]:
+        """The ``ha/`` signals read as an energy counter: grid import and export, solar."""
+        candidates = (
+            *self.grid_import_energy_signals,
+            *self.grid_export_energy_signals,
+            self.pv_energy_signal,
+        )
+        return frozenset(s for s in candidates if s is not None and s.startswith(HA_SIGNAL_PREFIX))
+
+    def grid_power(self) -> GridPower:
+        """Return the configured grid power inputs for the live surplus."""
+        return GridPower(
+            net=self.grid_net_power_signal,
+            import_power=self.grid_import_power_signal,
+            export_power=self.grid_export_power_signal,
+            net_positive=self.grid_net_positive,
+        )
 
     @property
     def ha_subscriptions(self) -> tuple[str, ...]:

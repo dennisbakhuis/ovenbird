@@ -306,8 +306,8 @@ or "no change, because …", reason code, actor (planner/user/token).
 |---|---|---|
 | HeishaMon `main/*` (required) | MQTT | control, monitoring, heat delivered |
 | Room temperature | HA entity | room feedback, comfort band, pre-heat, heat-loss fit |
-| Grid power (P1) | HA entity | true solar surplus |
-| PV power | HA entity | surplus estimate, irradiance proxy, PV-forecast calibration |
+| Grid power (P1) and import/export counters | HA entity (optional `grid_*` settings; kW and Wh become W and kWh) | live `derived/grid_surplus_w` (stored, not yet used by control); daily import/export insights later |
+| PV power and energy | HA entity (optional `pv_*` settings) | surplus estimate, irradiance proxy, PV-forecast calibration |
 | Heat-pump electricity | HA entity / HeishaMon s0 | real COP and cost (pump estimates flagged) |
 | Prices (**not built**) | HA price entity / ENTSO-E | price-aware planning, cost |
 | Weather forecast | built-in Open-Meteo | forecast-aware planning |

@@ -21,6 +21,7 @@ export const GROUP_SECTION: Readonly<Record<string, SectionId>> = {
   feedback: 'heating',
   dayshift: 'heating',
   room: 'sensors',
+  grid: 'sensors',
   limits: 'protection',
   behaviour: 'protection',
   ramp: 'protection',

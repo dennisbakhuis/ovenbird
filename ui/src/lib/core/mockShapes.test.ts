@@ -141,7 +141,7 @@ describe('mocks match the recorded real responses', () => {
   it('config signals', () => {
     const actual = real('config-signals') as unknown as typeof signals;
     expect(diff(signals, actual)).toEqual([]);
-    for (const list of ['room', 'liveness', 'crosscheck'] as const)
+    for (const list of ['room', 'liveness', 'crosscheck', 'power', 'energy'] as const)
       expect(diff(signals[list][0], actual[list][0], list)).toEqual([]);
   });
 

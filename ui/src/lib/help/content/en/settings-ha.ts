@@ -33,6 +33,13 @@ export const topic: HelpTopic = {
       target: 'settings/ha.sensors',
     },
     {
+      id: 'grid',
+      kind: 'know',
+      title: 'Grid and solar',
+      body: 'Under Sensors you can choose the electricity meter and the solar panels from Home Assistant: the energy counters (both tariffs are added up) and the momentary power, either as an import and export pair or as one net power with a sign. Watts and kilowatts, watt-hours and kilowatt-hours are both accepted.\n\novenbird stores them with the history and works out the live surplus (export minus import). Nothing in the control uses them yet, and every one is optional.',
+      target: 'settings/ha.grid',
+    },
+    {
       id: 'units',
       kind: 'know',
       title: 'Units',

@@ -8,7 +8,7 @@ callers cannot silently act on old data.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.readings import SignalId, Value
@@ -276,3 +276,80 @@ def heat_delivered_w(
         return Derived(None, inputs, missing, stale, gathered.age)
     power = heat_power_w(flow, inlet, outlet, offset_k=offset_k)
     return Derived(power, inputs, missing, stale, gathered.age)
+
+
+GRID_SURPLUS_SIGNAL: Final = "derived/grid_surplus_w"
+type NetPositive = Literal["import", "export"]
+
+
+@dataclass(frozen=True, slots=True)
+class GridPower:
+    """The configured grid power inputs (W): one net signal, or an import and an export signal.
+
+    Parameters
+    ----------
+    net
+        Signed net power; positive means ``net_positive``.
+    import_power, export_power
+        Non-negative power drawn from and fed into the grid.
+    net_positive
+        Direction a positive ``net`` value stands for: ``import`` (the usual P1
+        meter) or ``export``.
+    """
+
+    net: SignalId | None = None
+    import_power: SignalId | None = None
+    export_power: SignalId | None = None
+    net_positive: NetPositive = "import"
+
+    @property
+    def inputs(self) -> tuple[SignalId, ...]:
+        """The signals :func:`grid_surplus_w` reads."""
+        if self.net is not None:
+            return (self.net,)
+        if self.import_power is not None and self.export_power is not None:
+            return (self.export_power, self.import_power)
+        return ()
+
+
+def grid_surplus_w(
+    snapshot: Snapshot, grid: GridPower, *, allow_stale: bool = False
+) -> Derived[float]:
+    """Power the house exports to the grid minus what it imports, in W.
+
+    Positive means a surplus (typically solar not used in the house), negative a
+    shortage. Without a usable input there is no value.
+
+    Parameters
+    ----------
+    snapshot
+        State snapshot.
+    grid
+        The configured inputs; the net signal wins over the pair.
+    allow_stale
+        Use stale inputs instead of returning ``None``.
+
+    Returns
+    -------
+    Derived[float]
+        Surplus in W with provenance; ``None`` when nothing is configured or an input
+        is missing, stale or not a number.
+    """
+    inputs = grid.inputs
+    if not inputs:
+        return Derived(None, inputs)
+    gathered = _gather(snapshot, inputs, allow_stale)
+    numbers = [_number(gathered.values.get(signal)) for signal in inputs]
+    if any(number is None for number in numbers):
+        missing = tuple(
+            signal
+            for signal, number in zip(inputs, numbers, strict=True)
+            if number is None and signal not in gathered.missing and signal not in gathered.stale
+        )
+        return Derived(None, inputs, (*gathered.missing, *missing), gathered.stale, gathered.age)
+    if grid.net is not None:
+        net = numbers[0] or 0.0
+        value = -net if grid.net_positive == "import" else net
+    else:
+        value = (numbers[0] or 0.0) - (numbers[1] or 0.0)
+    return Derived(value, inputs, gathered.missing, gathered.stale, gathered.age)
