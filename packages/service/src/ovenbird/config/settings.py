@@ -54,6 +54,7 @@ from ovenbird.control.settings import (
     DayShiftSettings,
     ManualTargetSettings,
     SafetySettings,
+    ScheduleSettings,
     SummerSettings,
     TuningSettings,
     controller_config,
@@ -88,6 +89,7 @@ class Settings(
     WeatherSettings,
     TuningSettings,
     SummerSettings,
+    ScheduleSettings,
     ManualTargetSettings,
     StoveSettings,
     DayShiftSettings,
@@ -267,7 +269,7 @@ class Settings(
     control_quiet_windows
         Up to four daily quiet-mode windows ``{start, end, level}`` (JSON list).
     control_timezone
-        IANA zone of the local times (quiet windows, day shift, local days).
+        IANA zone of the local times (quiet windows, time schedule, day shift, local days).
     control_dayshift_use
         The sun day shift: ``off`` (default), ``shadow`` (computed and recorded, never
         applied) or ``on`` (experimental: only with ``control_dayshift_experimental_ok``,

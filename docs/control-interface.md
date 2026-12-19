@@ -479,7 +479,7 @@ curve, room_feedback, start_ramp, cycling_protect, defrost_freeze, dhw_freeze, r
 room_implausible, heishamon_dead, mode_mismatch, mode_unknown, mode_off, inputs_missing,
 safety_clamp, deadband_hold, dwell_hold, override, override_missing, plan_preheat,
 plan_setback, pump_duty_heat, pump_duty_idle, quiet_schedule, quiet_start, stove,
-room_target, away, summer, pump_off_panel, pump_power_on, room_fallback
+room_target, away, summer, pump_off_panel, pump_power_on, room_fallback, schedule
 ```
 
 `RoomProfile`:

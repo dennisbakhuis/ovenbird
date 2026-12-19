@@ -25,6 +25,13 @@ from ovenbird_core.control import (
     HeatingCurve,
     QuietWindow,
 )
+from ovenbird_core.control.schedule import (
+    MAX_ENTRY_ID,
+    WEEKDAYS,
+    ScheduleAction,
+    ScheduleConditions,
+    ScheduleEntry,
+)
 from ovenbird_core.inputs import Quantity, mqtt_signal
 
 ENTITY_ID_RE: Final = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
@@ -56,6 +63,17 @@ type QuietDefrostName = Literal["keep", "default_level"]
 type EmitterName = Literal["screed_floor", "radiators", "mixed"]
 type SetpointRegister = Literal["setcurves_target_high", "z1_heat_request_temperature"]
 type DefrostLowFlowMode = Literal["auto", "alarm", "log"]
+type WeekdayName = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+type ScheduleActionName = Literal[
+    "room_comfort",
+    "room_setback",
+    "room_target",
+    "quiet",
+    "pump_power",
+    "stove_detection",
+    "summer_switch",
+    "day_shift",
+]
 
 type LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 type LocationSource = Literal["ha_zone_home", "manual", "browser"]
@@ -136,6 +154,85 @@ class QuietWindowSetting(BaseModel):
     def to_core(self) -> QuietWindow:
         """Return the controller's window."""
         return QuietWindow(time.fromisoformat(self.start), time.fromisoformat(self.end), self.level)
+
+
+class ScheduleEntrySetting(BaseModel):
+    """A weekly time-schedule entry as configured (see :mod:`ovenbird_core.control.schedule`).
+
+    Parameters
+    ----------
+    id
+        Entry id, 1 to 99, unique in the schedule.
+    enabled
+        A disabled entry is kept but ignored.
+    days
+        Weekdays (``mon`` ... ``sun``), at least one.
+    time
+        Local time ``HH:MM`` (``control_timezone``).
+    action
+        What the entry does.
+    value
+        The action's value: none for ``room_comfort`` and ``room_setback``, °C for
+        ``room_target``, the level 0 to 3 for ``quiet``, 0 (off) or 1 (on) for a switch.
+    outside_above_c, outside_below_c, room_above_c, room_below_c
+        Conditions: the entry applies only while each one set holds.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int = Field(ge=1, le=MAX_ENTRY_ID)
+    enabled: bool = True
+    days: tuple[WeekdayName, ...] = Field(min_length=1, max_length=len(WEEKDAYS))
+    time: str
+    action: ScheduleActionName
+    value: float | None = None
+    outside_above_c: float | None = None
+    outside_below_c: float | None = None
+    room_above_c: float | None = None
+    room_below_c: float | None = None
+
+    @field_validator("time")
+    @classmethod
+    def _clock_time(cls, value: str) -> str:
+        """Check the clock time is ``HH:MM``."""
+        return check_clock_time(value)
+
+    @field_validator("days")
+    @classmethod
+    def _unique_days(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        """Drop repeated weekdays and order them Monday first."""
+        return tuple(day for day in WEEKDAYS if day in value)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        """Check the value fits the action and the conditions leave a band."""
+        try:
+            self.conditions()
+        except ValueError as exc:
+            raise PydanticCustomError("schedule_condition", str(exc)) from exc
+        try:
+            self.to_core()
+        except ValueError as exc:
+            raise PydanticCustomError("schedule_value", str(exc)) from exc
+        return self
+
+    def conditions(self) -> ScheduleConditions:
+        """Return the controller's conditions of the entry."""
+        return ScheduleConditions(
+            self.outside_above_c, self.outside_below_c, self.room_above_c, self.room_below_c
+        )
+
+    def to_core(self) -> ScheduleEntry:
+        """Return the controller's entry."""
+        return ScheduleEntry(
+            id=self.id,
+            days=frozenset(WEEKDAYS.index(day) for day in self.days),
+            at=time.fromisoformat(self.time),
+            action=ScheduleAction(self.action),
+            value=self.value,
+            conditions=self.conditions(),
+            enabled=self.enabled,
+        )
 
 
 class MqttInput(BaseModel):

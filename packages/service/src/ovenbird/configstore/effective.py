@@ -87,6 +87,8 @@ CUSTOM_CODES: Final = frozenset(
         "window_empty",
         "retention_min",
         "input_bounds",
+        "schedule_value",
+        "schedule_condition",
     }
 )
 VALIDATION_ERRORS: Final = (
@@ -132,6 +134,9 @@ VALIDATION_ERRORS: Final = (
     "max_supply_raise",
     "dayshift_windows",
     "dayshift_on_needs_ack",
+    "schedule_id_repeated",
+    "schedule_clash",
+    "schedule_power_off",
     "connection_field",
     "ca_file_missing",
     "password_locked",

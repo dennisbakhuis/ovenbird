@@ -151,11 +151,13 @@ is what eventually moves the setpoint by one step) and bounded by its clamp.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
 from typing import Final
 
 from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.control import power as power_mode
+from ovenbird_core.control import schedule as schedule_mode
 from ovenbird_core.control import stove as stove_mode
 from ovenbird_core.control.config import (
     OutsideSource,
@@ -178,6 +180,7 @@ from ovenbird_core.control.observe import as_number
 from ovenbird_core.control.protocol import StepResult
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue, Term
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
+from ovenbird_core.control.schedule import ScheduleSlot, ScheduleStep
 from ovenbird_core.control.stages import dwell_time, hard_constraints, soften
 from ovenbird_core.control.state import OvenbirdState, RampPhase
 from ovenbird_core.control.stove import (
@@ -187,9 +190,11 @@ from ovenbird_core.control.terms import (
     HELD_INTEGRAL_FADE_S,
     Feedback,
     Floor,
+    PlanPause,
     PlanShift,
     Ramp,
     RoomShift,
+    ScheduleShift,
     active_room_override,
     boost_term,
     bounded_offset,
@@ -204,6 +209,8 @@ from ovenbird_core.control.terms import (
     room_target_clause,
     room_target_term,
     safety_term,
+    schedule_clause,
+    schedule_term,
     start_ramp,
     summer_term,
 )
@@ -245,7 +252,10 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     since when the room sensor is untrusted; a changed cross-check signal forgets the
     learned offset; a configuration without wood-stove mode ends an episode and
     forgets its state (an episode otherwise continues under the new thresholds); a
-    configuration without the summer switch forgets its slow mean and turns it off.
+    configuration without the summer switch forgets its slow mean and turns it off; a
+    configuration without a time schedule forgets its latched condition verdicts (a
+    changed schedule drops them at its next tick, see
+    :func:`~ovenbird_core.control.schedule.advance`).
 
     Parameters
     ----------
@@ -290,6 +300,8 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
             summer_mean_from=None,
             summer_active=False,
         )
+    if new.schedule is None:
+        carried = replace(carried, schedule_met=0, schedule_checked_at=None, schedule_sig=None)
     return carried
 
 
@@ -531,6 +543,9 @@ class _Tick:
     fade: float
     pump_off: bool = False
     fallback: _Fallback | None = None
+    schedule: ScheduleStep | None = None
+    schedule_shift: ScheduleShift | None = None
+    stove_config: OvenbirdConfig | None = None
 
     @property
     def control_room(self) -> RoomInput | None:
@@ -603,6 +618,8 @@ class _Sum:
     plan_w: float
     room_raw: float
     room_w: float
+    schedule_raw: float
+    schedule_w: float
     stove_value: float
     summer_value: float
     bounds: SafetyBounds
@@ -1179,8 +1196,19 @@ class OvenbirdController:
         setpoint = self._setpoint(previous, state, inputs, tick, total)
         integral, frozen_by, at_life = self._integrator(state, tick, total, setpoint)
         duty, duty_reason = self._pump_duty(state, inputs, observed)
-        quiet, quiet_reason = self._quiet(state, inputs, observed)
+        quiet, quiet_reason = self._quiet(state, inputs, observed, tick.schedule)
         power = self._power(state, inputs, observed, tick)
+        scheduled = tick.schedule
+        if scheduled is not None:
+            power = replace(
+                power,
+                state=replace(
+                    power.state,
+                    schedule_met=scheduled.met,
+                    schedule_checked_at=scheduled.checked_at,
+                    schedule_sig=scheduled.signature,
+                ),
+            )
         new_state = stove_mode.with_stove(
             replace(
                 power.state,
@@ -1216,6 +1244,11 @@ class OvenbirdController:
                 tick.room_shift.override.kind
                 if tick.room_shift is not None and tick.room_shift.applied
                 else None
+            ),
+            schedule=(
+                tick.schedule_shift is not None
+                and tick.schedule_shift.applied
+                and tick.schedule_shift.offset_k != 0.0
             ),
         )
         intents: list[CommandIntent] = [
@@ -1259,23 +1292,28 @@ class OvenbirdController:
             What this tick sees (stove, summer, trusted room, defrost, DHW).
         """
         shift = tick.room_shift
+        scheduled = tick.schedule_shift
+        offset = scheduled.offset_k if scheduled is not None else None
+        if shift is not None:
+            offset = shift.offset_k
         started = state.run_started_at
+        schedule = tick.schedule
+        summer_allowed = schedule is None or schedule.allows(ScheduleSlot.SUMMER)
         seen = power_mode.PowerInputs(
             pump=observed.pump,
             mode=inputs.mode,
             stove=tick.stove.active,
             summer=tick.summer,
             room=tick.room,
-            target_c=power_mode.target_c(
-                self.config.comfort_room_c, None if shift is None else shift.offset_k
-            ),
+            target_c=power_mode.target_c(self.config.comfort_room_c, offset),
             defrost=tick.defrost,
             dhw=tick.dhw,
             now=tick.now,
             command=inputs.power_command,
             run_for_s=None if not tick.running or started is None else tick.now - started,
             min_run_s=self.config.cycling.min_run_s,
-            summer_settling=self._summer_settling(state, tick.now),
+            summer_settling=summer_allowed and self._summer_settling(state, tick.now),
+            scheduled_off=schedule is not None and schedule.power_off,
         )
         return power_mode.decide(self.config.power, state, seen)
 
@@ -1334,18 +1372,32 @@ class OvenbirdController:
         manual_setpoint = override if override and override.kind is OverrideKind.SETPOINT else None
         boost = override.value if override and override.kind is OverrideKind.BOOST else 0.0
         room_override = active_room_override(inputs.room_override, inputs.now)
-        summer = cfg.summer is not None and state.summer_active
         fresh_room = inputs.room if inputs.room is not None and inputs.room.fresh else None
         check = self._crosscheck(
             state, fresh_room, inputs.snapshot, now, dt, stove=state.stove_active
         )
         room = fresh_room if check.plausible else None
         implausible = fresh_room is not None and room is None
+        fallback = self._fallback(state, inputs, room, check, now)
+        control_room = room if room is not None or fallback is None else fallback.room
+        curve_c = observed.curve.value if observed.curve.value is not None else outside
+        schedule = self._schedule(state, inputs, curve_c, control_room)
+        summer = cfg.summer is not None and state.summer_active
+        summer = summer and (schedule is None or schedule.allows(ScheduleSlot.SUMMER))
+        day_shift_off = schedule is not None and not schedule.allows(ScheduleSlot.DAY_SHIFT)
+        target = self._scheduled_target(schedule)
         reference_c = stove_mode.reference_temperature(cfg, inputs.snapshot)
-        entry_shift = 0.0 if plan is None else max(0.0, bounded_offset(cfg, plan)[0])
+        plan_raise = 0.0
+        if plan is not None and not (day_shift_off and plan.source is PlanSource.RULE):
+            plan_raise = bounded_offset(cfg, plan)[0]
+        scheduled_k = 0.0 if target is None else target - cfg.comfort_room_c
+        entry_shift = max(0.0, scheduled_k + plan_raise)
         if room_override is not None:
             entry_shift = max(0.0, room_override.value)
-        stove = stove_mode.advance(cfg, state, room, override, now, reference_c, entry_shift)
+        stove_config = self._stove_config(schedule)
+        stove = stove_mode.advance(
+            stove_config, state, room, override, now, reference_c, entry_shift
+        )
         shift = room_shift(room_override, stove=stove.active, summer=summer)
         if stove.active and not state.stove_active:
             check = replace(check, since=None)
@@ -1356,8 +1408,6 @@ class OvenbirdController:
             else None
         )
         lost_for = 0.0 if room_lost_at is None else now - room_lost_at
-        fallback = self._fallback(state, inputs, room, check, now)
-        control_room = room if room is not None or fallback is None else fallback.room
         return _Tick(
             now=now,
             dt=dt,
@@ -1377,6 +1427,7 @@ class OvenbirdController:
                 room=room,
                 summer=summer,
                 room_target=shift is not None and shift.applied,
+                day_shift_off=day_shift_off,
             ),
             override=override,
             room_shift=shift,
@@ -1396,7 +1447,124 @@ class OvenbirdController:
             fade=max(0.0, 1.0 - lost_for / HELD_INTEGRAL_FADE_S),
             pump_off=observed.pump is False,
             fallback=fallback,
+            schedule=schedule,
+            schedule_shift=self._schedule_shift(
+                schedule,
+                target,
+                inputs.now.wall,
+                stove=stove.active,
+                summer=summer,
+                replaced=room_override is not None,
+            ),
+            stove_config=None if stove_config is cfg else stove_config,
         )
+
+    def _schedule(
+        self,
+        state: OvenbirdState,
+        inputs: ControlInputs,
+        outside: float | None,
+        room: RoomInput | None,
+    ) -> ScheduleStep | None:
+        """Advance the time schedule (``None`` without one).
+
+        See :mod:`~ovenbird_core.control.schedule`.
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking (the latched condition verdicts).
+        inputs
+            Controller inputs of this tick (its instant).
+        outside
+            The outside temperature the curve uses this tick, °C.
+        room
+            The room value the feedback uses (trusted, or the fallback's), ``None``
+            without one.
+        """
+        sc = self.config.schedule
+        if sc is None:
+            return None
+        return schedule_mode.advance(
+            sc,
+            met=state.schedule_met,
+            checked_at=state.schedule_checked_at,
+            signature=state.schedule_sig,
+            now=inputs.now,
+            outside=outside,
+            room=None if room is None else room.value,
+        )
+
+    def _scheduled_target(self, schedule: ScheduleStep | None) -> float | None:
+        """Return the room target the schedule sets this tick (``None``: no room entry)."""
+        sc = self.config.schedule
+        entry = None if schedule is None else schedule.entry(ScheduleSlot.ROOM)
+        if sc is None or entry is None:
+            return None
+        return entry.target_c(self.config.comfort_room_c, sc.setback_k)
+
+    def _schedule_shift(
+        self,
+        schedule: ScheduleStep | None,
+        target: float | None,
+        wall: datetime,
+        *,
+        stove: bool,
+        summer: bool,
+        replaced: bool,
+    ) -> ScheduleShift | None:
+        """Return the scheduled room target of this tick and why it is paused, if it is.
+
+        Parameters
+        ----------
+        schedule
+            The schedule at this tick.
+        target
+            The room target it sets, ``None`` without a room entry in effect.
+        wall
+            Wall-clock time of the tick.
+        stove, summer
+            A wood-stove episode is active, the summer switch is on.
+        replaced
+            A manual room target or away is active (it wins over the schedule).
+        """
+        sc = self.config.schedule
+        active = None if schedule is None else schedule.active.get(ScheduleSlot.ROOM)
+        if sc is None or active is None or target is None:
+            return None
+        paused: PlanPause | None = None
+        if stove:
+            paused = PlanPause.STOVE
+        elif summer:
+            paused = PlanPause.SUMMER
+        elif replaced:
+            paused = PlanPause.ROOM_TARGET
+        comfort = self.config.comfort_room_c
+        return ScheduleShift(
+            target, target - comfort, self._schedule_text(sc, active, wall), paused
+        )
+
+    def _schedule_text(
+        self, sc: schedule_mode.ScheduleConfig, active: schedule_mode.Active, wall: datetime
+    ) -> str:
+        """Return how the note names an entry in effect (``setback 18.0 °C since 23:00 (...)``)."""
+        entry = active.entry
+        since = schedule_mode.local_text(active.since, wall, sc.zone)
+        described = entry.describe(self.config.comfort_room_c, sc.setback_k)
+        text = f"{described} since {since} ({entry.label()}"
+        if not entry.conditions.empty:
+            text += f", if {entry.conditions.text()}"
+        return f"schedule: {text})"
+
+    def _stove_config(self, schedule: ScheduleStep | None) -> OvenbirdConfig:
+        """Return the configuration the wood-stove step uses: detection off when scheduled so."""
+        cfg = self.config
+        stove = cfg.stove
+        if stove is None or not stove.auto or schedule is None:
+            return cfg
+        if schedule.allows(ScheduleSlot.STOVE):
+            return cfg
+        return replace(cfg, stove=replace(stove, auto=False))
 
     def _fallback(
         self,
@@ -1478,7 +1646,13 @@ class OvenbirdController:
             if manual is not None and manual.applied and tick.pi_room is not None
             else 0.0
         )
-        target = cfg.comfort_room_c + plan_room + manual_room
+        scheduled = tick.schedule_shift
+        scheduled_room = (
+            scheduled.offset_k
+            if scheduled is not None and scheduled.applied and tick.pi_room is not None
+            else 0.0
+        )
+        target = cfg.comfort_room_c + scheduled_room + plan_room + manual_room
         feedback = room_feedback(
             cfg,
             state,
@@ -1495,6 +1669,11 @@ class OvenbirdController:
             fallback=None if tick.fallback is None else tick.fallback.clause,
         )
         terms.append(feedback.term)
+        schedule_raw, schedule_w, schedule_t = schedule_term(
+            cfg, scheduled, tick.outside_f, pi_room=tick.pi_room
+        )
+        if schedule_t is not None:
+            terms.append(schedule_t)
         plan_raw, plan_w, plan_t = plan_term(cfg, shift, tick.outside_f, pi_room=tick.pi_room)
         terms.append(plan_t)
         room_raw, room_w, room_t = room_target_term(
@@ -1507,11 +1686,17 @@ class OvenbirdController:
             terms.append(boost_t)
         bounds = cfg.safety.bounds(tick.outside)
         stove_value, stove_t = stove_mode.stove_term(
-            cfg, tick.stove, tick.room, tick.reference_c, curve_sp, bounds, tick.now
+            tick.stove_config or cfg,
+            tick.stove,
+            tick.room,
+            tick.reference_c,
+            curve_sp,
+            bounds,
+            tick.now,
         )
         if stove_t is not None:
             terms.append(stove_t)
-        pre_summer = curve_sp + feedback.u + plan_w + room_w + tick.boost + stove_value
+        pre_summer = curve_sp + feedback.u + schedule_w + plan_w + room_w + tick.boost + stove_value
         summer_value, summer_t = summer_term(
             cfg.summer, tick.summer, state.summer_mean_c, pre_summer, bounds
         )
@@ -1559,6 +1744,8 @@ class OvenbirdController:
             plan_w=plan_w,
             room_raw=room_raw,
             room_w=room_w,
+            schedule_raw=schedule_raw,
+            schedule_w=schedule_w,
             stove_value=stove_value,
             summer_value=summer_value,
             bounds=bounds,
@@ -1622,8 +1809,8 @@ class OvenbirdController:
                 feedback.u,
                 feedback.u_lim,
                 feedback.u_raw,
-                total.plan_w + total.room_w,
-                total.plan_raw + total.room_raw,
+                total.plan_w + total.room_w + total.schedule_w,
+                total.plan_raw + total.room_raw + total.schedule_raw,
             )
         changed = reference is None or final != reference
         last_change_at = tick.now if changed else previous.last_change_at
@@ -1765,9 +1952,10 @@ class OvenbirdController:
             inputs.room, feedback.authority, tick.check, tick.implausible, state.stove_active
         )
         extra |= stove_mode.stove_extra(
-            cfg, tick.stove, tick.reference_c, total.stove_value, inputs.now
+            tick.stove_config or cfg, tick.stove, tick.reference_c, total.stove_value, inputs.now
         )
         extra |= self._manual_extra(tick)
+        extra |= self._schedule_extra(tick)
         extra |= self._summer_extra(tick)
         extra |= self._power_extra(state, inputs, observed, power)
         quiet_defrost = self._quiet_defrost(observed, new_state)
@@ -1815,6 +2003,7 @@ class OvenbirdController:
                 defrost=tick.defrost,
                 dhw=tick.dhw,
                 duty_skipped=tick.defrost and cfg.pump_duty is not None,
+                schedule=schedule_clause(tick.schedule_shift, total.schedule_w),
                 plan=plan_clause(tick.plan, total.plan_w),
                 room_target=room_target_clause(tick.room_shift, total.room_w),
                 boost=tick.boost,
@@ -1828,6 +2017,9 @@ class OvenbirdController:
                 quiet_defrost=quiet_defrost,
             )
         )
+        others = self._schedule_sentence(tick, inputs)
+        if others is not None:
+            note = f"{note} {others}."
         if power.sentence is not None:
             note = f"{note} {power.sentence}."
         return self._record(
@@ -1874,6 +2066,49 @@ class OvenbirdController:
             "room_fallback_offset_k": fallback.offset_k,
             "room_fallback_c": None if fallback.room is None else fallback.room.value,
         }
+
+    def _schedule_extra(self, tick: _Tick) -> dict[str, StateValue]:
+        """Return the time schedule's entries of the controller state (none without it).
+
+        Per slot with an entry in effect: ``schedule_<slot>_entry`` (its id) and
+        ``schedule_<slot>`` (what it sets: the room target in °C, the quiet level, 0 or 1
+        for a switch); ``schedule_room_paused`` says why a scheduled room target has no
+        effect this tick.
+        """
+        schedule = tick.schedule
+        sc = self.config.schedule
+        if schedule is None or sc is None:
+            return {}
+        extra: dict[str, StateValue] = {}
+        for slot in ScheduleSlot:
+            entry = schedule.entry(slot)
+            if entry is None:
+                continue
+            key = f"schedule_{slot.value}"
+            value = entry.value
+            if slot is ScheduleSlot.ROOM:
+                value = entry.target_c(self.config.comfort_room_c, sc.setback_k)
+            extra[f"{key}_entry"] = entry.id
+            extra[key] = value
+        shift = tick.schedule_shift
+        if shift is not None:
+            extra["schedule_room_paused"] = None if shift.paused is None else shift.paused.value
+        return extra
+
+    def _schedule_sentence(self, tick: _Tick, inputs: ControlInputs) -> str | None:
+        """Return the note's sentence on the schedule's entries other than the room target."""
+        schedule = tick.schedule
+        sc = self.config.schedule
+        if schedule is None or sc is None:
+            return None
+        parts = [
+            self._schedule_text(sc, active, inputs.now.wall).removeprefix("schedule: ")
+            for slot, active in sorted(schedule.active.items(), key=lambda item: item[0].value)
+            if slot is not ScheduleSlot.ROOM
+        ]
+        if not parts:
+            return None
+        return "Schedule: " + "; ".join(parts)
 
     @staticmethod
     def _manual_extra(tick: _Tick) -> dict[str, StateValue]:
@@ -1980,17 +2215,25 @@ class OvenbirdController:
         return self._quiet_allowed(state, observed)
 
     def _quiet(
-        self, state: OvenbirdState, inputs: ControlInputs, observed: _Observed
+        self,
+        state: OvenbirdState,
+        inputs: ControlInputs,
+        observed: _Observed,
+        schedule: ScheduleStep | None = None,
     ) -> tuple[int | None, ReasonCode]:
         """Return the desired quiet level and its reason (``None``: no quiet intent).
 
-        The schedule's level, or within the window after a compressor start (and, when
-        armed, while the compressor is off) the quieter of it and the start level; during
-        a defrost the previous level is kept, or with ``defrost`` ``default_level`` the
-        schedule's level is asked for.
+        The scheduled level (the stricter, higher one of the quiet windows and a ``quiet``
+        entry of the time schedule in effect), or within the window after a compressor
+        start (and, when armed, while the compressor is off) the quieter of it and the
+        start level; during a defrost the previous level is kept, or with ``defrost``
+        ``default_level`` the scheduled level is asked for.
         """
         cfg = self.config
         scheduled = cfg.quiet.level_at(inputs.now.wall) if cfg.quiet is not None else None
+        entry_level = None if schedule is None else schedule.quiet_level
+        if entry_level is not None:
+            scheduled = max(scheduled or 0, entry_level)
         qs = cfg.quiet_start
         if qs is None:
             return scheduled, ReasonCode.QUIET_SCHEDULE

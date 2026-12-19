@@ -33,6 +33,7 @@ class PlanPause(StrEnum):
     SUMMER = "summer"
     ROOM_TARGET = "room_target"
     ROOM_UNTRUSTED = "room_untrusted"
+    SCHEDULE = "schedule"
 
 
 PLAN_PAUSE_NOTES: Final = {
@@ -44,6 +45,7 @@ PLAN_PAUSE_NOTES: Final = {
     PlanPause.SUMMER: "paused by the summer switch",
     PlanPause.ROOM_TARGET: "paused: a manual room target or away is active",
     PlanPause.ROOM_UNTRUSTED: "paused: room value not trusted",
+    PlanPause.SCHEDULE: "paused: the schedule has the day shift off",
 }
 ROOM_KINDS: Final = frozenset({OverrideKind.ROOM_TARGET, OverrideKind.AWAY})
 ROOM_LABELS: Final = {OverrideKind.ROOM_TARGET: "manual room target", OverrideKind.AWAY: "away"}
@@ -109,6 +111,7 @@ def plan_shift(
     room: RoomInput | None,
     summer: bool = False,
     room_target: bool = False,
+    day_shift_off: bool = False,
 ) -> PlanShift | None:
     """Return the tick's active plan slice after its bound, paused where it may not act.
 
@@ -131,14 +134,17 @@ def plan_shift(
         The summer switch is on.
     room_target
         A manual room target or away applies this tick (it replaces the plan).
+    day_shift_off
+        The time schedule has the day shift off (a ``rule`` slice is paused).
 
     Returns
     -------
     PlanShift or None
         ``None`` without an active slice. A slice is paused during an episode, in its
-        tail, while the summer switch is on, while a manual room target applies and
-        while a room sensor exists but its value is not trusted; without a room sensor
-        it applies (mapped to water by :func:`plan_term`).
+        tail, while the summer switch is on, while a manual room target applies, while
+        the schedule has the day shift off (a rule slice) and while a room sensor exists
+        but its value is not trusted; without a room sensor it applies (mapped to water
+        by :func:`plan_term`).
     """
     if plan is None:
         return None
@@ -152,6 +158,8 @@ def plan_shift(
         paused = PlanPause.SUMMER
     elif room_target:
         paused = PlanPause.ROOM_TARGET
+    elif day_shift_off and plan.source is PlanSource.RULE:
+        paused = PlanPause.SCHEDULE
     elif seen is not None and room is None:
         paused = PlanPause.ROOM_UNTRUSTED
     return PlanShift(plan, offset, limit, paused)
@@ -519,6 +527,87 @@ def room_target_clause(shift: RoomShift | None, water: float) -> str | None:
     if water:
         return f"{shift.label} {signed(shift.offset_k)} K room ({signed(water)} K water)"
     return f"{shift.label} {signed(shift.offset_k)} K room"
+
+
+@dataclass(frozen=True, slots=True)
+class ScheduleShift:
+    """The room target the time schedule sets this tick, and whether it applies.
+
+    Parameters
+    ----------
+    target_c
+        The scheduled room target in °C.
+    offset_k
+        Its shift of the comfort target in K.
+    text
+        What the decision note calls it (``schedule: setback 18.0 °C since 23:00 (Mon-Fri
+        entry 3)``).
+    paused
+        Why it has no effect this tick (``None``: it applies): a wood-stove episode, the
+        summer switch, or a manual room target or away, which win over the schedule.
+    """
+
+    target_c: float
+    offset_k: float
+    text: str
+    paused: PlanPause | None = None
+
+    @property
+    def applied(self) -> bool:
+        """Whether the scheduled target applies this tick."""
+        return self.paused is None
+
+
+def schedule_term(
+    cfg: OvenbirdConfig,
+    shift: ScheduleShift | None,
+    outside_f: float,
+    *,
+    pi_room: RoomInput | None,
+) -> tuple[float, float, Term | None]:
+    """Return the scheduled room target's water offset before and after its clamp, and its term.
+
+    With an active room PI the schedule moves the room target (no water offset); a paused
+    one has no effect; without a trusted room value its shift of the comfort target maps
+    to water through the curve slope, clamped to ``plan_max_water_k`` (as a plan slice).
+
+    Parameters
+    ----------
+    cfg
+        Controller configuration.
+    shift
+        The scheduled room target, ``None`` without one.
+    outside_f
+        Filtered outside temperature, in °C.
+    pi_room
+        Room value driving the feedback, ``None`` without one.
+    """
+    if shift is None:
+        return 0.0, 0.0, None
+    raw = water = 0.0
+    if shift.paused is not None:
+        note = f"{shift.text} {PLAN_PAUSE_NOTES[shift.paused]}"
+    elif pi_room is not None:
+        note = f"{shift.text}: room target {signed(shift.offset_k)} K from comfort"
+    else:
+        raw = room_offset_to_water(cfg.curve, outside_f, shift.offset_k)
+        water = clamp(raw, cfg.plan_max_water_k)
+        note = (
+            f"{shift.text}: {signed(shift.offset_k)} K room mapped via curve slope "
+            f"{cfg.curve.sensitivity(outside_f):.2f}"
+        )
+    return raw, water, Term("schedule", raw, water, "K", note)
+
+
+def schedule_clause(shift: ScheduleShift | None, water: float) -> str | None:
+    """Return the scheduled room target's clause of the decision note (``None`` without one)."""
+    if shift is None:
+        return None
+    if shift.paused is not None:
+        return f"{shift.text} {PLAN_PAUSE_NOTES[shift.paused]}"
+    if water:
+        return f"{shift.text} ({signed(water)} K water)"
+    return shift.text
 
 
 def summer_term(

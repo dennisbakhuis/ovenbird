@@ -878,6 +878,41 @@
       "stored": null,
       "value": 0.25
     },
+    "control_schedule_enabled": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
+    "control_schedule_entries": {
+      "default": [],
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": []
+    },
+    "control_schedule_power": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
+    "control_schedule_recheck_s": {
+      "default": 1800.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 1800.0
+    },
+    "control_schedule_setback_k": {
+      "default": 2.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 2.0
+    },
     "control_state_max_age_s": {
       "default": 900.0,
       "locked": true,

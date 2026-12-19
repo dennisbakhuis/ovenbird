@@ -39,7 +39,8 @@ range (:func:`~ovenbird_core.setting.check_settings`) and the service derives it
 settings fields from the same metadata. Only the cross-field rules are written out.
 The wood-stove settings (:class:`StoveConfig`) live next to the stove logic in
 :mod:`ovenbird_core.control.stove` and the pump power-off rule (:class:`PowerConfig`) in
-:mod:`ovenbird_core.control.power`; both are re-exported here.
+:mod:`ovenbird_core.control.power`, the time schedule (:class:`ScheduleConfig`) in
+:mod:`ovenbird_core.control.schedule`; all are re-exported here.
 """
 
 from __future__ import annotations
@@ -59,6 +60,7 @@ from ovenbird_core.control.safety import (
     EmitterType,
     SafetyLimits,
 )
+from ovenbird_core.control.schedule import ScheduleConfig
 from ovenbird_core.control.stove import (
     STOVE_MAX_BACKOFF_K,
     STOVE_MAX_CROSSCHECK_ALLOW_K,
@@ -126,6 +128,7 @@ __all__ = [
     "RoomFallbackConfig",
     "RoomFeedbackConfig",
     "RoomSensorProfile",
+    "ScheduleConfig",
     "SetpointStageConfig",
     "StartRampConfig",
     "StoveConfig",
@@ -1034,6 +1037,9 @@ class OvenbirdConfig:
     room_fallback
         Optional fallback to the pump's room thermostat after a long room-sensor
         silence; ``None`` disables it.
+    schedule
+        Optional weekly time schedule (room target, quiet level, pump power, feature
+        switches); ``None`` disables it.
     """
 
     emitter: EmitterType
@@ -1090,6 +1096,7 @@ class OvenbirdConfig:
     quiet_start: QuietStartConfig | None = None
     power: PowerConfig | None = None
     room_fallback: RoomFallbackConfig | None = None
+    schedule: ScheduleConfig | None = None
 
     def __post_init__(self) -> None:
         """Validate the settings and the cross-field constraints."""

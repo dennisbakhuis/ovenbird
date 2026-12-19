@@ -131,6 +131,16 @@ export const features: Record<keyof typeof en, string> = {
   group_dayshift: 'Zonnige dagverschuiving',
   group_summer: 'Zomerstand',
   group_manual: 'Boost en afwezig',
+  group_schedule: 'Tijdschema',
+  check_schedule_value:
+    'Een regel van het schema heeft een waarde die niet bij de actie past: comfort en verlaging hebben er geen, een kamerdoel 10 tot 25 °C, stil een stand 0 tot 3, een schakelaar uit of aan.',
+  check_schedule_condition:
+    'De voorwaarden van een regel van het schema laten geen ruimte: “boven” moet lager zijn dan “onder” voor dezelfde temperatuur.',
+  check_schedule_id_repeated: 'Regel {id} van het schema staat er twee keer in.',
+  check_schedule_clash:
+    'Regels {other} en {id} van het schema zetten hetzelfde op hetzelfde tijdstip op een gemeenschappelijke dag. Verplaats of verwijder er een.',
+  check_schedule_power_off:
+    'Regel {id} van het schema zet de pomp aan of uit. Sta het schema eerst toe de pomp te schakelen, of zet die regel uit.',
   check_dayshift_windows:
     'De tijden kloppen niet: de dag moet beginnen voordat hij eindigt, en de nacht moet eindigen voordat de kamer weer warm moet zijn, met genoeg tijd om op te warmen.',
   check_dayshift_on_needs_ack:
@@ -148,6 +158,12 @@ export const features: Record<keyof typeof en, string> = {
   explain_reason_summer:
     'De zomerstand houdt het water op het minimum omdat het al een tijd warm is buiten.',
   term_room_target: 'Boost of afwezig',
+  term_schedule: 'Tijdschema',
+  reason_schedule: 'Tijdschema',
+  explain_reason_schedule:
+    'Het tijdschema zet nu een ander kamerdoel dan comfort (een verlaging of een eigen doel), dus het water volgt dat doel.',
+  alarm_schedule: 'Tijdschema',
+  alarmText_schedule: 'Een regel van het tijdschema is ingegaan.',
   term_summer: 'Zomerstand',
   alarm_compressor_starts: 'Veel compressorstarts',
   alarmText_compressor_starts: 'De compressor startte vaker dan de grens toestaat.',
@@ -262,4 +278,19 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.safety_starts_per_day_max.label': 'Meeste starts per dag',
   'cfg.safety_starts_per_day_max.help':
     'De melding gaat af als dit binnen 24 uur wordt overschreden (standaard 30). Een herstart na het ontdooien telt niet mee.',
+  'cfg.control_schedule_enabled.label': 'Tijdschema',
+  'cfg.control_schedule_enabled.help':
+    'Wekelijkse regels die op vaste tijden het kamerdoel (comfort, verlaging of een temperatuur), de stille stand of de stroom van de pomp zetten, of functies aan en uit zetten. Wat een regel zet, blijft tot de volgende regel van dezelfde soort.',
+  'cfg.control_schedule_entries.label': 'Regels van het schema',
+  'cfg.control_schedule_entries.help':
+    'Tot 16 regels, elk met weekdagen, een tijd, een actie en eventueel voorwaarden op de buiten- of kamertemperatuur. De tijden volgen de tijdzone, ook rond zomer- en wintertijd.',
+  'cfg.control_schedule_power.label': 'Schema mag de pomp schakelen',
+  'cfg.control_schedule_power.help':
+    'Sta regels toe die de pomp uit- en aanzetten. Het paneel blijft de baas: een pomp die aan de muur is aangezet, blijft aan tot de geplande uit-periode voorbij is. Gebruikt de kortste tijden van het houtkachelblok.',
+  'cfg.control_schedule_setback_k.label': 'Verlaging',
+  'cfg.control_schedule_setback_k.help':
+    'Hoeveel een verlagingsregel het comfortdoel verlaagt (standaard 2 K).',
+  'cfg.control_schedule_recheck_s.label': 'Voorwaarden controleren elke',
+  'cfg.control_schedule_recheck_s.help':
+    'Een regel met voorwaarden wordt gecontroleerd als hij ingaat en daarna met deze tussenpoos (standaard 30 min), zodat een temperatuur rond de grens hem niet heen en weer laat springen.',
 };

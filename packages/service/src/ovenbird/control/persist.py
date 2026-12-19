@@ -66,6 +66,7 @@ TIME_FIELDS: Final = frozenset(
         "power_off_at",
         "power_on_at",
         "room_untrusted_since",
+        "schedule_checked_at",
     }
 )
 POWER_FIELDS: Final = frozenset(
@@ -90,6 +91,9 @@ OPTIONAL_FIELDS: Final = (
             "summer_active",
             "ramp_restarts",
             "room_untrusted_since",
+            "schedule_met",
+            "schedule_checked_at",
+            "schedule_sig",
         }
     )
     | POWER_FIELDS
@@ -116,9 +120,10 @@ def encode_state(state: OvenbirdState, now: Instant) -> str:
     -------
     str
         ``{"schema", "wall", "state"}`` with times as ages in seconds; the summer
-        switch's, the pump power's, the soft-start restart count and the room-sensor
-        fallback's fields are left out while at their defaults (a missing field loads as
-        its default), so a configuration without them stores what it did before.
+        switch's, the pump power's, the soft-start restart count's, the room-sensor
+        fallback's and the time schedule's fields are left out while at their defaults
+        (a missing field loads as its default), so a configuration without them stores
+        what it did before.
     """
     values: dict[str, Any] = {}
     defaults = OvenbirdState()

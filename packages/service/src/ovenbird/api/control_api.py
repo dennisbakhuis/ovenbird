@@ -4,8 +4,8 @@
 control/boost`` and ``PUT``/``DELETE control/away`` need ``operate``, ``release-hold``
 needs ``admin``; all follow the request rules of
 :mod:`ovenbird.api.deps`. ``GET audit`` (also ``?format=csv``) is admin-only;
-``GET decisions/series``, ``control/dayshift``, ``control/boost``, ``control/away`` and
-``control/features`` are open to every role.
+``GET decisions/series``, ``control/dayshift``, ``control/boost``, ``control/away``,
+``control/schedule/preview`` and ``control/features`` are open to every role.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from ovenbird.api.models.control import (
     Features,
     ModeChange,
     ReleaseHoldResult,
+    SchedulePreview,
     StoveResult,
 )
 from ovenbird.clock import iso_from_unix, iso_z
@@ -43,6 +44,7 @@ from ovenbird.configstore import ConfigManager, ConfigRefusedError
 from ovenbird.control.features import features_payload
 from ovenbird.control.loop import ControlLoop
 from ovenbird.control.roomtarget import RoomTargetError
+from ovenbird.control.schedule import PREVIEW_DAYS_MAX, schedule_preview
 from ovenbird.history.journal import query_decision_series, series_step
 from ovenbird.payloads import Json
 from ovenbird.stove.request import StoveRequestError, parse_wall
@@ -375,6 +377,14 @@ def dayshift(deps: ControlDeps) -> Json:
     return runner.status()
 
 
+def schedule_preview_get(
+    deps: ControlDeps, days: Annotated[int, Query(ge=1, le=PREVIEW_DAYS_MAX)] = 7
+) -> Json:
+    """``GET control/schedule/preview?days=7``: the time schedule's changes of the coming days."""
+    loop = _loop(deps)
+    return schedule_preview(loop.controller.config, loop.state, loop.runtime.clock().wall, days)
+
+
 def build_control_router(
     settings: Settings,
     control: ControlLoop | None,
@@ -418,4 +428,7 @@ def build_control_router(
     router.get("/audit", **returns(AuditPage, encoder=True))(bound(audit_events, deps))
     router.get("/decisions/series", **returns(DecisionSeries))(bound(decision_series, deps))
     router.get("/control/dayshift", **returns(DayShift))(bound(dayshift, deps))
+    router.get("/control/schedule/preview", **returns(SchedulePreview))(
+        bound(schedule_preview_get, deps)
+    )
     return router

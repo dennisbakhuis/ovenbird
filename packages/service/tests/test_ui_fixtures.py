@@ -34,6 +34,7 @@ from ovenbird.control.alarms import (
 from ovenbird.control.dayshiftrun import JOURNAL_CODE as DAYSHIFT_JOURNAL_CODE
 from ovenbird.control.envelope import STATES as ENVELOPE_STATES
 from ovenbird.control.monitors import MonitorStatus
+from ovenbird.control.schedule import SCHEDULE_JOURNAL_CODE
 from ovenbird.hacheck import ERROR_CODES
 from ovenbird.mqttcheck import ERROR_CODES as MQTT_ERROR_CODES
 from ovenbird.notify.channels import CHANNELS
@@ -165,6 +166,7 @@ def codes() -> dict[str, list[str]]:
             ENVELOPE_JOURNAL_CODE,
             DAYSHIFT_JOURNAL_CODE,
             POWER_JOURNAL_CODE,
+            SCHEDULE_JOURNAL_CODE,
         ],
         "severity": [severity.value for severity in Severity],
         "monitor_status": [status.value for status in MonitorStatus],

@@ -51,6 +51,7 @@ BINDINGS: Final = frozenset(
 TERMS: Final = (
     "curve",
     "room_feedback",
+    "schedule",
     "plan",
     "room_target",
     "boost",
@@ -239,6 +240,7 @@ def reason_code(
     summer: bool = False,
     room_target: OverrideKind | None = None,
     fallback: bool = False,
+    schedule: bool = False,
 ) -> ReasonCode:
     """Return the reason code of the setpoint intent (the binding first, then the mode).
 
@@ -271,6 +273,8 @@ def reason_code(
         Kind of the manual room target that applies, ``None`` without one.
     fallback
         ``room`` is the pump's thermostat (the room-sensor fallback), not the sensor.
+    schedule
+        The time schedule sets a room target other than comfort this tick.
     """
     mapped = BINDING_REASONS.get(binding) if binding is not None else None
     if mapped is not None:
@@ -287,6 +291,8 @@ def reason_code(
         return ReasonCode.ROOM_TARGET
     if plan is not None:
         return plan.reason
+    if schedule:
+        return ReasonCode.SCHEDULE
     if defrost:
         return ReasonCode.DEFROST_FREEZE
     if dhw:
@@ -394,6 +400,9 @@ class NoteInputs:
         A defrost or DHW run freezes the integrator.
     duty_skipped
         No pump duty command during defrost.
+    schedule
+        The scheduled room target's clause
+        (:func:`~ovenbird_core.control.terms.schedule_clause`), ``None`` without one.
     plan
         The plan's clause (:func:`~ovenbird_core.control.terms.plan_clause`), ``None``
         without an active slice.
@@ -440,6 +449,7 @@ class NoteInputs:
     defrost: bool = False
     dhw: bool = False
     duty_skipped: bool = False
+    schedule: str | None = None
     plan: str | None = None
     room_target: str | None = None
     boost: float = 0.0
@@ -530,8 +540,10 @@ def _freeze_parts(note: NoteInputs) -> list[str]:
 
 
 def _clause_parts(note: NoteInputs) -> list[str]:
-    """Return the plan clause, the manual room target clause and the boost."""
-    parts = [clause for clause in (note.plan, note.room_target) if clause is not None]
+    """Return the schedule clause, the plan clause, the manual room target clause and the boost."""
+    parts = [
+        clause for clause in (note.schedule, note.plan, note.room_target) if clause is not None
+    ]
     if note.boost:
         parts.append(f"boost {signed(note.boost)} K")
     return parts

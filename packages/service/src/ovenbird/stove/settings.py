@@ -96,20 +96,23 @@ class StoveSettings(FeatureSettings):
 
 
 def power_config(settings: Settings) -> PowerConfig | None:
-    """Return the pump power-off rule (``None`` while neither cause switches the pump off).
+    """Return the pump power-off rule (``None`` while no cause switches the pump off).
 
     Parameters
     ----------
     settings
-        Settings with ``control_stove_power_*`` and ``control_summer_power_off``.
+        Settings with ``control_stove_power_*``, ``control_summer_power_off`` and
+        ``control_schedule_power``.
     """
     stove = settings.control_stove_enabled and settings.control_stove_power_off
     summer = settings.control_summer_enabled and settings.control_summer_power_off
-    if not stove and not summer:
+    schedule = settings.control_schedule_enabled and settings.control_schedule_power
+    if not stove and not summer and not schedule:
         return None
     return PowerConfig(
         stove=stove,
         summer=summer,
+        schedule=schedule,
         mode=settings.control_stove_power_mode,  # type: ignore[arg-type]
         off_c=settings.control_stove_power_off_c,
         on_c=settings.control_stove_power_on_c,
