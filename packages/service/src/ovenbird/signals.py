@@ -33,7 +33,9 @@ from ovenbird_core.control.observe import as_number
 from ovenbird_core.inputs import (
     CLIMATE_DOMAIN,
     CURRENT_TEMPERATURE,
+    ENERGY_FACTORS,
     HA_SIGNAL_PREFIX,
+    POWER_FACTORS,
     ha_attribute_signal,
 )
 
@@ -42,8 +44,8 @@ if TYPE_CHECKING:
 
 TEMPERATURE_UNITS: Final = frozenset({"°C", "°F", "K"})
 TEMPERATURE_CLASS: Final = "temperature"
-POWER_UNITS: Final = frozenset({"W", "kW"})
-ENERGY_UNITS: Final = frozenset({"Wh", "kWh"})
+POWER_UNITS: Final = frozenset(POWER_FACTORS)
+ENERGY_UNITS: Final = frozenset(ENERGY_FACTORS)
 POWER_CLASS: Final = "power"
 ENERGY_CLASS: Final = "energy"
 CROSSCHECK_SIGNALS: Final = (HeishaSignal.ROOM_THERMOSTAT_TEMP,)

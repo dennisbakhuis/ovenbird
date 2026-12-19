@@ -113,6 +113,7 @@ VALIDATION_ERRORS: Final = (
     "signal_unknown",
     "grid_power_ambiguous",
     "grid_power_incomplete",
+    "grid_unit",
     "pump_duty_order",
     "pump_duty_clamp",
     "stove_hysteresis",

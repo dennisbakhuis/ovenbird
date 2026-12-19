@@ -73,7 +73,7 @@ from ovenbird_core.control import (
     RoomSensorProfile,
     SafetyLimits,
 )
-from ovenbird_core.inputs import HA_SIGNAL_PREFIX, split_ha_signal
+from ovenbird_core.inputs import ENERGY, HA_SIGNAL_PREFIX, POWER, Quantity, split_ha_signal
 
 
 class Settings(
@@ -517,25 +517,43 @@ class Settings(
         return tuple(dict.fromkeys(s for s in signals if s.startswith(HA_SIGNAL_PREFIX)))
 
     @property
-    def ha_power_signals(self) -> frozenset[str]:
-        """The ``ha/`` signals read as a power: grid import, export or net, and solar."""
+    def power_signals(self) -> frozenset[str]:
+        """The signals read as a power (in W): grid import, export or net, and solar."""
         candidates = (
             self.grid_import_power_signal,
             self.grid_export_power_signal,
             self.grid_net_power_signal,
             self.pv_power_signal,
         )
-        return frozenset(s for s in candidates if s is not None and s.startswith(HA_SIGNAL_PREFIX))
+        return frozenset(s for s in candidates if s is not None)
 
     @property
-    def ha_energy_signals(self) -> frozenset[str]:
-        """The ``ha/`` signals read as an energy counter: grid import and export, solar."""
+    def energy_signals(self) -> frozenset[str]:
+        """The signals read as an energy counter (in kWh): grid import and export, solar."""
         candidates = (
             *self.grid_import_energy_signals,
             *self.grid_export_energy_signals,
             self.pv_energy_signal,
         )
-        return frozenset(s for s in candidates if s is not None and s.startswith(HA_SIGNAL_PREFIX))
+        return frozenset(s for s in candidates if s is not None)
+
+    @property
+    def ha_power_signals(self) -> frozenset[str]:
+        """The ``ha/`` signals of :attr:`power_signals`."""
+        return frozenset(s for s in self.power_signals if s.startswith(HA_SIGNAL_PREFIX))
+
+    @property
+    def ha_energy_signals(self) -> frozenset[str]:
+        """The ``ha/`` signals of :attr:`energy_signals`."""
+        return frozenset(s for s in self.energy_signals if s.startswith(HA_SIGNAL_PREFIX))
+
+    def signal_quantity(self, signal: str) -> Quantity | None:
+        """Return ``power`` or ``energy`` for a grid or solar signal, else ``None``."""
+        if signal in self.power_signals:
+            return POWER
+        if signal in self.energy_signals:
+            return ENERGY
+        return None
 
     def grid_power(self) -> GridPower:
         """Return the configured grid power inputs for the live surplus."""
@@ -656,7 +674,10 @@ class Settings(
 
     def mqtt_signals(self) -> Mapping[str, MqttSignal]:
         """Return the core parser specifications of the plain MQTT inputs by topic."""
-        return {item.topic: item.to_core() for item in self.mqtt_inputs}
+        return {
+            item.topic: item.to_core(self.signal_quantity(item.signal_id))
+            for item in self.mqtt_inputs
+        }
 
     def summary(self) -> dict[str, object]:
         """Return the settings for logging, with every secret replaced by set/unset.

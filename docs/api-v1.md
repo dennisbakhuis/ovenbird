@@ -867,8 +867,11 @@ dynamic bounds follow the current emitter and limits).
   `grid_power_incomplete`), or instead `grid_net_power_signal` (together with the pair:
   `grid_power_ambiguous`) with `grid_net_positive` (`import`, default, or `export`: the
   direction a positive net value stands for); `pv_power_signal` and `pv_energy_signal`.
-  Home Assistant values of these signals are converted when they arrive: kW to W, Wh to kWh
-  (`source_unit` keeps the reported unit); W and kWh pass unchanged. With a configured grid
+  Values of these signals are converted when they arrive, from Home Assistant and from an
+  MQTT input alike: kW and MW to W, Wh and MWh to kWh (`source_unit` keeps the reported
+  unit); W and kWh pass unchanged. A value in any other unit, or without a unit, is refused
+  (a `unit` parse error, shown as the signal's reason and not stored); an MQTT input used
+  here must be configured with a fitting unit (`grid_unit`). With a configured grid
   power the service stores `derived/grid_surplus_w` (W; export minus import, a gap while an
   input is missing or stale) in history whenever one of its inputs reports.
 - `tier`: `basic`, `advanced` (both `editable`) or `expert` (displayed only, "fixed by
@@ -1033,6 +1036,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `signal_unknown` | error | `signal` | a signal the service cannot receive |
 | `grid_power_ambiguous` | error | - | `grid_net_power_signal` together with an import or export power signal |
 | `grid_power_incomplete` | error | - | only one of `grid_import_power_signal` and `grid_export_power_signal` |
+| `grid_unit` | error | `signal`, `unit`, `quantity` | an MQTT input used as a grid or solar power without the unit `W`, `kW` or `MW`, or as an energy without `Wh`, `kWh` or `MWh` |
 | `pump_duty_order` | error | - | idle duty above heat duty |
 | `pump_duty_clamp` | error | `min`, `max` | a duty outside `command_pump_duty_min`/`_max` |
 | `stove_hysteresis` | error | `max` | wood-stove exit hysteresis above the entry threshold (it would end below comfort) |
@@ -1147,7 +1151,7 @@ Candidates for the signal pickers:
 Home Assistant candidates come from the `get_states` result the HA input re-reads every
 5 min (read-only): temperature sensors (device class `temperature` or a temperature
 unit) and thermostats for `room` and `crosscheck`, every `sensor.*` for `liveness`; `power` lists sensors with device class `power` or a unit
-W or kW and `energy` those with device class `energy` or a unit Wh or kWh (MQTT inputs with such
+W, kW or MW and `energy` those with device class `energy` or a unit Wh, kWh or MWh (MQTT inputs with such
 a unit too), for the grid and solar pickers. A
 thermostat (`climate.*`) is offered through its `current_temperature` attribute as the
 signal `ha/climate.<name>#current_temperature`, in HA's temperature unit (converted to

@@ -25,7 +25,7 @@ from ovenbird_core.control import (
     HeatingCurve,
     QuietWindow,
 )
-from ovenbird_core.inputs import mqtt_signal
+from ovenbird_core.inputs import Quantity, mqtt_signal
 
 ENTITY_ID_RE: Final = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
 TEMPERATURE_DOMAINS: Final = ("sensor", "input_number", "number")
@@ -183,9 +183,16 @@ class MqttInput(BaseModel):
         """Signal id the readings get."""
         return self.signal or mqtt_signal(self.topic)
 
-    def to_core(self) -> MqttSignal:
-        """Return the core's parser specification for this topic."""
-        return MqttSignal(self.signal_id, self.unit, self.minimum, self.maximum)
+    def to_core(self, quantity: Quantity | None = None) -> MqttSignal:
+        """Return the core's parser specification for this topic.
+
+        Parameters
+        ----------
+        quantity
+            ``power`` or ``energy`` when the topic is a grid or solar input, whose
+            value is then converted to W or kWh.
+        """
+        return MqttSignal(self.signal_id, self.unit, self.minimum, self.maximum, quantity)
 
 
 def pick[T](value: T | None, preset: T) -> T:
