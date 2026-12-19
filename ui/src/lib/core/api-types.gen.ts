@@ -994,6 +994,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/insight/periods': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Periods
+     * @description ``GET insight/periods``: energy, COP and degree days per month, year or season.
+     */
+    get: operations['periods_api_v1_insight_periods_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/insight/runs': {
     parameters: {
       query?: never;
@@ -2351,6 +2371,8 @@ export interface components {
     };
     /** @enum {string} */
     Format: 'json' | 'csv';
+    /** @enum {string} */
+    Grouping: 'month' | 'year' | 'season';
     /** @description The Home Assistant link (``connected`` ``null`` when not configured). */
     HaConnection: {
       configured: boolean;
@@ -2608,6 +2630,47 @@ export interface components {
       to: string;
       writes: number;
     };
+    /** @description One month, year or heating season: energy, COP, degree days, grid and solar. */
+    InsightPeriod: {
+      archive_days: number;
+      cop: number | null;
+      coverage: number;
+      data_days: number;
+      days: number;
+      defrosts: number | null;
+      electric_kwh: number | null;
+      from: string;
+      grid_estimated: boolean;
+      grid_export_kwh: number | null;
+      grid_import_kwh: number | null;
+      hdd: number | null;
+      hdd_days: number;
+      hdd_normal: number | null;
+      heat_kwh: number | null;
+      hp_pv_kwh: number | null;
+      hp_pv_share: number | null;
+      id: string;
+      kwh_per_hdd: number | null;
+      label: string;
+      outside_mean_c: number | null;
+      partial: boolean;
+      pv_kwh: number | null;
+      scop: number | null;
+      starts: number | null;
+      to: string;
+    };
+    /** @description ``GET insight/periods``: periods oldest first, the scatter points and the season curves. */
+    InsightPeriods: {
+      archive: components['schemas']['WeatherArchiveState'];
+      /** @enum {string} */
+      by: 'month' | 'year' | 'season';
+      curves: components['schemas']['SeasonCurve'][];
+      hdd_base_c: number;
+      hdd_weighted: boolean;
+      periods: components['schemas']['InsightPeriod'][];
+      points: components['schemas']['PeriodPoint'][];
+      timezone: string;
+    };
     /** @description ``GET insight/runs``: compressor runs per local day and in total. */
     InsightRuns: {
       days: components['schemas']['RunDay'][];
@@ -2861,6 +2924,15 @@ export interface components {
     PastForecast: {
       lead_h: number;
       points: components['schemas']['WeatherPoint'][];
+    };
+    /** @description One day with heat and degree days (a point of the heat against degree days scatter). */
+    PeriodPoint: {
+      date: string;
+      electric_kwh: number | null;
+      hdd: number;
+      heat_kwh: number;
+      outside_mean_c: number;
+      season: string;
     };
     /** @enum {string} */
     PlanGuardName: 'forecast_stale' | 'room_untrusted' | 'stove_active' | 'stove_tail' | 'away';
@@ -3311,6 +3383,17 @@ export interface components {
       fields: string[];
       id: string;
     };
+    /**
+     * @description The cumulative degree days and heat of one season.
+     *
+     *     ``points`` are ``[day of the season, cumulative degree days, cumulative heat kWh]``.
+     */
+    SeasonCurve: {
+      has_heat: boolean;
+      id: string;
+      label: string;
+      points: number[][];
+    };
     ServerMessage:
       | components['schemas']['SnapshotMessage']
       | components['schemas']['HealthMessage']
@@ -3636,6 +3719,14 @@ export interface components {
       mismatches: number;
       ticks: number;
       version: number | null;
+    };
+    /** @description The stored weather archive: switched on, its days and whether it has normals. */
+    WeatherArchiveState: {
+      days: number;
+      enabled: boolean;
+      first: string | null;
+      last: string | null;
+      normals: boolean;
     };
     /** @description Heat production in one 2 K bin of the daily outside mean. */
     WeatherBinRow: {
@@ -5019,6 +5110,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['InsightDaily'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  periods_api_v1_insight_periods_get: {
+    parameters: {
+      query?: {
+        by?: components['schemas']['Grouping'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightPeriods'];
         };
       };
       /** @description Validation Error */

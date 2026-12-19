@@ -4679,6 +4679,14 @@
         ],
         "type": "string"
       },
+      "Grouping": {
+        "enum": [
+          "month",
+          "year",
+          "season"
+        ],
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -6066,6 +6074,277 @@
         ],
         "type": "object"
       },
+      "InsightPeriod": {
+        "description": "One month, year or heating season: energy, COP, degree days, grid and solar.",
+        "properties": {
+          "archive_days": {
+            "type": "integer"
+          },
+          "cop": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "type": "number"
+          },
+          "data_days": {
+            "type": "integer"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "defrosts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "electric_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "grid_estimated": {
+            "type": "boolean"
+          },
+          "grid_export_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grid_import_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hdd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hdd_days": {
+            "type": "integer"
+          },
+          "hdd_normal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heat_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hp_pv_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hp_pv_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kwh_per_hdd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "outside_mean_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "pv_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scop": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "from",
+          "to",
+          "days",
+          "data_days",
+          "coverage",
+          "partial",
+          "heat_kwh",
+          "electric_kwh",
+          "cop",
+          "scop",
+          "outside_mean_c",
+          "hdd",
+          "hdd_days",
+          "archive_days",
+          "hdd_normal",
+          "kwh_per_hdd",
+          "starts",
+          "defrosts",
+          "grid_import_kwh",
+          "grid_export_kwh",
+          "pv_kwh",
+          "hp_pv_kwh",
+          "hp_pv_share",
+          "grid_estimated"
+        ],
+        "type": "object"
+      },
+      "InsightPeriods": {
+        "description": "``GET insight/periods``: periods oldest first, the scatter points and the season curves.",
+        "properties": {
+          "archive": {
+            "$ref": "#/components/schemas/WeatherArchiveState"
+          },
+          "by": {
+            "enum": [
+              "month",
+              "year",
+              "season"
+            ],
+            "type": "string"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/SeasonCurve"
+            },
+            "type": "array"
+          },
+          "hdd_base_c": {
+            "type": "number"
+          },
+          "hdd_weighted": {
+            "type": "boolean"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/InsightPeriod"
+            },
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodPoint"
+            },
+            "type": "array"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "timezone",
+          "hdd_base_c",
+          "hdd_weighted",
+          "periods",
+          "points",
+          "curves",
+          "archive"
+        ],
+        "type": "object"
+      },
       "InsightRuns": {
         "description": "``GET insight/runs``: compressor runs per local day and in total.",
         "properties": {
@@ -7101,6 +7380,45 @@
         "required": [
           "lead_h",
           "points"
+        ],
+        "type": "object"
+      },
+      "PeriodPoint": {
+        "description": "One day with heat and degree days (a point of the heat against degree days scatter).",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "electric_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hdd": {
+            "type": "number"
+          },
+          "heat_kwh": {
+            "type": "number"
+          },
+          "outside_mean_c": {
+            "type": "number"
+          },
+          "season": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "season",
+          "hdd",
+          "heat_kwh",
+          "electric_kwh",
+          "outside_mean_c"
         ],
         "type": "object"
       },
@@ -9445,6 +9763,36 @@
         ],
         "type": "object"
       },
+      "SeasonCurve": {
+        "description": "The cumulative degree days and heat of one season.\n\n``points`` are ``[day of the season, cumulative degree days, cumulative heat kWh]``.",
+        "properties": {
+          "has_heat": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "has_heat",
+          "points"
+        ],
+        "type": "object"
+      },
       "ServerMessage": {
         "discriminator": {
           "mapping": {
@@ -11059,6 +11407,48 @@
           "ticks",
           "mismatches",
           "first_mismatch"
+        ],
+        "type": "object"
+      },
+      "WeatherArchiveState": {
+        "description": "The stored weather archive: switched on, its days and whether it has normals.",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "normals": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "days",
+          "first",
+          "last",
+          "normals"
         ],
         "type": "object"
       },
@@ -13127,6 +13517,46 @@
           }
         },
         "summary": "Daily"
+      }
+    },
+    "/api/v1/insight/periods": {
+      "get": {
+        "description": "``GET insight/periods``: energy, COP and degree days per month, year or season.",
+        "operationId": "periods_api_v1_insight_periods_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Grouping",
+              "default": "month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightPeriods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Periods"
       }
     },
     "/api/v1/insight/runs": {
