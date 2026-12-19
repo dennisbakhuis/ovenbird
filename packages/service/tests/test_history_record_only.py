@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -31,7 +30,7 @@ def number(signal: str, ts: float, value: float) -> Sample:
 
 
 @pytest.fixture
-def path(tmp_path: Path) -> Iterator[Path]:
+def path(tmp_path: Path) -> Path:
     """Return a history with 10 min of 30 s readings of record-only and control signals.
 
     ``FAN`` is 10 at ``T0`` and 20 from ``T0 + 30`` on; the others are constant.

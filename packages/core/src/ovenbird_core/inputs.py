@@ -407,7 +407,19 @@ class MqttSignal:
     quantity: Quantity | None = None
 
     def parse(self, message: MqttMessage) -> Reading | ParseError:
-        """Parse one delivery on this topic."""
+        """Parse one delivery on this topic.
+
+        Parameters
+        ----------
+        message
+            The delivery.
+
+        Returns
+        -------
+        Reading or ParseError
+            The number (converted to W or kWh for a grid or solar input), or why the
+            payload is unusable.
+        """
         text = decode_payload(message.payload)
         if text is None:
             return ParseError(

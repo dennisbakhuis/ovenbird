@@ -242,9 +242,16 @@ def drop_day(path: Path, start: float, end: float) -> None:
         conn.close()
 
 
+def figure(row: dict[str, object], column: str) -> float:
+    """Return a numeric column of a stored row."""
+    value = row[column]
+    assert isinstance(value, int | float)
+    return float(value)
+
+
 def computed_at(path: Path) -> dict[str, float]:
     """Return when each row was computed, by day."""
-    return {day: float(row["computed_at"]) for day, row in stored(path).items()}
+    return {day: figure(row, "computed_at") for day, row in stored(path).items()}
 
 
 def test_an_empty_day_is_filled_once_its_archive_arrives(history: Path, tmp_path: Path) -> None:
@@ -264,7 +271,7 @@ def test_an_empty_day_is_filled_once_its_archive_arrives(history: Path, tmp_path
     fill(history, book, now + 900.0)
     after = stored(history)
     assert after["2027-01-30"]["source"] == SOURCE_ARCHIVE
-    assert after["2027-01-30"]["coverage"] > 0.99
+    assert figure(after["2027-01-30"], "coverage") > 0.99
     assert after["2027-01-30"]["electric_kwh"] is not None
     assert after["2027-02-01"]["computed_at"] == before["2027-02-01"]["computed_at"]
 
@@ -278,7 +285,7 @@ def test_a_partial_day_is_recomputed_when_its_data_grows(history: Path) -> None:
     drop_day(history, missing_from, missing_to)
     book = DailyBook(None, timezone=ZONE)
     fill(history, book, now)
-    assert stored(history)["2027-01-31"]["coverage"] < 0.6
+    assert figure(stored(history)["2027-01-31"], "coverage") < 0.6
     db = HistoryDatabase(open_history(history))
     try:
         db.write_batch(
@@ -288,7 +295,7 @@ def test_a_partial_day_is_recomputed_when_its_data_grows(history: Path) -> None:
         db.close()
     fill(history, book, now + 900.0)
     fill(restored, DailyBook(None, timezone=ZONE), now)
-    assert stored(history)["2027-01-31"]["coverage"] > 0.99
+    assert figure(stored(history)["2027-01-31"], "coverage") > 0.99
     for column in FIGURES:
         assert stored(history)["2027-01-31"][column] == pytest.approx(
             stored(restored)["2027-01-31"][column]
@@ -307,7 +314,7 @@ def test_settled_and_unchanged_rows_are_not_recomputed(history: Path) -> None:
         assert book.step(conn, now + 900.0) is False
     finally:
         conn.close()
-    assert computed_at(history) == {day: float(row["computed_at"]) for day, row in first.items()}
+    assert computed_at(history) == {day: figure(row, "computed_at") for day, row in first.items()}
     db = HistoryDatabase(open_history(history))
     try:
         db.apply_retention(Retention(raw_days=1.0, minute_days=1.0, hour_days=1.0), now + 30 * DAY)
