@@ -308,7 +308,7 @@ export const codes: Record<keyof typeof en, string> = {
   alarm_pump_off_panel: 'Pomp uitgezet op het paneel',
   alarmText_pump_off_panel: 'De pomp staat uit op het bedieningspaneel, dus ovenbird stuurt niets.',
   alarmWhy_pump_off_panel:
-    'Iemand heeft de pomp uitgezet op het bedieningspaneel. Het paneel gaat altijd voor, dus ovenbird behandelt het hele systeem als uit.',
+    'Iemand heeft de pomp uitgezet op het bedieningspaneel, of de pomp kwam na een foutreset uitgeschakeld terug (die herstart de besturing van de pomp). Het paneel gaat altijd voor, dus ovenbird behandelt het hele systeem als uit en zet hem niet aan.',
   alarm_pump_power: 'Pomp uit- of aangezet',
   alarmText_pump_power:
     'ovenbird zette de pomp uit of weer aan, of de pomp werd in die tijd op het paneel aangezet.',

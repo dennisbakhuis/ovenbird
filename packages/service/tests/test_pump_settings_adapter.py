@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from ovenbird.control.adapter import (
+    OPERATOR_EXPIRY_S,
     AdapterConfig,
     CommandAdapter,
     CommandEvent,
@@ -785,3 +786,124 @@ def test_restored_actions_keep_the_rate_limit() -> None:
         RestoredAdapter(operator_requests=((stamp - 60.0, PumpAction.FORCE_DEFROST),)), rig.clock()
     )
     assert _act_refusal(rig, PumpAction.FORCE_DEFROST).code == "rate_limited"
+
+
+def _link_back(rig: Rig) -> None:
+    """Mark every reported value as freshly observed, as after a broker outage."""
+    for signal in list(rig.pump.values):
+        rig.pump.observed[signal] = rig.clock()
+
+
+def test_operator_requests_expire_after_two_minutes() -> None:
+    """The expiry window is short: a request belongs to the moment it was made."""
+    assert OPERATOR_EXPIRY_S == 120.0
+
+
+@pytest.mark.parametrize("action", list(PumpAction))
+def test_a_queued_action_expires_while_the_link_is_down(action: PumpAction) -> None:
+    """An action queued before a broker outage is dropped as expired, never sent hours later."""
+    rig = pro_rig()
+    rig.tick()
+    rig.pump.report(HeishaSignal.ERROR, "H62")
+    _act(rig, action)
+    rig.clock.advance(4 * 3600.0)
+    _link_back(rig)
+    assert rig.adapter.tick(rig.clock(), rig.pump.read) is None
+    last = rig.events[-1]
+    assert (last.kind, last.status, last.attempt) == (action, CommandStatus.DROPPED, 0)
+    assert last.detail.startswith(f"operator: {ACTOR}: expired:")
+    assert "not sent within 2 min" in last.detail
+    assert rig.adapter.operator_writes[action].to_json()["status"] == "dropped"
+    assert rig.adapter.operator_busy() is None
+    assert rig.adapter.status()["budget"]["used"] == 0
+
+
+def test_a_queued_setting_expires_while_the_link_is_down() -> None:
+    """An operator setting queued before an outage expires like an action."""
+    rig = Rig()
+    rig.tick()
+    rig.request(PumpSetting.HEAT_DELTA, 4)
+    rig.clock.advance(OPERATOR_EXPIRY_S + 1.0)
+    _link_back(rig)
+    assert rig.adapter.tick(rig.clock(), rig.pump.read) is None
+    assert rig.events[-1].status is CommandStatus.DROPPED
+    assert "expired" in rig.events[-1].detail
+    assert rig.adapter.status()["queued"] == {}
+
+
+def test_a_request_inside_the_window_still_goes_out() -> None:
+    """A request just inside the window is released as usual."""
+    rig = pro_rig()
+    rig.tick()
+    _act(rig, PumpAction.FORCE_DEFROST)
+    rig.clock.advance(OPERATOR_EXPIRY_S - 1.0)
+    _link_back(rig)
+    command = rig.adapter.tick(rig.clock(), rig.pump.read)
+    assert command is not None
+    assert command.topic.endswith("SetForceDefrost")
+
+
+def test_expiry_without_a_tick_of_the_adapter() -> None:
+    """The control loop expires a request while the command link (and its ticks) is down."""
+    rig = pro_rig()
+    rig.tick()
+    _act(rig, PumpAction.FORCE_DEFROST)
+    rig.clock.advance(60.0)
+    assert rig.adapter.expire_operator(rig.clock()) == ()
+    rig.clock.advance(61.0)
+    events = rig.adapter.expire_operator(rig.clock())
+    assert [e.status for e in events] == [CommandStatus.DROPPED]
+    assert rig.adapter.operator_writes[PumpAction.FORCE_DEFROST].status is CommandStatus.DROPPED
+    assert rig.adapter.expire_operator(rig.clock()) == ()
+
+
+def test_controller_commands_do_not_expire() -> None:
+    """Only operator requests expire; a controller intent keeps waiting in the queue."""
+    rig = Rig()
+    rig.adapter.submit(
+        [CommandIntent(IntentKind.WATER_SETPOINT, 31, ReasonCode.CURVE)], rig.clock()
+    )
+    rig.clock.advance(3600.0)
+    assert rig.adapter.expire_operator(rig.clock()) == ()
+    assert rig.adapter.status()["queued"] == {"water_setpoint": 31}
+
+
+@pytest.mark.parametrize("action", list(PumpAction))
+def test_a_failed_publish_of_an_action_is_never_sent_again(action: PumpAction) -> None:
+    """A publish that raised (possibly delivered) concludes the action as failed, budget once."""
+    rig = pro_rig()
+    rig.tick()
+    rig.pump.report(HeishaSignal.ERROR, "H62")
+    _act(rig, action)
+    first = rig.adapter.tick(rig.clock(), rig.pump.read)
+    assert first is not None
+    rig.adapter.publish_failed(first, rig.clock(), "MqttError")
+    last = rig.events[-1]
+    assert (last.kind, last.status, last.attempt) == (action, CommandStatus.FAILED, 1)
+    assert "MqttError" in last.detail
+    assert "may have reached the pump" in last.detail
+    assert "not retried" in last.detail
+    for _ in range(10):
+        rig.clock.advance(60.0)
+        assert rig.adapter.tick(rig.clock(), rig.pump.read) is None
+    sent = [e for e in rig.events if e.kind is action]
+    assert [e.status for e in sent] == [CommandStatus.QUEUED, CommandStatus.FAILED]
+    assert rig.adapter.status()["budget"]["used"] == 1
+    assert rig.adapter.counters.failed == 1
+    assert rig.adapter.operator_writes[action].status is CommandStatus.FAILED
+    assert rig.adapter.operator_busy() is None
+    assert rig.alarms.active() == ()
+
+
+def test_a_failed_publish_of_a_setting_is_still_retried() -> None:
+    """An operator setting (compare-and-set, idempotent) goes back to the queue as before."""
+    rig = Rig()
+    rig.tick()
+    rig.request(PumpSetting.HEAT_DELTA, 4)
+    first = rig.adapter.tick(rig.clock(), rig.pump.read)
+    assert first is not None
+    rig.adapter.publish_failed(first, rig.clock(), "MqttError")
+    rig.clock.advance(7.0)
+    second = rig.adapter.tick(rig.clock(), rig.pump.read)
+    assert second is not None
+    assert second.kind is PumpSetting.HEAT_DELTA

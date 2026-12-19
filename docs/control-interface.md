@@ -325,7 +325,10 @@ existed.
   larger correction can also be held at rest; its lower clamp stays `integral_limit_k`,
   and anti-windup stops it at either limit. The held offset of a lost room value is at
   most the upper limit. The safety envelope and the maximum supply still clamp the sum
-  afterwards.
+  afterwards. In the service a cap above 5 K needs pro mode (`pump_pro_enabled`): the
+  validation error `upper_limit_needs_pro` refuses it without pro mode, and refuses
+  switching pro mode off while the cap is above 5 K, so the cap in effect is always the
+  one configured (never clamped behind the operator's back).
 - **Frequency-based soft start** (`StartRampConfig.restart`, off). When the start ramp's
   hold phase ends (its non-defrost run time reaches `hold_s`) while the compressor still
   runs above its relaxed frequency, the hold starts again (`ramp_elapsed_s` back to 0,
@@ -354,10 +357,12 @@ existed.
   a constant such as −128 or −78) and changed within `max_held_s` (24 h; a change time
   must be known). With the cross-check on the same signal its learned offset is taken
   off. The fallback input has the thermostat's step (`step_k`, 1 K) and drives the PI and
-  its integrator like the room sensor; it counts as reduced trust: the wood-stove
-  detection, the stove term and the pump power-off still see no trusted room value, and
-  a plan slice stays paused (`room_untrusted`). The room sensor takes over at its first
-  trusted value. The reason is `room_fallback`; the record adds `room_fallback`
+  its integrator like the room sensor: the lost sensor's rollback and its at-life mark do
+  not apply while the fallback is used, so the integrator follows the thermostat and
+  stays where the fallback left it when the fallback stops. It counts as reduced trust:
+  the wood-stove detection, the stove term and the pump power-off still see no trusted
+  room value, and a plan slice stays paused (`room_untrusted`). The room sensor takes
+  over at its first trusted value. The reason is `room_fallback`; the record adds `room_fallback`
   (true while used), `room_fallback_signal`, `room_fallback_c`, `room_untrusted_s`,
   `room_fallback_reason` (why the thermostat is not used although due),
   `room_fallback_held_s` and `room_fallback_offset_k`, and the state
@@ -508,7 +513,11 @@ Every pro request follows the operator rules: refused (never clamped) outside it
 compare-and-set on the fresh reported value, refused during a defrost, a DHW run or any
 hold, one operator request at a time, verified on the read-back topic, journalled,
 counted against the budget and the rate limits. An action is verified by its effect
-(`Defrosting_State` 1 within 10 min, `Error` "No error" within 5 min) and never retried.
+(`Defrosting_State` 1 within 10 min, `Error` "No error" within 5 min) and never retried,
+also not after a publish that raised (it may have reached the pump: `failed`, the budget
+counts it once). An operator request not sent within `OPERATOR_EXPIRY_S` (2 min) of the
+request is dropped as expired (`expired: ...`), also while the command link is down (the
+control loop expires it then), so it never goes out after a broker outage.
 The harness invariants (`pro_setting`) fail any pro topic, queue or publish while pro
 mode is off.
 

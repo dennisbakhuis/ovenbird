@@ -591,6 +591,25 @@ def test_a_pump_action_needs_confirmation_and_is_audited(
     assert events[-1]["detail"] == {"action": "force_defrost", "comment": "ice on the coil"}
 
 
+def test_a_queued_action_expires_in_the_status_while_the_link_is_down(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """Without adapter ticks (link down) the control loop expires a queued action."""
+    rig = stack(make_settings(**PUBLISH, ingress=True, pump_pro_enabled=True))
+    rig.report(PRO_VALUES)
+    with rig.client(client=INGRESS) as client:
+        response = client.post(
+            "/api/v1/pump/actions/force_defrost", json={"confirm": True}, headers=MARK
+        )
+        assert response.status_code == 202, response.text
+        rig.clock.advance(180.0)
+        rig.loop.tick()
+        actions = client.get("/api/v1/pump/settings").json()["actions"]
+    assert actions[0]["last"]["status"] == "dropped"
+    assert rig.loop.adapter is not None
+    assert rig.loop.adapter.operator_busy() is None
+
+
 def test_preview_now_and_open_loop_run(open_settings: Settings) -> None:
     """The preview returns current and candidate decisions and an open-loop run, checking input."""
     rig = stack(open_settings)

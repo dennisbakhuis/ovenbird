@@ -110,7 +110,7 @@ from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow, StateRow
 from ovenbird.runtime import Runtime
 from ovenbird.stove.request import StoveRequest
 from ovenbird.stove.session import StoveSession
-from ovenbird_core import Instant, Snapshot
+from ovenbird_core import Instant, PumpAction, Snapshot
 from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.control import (
     ControlInputs,
@@ -142,6 +142,10 @@ LOGGER = logging.getLogger("ovenbird.control")
 RECENT_COMMANDS: Final = 50
 COMPACT: Final = (",", ":")
 SUMMER_JOURNAL_CODE: Final = "summer_mode"
+RESET_NOTE_S: Final = 1800.0
+RESET_OUTCOMES: Final = frozenset(
+    {CommandStatus.SENT, CommandStatus.VERIFIED, CommandStatus.FAILED}
+)
 
 
 class PlanRule(Protocol):
@@ -468,6 +472,8 @@ class ControlLoop:
         """
         moment = now or self.runtime.clock()
         self._apply_pending(moment)
+        if self.adapter is not None:
+            self.adapter.expire_operator(moment)
         mode = self.effective_mode
         snapshot = self.runtime.store.snapshot(moment)
         request = self.stove.live(moment)
@@ -803,20 +809,54 @@ class ControlLoop:
         }
 
     def _panel_alarm(self, inputs: ControlInputs, moment: Instant) -> None:
-        """Raise ``pump_off_panel`` while the panel has the pump off; clear it once it is on."""
+        """Raise ``pump_off_panel`` while the panel has the pump off; clear it once it is on.
+
+        Within ``RESET_NOTE_S`` after an error reset was sent the alarm names that cause.
+
+        Parameters
+        ----------
+        inputs
+            Controller inputs of the tick (the reported ``Heatpump_State``).
+        moment
+            Time of the tick.
+        """
         reported = inputs.actual.heatpump_state
         if reported is None or not reported.fresh or reported.value not in (0, 1):
             return
         code = AlarmCode.PUMP_OFF_PANEL
         if self.state.power_panel_off:
-            self.alarms.raise_alarm(
-                code,
+            if self.alarms.is_active(code):
+                return
+            message = (
                 "the pump is switched off at the panel (Heatpump_State 0), not by ovenbird: "
-                "ovenbird sends nothing until it is switched on again",
-                moment,
+                "ovenbird sends nothing until it is switched on again"
             )
+            detail: dict[str, Any] = {}
+            reset = self._recent_reset(moment)
+            if reset is not None:
+                message += (
+                    f"; this came {reset / 60:.0f} min after an error reset (a reset restarts "
+                    "the pump's controller, which can come back switched off): switch it on "
+                    "at the panel"
+                )
+                detail["after_error_reset"] = round(reset)
+            self.alarms.raise_alarm(code, message, moment, detail or None)
         elif reported.value == 1:
             self.alarms.clear(code, moment, "the pump is switched on again")
+
+    def _recent_reset(self, moment: Instant) -> float | None:
+        """Return the seconds since an error reset was sent, if within ``RESET_NOTE_S``.
+
+        A pump-off after a reset is still the panel's (the owner rule: an off ovenbird did
+        not cause switches the whole system off); the alarm only names the likely cause.
+        """
+        if self.adapter is None:
+            return None
+        write = self.adapter.operator_writes.get(PumpAction.ERROR_RESET)
+        if write is None or write.status not in RESET_OUTCOMES:
+            return None
+        ago = (moment.wall - write.at).total_seconds()
+        return ago if 0.0 <= ago <= RESET_NOTE_S else None
 
     def _power_event(self, before: OvenbirdState, moment: Instant) -> None:
         """Journal ovenbird's own power switching as an informational ``pump_power`` event.

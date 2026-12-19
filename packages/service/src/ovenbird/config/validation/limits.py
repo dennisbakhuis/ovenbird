@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from ovenbird.config.values import Issue, curve_from_pairs, pick
 
@@ -16,9 +16,15 @@ from ovenbird_core.control import (
 )
 from ovenbird_core.control.safety import DEFAULT_MAX_SUPPLY_C
 
+UPPER_LIMIT_WITHOUT_PRO_K: Final = 5.0
+
 
 def limit_issues(settings: Settings) -> list[Issue]:
     """Return the violated rules of the safety limits, curve, feedback and start ramp.
+
+    A room correction cap above ``UPPER_LIMIT_WITHOUT_PRO_K`` (5 K) needs pro mode
+    (``upper_limit_needs_pro``); the same rule refuses switching pro mode off while
+    the cap is above it, so the cap in effect is always the one configured.
 
     Parameters
     ----------
@@ -96,6 +102,18 @@ def limit_issues(settings: Settings) -> list[Issue]:
                 "control_feedback_integral_limit_k",
                 "integral_above_output",
                 "the integrator limit must not exceed the feedback output limit",
+            )
+        )
+    upper = settings.control_feedback_upper_limit_k
+    if upper is not None and upper > UPPER_LIMIT_WITHOUT_PRO_K and not settings.pump_pro_enabled:
+        issues.append(
+            Issue(
+                "control_feedback_upper_limit_k",
+                "upper_limit_needs_pro",
+                f"a room correction cap above {UPPER_LIMIT_WITHOUT_PRO_K:g} K needs pro mode "
+                f"(pump_pro_enabled); switch pro mode on, or lower the cap to "
+                f"{UPPER_LIMIT_WITHOUT_PRO_K:g} K or less before switching it off",
+                {"max": UPPER_LIMIT_WITHOUT_PRO_K},
             )
         )
     ramp_below = settings.control_ramp_max_below_curve_k

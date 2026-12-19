@@ -385,7 +385,10 @@ at once when `board_alarms_enabled` is switched off or a limit changes; see `sys
 Panasonic remote; clears 24 h after the last such change), `pump_off_panel` (the pump
 reports `Heatpump_State` 0 without ovenbird having switched it off: switched off at the
 wall panel; the whole system counts as off, nothing is sent and `room_below_floor` stays
-ok; clears when the pump reports 1) (info). An alarm clears only
+ok; clears when the pump reports 1; within 30 min after an error reset was sent the
+message adds that cause and `detail` `after_error_reset` holds the seconds since, as
+`SetReset` restarts the pump's controller, which can come back switched off: still a
+panel off, ovenbird does not switch it on) (info). An alarm clears only
 when its condition is gone. `verification_failed` is also raised when an operator's
 pump-setting write is not confirmed after its retries ("not supported by this
 model?"); that does not hold setpoint control and clears once the pump reports the
@@ -485,8 +488,9 @@ The command journal (audit trail), same window and limit rules as `decisions`.
 
 `status`: `queued`, `sent`, `verified`, `retry`, `failed`, `refused` (publish guard,
 allowlist, hold or mode) or `dropped` (queue cleared by a hold or a mode change, a value
-the controller no longer wants, pre-empted by a safety correction, or an operator's
-write that a defrost, DHW run or hold overtook). Safety corrections are ordinary events
+the controller no longer wants, pre-empted by a safety correction, an operator's
+write that a defrost, DHW run or hold overtook, or an operator's request not sent within
+2 min of the request, `detail` `expired: ...`). Safety corrections are ordinary events
 whose `detail` starts with `safety correction`. `kind` is a controller intent
 (`water_setpoint`, `max_pump_duty`, `quiet_mode`, `pump_power`), an operator's pump
 setting (`heat_delta`, `pump_flowrate_mode`, `heating_off_outdoor`, and in pro mode
@@ -984,8 +988,9 @@ dynamic bounds follow the current emitter and limits).
   (0 outside the windows) is asked for while the pump defrosts, as HeishaMoNR does.
   `feedback` adds the advanced `control_feedback_upper_limit_k` (0 to 15 K, unset: the
   correction limit `control_feedback_output_limit_k`, which stays the limit downwards;
-  soft maximum 5 K): how far the room feedback may raise the water, with the integrator's
-  upper clamp scaled in the same ratio. `ramp` adds the advanced frequency-based soft
+  soft maximum 5 K; above 5 K only with `pump_pro_enabled`, error `upper_limit_needs_pro`,
+  which also refuses switching pro mode off under such a cap): how far the room feedback
+  may raise the water, with the integrator's upper clamp scaled in the same ratio. `ramp` adds the advanced frequency-based soft
   start: `control_ramp_restart` (off), `control_ramp_relaxed_hz` (10 to 60 Hz, 21 Hz),
   `control_ramp_tcap` (off: a T-CAP unit), `control_ramp_tcap_hz` (10 to 80 Hz, 36 Hz),
   `control_ramp_tcap_below_c` (−15 to 15 °C, 5 °C) and `control_ramp_max_restarts` (1 to
@@ -1121,6 +1126,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `outside_envelope` | error | `at`, `by_k` | the curve leaves the safety envelope |
 | `integral_above_output` | error | - | integrator limit above the output limit |
 | `ramp_below_envelope` | error | `max` | start ramp reaching below the envelope |
+| `upper_limit_needs_pro` | error | `max` | a room correction cap (`control_feedback_upper_limit_k`) above `max` (5 K) while pro mode (`pump_pro_enabled`) is off; also refuses switching pro mode off under such a cap |
 | `fixed_range` | error | `min`, `max` | with weather-dependent control off, a fixed water temperature outside [minimum setpoint, maximum supply] |
 | `location_pair` | error | - | latitude without longitude or the reverse |
 | `location_required` | error | - | a manual or browser location without coordinates |
@@ -1609,7 +1615,9 @@ read-back topic with retries, daily write budget and journal — but is **refuse
 clamped**, written only when `expect` equals the fresh reported value
 (compare-and-set), never during a defrost, a DHW run or any hold, one write at a time.
 A failed verification raises `verification_failed` and does **not** hold setpoint
-control. Accepted writes are audited (`pump_setting`).
+control. A write not sent within **2 min** of the request (`OPERATOR_EXPIRY_S`, for
+example while the broker is down) is dropped as expired (`dropped`, `detail`
+`expired: ...`). Accepted writes are audited (`pump_setting`).
 
 The pro settings need pro mode (`pump_pro_enabled`). Commands, payload encodings and
 read-back topics follow HeishaMon (`commands.cpp`, `decode.h`, `MQTT-Topics.md`); where
@@ -1666,8 +1674,13 @@ or any hold. The payload is always `1`. Accepted requests are audited (`pump_act
 An action has no setting to read back. Its turn in flight ends with the publish, so
 ovenbird's own commands go on meanwhile; it is **verified** when the pump reports the
 value above after the publish and within the timeout, and **failed** otherwise. A
-failed action raises no alarm and is never retried: a second defrost or reset is the
-operator's decision. HeishaMon has no separate force-defrost state, and `SetReset`
+publish that raised (a PUBACK timeout: the frame may have reached the pump) also ends
+the action as **failed** (`detail` "... may have reached the pump; not retried"),
+counted once against the budget. A failed action raises no alarm and is never retried:
+a second defrost or reset is the operator's decision. A request, like a pump-setting
+write, expires when it is not sent within **2 min** (`OPERATOR_EXPIRY_S`; for example
+while the broker is down): it ends as `dropped` with `detail` `expired: ...`, also in
+`last`, so a force defrost asked before an outage never goes out hours later. HeishaMon has no separate force-defrost state, and `SetReset`
 is HeishaMon's "error reset (reboot)" frame: the pump restarts its controller, and an
 error whose cause remains comes back.
 

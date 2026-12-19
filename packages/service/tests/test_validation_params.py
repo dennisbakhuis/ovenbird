@@ -100,6 +100,7 @@ TRIGGERS: list[tuple[str, dict[str, Any]]] = [
         {"control_feedback_integral_limit_k": 2.5, "control_feedback_output_limit_k": 2.0},
     ),
     ("ramp_below_envelope", {"control_ramp_max_below_curve_k": 8}),
+    ("upper_limit_needs_pro", {"control_feedback_upper_limit_k": 8.0}),
     ("fixed_range", {"control_weather_compensation": False, "control_fixed_water_c": 45}),
     ("location_pair", {"weather_latitude": 52.1}),
     ("location_required", {"weather_location_source": "manual"}),
