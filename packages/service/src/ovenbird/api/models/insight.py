@@ -299,6 +299,8 @@ class InsightPeriod(ApiModel):
     pv_kwh: Number | None
     hp_pv_kwh: Number | None
     hp_pv_share: Number | None
+    self_consumed_kwh: Number | None
+    self_consumption_share: Number | None
     grid_estimated: bool
 
 

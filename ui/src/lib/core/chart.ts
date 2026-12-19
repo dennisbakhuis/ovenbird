@@ -171,6 +171,26 @@ const TICK_STEPS_MS = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080]
   (minutes) => minutes * 60_000,
 );
 
+const MONTH_TICKS_FROM_MS = 14 * 86_400_000;
+const MONTH_STEPS = [1, 2, 3, 4, 6, 12];
+
+/**
+ * Ticks at the first of a month (local time), every 1 to 12 months so that roughly `count` fit.
+ */
+export function monthTicks(from: number, to: number, count: number): number[] {
+  const months = (to - from) / (30.44 * 86_400_000);
+  const step = MONTH_STEPS.find((s) => months / s <= count) ?? 12;
+  const start = new Date(from);
+  const ticks: number[] = [];
+  let at = new Date(start.getFullYear(), start.getMonth(), 1);
+  if (at.getTime() < from) at = new Date(at.getFullYear(), at.getMonth() + 1, 1);
+  while (at.getTime() <= to) {
+    ticks.push(at.getTime());
+    at = new Date(at.getFullYear(), at.getMonth() + step, 1);
+  }
+  return ticks;
+}
+
 /**
  * Time ticks at round local-time steps (minutes to days), roughly `count` across [from, to], and
  * never fewer than three steps across the span (14 days get a tick every 2 days, not every week).
@@ -178,6 +198,7 @@ const TICK_STEPS_MS = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080]
 export function timeTicks(from: number, to: number, count = 5): number[] {
   if (to <= from) return [from];
   const rough = (to - from) / count;
+  if (rough > MONTH_TICKS_FROM_MS) return monthTicks(from, to, count);
   let index = TICK_STEPS_MS.findIndex((s) => s >= rough);
   if (index < 0) index = TICK_STEPS_MS.length - 1;
   while (index > 0 && (to - from) / (TICK_STEPS_MS[index] ?? 1) < 3) index -= 1;

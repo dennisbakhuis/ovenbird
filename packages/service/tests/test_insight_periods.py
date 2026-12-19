@@ -430,6 +430,39 @@ def test_periods_payload_combines_measured_and_archive_days(tmp_path: Path) -> N
     assert body["points"][0]["hdd"] == pytest.approx(15.0)
 
 
+def test_self_consumption_is_solar_minus_export_per_day(tmp_path: Path) -> None:
+    """Days with solar energy and export give the energy used in the house and its share."""
+    path = tmp_path / "history.db"
+    build_history(path)
+    conn = open_history(path)
+    try:
+        for day, pv, export in (
+            ("2027-01-10", 10.0, 4.0),
+            ("2027-01-11", 5.0, 6.0),
+            ("2027-01-12", 8.0, None),
+        ):
+            conn.execute(
+                "UPDATE daily SET pv_kwh = ?, grid_export_kwh = ? WHERE day = ?", (pv, export, day)
+            )
+    finally:
+        conn.close()
+    body = periods_payload(
+        path,
+        now=datetime(2027, 1, 14, 9, tzinfo=UTC),
+        by="month",
+        timezone="UTC",
+        base_c=18.0,
+        weighted=False,
+        archive_enabled=True,
+    )
+    january = next(p for p in body["periods"] if p["id"] == "2027-01")
+    assert january["self_consumed_kwh"] == pytest.approx(6.0)
+    assert january["self_consumption_share"] == pytest.approx(6.0 / 15.0, abs=0.001)
+    december = next(p for p in body["periods"] if p["id"] == "2026-12")
+    assert december["self_consumed_kwh"] is None
+    assert december["self_consumption_share"] is None
+
+
 def test_season_view_has_scop_and_curves(tmp_path: Path) -> None:
     """A season's COP is its SCOP; the curves hold cumulative degree days and heat."""
     path = tmp_path / "history.db"

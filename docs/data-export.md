@@ -48,10 +48,14 @@ With grid or solar signals configured (`grid_*`, `pv_*`) the row also holds
 `grid_import_kwh`, `grid_export_kwh`, `pv_kwh`, `hp_pv_kwh` (the heat pump's electricity
 attributed to solar) and `grid_estimated` (a figure integrated from power, not read from a
 counter); `grid_signature` fingerprints the signals they were computed under, and rows with
-another signature are recomputed. `hdd` stays empty: degree days are computed when read from
+another signature are recomputed (a chunk of days per step, one archived month per step;
+a stored figure is never replaced by an empty one when the day's source is gone). A counter
+that dips and recovers within six hours is ignored, and a day above 600 kWh is stored as
+empty. `hdd` stays empty: degree days are computed when read from
 `outside_mean_c` (`GET api/v1/insight/periods`), so a changed base applies to the whole history.
 The table `weather_day` of `history.db` holds the daily mean temperatures of the weather
-archive (1991 on; only with the weather switch on).
+archive (1991 on; only with the weather switch on); each row keeps the location it was
+fetched for, and a location more than 10 km away replaces the whole table.
 
 ## Retention
 

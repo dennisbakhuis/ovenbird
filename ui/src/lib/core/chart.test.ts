@@ -18,6 +18,7 @@ import {
   segmentAt,
   stepCursor,
   sunTimes,
+  monthTicks,
   timeTicks,
   unionTimes,
   valueAt,
@@ -287,5 +288,15 @@ describe('night shading', () => {
       [0, 21.6],
       [10, 21.6],
     ]);
+  });
+});
+
+describe('month ticks', () => {
+  it('puts a tick on the first of a month for a season-long axis', () => {
+    const from = new Date(2001, 7, 1, 12).getTime();
+    const ticks = timeTicks(from, from + 365 * 86_400_000, 4);
+    expect(ticks.length).toBeLessThanOrEqual(6);
+    expect(ticks.every((t) => new Date(t).getDate() === 1)).toBe(true);
+    expect(monthTicks(from, from + 70 * 86_400_000, 6).length).toBe(2);
   });
 });

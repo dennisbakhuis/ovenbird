@@ -79,6 +79,7 @@ export const insight = {
   periodsExport: 'Grid export',
   periodsPv: 'Solar production',
   periodsSolarShare: 'Heat pump electricity from solar (%)',
+  periodsSelfConsumption: 'Solar used in the house (% of production)',
   periodsEstimated:
     'Some grid or solar figures are integrated from power, not read from a meter counter.',
   periodsArchiveNote:

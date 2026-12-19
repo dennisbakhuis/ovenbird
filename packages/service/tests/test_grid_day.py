@@ -4,18 +4,23 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from ovenbird.config import Settings
 from ovenbird.grid.day import GridConfig, counter_kwh
 from ovenbird.history.days import DailyBook
 from ovenbird.history.schema import open_history
-from ovenbird.history.weatherdays import write_weather_days
+from ovenbird.history.weatherdays import WeatherDayRow, write_weather_days
 from ovenbird.insight.daily import local_day
+from ovenbird.weather.providers import Forecast
 from ovenbird.weather.service import WeatherService
+from ovenbird_core import Instant
 
 ZONE = "Europe/Amsterdam"
 T1 = "ha/sensor.import_t1"
@@ -29,6 +34,7 @@ class Store:
     """Write rollups straight into a migrated history database."""
 
     def __init__(self, path: Path) -> None:
+        """Open the history at ``path``."""
         self.conn = open_history(path)
         self.ids: dict[str, int] = {}
 
@@ -53,6 +59,7 @@ def midnight(day: date) -> float:
 
 
 def test_a_counter_glitch_to_zero_is_ignored(tmp_path: Path) -> None:
+    """A dip to zero that recovers is not energy."""
     store = Store(tmp_path / "history.db")
     day = date(2027, 1, 10)
     start = midnight(day)
@@ -66,6 +73,7 @@ def test_a_counter_glitch_to_zero_is_ignored(tmp_path: Path) -> None:
 
 
 def test_one_tariff_glitching_to_zero(tmp_path: Path) -> None:
+    """A glitch of one tariff counter does not book the other tariff twice."""
     store = Store(tmp_path / "history.db")
     day = date(2027, 1, 10)
     start = midnight(day)
@@ -79,6 +87,7 @@ def test_one_tariff_glitching_to_zero(tmp_path: Path) -> None:
 
 
 def test_changing_the_grid_config_keeps_days_without_source(tmp_path: Path) -> None:
+    """A new signature never blanks days whose rollups are gone."""
     store = Store(tmp_path / "history.db")
     first = date(2027, 1, 10)
     start = midnight(first)
@@ -109,9 +118,10 @@ class Sink:
     """Store archive days at once."""
 
     def __init__(self, path: Path) -> None:
+        """Keep the history path."""
         self.path = path
 
-    def offer_weather_days(self, rows: list) -> None:
+    def offer_weather_days(self, rows: list[WeatherDayRow]) -> None:
         """Write the rows."""
         conn = open_history(self.path)
         try:
@@ -124,6 +134,7 @@ class Archive:
     """Answer with the latitude as the mean."""
 
     def __init__(self) -> None:
+        """Start without calls."""
         self.calls: list[tuple[float, date, date]] = []
 
     def fetch_daily(
@@ -134,26 +145,39 @@ class Archive:
         return {start + timedelta(days=n): latitude for n in range((end - start).days + 1)}
 
 
+class NoProvider:
+    """A forecast provider that is never asked."""
+
+    name = "none"
+
+    def fetch(self, latitude: float, longitude: float, now: float) -> Forecast:
+        """Refuse."""
+        raise AssertionError("no forecast expected")
+
+
 class Clock:
     """A settable clock."""
 
     def __init__(self, ts: float) -> None:
+        """Start at ``ts`` unix seconds."""
         self.ts = ts
 
-    def __call__(self):
-        from ovenbird_core import Instant
-
+    def __call__(self) -> Instant:
+        """Return the current instant."""
         return Instant(self.ts, datetime.fromtimestamp(self.ts, UTC))
 
 
-def test_a_changed_location_discards_the_old_archive(make_settings, tmp_path: Path) -> None:
+def test_a_changed_location_discards_the_old_archive(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    """A location beyond the tolerance replaces the stored archive and normals."""
     path = tmp_path / "history.db"
     open_history(path).close()
     archive = Archive()
     settings = make_settings(weather_enabled=True, weather_latitude=52.1, weather_longitude=4.3)
     clock = Clock(datetime(2027, 2, 1, 12, tzinfo=UTC).timestamp())
     service = WeatherService(
-        settings, clock, None, history_path=path, archive=archive, day_sink=Sink(path)
+        settings, clock, NoProvider(), history_path=path, archive=archive, day_sink=Sink(path)
     )
     while asyncio.run(service.poll_archive()):
         pass
@@ -170,6 +194,7 @@ def test_a_changed_location_discards_the_old_archive(make_settings, tmp_path: Pa
 
 
 def test_a_genuine_reset_counts_from_the_new_value(tmp_path: Path) -> None:
+    """A drop that stays low is a reset, counted from the new value."""
     store = Store(tmp_path / "history.db")
     day = date(2027, 1, 10)
     start = midnight(day)
@@ -182,6 +207,7 @@ def test_a_genuine_reset_counts_from_the_new_value(tmp_path: Path) -> None:
 
 
 def test_a_glitch_across_midnight_is_ignored_on_both_days(tmp_path: Path) -> None:
+    """A glitch spanning local midnight is ignored from either side."""
     store = Store(tmp_path / "history.db")
     day = date(2027, 1, 10)
     start = midnight(day)
@@ -193,6 +219,7 @@ def test_a_glitch_across_midnight_is_ignored_on_both_days(tmp_path: Path) -> Non
 
 
 def test_an_implausible_day_is_not_stored(tmp_path: Path) -> None:
+    """A day above the plausibility cap has no figure."""
     store = Store(tmp_path / "history.db")
     day = date(2027, 1, 10)
     start = midnight(day)
@@ -202,6 +229,7 @@ def test_an_implausible_day_is_not_stored(tmp_path: Path) -> None:
 
 
 def test_migration_10_upgrades_a_schema_9_database(tmp_path: Path) -> None:
+    """Schema 10 adds the weather location columns and keeps the rows."""
     from ovenbird.history.schema import bundled_migrations, connect, migrate, user_version
 
     target = tmp_path / "history.db"
@@ -222,7 +250,10 @@ def test_migration_10_upgrades_a_schema_9_database(tmp_path: Path) -> None:
         conn.close()
 
 
-def test_a_refill_opens_each_archived_month_once_per_step(tmp_path: Path, monkeypatch) -> None:
+def test_a_refill_opens_each_archived_month_once_per_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each refill step opens an archived month at most once."""
     import json
     import shutil
     import zipfile
@@ -256,7 +287,8 @@ def test_a_refill_opens_each_archived_month_once_per_step(tmp_path: Path, monkey
     openings: list[Path] = []
     original = days._month_database
 
-    def counting(path: Path):
+    def counting(path: Path) -> AbstractContextManager[sqlite3.Connection]:
+        """Record the opening."""
         openings.append(path)
         return original(path)
 

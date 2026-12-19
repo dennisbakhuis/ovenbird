@@ -91,4 +91,5 @@ export interface BarItem {
   value: number | null;
   color?: string;
   note?: string;
+  tick?: string;
 }

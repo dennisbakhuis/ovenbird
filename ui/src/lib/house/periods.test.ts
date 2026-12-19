@@ -11,6 +11,7 @@ import {
   heatFit,
   normalDelta,
   shortLabel,
+  tableLabel,
   type InsightPeriods,
   type PeriodPoint,
   type PeriodRow,
@@ -144,5 +145,26 @@ describe('fetchPeriods', () => {
     vi.stubGlobal('fetch', async () => new Response('{"days":[]}'));
     await expect(fetchPeriods('month')).rejects.toThrow();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('table labels', () => {
+  const month = body('month').periods.at(-1) as PeriodRow;
+
+  it('writes months out in the UI language and seasons with an en dash', () => {
+    expect(tableLabel(month, 'month', 'en')).toBe('November 2026');
+    expect(tableLabel(month, 'month', 'nl')).toBe('november 2026');
+    expect(tableLabel({ ...month, id: '2026-27', label: '2026/27' }, 'season', 'nl')).toBe(
+      '2026–27',
+    );
+    expect(tableLabel({ ...month, id: '2026' }, 'year', 'en')).toBe('2026');
+  });
+
+  it('keeps the axis text of the normal bars empty', () => {
+    const items = hddBars(body('season').periods.slice(-1), 'season', 'en', 'normal', {
+      hdd: 'a',
+      normal: 'b',
+    });
+    expect(items.map((i) => i.tick)).toEqual([undefined, '']);
   });
 });

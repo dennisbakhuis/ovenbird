@@ -116,6 +116,8 @@ export function makePeriods(by: By, now: number, withGrid = false): Record<strin
       pv_kwh: solar ? round(electric * 1.4) : null,
       hp_pv_kwh: solar ? round(electric * 0.12) : null,
       hp_pv_share: solar ? 0.12 : null,
+      self_consumed_kwh: solar ? round(electric * 0.5) : null,
+      self_consumption_share: solar ? round(0.5 / 1.4, 3) : null,
       grid_estimated: false,
     };
   });
