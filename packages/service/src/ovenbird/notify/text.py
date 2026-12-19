@@ -2,7 +2,7 @@
 
 Every alarm has a display name, what ovenbird does now and what the person can do,
 the same words the UI shows on the alarm card; the journal codes (hold, wood stove,
-envelope rule), the operator events and the test message have a title. Unknown codes
+envelope rule, pump power), the operator events and the test message have a title. Unknown codes
 fall back to the code itself, so a new alarm is still sent, only less readable.
 """
 
@@ -236,6 +236,12 @@ EN: Final[dict[str, AlarmText]] = {
         "Look at the run lengths under Insight; a lower minimum setpoint, quiet mode after a "
         "start or a longer minimum run can help.",
     ),
+    "pump_off_panel": AlarmText(
+        "Pump switched off at the panel",
+        "Sends nothing while the pump is off; the pump still protects itself against frost.",
+        "Nothing, if you switched it off yourself. Switch it on at the panel to let ovenbird "
+        "control again.",
+    ),
 }
 
 NL: Final[dict[str, AlarmText]] = {
@@ -449,6 +455,12 @@ NL: Final[dict[str, AlarmText]] = {
         "Bekijk de runlengtes onder Inzicht; een lagere minimale aanvoer, stille modus na een "
         "start of een langere minimale run kan helpen.",
     ),
+    "pump_off_panel": AlarmText(
+        "Pomp uitgezet op het bedieningspaneel",
+        "Stuurt niets zolang de pomp uit staat; de pomp beschermt zichzelf nog tegen vorst.",
+        "Niets, als je hem zelf hebt uitgezet. Zet hem aan op het paneel om ovenbird weer te "
+        "laten regelen.",
+    ),
 }
 
 WORDS: Final[dict[Language, dict[str, str]]] = {
@@ -474,6 +486,7 @@ WORDS: Final[dict[Language, dict[str, str]]] = {
         "boost": "Boost",
         "away_mode": "Away",
         "summer_mode": "Summer switch",
+        "pump_power": "Pump switched off by ovenbird",
         "envelope_correction": "Safety rule correction",
         "started": "started",
         "expired": "ended",
@@ -506,6 +519,7 @@ WORDS: Final[dict[Language, dict[str, str]]] = {
         "boost": "Boost",
         "away_mode": "Afwezig",
         "summer_mode": "Zomerstand",
+        "pump_power": "Pomp uitgezet door ovenbird",
         "envelope_correction": "Correctie door de veiligheidsregel",
         "started": "gestart",
         "expired": "afgelopen",

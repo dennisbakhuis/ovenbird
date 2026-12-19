@@ -26,6 +26,7 @@ from ovenbird.control.adapter import CommandStatus
 from ovenbird.control.alarms import (
     ENVELOPE_JOURNAL_CODE,
     HOLD_JOURNAL_CODE,
+    POWER_JOURNAL_CODE,
     AlarmCode,
     AlarmEventKind,
     Severity,
@@ -162,6 +163,7 @@ def codes() -> dict[str, list[str]]:
             STOVE_JOURNAL_CODE,
             ENVELOPE_JOURNAL_CODE,
             DAYSHIFT_JOURNAL_CODE,
+            POWER_JOURNAL_CODE,
         ],
         "severity": [severity.value for severity in Severity],
         "monitor_status": [status.value for status in MonitorStatus],

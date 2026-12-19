@@ -116,6 +116,7 @@ VALIDATION_ERRORS: Final = (
     "stove_hysteresis",
     "stove_min_above_max",
     "stove_reference_is_room",
+    "power_hysteresis",
     "signal_not_temperature",
     "min_above_max",
     "curve_range",

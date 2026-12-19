@@ -37,10 +37,12 @@ from ovenbird.config.values import (
     pick,
 )
 from ovenbird.control.dayshift import DEFAULT_MIN_SUN_WM2, DEFAULT_RECOVERY_S
+from ovenbird.stove.settings import power_config
 from ovenbird_core.control import (
     CyclingConfig,
     OutsideSource,
     OvenbirdConfig,
+    PowerConfig,
     PumpDutyConfig,
     QuietModeConfig,
     QuietStartConfig,
@@ -245,12 +247,17 @@ class SummerSettings(FeatureSettings):
     control_summer_off_c, control_summer_hysteresis_k, control_summer_mean_s
         :class:`~ovenbird_core.control.SummerConfig`: the limit of the slow outside mean,
         how far below it heating resumes and the mean's time constant.
+    control_summer_power_off
+        :attr:`PowerConfig.summer <ovenbird_core.control.PowerConfig.summer>`: switch the
+        pump off while the summer switch is on (off by default; the dwell times are the
+        ``control_stove_power_min_*`` ones).
     """
 
     control_summer_enabled: bool = False
     control_summer_off_c: float = core_field(SummerConfig, "off_c")
     control_summer_hysteresis_k: float = core_field(SummerConfig, "hysteresis_k")
     control_summer_mean_s: float = core_field(SummerConfig, "mean_tau_s")
+    control_summer_power_off: bool = core_field(PowerConfig, "summer")
 
     def summer_config(self) -> SummerConfig | None:
         """Return the summer switch configuration (``None`` when it is off)."""
@@ -576,6 +583,7 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         summer=settings.summer_config(),
         room=room_profile(settings),
         stove=settings.stove_config(),
+        power=power_config(settings),
         outside=outside_source(settings),
         plan_rule_max_k=settings.control_plan_rule_max_k,
     )

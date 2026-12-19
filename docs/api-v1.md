@@ -995,6 +995,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `pump_duty_order` | error | - | idle duty above heat duty |
 | `pump_duty_clamp` | error | `min`, `max` | a duty outside `command_pump_duty_min`/`_max` |
 | `stove_hysteresis` | error | `max` | wood-stove exit hysteresis above the entry threshold (it would end below comfort) |
+| `power_hysteresis` | error | `max` | pump power-off: the power-on temperature (or margin) is not below the power-off one |
 | `stove_min_above_max` | error | `max` | wood-stove minimum episode longer than the maximum |
 | `stove_reference_is_room` | error | - | the room signal as the wood-stove reference room |
 | `signal_not_temperature` | error | `signal` | the wood-stove reference room is not a temperature in °C (an HA entity outside `sensor`, `input_number`, `number`, or an MQTT input with another unit) |

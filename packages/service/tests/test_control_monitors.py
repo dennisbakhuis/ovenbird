@@ -817,3 +817,12 @@ def test_log_mode_events_are_never_notified(
     ticks[0] = CLEAR_HOLD_S * 2
     asyncio.run(notifier.flush())
     assert [json.loads(request.body or b"{}")["title"] for request in sent] == titles
+
+
+def test_the_comfort_floor_is_ok_while_the_pump_is_off_at_the_panel(plant: Plant) -> None:
+    """A cold room is no alarm while the panel has the whole system switched off."""
+    plant.room = "18.0"
+    finding = plant.run(3600.0, pump_off_panel=True)[AlarmCode.ROOM_BELOW_FLOOR]
+    assert finding.status is MonitorStatus.OK
+    assert finding.message == "the pump is switched off at the panel"
+    assert plant.run()[AlarmCode.ROOM_BELOW_FLOOR].status is MonitorStatus.PENDING

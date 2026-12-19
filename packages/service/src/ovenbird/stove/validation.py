@@ -33,6 +33,24 @@ def stove_issues(settings: Settings) -> list[Issue]:
                 {"max": enter},
             )
         )
+    if settings.control_stove_power_on_c >= settings.control_stove_power_off_c:
+        issues.append(
+            Issue(
+                "control_stove_power_on_c",
+                "power_hysteresis",
+                "control_stove_power_on_c must lie below control_stove_power_off_c",
+                {"max": settings.control_stove_power_off_c},
+            )
+        )
+    if settings.control_stove_power_on_k >= settings.control_stove_power_off_k:
+        issues.append(
+            Issue(
+                "control_stove_power_on_k",
+                "power_hysteresis",
+                "control_stove_power_on_k must lie below control_stove_power_off_k",
+                {"max": settings.control_stove_power_off_k},
+            )
+        )
     if settings.control_stove_min_active_s > settings.control_stove_max_active_s:
         issues.append(
             Issue(

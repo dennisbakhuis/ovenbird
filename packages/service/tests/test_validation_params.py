@@ -78,6 +78,10 @@ TRIGGERS: list[tuple[str, dict[str, Any]]] = [
         {"control_stove_enter_above_k": 1.0, "control_stove_exit_hysteresis_k": 1.2},
     ),
     (
+        "power_hysteresis",
+        {"control_stove_power_off_c": 23.0, "control_stove_power_on_c": 23.0},
+    ),
+    (
         "stove_min_above_max",
         {"control_stove_min_active_s": 18_000.0, "control_stove_max_active_s": 14_400.0},
     ),

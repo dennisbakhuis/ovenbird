@@ -54,7 +54,9 @@ code                      severity  condition
 ``room_below_floor``      warning   room temperature below the comfort floor for the
                                     sustain time; a night set-back of the room target
                                     lowers the floor with it, by at most
-                                    ``room_setback_max_k``
+                                    ``room_setback_max_k``; ``ok`` while the pump is
+                                    switched off at the panel (the whole system is
+                                    off then, a cold room is the owner's choice)
 ``room_sensor_silent``    warning   ``on_change`` room sensor: no proof of life (the
                                     value or a liveness signal) for longer than the
                                     silence limit
@@ -745,9 +747,16 @@ def room_floor(
 
 
 def _room(
-    config: MonitorConfig, snapshot: Snapshot, since: Since, floor: float | None
+    config: MonitorConfig,
+    snapshot: Snapshot,
+    since: Since,
+    floor: float | None,
+    pump_off_panel: bool = False,
 ) -> Finding | None:
     """Return the comfort-floor finding against ``floor`` (``None`` when disabled).
+
+    While the pump is switched off at the panel the finding is ``ok``: the whole system
+    is off by the owner's hand, so a cooling room is no alarm.
 
     Parameters
     ----------
@@ -759,11 +768,15 @@ def _room(
         When each condition was first seen.
     floor
         Comfort floor in °C now in force, lowered by a set-back.
+    pump_off_panel
+        The pump is switched off at the panel.
     """
     code = AlarmCode.ROOM_BELOW_FLOOR
     if config.room_signal is None or config.room_floor_c is None or floor is None:
         return None
     room = _number(snapshot, config.room_signal)
+    if pump_off_panel:
+        return Finding(code, MonitorStatus.OK, "the pump is switched off at the panel", room)
     if room is None:
         return _unknown(code, "room temperature", since)
     message = f"room {room:.1f} °C against a comfort floor of {floor:.1f} °C"
@@ -952,6 +965,7 @@ def evaluate(
     room_shift_k: float | None = None,
     lowered_target_c: float | None = None,
     starts: StartCounts | None = None,
+    pump_off_panel: bool = False,
 ) -> tuple[dict[AlarmCode, Instant], tuple[Finding, ...]]:
     """Run every monitor once.
 
@@ -975,6 +989,8 @@ def evaluate(
         A manual room target below comfort (away, a cooler boost); lowers the floor.
     starts
         Compressor start counts for ``compressor_starts`` (``None``: not evaluated).
+    pump_off_panel
+        The pump is switched off at the panel: the comfort floor is ``ok``.
 
     Returns
     -------
@@ -995,7 +1011,7 @@ def evaluate(
         _defrost(config, snapshot, since, deice),
     ]
     for optional in (
-        _room(config, snapshot, since, floor),
+        _room(config, snapshot, since, floor, pump_off_panel),
         _room_sensor(config, snapshot, since),
         _room_unit(config, snapshot, since),
         _ha_link(config, snapshot, since),
@@ -1045,6 +1061,9 @@ class SafetyMonitor:
         comfort floor to it. ``None``: no manual target.
     starts
         Counts the compressor starts for ``compressor_starts``; ``None``: not counted.
+    pump_off_panel
+        Returns whether the pump is switched off at the panel (the comfort floor is then
+        ``ok``); ``None``: never.
     interval_s
         Seconds between evaluations.
     sleep
@@ -1070,6 +1089,7 @@ class SafetyMonitor:
         room_shift: Callable[[], float | None] | None = None,
         lowered_target: Callable[[], float | None] | None = None,
         starts: StartCounter | None = None,
+        pump_off_panel: Callable[[], bool] | None = None,
         interval_s: float = SAFETY_INTERVAL_S,
         sleep: Sleep | None = None,
     ) -> None:
@@ -1081,6 +1101,7 @@ class SafetyMonitor:
         self.room_shift = room_shift
         self.lowered_target = lowered_target
         self.starts = starts
+        self.pump_off_panel = pump_off_panel
         self.interval_s = interval_s
         self._sleep = sleep
         self._since: dict[AlarmCode, Instant] = {}
@@ -1124,6 +1145,7 @@ class SafetyMonitor:
             room_shift_k=shift,
             lowered_target_c=lowered,
             starts=counts,
+            pump_off_panel=self.pump_off_panel is not None and self.pump_off_panel(),
         )
         for finding in self.findings:
             if self._log_only(finding.code):

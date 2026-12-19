@@ -801,3 +801,65 @@ class TestApi:
         assert actions.count("boost") == 1
         assert actions.count("away") == 1
         assert actions.count("away_end") == 1
+
+
+class TestPumpPower:
+    """The wall panel as the general override and ovenbird's own power-off rule."""
+
+    def test_the_panel_off_raises_its_alarm_and_refuses(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """A pump switched off at the panel refuses control until it is switched on again."""
+        rig = Rig(make_settings(**HA))
+        rig.tick(minutes=2, Heatpump_State="1")
+        rig.tick(minutes=3, Heatpump_State="0")
+        assert rig.loop.latest is not None
+        assert rig.loop.latest["reason"] == ReasonCode.PUMP_OFF_PANEL.value
+        assert rig.loop.latest["record"]["intents"] == []
+        assert rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        assert rig.loop.pump_off_panel
+        assert rig.loop.power_status()["pump"] == "off_panel"
+        assert rig.loop.power_status()["enabled"] is False
+        rig.tick(minutes=1, Heatpump_State="1")
+        assert not rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        assert rig.journal.events("pump_off_panel") == ["raised", "cleared"]
+        assert rig.loop.latest["reason"] != ReasonCode.PUMP_OFF_PANEL.value
+
+    def test_the_stove_switches_the_pump_off_and_on(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """The power-off rule journals ovenbird's episode and reports it in the status."""
+        settings = make_settings(
+            **HA,
+            control_mode="auto",
+            control_stove_enabled=True,
+            control_stove_power_off=True,
+            control_stove_power_min_off_s=0.0,
+        )
+        rig = Rig(settings)
+        rig.tick(minutes=2, Heatpump_State="1")
+        for step in range(1, 31):
+            rig.tick(room=21.0 + 3.0 * step / 30, Heatpump_State="1")
+        assert rig.loop.state.stove_active
+        assert rig.loop.state.power_sent
+        assert rig.journal.events("pump_power") == ["started"]
+        assert rig.loop.power_status()["switching"] == "off"
+        rig.tick(room=24.0, Heatpump_State="0")
+        status = rig.loop.power_status()
+        assert status["pump"] == "off_ovenbird"
+        assert status["owner"] == "stove"
+        assert status["since"] is not None
+        assert not rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        rig.tick(room=24.0, Heatpump_State="1")
+        assert rig.loop.state.power_wall_override
+        assert rig.journal.events("pump_power") == ["started", "recognised"]
+        assert not rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        assert rig.loop.controller.config.power is not None
+
+    def test_off_by_default(self, make_settings: Callable[..., Settings]) -> None:
+        """Without the rule nothing about power shows up in the state."""
+        rig = Rig(make_settings(**HA, control_stove_enabled=True))
+        rig.tick(minutes=2, Heatpump_State="1")
+        assert rig.loop.controller.config.power is None
+        assert not any(key.startswith("power_") or key == "pump_power" for key in rig.state)
+        assert rig.loop.power_status()["pump"] == "on"

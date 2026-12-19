@@ -37,6 +37,13 @@ ends a boost. A switch of the controller's summer state is journalled as an
 informational ``summer_mode`` event (``started`` when space heating stops, ``expired``
 when it resumes).
 
+Pump power (:mod:`ovenbird_core.control.power`): a pump switched off at the panel raises
+the informational ``pump_off_panel`` alarm until it reports on again (the controller
+refuses meanwhile, and the safety monitor suspends the comfort floor); ovenbird's own
+power switching is journalled as an informational ``pump_power`` event (``started`` when
+it switches the pump off, ``recognised`` when the panel switches it on during that
+episode, ``expired`` when the episode is over).
+
 The loop raises five alarms from what each tick saw: ``room_implausible`` (the
 controller's cross-check, which keeps running with a wider threshold during a
 wood-stove episode), ``stove_reference_missing`` (wood-stove mode is active with a
@@ -76,12 +83,19 @@ import math
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
-from ovenbird.clock import Sleep
+from ovenbird.clock import Sleep, iso_z
 from ovenbird.control.adapter import CommandAdapter, CommandEvent
-from ovenbird.control.alarms import AlarmBoard, AlarmCode, AlarmEvent, AlarmEventKind, Severity
+from ovenbird.control.alarms import (
+    POWER_JOURNAL_CODE,
+    AlarmBoard,
+    AlarmCode,
+    AlarmEvent,
+    AlarmEventKind,
+    Severity,
+)
 from ovenbird.control.arbiter import Action, arbitrate
 from ovenbird.control.forecastread import PlanContext
 from ovenbird.control.guard import PublishGuard
@@ -109,6 +123,7 @@ from ovenbird_core.control import (
     carry_state,
     control_inputs,
 )
+from ovenbird_core.control import power as power_mode
 from ovenbird_core.control.observe import as_number
 from ovenbird_core.control.record import InputValue
 
@@ -419,6 +434,7 @@ class ControlLoop:
                 math.ceil(safety.min_setpoint_c - 1e-9), math.floor(safety.max_supply_c + 1e-9)
             )
             self.adapter.set_envelope_rule(safety)
+            self.adapter.set_power_off(new.power is not None)
         if self.safety is not None:
             self.safety.config = monitor_config(settings, safety.max_supply_c)
         for hook in self.reconfigure_hooks:
@@ -458,10 +474,13 @@ class ControlLoop:
         if plan is not None:
             inputs = replace(inputs, plan=plan)
         summer_before = self.state.summer_active
+        power_before = self.state
         result = self.controller.step(self.state, inputs)
         self.state = result.state
         self.stove.after(result.decision, moment)
         self._summer_event(summer_before, result.decision, moment)
+        self._power_event(power_before, moment)
+        self._panel_alarm(inputs, moment)
         if self.plan_rule is not None:
             try:
                 self.plan_rule.after(result.decision)
@@ -729,6 +748,91 @@ class ControlLoop:
             return True
         return self.last_tick.monotonic - since < tau_s
 
+    @property
+    def pump_off_panel(self) -> bool:
+        """Whether the pump was switched off at the panel at the last tick."""
+        return self.state.power_panel_off
+
+    def power_status(self) -> dict[str, Any]:
+        """Return the API form of the pump's power: the panel, the rule and ovenbird's episode."""
+        rule = self.controller.config.power or power_mode.PowerConfig()
+        state = self.state
+        view = self.runtime.store.snapshot(self.runtime.clock()).get(HeishaSignal.HEATPUMP_STATE)
+        reported = None if view is None or not view.fresh else as_number(view.value)
+        pump = None if reported not in (0.0, 1.0) else reported == 1.0
+        switching: str | None = None
+        if state.power_owner is not None and not state.power_wall_override:
+            if state.power_on_wanted:
+                switching = "on"
+            elif state.power_sent and not state.power_off_seen:
+                switching = "off"
+        since: str | None = None
+        last = self.last_tick
+        if state.power_owner is not None and state.power_off_at is not None and last is not None:
+            at = last.wall.timestamp() - (last.monotonic - state.power_off_at)
+            since = iso_z(datetime.fromtimestamp(at, UTC))
+        return {
+            "enabled": self.controller.config.power is not None and rule.enabled,
+            "stove": rule.stove,
+            "summer": rule.summer,
+            "mode": rule.mode.value,
+            "off_c": rule.off_c,
+            "on_c": rule.on_c,
+            "off_k": rule.off_k,
+            "on_k": rule.on_k,
+            "min_off_s": rule.min_off_s,
+            "min_on_s": rule.min_on_s,
+            "pump": power_mode.pump_power(state, pump).value,
+            "owner": None if state.power_owner is None else state.power_owner.value,
+            "shadow": state.power_owner is not None and not state.power_sent,
+            "wall_override": state.power_wall_override,
+            "switching": switching,
+            "since": since,
+        }
+
+    def _panel_alarm(self, inputs: ControlInputs, moment: Instant) -> None:
+        """Raise ``pump_off_panel`` while the panel has the pump off; clear it once it is on."""
+        reported = inputs.actual.heatpump_state
+        if reported is None or not reported.fresh or reported.value not in (0, 1):
+            return
+        code = AlarmCode.PUMP_OFF_PANEL
+        if self.state.power_panel_off:
+            self.alarms.raise_alarm(
+                code,
+                "the pump is switched off at the panel (Heatpump_State 0), not by ovenbird: "
+                "ovenbird sends nothing until it is switched on again",
+                moment,
+            )
+        elif reported.value == 1:
+            self.alarms.clear(code, moment, "the pump is switched on again")
+
+    def _power_event(self, before: OvenbirdState, moment: Instant) -> None:
+        """Journal ovenbird's own power switching as an informational ``pump_power`` event."""
+        after = self.state
+        kind: AlarmEventKind | None = None
+        message = ""
+        owner = after.power_owner or before.power_owner
+        cause = "unknown" if owner is None else power_mode.CAUSE_TEXT[owner]
+        if after.power_sent and not before.power_sent and after.power_owner is not None:
+            kind = AlarmEventKind.STARTED
+            message = f"ovenbird switches the pump off for {cause}"
+        elif after.power_wall_override and not before.power_wall_override:
+            kind = AlarmEventKind.RECOGNISED
+            message = (
+                f"the pump was switched on at the panel while ovenbird had it off for {cause}; "
+                "ovenbird leaves it on until that ends"
+            )
+        elif before.power_sent and after.power_owner is None:
+            kind = AlarmEventKind.EXPIRED
+            message = f"ovenbird's power-off for {cause} is over; the pump is on"
+        if kind is None:
+            return
+        LOGGER.warning("%s", message)
+        detail = {"owner": None if owner is None else owner.value}
+        self.alarms.record(
+            AlarmEvent(moment, POWER_JOURNAL_CODE, Severity.INFO, kind, message, detail)
+        )
+
     def _summer_event(self, before: bool, decision: DecisionRecord, moment: Instant) -> None:
         """Journal a switch of the summer state as an informational ``summer_mode`` event."""
         after = self.state.summer_active
@@ -882,6 +986,7 @@ class ControlLoop:
             "boost": self.boost_status(),
             "away": self.away_status(),
             "summer": self.summer_status(),
+            "power": self.power_status(),
         }
 
     async def run(self) -> None:
