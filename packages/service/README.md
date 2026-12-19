@@ -20,12 +20,14 @@ pump's value is unknown or stale (never write blind) or the adapter holds; `send
 otherwise. In `shadow` a `send` only records what would have been sent.
 
 The **HeishaMon command adapter** (`ovenbird/control/adapter/`; its link in `publish.py`) is the only code that
-can publish. It accepts a closed allowlist of three settings: the water setpoint (via
+can publish. It accepts a closed allowlist of four controller intents: the water setpoint (via
 `SetCurves` `zone1.heat.target.high` or `SetZ1HeatRequestTemperature`, see
-`OVENBIRD_COMMAND_SETPOINT_REGISTER`), `SetMaxPumpDuty` and `SetQuietMode`. It clamps to
-integers within the safety limits (setpoint within the emitter preset's minimum
-setpoint and maximum supply temperature, pump duty within the configured range, quiet
-0..3), publishes only while a fresh `Heating_Mode` is Direct and `Operating_Mode_State`
+`OVENBIRD_COMMAND_SETPOINT_REGISTER`), `SetMaxPumpDuty`, `SetQuietMode` and, only with the
+power-off rule or a schedule switched on, `SetHeatpump` (0 or 1, verified against
+`Heatpump_State`; a power change ovenbird did not make is the wall-panel override, not a
+foreign writer). It clamps to integers within the safety limits (setpoint within the
+emitter preset's minimum setpoint and maximum supply temperature, pump duty within the
+configured range, quiet 0..3), publishes only while a fresh `Heating_Mode` is Direct and `Operating_Mode_State`
 is heat (a change raises `mode_mismatch` and drops the queue), keeps one command in
 flight with the newest value per setting queued and at least 7 s between commands,
 verifies each command against the pump's read-back within 30 s with up to 3 retries
@@ -468,6 +470,16 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_CONTROL_STOVE_POWER_OFF_K` / `_POWER_ON_K` | `2.0` / `1.5` | relative thresholds (K above the room target) |
 | `OVENBIRD_CONTROL_STOVE_POWER_MIN_OFF_S` / `_POWER_MIN_ON_S` | `1200` / `1800` | shortest off and on time of the power-off rule (also for the summer switch's power-off) |
 | `OVENBIRD_CONTROL_SUMMER_POWER_OFF` | `false` | switch the pump off while the summer switch is on, and on again when it ends |
+| `OVENBIRD_CONTROL_SCHEDULE_ENABLED` / `_SCHEDULE_POWER` / `_SCHEDULE_SETBACK_K` / `_SCHEDULE_RECHECK_S` | `false` / `false` / `2.0` / `1800` | time schedules (`control_schedule_entries`, up to 16, edited in Settings → Comfort; `GET api/v1/control/schedule/preview`); `_POWER` lets an entry switch the pump off and on; the setback of a "setback" target; how often conditions are re-checked |
+| `OVENBIRD_CONTROL_FEEDBACK_UPPER_LIMIT_K` | unset | upward room-correction limit in K (up to 15); empty uses the normal limit, above 5 K needs `OVENBIRD_PUMP_PRO_ENABLED` |
+| `OVENBIRD_CONTROL_RAMP_RESTART` / `_RAMP_RELAXED_HZ` / `_RAMP_TCAP` / `_RAMP_TCAP_HZ` / `_RAMP_TCAP_BELOW_C` / `_RAMP_MAX_RESTARTS` | `false` / `21` / `false` / `36` / `5` / `7` | frequency-based soft start: restart the hold while the compressor runs above the frequency |
+| `OVENBIRD_CONTROL_QUIET_START_DEFROST` | `keep` | quiet level during a defrost: `keep` or `default_level` (the level the windows or the start rule ask for) |
+| `OVENBIRD_CONTROL_ROOM_FALLBACK_ENABLED` / `_FALLBACK_AFTER_S` / `_FALLBACK_MIN_C` / `_FALLBACK_MAX_C` / `_FALLBACK_MAX_HELD_S` | `false` / `18000` / `5` / `35` / `86400` | use `main/Room_Thermostat_Temp` for the room correction after the room sensor was silent that long, while the pump value is plausible and changes |
+| `OVENBIRD_PUMP_PRO_ENABLED` | `false` | pro mode: seven more pump settings and the force-defrost and error-reset actions (admin only) |
+| `OVENBIRD_BOARD_ALARMS_ENABLED` / `_BOARD_READ_ERROR_PCT_MAX` / `_BOARD_RECONNECTS_PER_HOUR_MAX` / `_BOARD_FREE_HEAP_MIN_BYTES` / `_BOARD_WIFI_MIN_PCT` | `true` / `5` / `6` / `6000` / `25` | HeishaMon board alarms and their limits |
+| `OVENBIRD_HEISHAMON_HOST` | unset | host of the board's web interface, to read its settings (`GET api/v1/system/heishamon/settings`) |
+| `OVENBIRD_GRID_*`, `OVENBIRD_PV_*` | unset | grid import and export energy counters or power, one net-power signal (`_GRID_NET_POSITIVE` `import`/`export`), PV power and energy; see `docs/data-export.md` |
+| `OVENBIRD_INSIGHT_HDD_BASE_C` / `_HDD_WEIGHTED` | `18` / `false` | degree day base temperature and the Dutch weighting |
 | `OVENBIRD_CONTROL_STOVE_MIN_ACTIVE_S` / `_MAX_ACTIVE_S` | `3600` / `28800` | shortest automatic episode / hard cap (an automatic episode lasts while the room stays above the exit threshold; after the cap only a new fast rise enters until the room has cooled) |
 | `OVENBIRD_CONTROL_STOVE_REENTRY_HOLD_S` | `900` | after an episode ended on an untrusted room value, how long the value must be trusted again before the detection re-enters |
 | `OVENBIRD_CONTROL_STOVE_REFERENCE_SIGNAL` / `_REFERENCE_FLOOR_C` / `_REFERENCE_BAND_K` | unset / `19` / `1.0` | a second room (e.g. the hall): below its floor the back-off shrinks, to none at floor − band; stale: the full back-off |

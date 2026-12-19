@@ -52,6 +52,12 @@ export const topic: HelpTopic = {
       title: 'Set by the installation',
       body: 'When a value comes from an environment variable or the options file, it is locked here and wins over a saved one. The page shows the variable.',
     },
+    {
+      id: 'board',
+      kind: 'know',
+      title: 'HeishaMon board alarms',
+      body: 'On by default. **HeishaMon board alarms** watches the statistics of the board that talks to the pump. It raises a warning when the share of failed reads is above **Most failed reads** (5 %), when the board reconnects to MQTT more often than **Most reconnects per hour** (6), when free memory stays below **Lowest free heap** (6000 bytes, three readings in a row) or when the Wi-Fi signal is below **Weakest Wi-Fi signal** (25 %). A restart of the board is always reported. The alarms clear when the readings recover or when the board stays silent, and they are listed under [Status](#/status).\n\nSwitch **HeishaMon board alarms** off to get none of these. The values stay visible on Status.',
+    },
   ],
   questions: [
     {

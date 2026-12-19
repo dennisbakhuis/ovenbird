@@ -464,6 +464,9 @@ controllers on: ovenbird holds when it sees another writer, but that is a safety
 The config store moves to schema 3 (the audit prune trigger). A 0.6.x image refuses a
 `config.db` of schema 3, so a downgrade needs the copy from step 2 as well.
 
+Upgrading to 0.9: see [upgrading-0.9.md](upgrading-0.9.md) (schema 7 to 10, new alarms, the
+Open-Meteo archive, checking the wall-panel detection in Shadow).
+
 Rollback: pin the previous image. If the newer one migrated a database, restore the copy
 from step 2 (decisions recorded meanwhile are lost; the pump is unaffected in shadow).
 

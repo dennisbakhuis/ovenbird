@@ -221,7 +221,8 @@ the integrator for afterwards.
   neither the full back-off nor none; the service raises `stove_reference_missing`).
   Start ramp, cycling
   floor, rounding/deadband/dwell, the defrost and DHW rules and the safety clamps apply as
-  always: the pump never switches off, "off" is the low setpoint. The reason is `stove`
+  always: by default the pump stays on and "off" is the low setpoint; only with
+  the opt-in power-off rule (below) ovenbird switches the pump off. The reason is `stove`
   unless a binding (a hold, the start ramp, the cycling floor, a safety clamp) decides.
 - **Exit** (automatic): an automatic episode stays active while the trusted room value is
   above the exit threshold `comfort + enter_above_k − exit_hysteresis_k`. It ends below

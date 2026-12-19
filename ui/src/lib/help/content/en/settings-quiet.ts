@@ -48,6 +48,12 @@ export const topic: HelpTopic = {
       title: 'Who sets quiet mode',
       body: 'With at least one window, or with quiet around a start on, ovenbird sets quiet mode on the pump: the window’s level inside a window, the start level around a start, off otherwise. Changing it on the Panasonic remote then can count as a [[foreign-writer]] and start a hold.\n\nWithout windows and with quiet around a start off, ovenbird never touches quiet mode.',
     },
+    {
+      id: 'defrost',
+      kind: 'know',
+      title: 'Quiet level during a defrost',
+      body: 'Under **Quiet around a start**, **Quiet level during a defrost** chooses what happens while the pump defrosts. **Keep the level** (default) leaves quiet mode as it is. **Scheduled level (as HeishaMoNR)** sets the level that quiet windows or the start rule ask for, also during the defrost.',
+    },
   ],
   questions: [
     {

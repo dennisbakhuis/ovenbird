@@ -40,6 +40,18 @@ export const topic: HelpTopic = {
       title: 'Voordat je hieraan draait',
       body: 'De voorinstelling van het soort verwarming bepaalt al deze waarden, en die passen bij de meeste huizen. Het **?** bij elk veld toont de waarde van de voorinstelling en een knop **Terug naar voorinstelling**. Bij het bekijken zie je hoeveel wijzigingen per dag jouw versie zou geven, afgezet tegen het dagbudget voor schrijfacties.',
     },
+    {
+      id: 'restart',
+      kind: 'know',
+      title: 'Zachte start die op de compressor wacht',
+      body: 'Standaard uit. Met **Wachten tot de compressor terugschakelt** aan begint de aanhoudtijd van de zachte start opnieuw als de tijd om is terwijl de compressor nog sneller draait dan **Tot rust onder** (21 Hz). Het setpoint blijft dan net onder de uitlaat tot de compressor tot rust is gekomen, maar hooguit **Meeste herstarts van de aanhoudtijd** keer (7). Heb je een T-CAP-warmtepomp, zet dan **T-CAP-warmtepomp** aan: onder **T-CAP onder buitentemperatuur** (5 °C) geldt dan **T-CAP tot rust onder** (36 Hz). Zo werkt ook de zachte start van HeishaMoNR.',
+    },
+    {
+      id: 'pro',
+      kind: 'know',
+      title: 'Pro-modus voor pompinstellingen',
+      body: 'Standaard uit, en alleen een beheerder kan het wijzigen. Met **Pro-modus voor pompinstellingen** aan en de expertweergave aan toont de pomppagina zeven extra instellingen van de pomp zelf (prioriteit van de stille modus, krachtige stand, vakantiestand en vier waarden van de bijverwarming) en de eenmalige acties **Ontdooien forceren** en **Pompfout resetten**. Ook is dan een correctiegrens omhoog boven 5 K mogelijk. Pro-modus uitzetten wordt geweigerd zolang die grens boven 5 K staat.\n\nDeze instellingen veranderen hoe de pomp zelf werkt, buiten de regeling van ovenbird om, en elke wijziging vraagt om bevestiging. Laat pro-modus uit tenzij je weet wat een instelling doet.',
+    },
   ],
   questions: [
     {

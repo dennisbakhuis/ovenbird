@@ -98,6 +98,12 @@ export const topic: HelpTopic = {
         },
       },
     },
+    {
+      id: 'read-token',
+      kind: 'know',
+      title: 'Data ophalen met een leestoken',
+      body: 'Een taak die elke dag de data ophaalt heeft je beheerderswachtwoord niet nodig. De installatie kan de omgevingsvariabele `OVENBIRD_READ_TOKEN` instellen (minstens 32 tekens, anders dan de andere geheimen); met dat token als **Bearer** kan de taak de reeksen, de capture-export en de inzichten lezen, en niets anders. Stel het in bij de installatie, niet hier. Het dagvenster en de endpoints staan in docs/data-export.md.',
+    },
   ],
   related: ['system', 'settings'],
 };

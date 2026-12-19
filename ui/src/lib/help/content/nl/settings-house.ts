@@ -30,6 +30,12 @@ export const topic: HelpTopic = {
       body: 'Bouwperiode, bewoners, volume, raamoppervlak en richting zijn **beginpunten**. Alles is optioneel, en een veld leeg laten is beter dan gokken.',
       target: 'settings/house.facts',
     },
+    {
+      id: 'degree-days',
+      kind: 'know',
+      title: 'Graaddagen',
+      body: '**Basistemperatuur graaddagen** (18 °C) is de buitentemperatuur waaronder een dag als stookdag telt. **Gewogen graaddagen (Nederlands)** laat de zomermaanden minder en de wintermaanden meer meetellen, zoals de Nederlandse graaddagentabellen. Beide veranderen alleen de cijfers onder Inzichten, niet de regeling.',
+    },
   ],
   questions: [
     {

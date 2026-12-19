@@ -30,6 +30,12 @@ export const topic: HelpTopic = {
       body: 'Build period, occupants, volume, window area and orientation are **starting points**. They are all optional, and leaving one empty is better than guessing.',
       target: 'settings/house.facts',
     },
+    {
+      id: 'degree-days',
+      kind: 'know',
+      title: 'Degree days',
+      body: '**Degree day base temperature** (18 °C) is the outside temperature below which a day counts as a heating day. **Weighted degree days (Dutch)** weights the summer months lower and the winter months higher, as the Dutch degree day tables do. Both only change the Insights figures, not the control.',
+    },
   ],
   questions: [
     {
