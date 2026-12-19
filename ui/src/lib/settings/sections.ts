@@ -27,6 +27,7 @@ export const GROUP_SECTION: Readonly<Record<string, SectionId>> = {
   ramp: 'protection',
   cycling: 'protection',
   pump_duty: 'protection',
+  pump_pro: 'protection',
   ha: 'connections',
   mqtt: 'connections',
   history: 'data',

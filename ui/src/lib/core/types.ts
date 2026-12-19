@@ -102,8 +102,28 @@ export type WeatherOn = Schemas['WeatherOn'];
 export type WeatherResponse = Schemas['WeatherReport'];
 
 export type PumpWrite = Schemas['PumpWrite'];
-export type PumpSetting = Schemas['PumpSetting'];
-export type PumpSettingsResponse = Schemas['PumpSettingsPage'];
+/**
+ * A pump settings row; `pro` marks the seven pro settings (writable only in pro mode).
+ * Hand-written until `api-types.gen.ts` is regenerated with the pro-mode API.
+ */
+export type PumpSetting = Schemas['PumpSetting'] & { pro?: boolean };
+/** A one-shot pump action of pro mode, as `GET pump/settings` lists it (hand-written). */
+export interface PumpActionInfo {
+  id: 'force_defrost' | 'error_reset';
+  command: string;
+  signal: string;
+  done: number | string;
+  timeout_s: number;
+  available: boolean;
+  refusal: { code: string; message: string } | null;
+  last: PumpWrite | null;
+}
+/** `GET pump/settings` with pro mode and the one-shot actions (hand-written additions). */
+export type PumpSettingsResponse = Omit<Schemas['PumpSettingsPage'], 'settings'> & {
+  pro: boolean;
+  settings: PumpSetting[];
+  actions: PumpActionInfo[];
+};
 export type HistorySignals = Schemas['HistorySignals'];
 export type StoredSignal = Schemas['StoredSignal'];
 export type SignalRange = Schemas['SignalRange'];
@@ -121,6 +141,11 @@ export type PumpWriteResult = Schemas['PumpWriteResult'];
 
 export type PumpRefusalCode =
   | 'unknown_setting'
+  | 'unknown_action'
+  | 'confirm_required'
+  | 'pro_disabled'
+  | 'compressor_off'
+  | 'no_error'
   | 'bad_comment'
   | 'not_an_integer'
   | 'out_of_range'

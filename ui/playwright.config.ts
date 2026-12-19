@@ -67,6 +67,7 @@ export default defineConfig({
     { name: 'house', testMatch: 'house.spec.ts', dependencies: ['routes'] },
     { name: 'ha', testMatch: 'ha.spec.ts', dependencies: ['routes'] },
     { name: 'deice', testMatch: 'deice.spec.ts', dependencies: ['routes'] },
+    { name: 'pro', testMatch: 'pro.spec.ts', dependencies: ['routes'] },
     { name: 'system', testMatch: 'system.spec.ts', dependencies: ['routes'] },
     { name: 'notify', testMatch: 'notify.spec.ts', dependencies: ['routes'] },
     { name: 'chunks', testMatch: 'chunks.spec.ts', dependencies: ['routes'] },

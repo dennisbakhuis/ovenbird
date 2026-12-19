@@ -8,13 +8,16 @@
   import DayCard from '$components/pump/DayCard.svelte';
   import FlowCharts from '$components/pump/FlowCharts.svelte';
   import LoopDiagram from '$components/pump/LoopDiagram.svelte';
+  import PumpActionRow from '$components/pump/PumpActionRow.svelte';
   import PumpSettingRow from '$components/pump/PumpSettingRow.svelte';
+  import InlineMessage from '$ui/InlineMessage.svelte';
   import Why from '$ui/Why.svelte';
   import {
     fetchHistory,
     fetchPumpSettings,
     isForbidden,
     isMissing,
+    triggerPumpAction,
     writePumpSetting,
   } from '$lib/core/api';
   import { numericPoints } from '$lib/core/chart';
@@ -43,7 +46,10 @@
   const WEEK_MS = 7 * DAY_MS;
   const GROUPS: { id: string; ids: string[] }[] = [
     { id: 'flow', ids: ['max_pump_duty'] },
-    { id: 'operation', ids: ['heating_mode', 'heating_control', 'heater_on_outdoor'] },
+    {
+      id: 'operation',
+      ids: ['heating_mode', 'heating_control', 'holiday_mode', 'heater_on_outdoor'],
+    },
     { id: 'quiet', ids: ['quiet_mode_level', 'quiet_mode_priority', 'powerful_mode_time'] },
     {
       id: 'backup',
@@ -87,9 +93,10 @@
     }
   }
 
+  const PENDING = ['queued', 'sent', 'retry'];
   const inFlight = $derived(
-    data?.settings.some((s) => ['queued', 'sent', 'retry'].includes(s.last_write?.status ?? '')) ??
-      false,
+    (data?.settings.some((s) => PENDING.includes(s.last_write?.status ?? '')) ?? false) ||
+      (data?.actions?.some((a) => PENDING.includes(a.last?.status ?? '')) ?? false),
   );
 
   $effect(() => {
@@ -204,10 +211,22 @@
       : [],
   );
 
-  const writableRows = $derived((data?.settings ?? []).filter((s) => s.access === 'write'));
-  const readRows = $derived(
-    (data?.settings ?? []).filter((s) => s.access !== 'write' && s.supported),
+  const proOn = $derived(data?.pro === true && settings.expert);
+  const writableRows = $derived(
+    (data?.settings ?? []).filter((s) => s.access === 'write' && !s.pro),
   );
+  const proRows = $derived(
+    proOn ? (data?.settings ?? []).filter((s) => s.access === 'write' && s.pro && s.supported) : [],
+  );
+  const readRows = $derived(
+    (data?.settings ?? [])
+      .filter((s) => s.supported && (s.access !== 'write' || (s.pro && !proOn)))
+      .map((s) => (s.access === 'write' ? { ...s, access: 'read' as const } : s)),
+  );
+  const pumpError = $derived.by(() => {
+    const value = data?.settings.find((s) => s.id === 'error')?.value;
+    return typeof value === 'string' ? value : null;
+  });
   const hidden = $derived((data?.settings ?? []).filter((s) => !s.supported).length);
   const groups = $derived.by(() => {
     const used = new Set(GROUPS.flatMap((g) => g.ids));
@@ -223,6 +242,17 @@
   async function write(id: string, value: number, expect: number | null): Promise<void> {
     try {
       await writePumpSetting(id, { value, expect });
+    } catch (error) {
+      if (isForbidden(error)) ctl.admin = false;
+      throw error;
+    }
+    ctl.admin = true;
+    void load();
+  }
+
+  async function run(id: string): Promise<void> {
+    try {
+      await triggerPumpAction(id, { confirm: true });
     } catch (error) {
       if (isForbidden(error)) ctl.admin = false;
       throw error;
@@ -370,6 +400,31 @@
           onwrite={write}
         />
       {/each}
+      {#if proOn}
+        <section class="pro" data-testid="pump-pro">
+          <h3>{t('pumpProTitle')}</h3>
+          <InlineMessage tone="warn" icon testid="pump-pro-notice"
+            >{t('pumpProWarning')}</InlineMessage
+          >
+          {#each proRows as row (row.id)}
+            <PumpSettingRow
+              setting={row}
+              writable={data.writable}
+              {refusal}
+              admin={ctl.admin}
+              onwrite={write}
+            />
+          {/each}
+          {#if (data.actions ?? []).length > 0}
+            <h3>{t('pumpActionsTitle')}</h3>
+            {#each data.actions ?? [] as action (action.id)}
+              <PumpActionRow {action} error={pumpError} admin={ctl.admin} onrun={run} />
+            {/each}
+          {/if}
+        </section>
+      {:else if settings.expert && data.pro === false}
+        <p class="muted" data-testid="pump-pro-off">{t('pumpProOff')}</p>
+      {/if}
       {#if groups.length > 0}
         {#if phone}
           <Details
@@ -395,6 +450,16 @@
 <style>
   .top {
     align-items: stretch;
+  }
+  .pro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  .pro h3 {
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-emph);
   }
   .runs {
     margin: var(--space-3) 0 0;

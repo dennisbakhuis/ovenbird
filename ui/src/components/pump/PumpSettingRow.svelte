@@ -12,6 +12,7 @@
   import Modal from '$ui/Modal.svelte';
   import Pill from '$ui/Pill.svelte';
   import Why from '$ui/Why.svelte';
+  import InlineMessage from '$ui/InlineMessage.svelte';
 
   interface Props {
     setting: PumpSetting;
@@ -28,7 +29,13 @@
   const effect = $derived(tOpt(`pumpEffect_${setting.id}`));
   const owner = $derived(tOpt(`pumpOwner_${setting.owner}`) ?? setting.owner);
   const current = $derived(typeof setting.value === 'number' ? setting.value : null);
-  const isMode = $derived(setting.id === 'pump_flowrate_mode');
+  const OPTIONS: Record<string, string[]> = {
+    pump_flowrate_mode: ['delta_t', 'max_flow'],
+    quiet_mode_priority: ['sound', 'capacity'],
+    powerful_mode_time: ['off', '30_min', '60_min', '90_min'],
+    holiday_mode: ['off', 'scheduled'],
+  };
+  const options = $derived(OPTIONS[setting.id] ?? null);
   const canEdit = $derived(setting.access === 'write' && setting.supported);
   const FINISHED = ['verified', 'failed', 'refused', 'dropped'];
 
@@ -66,8 +73,9 @@
       : t('pumpStatusUnknown'),
   );
 
-  function modeText(value: number): string {
-    return t(value === 1 ? 'pumpFlowMode1' : 'pumpFlowMode0');
+  function optionText(value: number): string | null {
+    const id = options?.[value];
+    return id ? (tOpt(`pumpLabel_${id}`) ?? humanizeLabel(id)) : null;
   }
 
   /**
@@ -81,7 +89,8 @@
     if (value === null || value === undefined) return '–';
     if (labelId && value === setting.value)
       return tOpt(`pumpLabel_${labelId}`) ?? humanizeLabel(labelId);
-    if (isMode && typeof value === 'number') return modeText(value);
+    const option = typeof value === 'number' ? optionText(value) : null;
+    if (option) return option;
     const text =
       typeof value === 'number' ? new Intl.NumberFormat(locale).format(value) : String(value);
     return `${text}${setting.unit ? ` ${setting.unit}` : ''}`;
@@ -200,15 +209,18 @@
     </p>
     <label class="field">
       <span>{t('pumpNewValue')}</span>
-      {#if isMode}
+      {#if options}
         <Select
           block={false}
           value={draftText}
           onchange={(e) => (draftText = e.currentTarget.value)}
           data-testid="pump-input"
         >
-          <option value="0">{t('pumpFlowMode0')}</option>
-          <option value="1">{t('pumpFlowMode1')}</option>
+          {#each options as option, value (option)}
+            {#if value >= (setting.min ?? 0) && value <= (setting.max ?? options.length - 1)}
+              <option value={String(value)}>{optionText(value)}</option>
+            {/if}
+          {/each}
         </Select>
       {:else}
         <TextInput
@@ -226,6 +238,10 @@
     </label>
     <p class="muted">{t('pumpRange', { min: setting.min ?? '', max: setting.max ?? '' })}</p>
     {#if rangeError}<p class="err" role="alert">{rangeError}</p>{/if}
+    {#if setting.pro}
+      <InlineMessage tone="warn" icon testid="pump-pro-warning">{t('pumpProWarning')}</InlineMessage
+      >
+    {/if}
     <p>{tOpt(`pumpEffect_${setting.id}`) ?? ''}</p>
     <label class="field">
       <span>{t('pumpTypeToConfirm', { value: Number.isNaN(parsed) ? '…' : parsed })}</span>

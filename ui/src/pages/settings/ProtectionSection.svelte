@@ -7,6 +7,7 @@
 <script lang="ts">
   import Card from '$ui/Card.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
+  import SectionHeader from '$ui/SectionHeader.svelte';
   import StatChip from '$ui/StatChip.svelte';
   import FeatureCard from '$components/settings/FeatureCard.svelte';
   import FieldGroup from '$components/settings/FieldGroup.svelte';
@@ -81,6 +82,13 @@
     headings={false}
   />
 </FeatureCard>
+{#if schema.groups.some((group) => group.id === 'pump_pro')}
+  <Card bare as="div" testid="pump-pro-settings">
+    <SectionHeader title={t('group_pump_pro')} level={2} />
+    <FieldGroup {schema} {config} groups={['pump_pro']} level={2} />
+    <InlineMessage tone="warn" icon testid="pump-pro-warning">{t('proModeWarning')}</InlineMessage>
+  </Card>
+{/if}
 <FixedFields {schema} {config} section="protection" />
 
 <style>

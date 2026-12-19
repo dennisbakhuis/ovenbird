@@ -112,8 +112,6 @@ export const pump: Record<keyof typeof en, string> = {
   pumpOutOfRange: 'De waarde moet tussen {min} en {max} liggen.',
   pumpTypeToConfirm: 'Typ {value} om te bevestigen',
   pumpWrite: 'Naar de pomp sturen',
-  pumpFlowMode0: 'Delta-T',
-  pumpFlowMode1: 'Maximaal debiet',
   pumpRetryAfter: 'Probeer het over {wait} opnieuw.',
   pumpErr409: 'In de huidige toestand niet mogelijk.',
   pumpErr422: 'De pomp weigerde deze waarde.',
@@ -132,6 +130,7 @@ export const pump: Record<keyof typeof en, string> = {
   pumpSetting_heater_delay_time: 'Vertraging bijverwarming',
   pumpSetting_heater_start_delta: 'Startdelta bijverwarming',
   pumpSetting_heater_stop_delta: 'Stopdelta bijverwarming',
+  pumpSetting_holiday_mode: 'Vakantiemodus',
   pumpLabel_delta_t: 'Delta-T',
   pumpLabel_max_flow: 'Maximaal debiet',
   pumpLabel_off: 'Uit',
@@ -150,11 +149,48 @@ export const pump: Record<keyof typeof en, string> = {
   pumpLabel_compensation_curve: 'Stooklijn',
   pumpLabel_direct: 'Direct',
   pumpLabel_heat: 'Verwarmen',
+  pumpLabel_scheduled: 'Gepland',
+  pumpLabel_active: 'Actief',
   pumpEffect_heat_delta:
     'Het temperatuurverschil waar de pomp naar streeft tussen aanvoer en retour. Een kleinere waarde betekent meer debiet; de pomp bepaalt de rest.',
   pumpEffect_pump_flowrate_mode:
     'Delta-T houdt het delta-T-doel aan, Maximaal debiet laat de pomp op maximaal debiet draaien. Oudere modellen negeren dit mogelijk.',
   pumpEffect_heating_off_outdoor:
     'Boven deze buitentemperatuur stopt de pomp zelf met verwarmen. Te laag ingesteld wordt het huis op milde dagen misschien niet verwarmd.',
+  pumpEffect_quiet_mode_priority:
+    'Waar de stille modus voor wijkt. Geluid houdt de pomp stil, ook als hij dan minder verwarmt; Capaciteit laat hem luider worden als hij het vermogen nodig heeft.',
+  pumpEffect_powerful_mode_time:
+    'Laat de pomp 30, 60 of 90 minuten met extra vermogen draaien; daarna schakelt hij zelf terug. Het kost meer stroom per eenheid warmte.',
+  pumpEffect_holiday_mode:
+    'Zet de eigen vakantiemodus van de pomp aan of uit, met de vakantietemperaturen die op de afstandsbediening van de pomp staan. ovenbird blijft zijn eigen setpoints sturen.',
+  pumpEffect_heater_on_outdoor:
+    'Onder deze buitentemperatuur mag de pomp zijn elektrische bijverwarming aanzetten. Hoger ingesteld kan de dure bijverwarming vaker draaien.',
+  pumpEffect_heater_delay_time:
+    'Hoe lang de pomp wacht voordat hij de bijverwarming aanzet (J-serie en later).',
+  pumpEffect_heater_start_delta:
+    'Hoe ver het water onder zijn doel mag zakken voordat de bijverwarming start (J-serie en later).',
+  pumpEffect_heater_stop_delta:
+    'Hoe dicht het water bij zijn doel moet komen voordat de bijverwarming weer stopt (J-serie en later).',
+  pumpProTitle: 'Pro-instellingen',
+  pumpProWarning:
+    'Deze instellingen veranderen hoe de pomp zelf werkt, buiten de regeling van ovenbird om. Wijzig er alleen een als je weet wat die doet.',
+  pumpProOff:
+    'De pro-modus staat uit: de eigen instellingen van de pomp hieronder zijn alleen-lezen. Een beheerder kan hem aanzetten onder Instellingen → Bescherming.',
+  pumpActionsTitle: 'Eenmalige acties',
+  pumpAction_force_defrost: 'Ontdooien forceren',
+  pumpAction_error_reset: 'Pompfout resetten',
+  pumpActionText_force_defrost:
+    'De pomp begint nu met ontdooien, ook als er geen ijs op de buitenunit zit. Het verwarmen stopt een aantal minuten terwijl de pomp warmte uit het water haalt. Gebruik dit alleen als je ijs op de buitenunit ziet dat de pomp zelf niet weghaalt.',
+  pumpActionText_error_reset:
+    'Wist de fout die de pomp meldt, nu {error}. HeishaMon beschrijft deze opdracht als een foutreset die de regeling van de pomp herstart. Schrijf de foutcode eerst op: is de oorzaak er nog, dan komt de fout terug en is een installateur nodig.',
+  pumpActionDone_force_defrost:
+    'Telt als gelukt als de pomp binnen {minutes} minuten meldt dat hij ontdooit.',
+  pumpActionDone_error_reset:
+    'Telt als gelukt als de pomp binnen {minutes} minuten geen fout meer meldt.',
+  pumpActionRun: 'Uitvoeren…',
+  pumpActionConfirmTitle: '{name}?',
+  pumpActionConfirmCheck: 'Ik begrijp dat dit direct op de pomp werkt',
+  pumpActionSend: 'Nu uitvoeren',
+  pumpActionLast: 'Laatste keer: {at}, door {by} ({status})',
   copMarkHour: 'Uur',
 };
