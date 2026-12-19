@@ -39,6 +39,7 @@
   import TextInput from '$ui/TextInput.svelte';
   import TimeInput from '$ui/TimeInput.svelte';
   import SignalPicker from './SignalPicker.svelte';
+  import ScheduleFieldEditor from './ScheduleFieldEditor.svelte';
   import {
     ENERGY_FIELDS,
     POWER_FIELDS,
@@ -152,8 +153,13 @@
 
   const clientErrors = $derived(check?.error ? [clientDescribe(check.error)] : []);
   const clientWarnings = $derived(check?.warning ? [clientDescribe(check.warning)] : []);
-  const serverErrors = $derived(clientErrors.length > 0 ? [] : errors.map(describe));
-  const serverWarnings = $derived(warnings.filter((e) => e.code !== check?.warning).map(describe));
+  const scheduleField = $derived(def?.type === 'schedule');
+  const serverErrors = $derived(
+    clientErrors.length > 0 || scheduleField ? [] : errors.map(describe),
+  );
+  const serverWarnings = $derived(
+    scheduleField ? [] : warnings.filter((e) => e.code !== check?.warning).map(describe),
+  );
   const allErrors = $derived([...new Set([...clientErrors, ...serverErrors])]);
   const allWarnings = $derived([...new Set([...clientWarnings, ...serverWarnings])]);
   const hasWhy = $derived(!hideHelp || locked || (known !== undefined && !atDefault));
@@ -267,6 +273,16 @@
           disabled: locked,
           invalid: allErrors.length > 0,
         })}
+      {:else if def.type === 'schedule'}
+        <ScheduleFieldEditor
+          {id}
+          {schema}
+          {config}
+          {draft}
+          issues={[...errors, ...warnings]}
+          disabled={locked}
+          {set}
+        />
       {:else if def.type === 'boolean'}
         <Switch
           id={inputId}

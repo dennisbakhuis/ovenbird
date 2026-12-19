@@ -59,9 +59,12 @@ export function powerStatus(scenario: Scenario, doc: ConfigDoc, now: number): Po
   const summer = value('control_summer_power_off') === true;
   const offStove = scenario.pump === 'off-stove';
   const offPanel = scenario.pump === 'off-panel';
+  const scheduled = value('control_schedule_power') === true;
+  const nightOff = scenario.schedule === 'power' && scheduled && !offStove && !offPanel;
   return {
     ...SCHEDULE_CAUSE,
-    enabled: stove || summer || offStove,
+    schedule: scheduled,
+    enabled: stove || summer || offStove || scheduled,
     stove: stove || offStove,
     summer,
     mode: value('control_stove_power_mode') === 'relative' ? 'relative' : 'absolute',
@@ -72,11 +75,11 @@ export function powerStatus(scenario: Scenario, doc: ConfigDoc, now: number): Po
     min_off_s: number('control_stove_power_min_off_s', 1200),
     min_on_s: number('control_stove_power_min_on_s', 1800),
     pump: offPanel ? 'off_panel' : offStove ? 'off_ovenbird' : 'on',
-    owner: offStove ? 'stove' : null,
+    owner: offStove ? 'stove' : nightOff ? 'schedule' : null,
     shadow: false,
-    wall_override: false,
+    wall_override: nightOff,
     switching: null,
-    since: offStove ? new Date(now - OFF_SINCE_MS).toISOString() : null,
+    since: offStove || nightOff ? new Date(now - OFF_SINCE_MS).toISOString() : null,
   };
 }
 

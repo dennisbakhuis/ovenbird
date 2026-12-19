@@ -62,6 +62,7 @@ export default defineConfig({
     { name: 'help', testMatch: 'help.spec.ts', dependencies: ['routes'] },
     { name: 'control', testMatch: 'control.spec.ts', dependencies: ['flows'] },
     { name: 'stove', testMatch: 'stove.spec.ts', dependencies: ['routes'] },
+    { name: 'schedule', testMatch: 'schedule.spec.ts', dependencies: ['routes'] },
     { name: 'shadow', testMatch: 'shadow.spec.ts', dependencies: ['routes'] },
     { name: 'trial', testMatch: 'trial.spec.ts', dependencies: ['routes'] },
     { name: 'house', testMatch: 'house.spec.ts', dependencies: ['routes'] },

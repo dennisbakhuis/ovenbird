@@ -22,6 +22,12 @@ import {
 import { makeBoardHistory, makeBoardSettings, makeHeishamon, withBoardAlarms } from './board.ts';
 import { powerStatus, withPowerAlarms, withPumpOff } from './power.ts';
 import {
+  schedulePreview,
+  scheduleStatus,
+  scheduleStored,
+  withScheduleDecision,
+} from './schedule.ts';
+import {
   apply,
   configDoc,
   hotWaterState,
@@ -737,6 +743,7 @@ export function mockApi(): Plugin {
           : {}),
         ...(scenario.dayshift === 'on' ? { control_dayshift_experimental_ok: true } : {}),
         ...(scenario.summer ? { control_summer_enabled: true } : {}),
+        ...scheduleStored(scenario),
         ...(scenario.pro ? { pump_pro_enabled: true } : {}),
       });
       configStates.set(scenarioCookie, found);
@@ -847,20 +854,23 @@ export function mockApi(): Plugin {
         ? stored
         : null;
     const decisionAt = (ms: number) =>
-      withPumpOff(
-        withOutsideDecision(
-          scenarioDecision(
-            makeDecision(ms, now, mode(), decisionOptions),
-            scenario,
-            holdActive(),
-            paused(),
+      withScheduleDecision(
+        withPumpOff(
+          withOutsideDecision(
+            scenarioDecision(
+              makeDecision(ms, now, mode(), decisionOptions),
+              scenario,
+              holdActive(),
+              paused(),
+            ),
+            outsideSignal,
+            scenario.outside === 'stale',
           ),
-          outsideSignal,
-          scenario.outside === 'stale',
+          scenario,
+          ms,
+          now,
         ),
-        scenario,
-        ms,
-        now,
+        scheduleStatus(doc(), scenario, now, stoveOn()),
       );
     const pumpWater = () => pumpWaterOf(decisionAt, now);
     const envelopeFacts = () =>
@@ -878,6 +888,7 @@ export function mockApi(): Plugin {
             boost: manual().boost,
             away: manual().away,
             summer: manual().summer,
+            schedule: scheduleStatus(doc(), scenario, now, stoveOn()),
           },
           stoveOn(),
         ),
@@ -1238,6 +1249,12 @@ export function mockApi(): Plugin {
       const windowed = inWindow({ ...alarms, events, active: control().alarms }, from, to);
       if (csv) return sendCsv(res, 'alarms', from, windowed.events);
       return send(windowed);
+    }
+    if (path.endsWith('/api/v1/control/schedule/preview')) {
+      const days = Number(param('days') ?? 7);
+      if (!Number.isInteger(days) || days < 1 || days > 14)
+        return send({ detail: 'days must be a whole number from 1 to 14' }, 422);
+      return send(schedulePreview(doc(), now, days));
     }
     if (path.endsWith('/api/v1/control/features')) return send(featuresReport(manual()));
     if (path.endsWith('/api/v1/control/dayshift')) return send(dayshiftOf(manual()));

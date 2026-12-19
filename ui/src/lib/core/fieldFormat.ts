@@ -1,5 +1,8 @@
 import { asCurve, type Curve } from './curve';
 import { displayUnit, toDisplay } from './schema';
+import { translateOptional, type Language } from '$lib/i18n';
+import { asEntries } from '$lib/schedule/parse';
+import { entryBrief } from '$lib/schedule/text';
 import type { FieldDef } from './types';
 
 export interface Words {
@@ -67,6 +70,15 @@ export function formatValue(
               : topic;
           })
           .join(' · ');
+  if (def?.type === 'schedule' && Array.isArray(value)) {
+    const say = (key: string, params: Record<string, string | number> = {}) =>
+      translateOptional(locale as Language, key, params) ?? key;
+    return value.length === 0
+      ? words.none
+      : asEntries(value)
+          .map((entry) => entryBrief(entry, locale as Language, say))
+          .join(' · ');
+  }
   if (typeof value === 'boolean') return value ? words.on : words.off;
   if (typeof value === 'number') {
     const shown = def ? toDisplay(def, value) : value;

@@ -10,6 +10,7 @@
   import Field from '$components/settings/Field.svelte';
   import FeatureCard from '$components/settings/FeatureCard.svelte';
   import FixedFields from '$components/settings/FixedFields.svelte';
+  import ScheduleCard from '$components/settings/ScheduleCard.svelte';
   import Stepper from '$ui/Stepper.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
@@ -92,6 +93,7 @@
 {#each MANUAL as id (id)}
   <FeatureCard spec={featureSpec(id)} {schema} {config} group="manual" help="{id}.switch" />
 {/each}
+<ScheduleCard {schema} {config} />
 <FeatureCard spec={featureSpec('summer')} {schema} {config} group="summer" help="summer.switch" />
 <FixedFields {schema} {config} section="comfort" />
 

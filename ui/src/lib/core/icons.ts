@@ -130,6 +130,7 @@ export const ICONS = {
     'M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z',
   contrast: circle(12, 12, 9),
   plus: 'M12 5v14M5 12h14',
+  copy: 'M8.5 8.5h10v11h-10zM5.5 15.5v-11h10',
   minus: 'M5 12h14',
   trendUp: 'M4 16.5l6-6 4 4 6-6.5M15 8h5v5',
   trendDown: 'M4 7.5l6 6 4-4 6 6.5M15 16h5v-5',

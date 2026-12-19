@@ -1,5 +1,6 @@
 import { asCurve, curveWater, type Curve } from '../src/lib/core/curve.ts';
 import { checkField } from '../src/lib/core/schema.ts';
+import { scheduleIssues } from './schedule.ts';
 import type { QuantityCandidates } from '../src/lib/settings/ha.ts';
 import type {
   ConfigDoc,
@@ -538,6 +539,19 @@ export function validate(state: ConfigState, changes: Values): ValidateResult {
         'control_stove_reference_signal',
         'stove_reference_is_room',
         'the room signal as the wood-stove reference room',
+      ),
+    );
+  if (
+    'control_schedule_entries' in changes ||
+    'control_schedule_enabled' in changes ||
+    'control_schedule_power' in changes
+  )
+    errors.push(
+      ...scheduleIssues(
+        after['control_schedule_entries']?.value,
+        after['control_schedule_enabled']?.value === true,
+        after['control_schedule_power']?.value === true,
+        after['control_room_signal']?.value,
       ),
     );
   const room = after['control_room_signal']?.value;

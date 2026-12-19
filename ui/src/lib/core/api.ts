@@ -40,6 +40,7 @@ import type {
   Snapshot,
   StoveResult,
   ValidateResult,
+  SchedulePreview,
   WeatherResponse,
 } from './types';
 
@@ -387,6 +388,9 @@ export const applyConfig = (body: {
 
 export const fetchWeather = (backH = 24, aheadH = 48, signal?: AbortSignal) =>
   getJson<WeatherResponse>(`api/v1/weather?back_h=${backH}&ahead_h=${aheadH}`, signal);
+
+export const fetchSchedulePreview = (days = 7, signal?: AbortSignal) =>
+  getJson<SchedulePreview>(`api/v1/control/schedule/preview?days=${days}`, signal);
 
 export const fetchPumpSettings = (signal?: AbortSignal) =>
   getJson<PumpSettingsResponse>('api/v1/pump/settings', signal);

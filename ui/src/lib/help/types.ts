@@ -39,6 +39,7 @@ export type HelpTopicId =
   | 'data'
   | 'settings/curve'
   | 'settings/room'
+  | 'settings/schedule'
   | 'settings/pump-duty'
   | 'settings/behaviour'
   | 'settings/quiet'

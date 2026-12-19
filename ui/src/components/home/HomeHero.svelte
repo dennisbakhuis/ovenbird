@@ -32,6 +32,9 @@
   import type { MessageKey } from '$lib/i18n';
   import type { Verdict } from '$lib/home/verdict';
   import { signedOffset } from '$lib/home/manual';
+  import { buildHash } from '$lib/core/location';
+  import { translateOptional } from '$lib/i18n';
+  import { activeRoomText, nextChangeText } from '$lib/schedule/text';
 
   interface Props {
     verdict: Verdict;
@@ -139,6 +142,32 @@
       : null,
   );
   const tone = $derived(verdict.tone === 'good' && modeLine !== null ? 'info' : verdict.tone);
+  const schedule = $derived(ctl.control?.schedule ?? null);
+  const scheduleHref = buildHash('settings', ['comfort'], { field: 'control_schedule_entries' });
+  const sayIn = (key: string, params: Record<string, string | number> = {}) =>
+    translateOptional(locale, key, params) ?? key;
+  const scheduleActive = $derived.by(() => {
+    if (!schedule?.enabled) return '';
+    const room = schedule.active.find((a) => a.slot === 'room');
+    if (!room || (room.action === 'room_comfort' && room.paused === null)) return '';
+    return activeRoomText(
+      { ...room, targetC: room.target_c },
+      live.clock,
+      schedule.timezone ?? 'UTC',
+      locale,
+      sayIn,
+    );
+  });
+  const scheduleNext = $derived.by(() => {
+    if (!schedule?.enabled || !schedule.next) return '';
+    return nextChangeText(
+      { ...schedule.next, targetC: schedule.next.target_c },
+      live.clock,
+      schedule.timezone ?? 'UTC',
+      locale,
+      sayIn,
+    );
+  });
   const summer = $derived(ctl.control?.summer ?? null);
   const summerLine = $derived(summer?.enabled === true && (summer.active || summer.warming_up));
   const away = $derived(ctl.control?.away ?? null);
@@ -228,7 +257,7 @@
     <p class="caption">{configured ? t('roomUnavailable') : t('roomNotConfigured')}</p>
   {/if}
 
-  {#if modeLine !== null || summerLine || away?.active || boostText}
+  {#if modeLine !== null || summerLine || away?.active || boostText || scheduleActive || scheduleNext}
     <ul class="states" data-testid="hero-states">
       {#if modeLine !== null}
         <li data-testid="hero-state-{mode}">
@@ -251,6 +280,19 @@
       {/if}
       {#if boostText}
         <li data-testid="hero-state-boost"><Icon name="thermometer" size={16} />{boostText}</li>
+      {/if}
+      {#if scheduleActive}
+        <li
+          data-testid="home-schedule-active"
+          data-paused={schedule?.active.find((a) => a.slot === 'room')?.paused ?? ''}
+        >
+          <Icon name="clock" size={16} /><a href={scheduleHref}>{scheduleActive}</a>
+        </li>
+      {/if}
+      {#if scheduleNext}
+        <li data-testid="home-schedule-next">
+          <Icon name="clock" size={16} /><a href={scheduleHref}>{scheduleNext}</a>
+        </li>
       {/if}
     </ul>
   {/if}
@@ -441,6 +483,9 @@
     padding: 0;
     list-style: none;
     color: var(--muted);
+  }
+  .states li a {
+    color: inherit;
   }
   .states li {
     display: inline-flex;
