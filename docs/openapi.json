@@ -2135,6 +2135,9 @@
               }
             ]
           },
+          "schedule": {
+            "$ref": "#/components/schemas/ScheduleStatus"
+          },
           "stove": {
             "$ref": "#/components/schemas/StoveStatus"
           },
@@ -2166,7 +2169,8 @@
           "boost",
           "away",
           "summer",
-          "power"
+          "power",
+          "schedule"
         ],
         "type": "object"
       },
@@ -4575,6 +4579,7 @@
           "enum",
           "curve",
           "windows",
+          "schedule",
           "list",
           "secret",
           "signal",
@@ -7548,6 +7553,9 @@
           "pump": {
             "$ref": "#/components/schemas/PumpPowerName"
           },
+          "schedule": {
+            "type": "boolean"
+          },
           "shadow": {
             "type": "boolean"
           },
@@ -7585,6 +7593,7 @@
           "enabled",
           "stove",
           "summer",
+          "schedule",
           "mode",
           "off_c",
           "on_c",
@@ -9889,6 +9898,243 @@
           "envelope_above_k",
           "ovenbird_corrections",
           "rule_text"
+        ],
+        "type": "object"
+      },
+      "ScheduleActionName": {
+        "enum": [
+          "room_comfort",
+          "room_setback",
+          "room_target",
+          "quiet",
+          "pump_power",
+          "stove_detection",
+          "summer_switch",
+          "day_shift"
+        ],
+        "type": "string"
+      },
+      "ScheduleActive": {
+        "description": "The entry in effect for one slot: since when, and why a room entry has no effect.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ScheduleActionName"
+          },
+          "conditional": {
+            "type": "boolean"
+          },
+          "entry_id": {
+            "type": "integer"
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchedulePauseName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since": {
+            "type": "string"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/ScheduleSlotName"
+          },
+          "target_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "entry_id",
+          "action",
+          "value",
+          "target_c",
+          "conditional",
+          "since",
+          "paused"
+        ],
+        "type": "object"
+      },
+      "ScheduleChange": {
+        "description": "A coming change of the time schedule (``at`` UTC, ``local`` the zone's clock time).",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ScheduleActionName"
+          },
+          "at": {
+            "type": "string"
+          },
+          "conditional": {
+            "type": "boolean"
+          },
+          "entry_id": {
+            "type": "integer"
+          },
+          "local": {
+            "type": "string"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/ScheduleSlotName"
+          },
+          "target_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "entry_id",
+          "action",
+          "value",
+          "target_c",
+          "conditional",
+          "at",
+          "local"
+        ],
+        "type": "object"
+      },
+      "SchedulePauseName": {
+        "enum": [
+          "stove",
+          "summer",
+          "room_target"
+        ],
+        "type": "string"
+      },
+      "SchedulePreview": {
+        "description": "The time schedule's changes over the coming days (``GET control/schedule/preview``).",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleChange"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timezone",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "ScheduleSlotName": {
+        "enum": [
+          "room",
+          "quiet",
+          "power",
+          "stove",
+          "summer",
+          "day_shift"
+        ],
+        "type": "string"
+      },
+      "ScheduleStatus": {
+        "description": "The time schedule: settings, the entries in effect and the next change.",
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleActive"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "power": {
+            "type": "boolean"
+          },
+          "setback_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "power",
+          "setback_k",
+          "timezone",
+          "active",
+          "next"
         ],
         "type": "object"
       },
@@ -12899,6 +13145,48 @@
           }
         },
         "summary": "Resume"
+      }
+    },
+    "/api/v1/control/schedule/preview": {
+      "get": {
+        "description": "``GET control/schedule/preview?days=7``: the time schedule's changes of the coming days.",
+        "operationId": "schedule_preview_get_api_v1_control_schedule_preview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 14,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Schedule Preview Get"
       }
     },
     "/api/v1/control/snapshot": {

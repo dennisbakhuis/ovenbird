@@ -670,6 +670,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/control/schedule/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Schedule Preview Get
+     * @description ``GET control/schedule/preview?days=7``: the time schedule's changes of the coming days.
+     */
+    get: operations['schedule_preview_get_api_v1_control_schedule_preview_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/control/snapshot': {
     parameters: {
       query?: never;
@@ -1910,6 +1930,7 @@ export interface components {
       restored_state: boolean;
       room: components['schemas']['RoomStatus'] | null;
       safety: components['schemas']['Safety'] | null;
+      schedule: components['schemas']['ScheduleStatus'];
       stove: components['schemas']['StoveStatus'];
       summer: components['schemas']['SummerStatus'];
       ticks: number;
@@ -2398,6 +2419,7 @@ export interface components {
       | 'enum'
       | 'curve'
       | 'windows'
+      | 'schedule'
       | 'list'
       | 'secret'
       | 'signal'
@@ -3004,6 +3026,7 @@ export interface components {
       on_k: number;
       owner: components['schemas']['PowerCauseName'] | null;
       pump: components['schemas']['PumpPowerName'];
+      schedule: boolean;
       shadow: boolean;
       since: string | null;
       stove: boolean;
@@ -3451,6 +3474,58 @@ export interface components {
       min_setpoint_c: number;
       ovenbird_corrections: components['schemas']['EnvelopeCorrections'] | null;
       rule_text: string | null;
+    };
+    /** @enum {string} */
+    ScheduleActionName:
+      | 'room_comfort'
+      | 'room_setback'
+      | 'room_target'
+      | 'quiet'
+      | 'pump_power'
+      | 'stove_detection'
+      | 'summer_switch'
+      | 'day_shift';
+    /** @description The entry in effect for one slot: since when, and why a room entry has no effect. */
+    ScheduleActive: {
+      action: components['schemas']['ScheduleActionName'];
+      conditional: boolean;
+      entry_id: number;
+      paused: components['schemas']['SchedulePauseName'] | null;
+      since: string;
+      slot: components['schemas']['ScheduleSlotName'];
+      target_c: number | null;
+      value: number | null;
+    };
+    /** @description A coming change of the time schedule (``at`` UTC, ``local`` the zone's clock time). */
+    ScheduleChange: {
+      action: components['schemas']['ScheduleActionName'];
+      at: string;
+      conditional: boolean;
+      entry_id: number;
+      local: string;
+      slot: components['schemas']['ScheduleSlotName'];
+      target_c: number | null;
+      value: number | null;
+    };
+    /** @enum {string} */
+    SchedulePauseName: 'stove' | 'summer' | 'room_target';
+    /** @description The time schedule's changes over the coming days (``GET control/schedule/preview``). */
+    SchedulePreview: {
+      changes: components['schemas']['ScheduleChange'][];
+      from: string;
+      timezone: string | null;
+      to: string;
+    };
+    /** @enum {string} */
+    ScheduleSlotName: 'room' | 'quiet' | 'power' | 'stove' | 'summer' | 'day_shift';
+    /** @description The time schedule: settings, the entries in effect and the next change. */
+    ScheduleStatus: {
+      active: components['schemas']['ScheduleActive'][];
+      enabled: boolean;
+      next: components['schemas']['ScheduleChange'] | null;
+      power: boolean;
+      setback_k: number | null;
+      timezone: string | null;
     };
     /** @description A settings group and its fields, in display order. */
     SchemaGroup: {
@@ -4743,6 +4818,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ModeChange'];
+        };
+      };
+    };
+  };
+  schedule_preview_get_api_v1_control_schedule_preview_get: {
+    parameters: {
+      query?: {
+        days?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SchedulePreview'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };
