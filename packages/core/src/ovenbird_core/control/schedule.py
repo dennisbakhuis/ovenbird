@@ -135,7 +135,17 @@ def _check(condition: bool, message: str) -> None:
 
 
 def _in(value: float | None, low: float, high: float, name: str) -> None:
-    """Raise ``ValueError`` unless ``value`` is ``None`` or lies in ``[low, high]``."""
+    """Raise ``ValueError`` unless ``value`` is ``None`` or lies in ``[low, high]``.
+
+    Parameters
+    ----------
+    value
+        The value to check.
+    low, high
+        The inclusive range.
+    name
+        What the message calls it.
+    """
     _check(value is None or low <= value <= high, f"{name} must lie in {low:g} to {high:g}")
 
 
@@ -480,7 +490,17 @@ def latest(entry: ScheduleEntry, now: datetime, zone: ZoneInfo) -> datetime | No
 def occurrences(
     entry: ScheduleEntry, start: datetime, end: datetime, zone: ZoneInfo
 ) -> Iterator[datetime]:
-    """Yield the occurrences (UTC) of ``entry`` in ``(start, end]``, in order."""
+    """Yield the occurrences (UTC) of ``entry`` in ``(start, end]``, in order.
+
+    Parameters
+    ----------
+    entry
+        The entry.
+    start, end
+        The window (aware).
+    zone
+        The zone the entry's time is local to.
+    """
     day = start.astimezone(zone).date() - timedelta(days=1)
     last = end.astimezone(zone).date() + timedelta(days=1)
     while day <= last:

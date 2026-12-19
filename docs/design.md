@@ -142,7 +142,8 @@ Setpoint = **curve(outside, time-filtered)** + **room feedback** + **plan term**
 ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
 - Curve: piecewise-linear, user-editable; initial points imported from the pump's stored
   curve.
-- Room feedback: PI on room error (target = schedule comfort + plan room offset), clamped
+- Room feedback: PI on room error (target = the room target in effect, comfort or a
+  scheduled target, + plan room offset), clamped
   ±3 K water (opt-in: a separate upper limit up to +15 K, like HeishaMoNR's incremental
   setpoints, with the integrator's upper clamp scaled with it), anti-windup, frozen during defrost/DHW and when room temp is stale or
   implausible: the held offset (positive integrator plus the P part of one sensor step,
@@ -242,6 +243,24 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   and 1, 0 only with the rule configured, never during any hold; duty and quiet
   commands wait while the pump is off; a power change ovenbird did not make is never a
   foreign writer. The journal's `pump_power` `started` event marks the verified off.
+- Time schedule (opt-in, `control_schedule_*`; HeishaMoNR's "WP Scheduler"): up to 16
+  weekly entries at local times that set the room target (comfort, a setback of
+  comfort − 2 K, or a temperature), the quiet level, the pump's power (only with
+  `control_schedule_power`, off by default) or switch the wood-stove detection, the
+  summer switch or the day shift off and on. State-based, unlike HeishaMoNR's
+  minute-edge scheduler: per slot the latest entry that has occurred is in effect, so a
+  restart or an outage resumes the right state; times follow the zone across daylight
+  saving time (a missing time fires at the next valid minute, a repeated one once).
+  Conditions on the outside or room temperature are positive ("only while") and
+  latched: checked when the entry takes effect and at most every 30 min after, with
+  0.5 K hysteresis, so a value at the limit does not toggle the pump. Precedence: away >
+  boost > schedule > comfort, with the plan offset on top and the stove's relative
+  thresholds following the target in effect; the quiet level is the higher of the
+  windows and the schedule. A scheduled off is a power-off cause like the stove and the
+  summer switch (the panel stays in charge, ownership only after a verified off, dwell
+  and minimum-run rules apply); causes hand the off over without switching the pump on.
+  The comfort-floor alarm follows a scheduled setback for 6 h after it ends. See
+  `docs/control-interface.md` (Time schedules).
 - Quiet around a start (opt-in): many units run the compressor fast for the first minutes
   of a run whatever the setpoint, and only settle later; quiet mode caps that. The start level (3 by
   default) applies for the first minutes after a detected start, the quieter of it and a

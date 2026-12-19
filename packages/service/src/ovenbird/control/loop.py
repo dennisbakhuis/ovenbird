@@ -108,6 +108,7 @@ from ovenbird.control.persist import STATE_KEY, encode_state
 from ovenbird.control.roomtarget import AwayRequest, BoostRequest, RoomTargets, TargetLimits
 from ovenbird.control.schedule import (
     SCHEDULE_JOURNAL_CODE,
+    schedule_entries,
     schedule_events,
     schedule_status,
     scheduled_floor_c,
@@ -122,6 +123,7 @@ from ovenbird_core.control import (
     ControlInputs,
     DecisionRecord,
     IntentKind,
+    LadderLevel,
     Mode,
     OutsideReason,
     OutsideSource,
@@ -371,6 +373,7 @@ class ControlLoop:
         self.state: OvenbirdState = initial_state or controller.initial_state()
         self.latest: dict[str, Any] | None = None
         self.latest_state: dict[str, Any] | None = None
+        self.schedule_seen: dict[str, Any] | None = None
         self.latest_binding: str | None = None
         self.ticks = 0
         self.desired_setpoint: int | None = None
@@ -542,7 +545,7 @@ class ControlLoop:
             if sends:
                 events += adapter.submit(sends, moment)
         record = result.decision
-        self._schedule_event(self.latest_state, record, moment)
+        self._schedule_event(record, moment)
         self.latest_state = dict(record.controller_state)
         self.latest_binding = record.binding
         row = DecisionRow(
@@ -780,12 +783,18 @@ class ControlLoop:
             power_rule=rule is not None and rule.schedule,
         )
 
-    def _schedule_event(
-        self, before: dict[str, Any] | None, decision: DecisionRecord, moment: Instant
-    ) -> None:
-        """Journal a schedule entry that took effect as an informational ``schedule`` event."""
+    def _schedule_event(self, decision: DecisionRecord, moment: Instant) -> None:
+        """Journal a schedule entry that took effect as an informational ``schedule`` event.
+
+        Only decisions that evaluate the schedule count (a refusal or a hold does not);
+        the first one after a start sets what is in effect without an event.
+        """
+        if decision.ladder in (LadderLevel.REFUSE, LadderLevel.HOLD):
+            return
+        before = self.schedule_seen
+        self.schedule_seen = schedule_entries(dict(decision.controller_state))
         for message, detail in schedule_events(
-            self.controller.config, before, dict(decision.controller_state), moment.wall
+            self.controller.config, before, self.schedule_seen, moment.wall
         ):
             LOGGER.info("%s", message)
             self.alarms.record(

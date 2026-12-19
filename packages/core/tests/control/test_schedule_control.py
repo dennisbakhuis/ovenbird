@@ -127,6 +127,11 @@ class Run:
         return result
 
 
+def owner(run: Run) -> PowerCause | None:
+    """Return the run's power owner now."""
+    return run.state.power_owner
+
+
 def power(result: StepResult[OvenbirdState]) -> CommandIntent | None:
     """Return the pump power intent of a decision."""
     return next((i for i in result.intents if i.kind is IntentKind.PUMP_POWER), None)
@@ -342,7 +347,7 @@ def test_a_stove_off_passes_to_the_schedule_without_switching_on() -> None:
     assert run.state.power_owner is PowerCause.STOVE
     assert run.state.power_verified
     run.until("20:31", 23.5, 0, override=Override(OverrideKind.STOVE, 1.0))
-    assert run.state.power_owner is PowerCause.SCHEDULE
+    assert owner(run) is PowerCause.SCHEDULE
     ended = [run.step(21.0, 0, override=Override(OverrideKind.STOVE, 0.0)) for _ in range(30)]
     assert all(
         power(r) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.SCHEDULE) for r in ended

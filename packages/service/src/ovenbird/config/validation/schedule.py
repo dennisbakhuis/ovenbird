@@ -27,7 +27,13 @@ FIELD: Final = "control_schedule_entries"
 
 
 def schedule_issues(settings: Settings) -> list[Issue]:
-    """Return the violated cross-entry rules of the time schedule (none while it is off)."""
+    """Return the violated cross-entry rules of the time schedule (none while it is off).
+
+    Parameters
+    ----------
+    settings
+        Field-validated settings.
+    """
     if not settings.control_schedule_enabled:
         return []
     entries = settings.control_schedule_entries
@@ -63,7 +69,8 @@ def schedule_issues(settings: Settings) -> list[Issue]:
                     )
                 )
                 break
-        if entry.action == ScheduleAction.PUMP_POWER and not settings.control_schedule_power:
+        pump = ScheduleAction(entry.action) is ScheduleAction.PUMP_POWER
+        if pump and not settings.control_schedule_power:
             issues.append(
                 Issue(
                     FIELD,

@@ -40,6 +40,8 @@ HOURS = {
     "soft_start_restart": 14.0,
     "quiet_defrost_default": 14.0,
     "room_fallback": 14.0,
+    "schedule_power_night": 10.0,
+    "schedule_restart": 8.0,
 }
 
 

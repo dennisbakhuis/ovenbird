@@ -31,9 +31,9 @@ WEEKDAYS = frozenset(range(5))
 DAILY = frozenset(range(7))
 
 
-def local(*args: int) -> datetime:
+def local(year: int, month: int, day: int, hour: int, minute: int = 0) -> datetime:
     """Return the UTC instant of an Amsterdam wall time."""
-    return datetime(*args, tzinfo=AMS).astimezone(UTC)  # type: ignore[misc]
+    return datetime(year, month, day, hour, minute, tzinfo=AMS).astimezone(UTC)
 
 
 def entry(

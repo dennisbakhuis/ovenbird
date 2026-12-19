@@ -52,7 +52,19 @@ def _entry_json(entry: ScheduleEntry, comfort_c: float, config: ScheduleConfig) 
 def _change_json(
     change: Change, now: datetime, comfort_c: float, config: ScheduleConfig
 ) -> dict[str, Any]:
-    """Return a coming change for the API (``at`` UTC, ``local`` the zone's clock)."""
+    """Return a coming change for the API (``at`` UTC, ``local`` the zone's clock).
+
+    Parameters
+    ----------
+    change
+        The change.
+    now
+        The current time (``local`` names the weekday when it is not today).
+    comfort_c
+        The comfort target.
+    config
+        The schedule.
+    """
     return {
         "at": iso_z(change.at),
         "local": local_text(change.at, now, config.zone),
@@ -192,7 +204,8 @@ def schedule_events(
 ) -> list[tuple[str, dict[str, Any]]]:
     """Return the journal messages of entries that took effect between two decisions.
 
-    Nothing at the first decision (``before`` is ``None``) and nothing without a
+    Nothing without a previous decision (``before`` is ``None``: the first one after a
+    start, which resumes the schedule's state without a change) and nothing without a
     schedule; a slot whose entry ended without a successor is reported too.
 
     Parameters
@@ -200,7 +213,8 @@ def schedule_events(
     config
         Controller configuration.
     before, after
-        Controller state of the previous and of this decision.
+        The entry id per slot of the previous and of this decision
+        (:func:`schedule_entries`).
     now
         Time of this decision.
 
@@ -212,7 +226,7 @@ def schedule_events(
     sc = config.schedule
     if sc is None or before is None:
         return []
-    old, new = schedule_entries(before), schedule_entries(after)
+    old, new = before, after
     entries = {entry.id: entry for entry in sc.entries}
     events: list[tuple[str, dict[str, Any]]] = []
     for slot in ScheduleSlot:

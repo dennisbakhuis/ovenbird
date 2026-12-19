@@ -2074,6 +2074,11 @@ class OvenbirdController:
         ``schedule_<slot>`` (what it sets: the room target in °C, the quiet level, 0 or 1
         for a switch); ``schedule_room_paused`` says why a scheduled room target has no
         effect this tick.
+
+        Parameters
+        ----------
+        tick
+            What this tick sees (the schedule and the scheduled room target).
         """
         schedule = tick.schedule
         sc = self.config.schedule
@@ -2228,6 +2233,17 @@ class OvenbirdController:
         start (and, when armed, while the compressor is off) the quieter of it and the
         start level; during a defrost the previous level is kept, or with ``defrost``
         ``default_level`` the scheduled level is asked for.
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking.
+        inputs
+            Controller inputs of this tick (its wall-clock time).
+        observed
+            What this tick read from the snapshot (compressor, defrost, DHW).
+        schedule
+            The time schedule at this tick (``None``: none).
         """
         cfg = self.config
         scheduled = cfg.quiet.level_at(inputs.now.wall) if cfg.quiet is not None else None
