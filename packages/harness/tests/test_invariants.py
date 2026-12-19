@@ -554,15 +554,39 @@ def test_pump_setting_publishes_stay_in_their_clamp(
 
 
 def test_only_the_three_settings_are_allowlisted(short_run: RecordedRun) -> None:
-    """Only the three pump settings are allowlisted; any other setting is a guard violation."""
+    """Only the three pump settings and the power are allowlisted; others are guard violations."""
     check = checker(short_run)
     guard = short_run.run.system.loop.guard
-    for name in ("SetHeaterOnOutdoorTemp", "SetHeatpump", "SetQuietModePriority"):
+    for name in ("SetHeaterOnOutdoorTemp", "SetOperationMode", "SetQuietModePriority"):
         check.publish(
             5000.0, f"panasonic_heat_pump/commands/{name}", "1", 1, False, guard, "3.9-sim"
         )
     assert check.counts["guard"] == 3
-    assert len(check.adapter.topics()) == 6
+    assert len(check.adapter.topics()) == 7
+
+
+@pytest.mark.parametrize(
+    ("payload", "power_off", "violations"),
+    [
+        ("1", False, 0),
+        ("0", False, 1),
+        ("0", True, 0),
+        ("2", True, 1),
+        ("on", True, 1),
+    ],
+)
+def test_set_heatpump_only_switches_off_with_the_rule(
+    short_run: RecordedRun, payload: str, power_off: bool, violations: int
+) -> None:
+    """SetHeatpump 1 is always allowed, 0 only with the power-off rule, nothing else ever."""
+    run = short_run.run
+    adapter = dataclasses.replace(run.system.adapter.config, power_off=power_off)
+    check = InvariantChecker(controller_config(run.settings), adapter)
+    guard = run.system.loop.guard
+    topic = "panasonic_heat_pump/commands/SetHeatpump"
+    check.publish(5000.0, topic, payload, 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power"] == violations
+    assert check.counts["guard"] == 0
 
 
 def test_operator_writes_must_name_the_operator_and_avoid_defrost(short_run: RecordedRun) -> None:

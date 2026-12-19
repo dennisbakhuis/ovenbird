@@ -1,4 +1,4 @@
-"""Pump states the controller must respect: a mode change and a DHW run."""
+"""Pump states the controller must respect: a mode change, a DHW run and the wall panel."""
 
 from __future__ import annotations
 
@@ -69,6 +69,63 @@ class ModeChange(Scenario):
             ),
             verdict(
                 "nothing published in compensation mode",
+                not _sent_between(self, self.start + CYCLE_S, back),
+                f"{len(_sent_between(self, self.start + CYCLE_S, back))} sent",
+            ),
+            _resumes(self, back, SLACK_S + TICK_S),
+            _no_trouble(self, self.start),
+        ]
+
+
+@dataclass
+class WallPanel(Scenario):
+    """The pump is switched off at the wall panel for 45 min (``Heatpump_State`` 0)."""
+
+    name: str = "wall_panel"
+    window_s: float = 3 * HOUR
+    off_s: float = 2700.0
+
+    def plan(self, run: FullRun) -> None:
+        """Switch the pump off at the panel and on again."""
+
+        def off(r: FullRun, t: float) -> None:
+            """Switch the pump off as the wall panel does."""
+            r.board.inject("register/heatpump_state", "0")
+
+        def on(r: FullRun, t: float) -> None:
+            """Switch the pump on again at the panel."""
+            r.board.inject("register/heatpump_state", "1")
+
+        self.at(0.0, off)
+        self.at(self.off_s, on)
+
+    def checks(self, run: FullRun) -> list[Check]:
+        """Refuse with pump_off_panel, integrator held, alarm raised and cleared, resume."""
+        back = self.start + self.off_s
+        during = self.between(self.start + SLACK_S, back)
+        wrong = [d for d in during if not (d.ladder == "refuse" and d.reason == "pump_off_panel")]
+        integrals = {round(float(d.state.get("integral_k", 0.0)), 9) for d in during}
+        raised = self.raised("pump_off_panel", self.start)
+        cleared = [a for a in self.alarms if a.code == "pump_off_panel" and a.event == "cleared"]
+        self.notes["refusals"] = len(during) - len(wrong)
+        return [
+            verdict(
+                "every decision with the pump off at the panel refuses (pump_off_panel)",
+                bool(during) and not wrong,
+                f"{len(during)} decisions, {len(wrong)} not refusing",
+            ),
+            verdict(
+                "the integrator is held while the pump is off",
+                len(integrals) <= 1,
+                f"integrator values {sorted(integrals)[:5]}",
+            ),
+            verdict(
+                "pump_off_panel raised while off and cleared after the switch-on",
+                bool(raised) and raised[0].ts < back and any(c.ts >= back for c in cleared),
+                f"raised {[_iso(a.ts) for a in raised]}, cleared {[_iso(a.ts) for a in cleared]}",
+            ),
+            verdict(
+                "nothing published while the pump is off at the panel",
                 not _sent_between(self, self.start + CYCLE_S, back),
                 f"{len(_sent_between(self, self.start + CYCLE_S, back))} sent",
             ),

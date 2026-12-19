@@ -339,6 +339,21 @@ def _switch(
     return replace(s, off_s=off, start_timer_s=start_timer)
 
 
+def _switched_off(s: PlantState, dt: float) -> PlantState:
+    """Return the state of a pump switched off for ``dt``: compressor stopped, no defrost."""
+    return replace(
+        s,
+        running=False,
+        hz=0.0,
+        heat_w=0.0,
+        defrost_left_s=0.0,
+        stop_timer_s=0.0,
+        start_timer_s=0.0,
+        off_s=(s.off_s + dt) if not s.running else dt,
+        run_s=0.0 if s.running else s.run_s,
+    )
+
+
 def _start_frequency(p: hp.HeatPumpParams, outside_c: float) -> float:
     """Return the compressor start frequency (Hz) at ``outside_c``, at least the minimum."""
     return max(p.hz_start, hp.min_frequency(p, hp.sensor_outside(p, outside_c, running=True)))
@@ -383,8 +398,14 @@ def step(
     setpoint: float,
     exogenous: Exogenous,
     dt: float,
+    *,
+    powered: bool = True,
 ) -> tuple[PlantState, Observation]:
     """Advance the plant by ``dt`` seconds.
+
+    A pump switched off (``powered`` false, ``SetHeatpump`` 0 or the wall panel) runs
+    no compressor and no circulation: it produces no heat, uses no electricity and
+    reports no flow; its off time keeps counting towards the next start.
 
     Parameters
     ----------
@@ -398,6 +419,8 @@ def step(
         Weather and time of day, held over the step.
     dt
         Step in seconds (60 for the simulator).
+    powered
+        Whether the pump is switched on (``Heatpump_State`` 1).
 
     Returns
     -------
@@ -415,7 +438,11 @@ def step(
         raise ValueError("setpoint and exogenous inputs must be finite")
     p = params.heat_pump
     t_o = exogenous.outside_c
-    switched = _switch(p, state, setpoint, t_o, dt, exogenous.rh_pct)
+    switched = (
+        _switch(p, state, setpoint, t_o, dt, exogenous.rh_pct)
+        if powered
+        else _switched_off(state, dt)
+    )
     heat = _heat(p, switched, t_o)
     q_int = params.building.internal_gain(exogenous.local_hour) + max(exogenous.extra_heat_w, 0.0)
     ad, bd = discretise(params.building, dt)
@@ -430,8 +457,10 @@ def step(
     elif after.running:
         hz = after.hz
         elec = heat / hp.cop(p, t_o, outlet, hz, after.run_s)
-    else:
+    elif powered:
         hz, elec = 0.0, p.circulation_w
+    else:
+        hz, elec = 0.0, 0.0
     new = replace(
         after,
         t_water=float(x_next[0]),
@@ -443,7 +472,7 @@ def step(
         elec_j=after.elec_j + elec * dt,
         time_s=after.time_s + dt,
     )
-    flow = p.flow_running_lpm if new.running else p.flow_idle_lpm
+    flow = p.flow_running_lpm if new.running else p.flow_idle_lpm if powered else 0.0
     observation = Observation(
         outside_temp=hp.sensor_outside(p, t_o, new.running),
         inlet_temp=_quantise(inlet, 0.25),

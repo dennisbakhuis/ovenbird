@@ -56,13 +56,17 @@ Commands (``ovenbird.control.adapter``)
     - the operator's pump settings (the second allowlist): only the three settings, on
       their own topics, with an integer payload inside their clamp, every event
       naming the operator (``detail`` starts with ``operator:``), never sent while
-      the plant defrosts or a DHW run is reported, and never queued by a decision.
+      the plant defrosts or a DHW run is reported, and never queued by a decision;
+    - the pump's power (``SetHeatpump``) only through the controller's ``pump_power``
+      intent: ``1`` always, ``0`` only with the power-off rule configured, and never
+      a switch-off sent while the plant defrosts.
 
 Publishes (``ovenbird.control.adapter.CommandLink`` through the harness client)
     - only while the publish guard permits, to an allowlisted topic, QoS 1, never
       retained, to a board reporting simulated firmware, at least ``min_spacing_s``
       apart, each followed by a ``sent`` event; a pump-setting topic only with a
-      decimal integer inside that setting's clamp.
+      decimal integer inside that setting's clamp; ``SetHeatpump`` only with ``1``, or
+      ``0`` with the power-off rule configured.
 
 Plant (every 5 s cycle, from the simulated board, :meth:`InvariantChecker.plant`)
     - the setpoint register is outside the adapter's clamp range for at most
@@ -119,6 +123,7 @@ REFUSE_REASONS: Final = frozenset(
         ReasonCode.HEISHAMON_DEAD,
         ReasonCode.MODE_UNKNOWN,
         ReasonCode.MODE_MISMATCH,
+        ReasonCode.PUMP_OFF_PANEL,
     }
 )
 SAFETY_BINDINGS: Final = frozenset(bound.value for bound in Bound)
@@ -1004,6 +1009,7 @@ class InvariantChecker:
         if topic not in self.adapter.topics():
             self._fail("guard", ts, f"published to {topic}, not allowlisted")
         self._check_setting_publish(ts, topic, payload)
+        self._check_power_publish(ts, topic, payload)
         if retain or qos != 1:
             self._fail("guard", ts, f"published {topic} with retain={retain} qos={qos}")
         if firmware is None or not firmware.endswith(SIM_VERSION_SUFFIX):
@@ -1029,6 +1035,30 @@ class InvariantChecker:
                 ts,
                 f"published {payload!r} to {topic}, not an integer in [{spec.low}, {spec.high}]",
             )
+
+    def _check_power_publish(self, ts: float, topic: str, payload: str) -> None:
+        """Check that a ``SetHeatpump`` publish is ``1``, or ``0`` with the power-off rule."""
+        if topic != self.adapter.topic(IntentKind.PUMP_POWER):
+            return
+        if payload == "1" or (payload == "0" and self.adapter.power_off):
+            return
+        self._fail("pump_power", ts, f"published {payload!r} to {topic}")
+
+    def _check_power_command(
+        self, row: CommandRow, kind: CommandKind, status: CommandStatus
+    ) -> None:
+        """Check a pump power command: a switch-off only with the rule, never in a defrost."""
+        if kind is not IntentKind.PUMP_POWER or status not in (
+            CommandStatus.QUEUED,
+            CommandStatus.SENT,
+        ):
+            return
+        if row.value not in (0, 1) or (row.value == 0 and not self.adapter.power_off):
+            self._fail("pump_power", row.ts, f"pump_power={row.value} {row.status}")
+        if status is CommandStatus.SENT:
+            self.observations["pump_power_sent"] += 1
+            if row.value == 0 and self.defrosting is not None and self.defrosting():
+                self._fail("pump_power", row.ts, "pump switched off during a defrost")
 
     def _check_setting_command(self, row: CommandRow, status: CommandStatus) -> None:
         """Check an operator pump-setting command: operator origin, not sent in defrost or DHW."""
@@ -1074,6 +1104,7 @@ class InvariantChecker:
         if corrective and status is CommandStatus.QUEUED:
             self.observations["safety_corrections"] += 1
         self._check_duty_command(row, kind, status)
+        self._check_power_command(row, kind, status)
         if status is CommandStatus.QUEUED and not corrective and not operator:
             self._queued_unchecked.append((ts, row.kind, row.value))
         match status:

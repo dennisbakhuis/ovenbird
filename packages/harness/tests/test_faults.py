@@ -32,6 +32,7 @@ HOURS = {
     "stove_evening": 27.0,
     "envelope_correction": 6.0,
     "room_sensor_fails_high": 16.0,
+    "wall_panel": 6.0,
 }
 
 

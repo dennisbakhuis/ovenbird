@@ -13,7 +13,10 @@ simulator models that wrap per command:
 - ``SetFloorHeatDelta`` and ``SetHeatingOffOutdoorTemp`` (reported as ``Heat_Delta``
   and ``Heating_Off_Outdoor_Temp``): a value of -128 changes nothing;
 - ``SetPumpFlowrateMode``: ``1`` selects Max flow, any other number DeltaT
-  (reported as ``Pump_Flowrate_Mode`` 1 / 0).
+  (reported as ``Pump_Flowrate_Mode`` 1 / 0);
+- ``SetHeatpump``: ``1`` switches the pump on, any other number off (reported as
+  ``Heatpump_State`` 1 / 0; the firmware's own rule). The wall panel is the injection
+  ``register/heatpump_state``.
 
 What the pump itself does with a nonsensical value is unknown; the simulator
 applies the decoded value as is.
@@ -54,6 +57,7 @@ class Command(StrEnum):
     SET_FLOOR_HEAT_DELTA = "SetFloorHeatDelta"
     SET_PUMP_FLOWRATE_MODE = "SetPumpFlowrateMode"
     SET_HEATING_OFF_OUTDOOR_TEMP = "SetHeatingOffOutdoorTemp"
+    SET_HEATPUMP = "SetHeatpump"
 
 
 def temperature_byte(value: int) -> int:
@@ -166,6 +170,8 @@ class Registers:
         0 DeltaT, 1 Max flow (``Pump_Flowrate_Mode``).
     heating_off_outdoor
         Outdoor temperature above which heating stops (``Heating_Off_Outdoor_Temp``).
+    heatpump_state
+        1 switched on, 0 switched off (``Heatpump_State``).
     """
 
     heating_mode: int = DIRECT_MODE
@@ -181,6 +187,7 @@ class Registers:
     heat_delta: int = 4
     pump_flowrate_mode: int = 1
     heating_off_outdoor: int = 20
+    heatpump_state: int = 1
 
     @property
     def request_temperature(self) -> int:
@@ -246,6 +253,8 @@ class Registers:
             case Command.SET_HEATING_OFF_OUTDOOR_TEMP:
                 off = kept_temperature_byte(to_int(payload), self.heating_off_outdoor)
                 return replace(self, heating_off_outdoor=off)
+            case Command.SET_HEATPUMP:
+                return replace(self, heatpump_state=1 if to_int(payload) == 1 else 0)
 
     def topics(self) -> dict[str, str]:
         """Register topics keyed by ``main/*`` name (without the water target)."""
@@ -262,6 +271,7 @@ class Registers:
             "Heat_Delta": str(self.heat_delta),
             "Pump_Flowrate_Mode": str(self.pump_flowrate_mode),
             "Heating_Off_Outdoor_Temp": str(self.heating_off_outdoor),
+            "Heatpump_State": str(self.heatpump_state),
         }
 
 
