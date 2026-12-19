@@ -142,6 +142,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Auth Me
+     * @description Return the role of the caller and how it was granted.
+     */
+    get: operations['auth_me_api_v1_auth_me_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/commands': {
     parameters: {
       query?: never;
@@ -1571,6 +1591,14 @@ export interface components {
       from: string;
       limit: number;
       to: string;
+    };
+    /** @description ``GET auth/me``: the role of the caller and how it was granted; no secrets. */
+    AuthMe: {
+      admin_configured: boolean;
+      /** @enum {string} */
+      role: 'read' | 'operate' | 'admin';
+      /** @enum {string} */
+      via: 'ingress' | 'basic' | 'token' | 'anonymous';
     };
     /** @enum {string} */
     AutoVacuumName: 'none' | 'full' | 'incremental';
@@ -4030,6 +4058,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  auth_me_api_v1_auth_me_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AuthMe'];
         };
       };
     };

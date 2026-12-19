@@ -706,6 +706,37 @@
         ],
         "type": "object"
       },
+      "AuthMe": {
+        "description": "``GET auth/me``: the role of the caller and how it was granted; no secrets.",
+        "properties": {
+          "admin_configured": {
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "read",
+              "operate",
+              "admin"
+            ],
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "ingress",
+              "basic",
+              "token",
+              "anonymous"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "via",
+          "admin_configured"
+        ],
+        "type": "object"
+      },
       "AutoVacuumName": {
         "enum": [
           "none",
@@ -12159,6 +12190,25 @@
           }
         },
         "summary": "Audit Events"
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Return the role of the caller and how it was granted.",
+        "operationId": "auth_me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Me"
       }
     },
     "/api/v1/commands": {

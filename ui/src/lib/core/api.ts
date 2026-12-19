@@ -1,5 +1,6 @@
 import type {
   AlarmsResponse,
+  Schemas,
   AuditResponse,
   ApplyResult,
   ArchiveDeleteResult,
@@ -215,15 +216,8 @@ function windowQuery(from?: Date, to?: Date, extra: Record<string, string | numb
   return text ? `?${text}` : '';
 }
 
-/**
- * Who the service takes the caller for. Hand-written until `api-types` is regenerated with
- * `GET auth/me`; then use `Schemas['AuthMe']`.
- */
-export interface AuthMe {
-  role: 'read' | 'operate' | 'admin';
-  via: 'ingress' | 'basic' | 'token' | 'anonymous';
-  admin_configured: boolean;
-}
+/** Who the service takes the caller for (`GET auth/me`). */
+export type AuthMe = Schemas['AuthMe'];
 
 /**
  * Fetch the caller's role (`GET auth/me`); an older service answers 404.
