@@ -2330,7 +2330,8 @@ the replay and simulation tools read), oldest first, streamed a UTC day at a tim
  "recorder": "ovenbird 0.9.0", "started": "2027-01-15T00:00:00Z", "to": "2027-01-16T00:00:00Z"}
 ```
 
-then one record per stored change, `{"t": <unix s, 3 decimals>, "k": <key>, "p": <payload>}`:
+then one record per stored change, `{"t": <unix s, 3 decimals>, "k": <key>, "p": <payload>}`,
+plus the synthetic repeats described below:
 
 - HeishaMon signals (`main/*`, `extra/*`, `optional/*`, `1wire/*`, `s0/*`, `opentherm/*`)
   under `<heishamon_base>/<signal>`, payloads as the board publishes them (integers for
@@ -2340,13 +2341,16 @@ then one record per stored change, `{"t": <unix s, 3 decimals>, "k": <key>, "p":
   stored minute with every field known by then (`uptime` in ms, `voltage`, `free heap`,
   `total reads`, ...);
 - Home Assistant signals (`ha/<entity_id>`) as `ha/<entity_id>` with
-  `{"state", "unit", "last_updated", "last_reported"}`;
+  `{"state", "unit", "last_updated", "last_reported"}`; a thermostat attribute
+  (`ha/climate.x#current_temperature`) under that key, the attribute value as `state`;
 - plain MQTT inputs under their configured topic. Derived signals are left out.
 
 With `carry=true` (default `false`) the window starts with the value each signal held at
 `from` (within its staleness limit), each record marked `"r": true` as a broker's retained
-store delivers it. History stores changes only, so the records are the changes, not every
-publish of the board (no 300 s full dumps, stats once a minute). Media type
+store delivers it. History stores changes only (stats once a minute); in place of the
+board's 300 s full dumps every HeishaMon value is repeated every 300 s after its change
+(also a change before `from`) while its rollups show it held, until a gap or the next
+change, each repeat marked `"syn": true` (see `docs/data-export.md`). Media type
 `application/x-ndjson`, `Content-Disposition: attachment;
 filename="ovenbird-capture-<from>.jsonl"`, gzip as for `export/series`.
 

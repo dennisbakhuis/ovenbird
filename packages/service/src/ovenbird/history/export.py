@@ -9,8 +9,11 @@ Raw series hold the text samples too (``main/Error``, 1-wire aliases). The captu
 export (:func:`capture_records`) rebuilds the stored changes as records of the
 capture format (``capture/``): HeishaMon signals under ``<base>/<signal>`` with
 string payloads as the board publishes them, the ``heishamon/*`` stats numbers as
-``<base>/stats`` JSON, Home Assistant signals as ``ha/<entity_id>`` state objects and
-plain MQTT inputs under their configured topic.
+``<base>/stats`` JSON, Home Assistant signals as ``ha/<entity_id>`` state objects (a
+thermostat attribute as ``ha/<entity_id>#<attribute>``) and plain MQTT inputs under
+their configured topic. HeishaMon publishes every value again every 300 s, which
+history does not store; the capture export adds these repeats back, marked
+synthetic, while the rollups show the value was held.
 """
 
 from __future__ import annotations
@@ -37,13 +40,14 @@ from ovenbird.history.query import (
     DECIMALS,
     QUARTER,
     HistoryQueryError,
+    hold_ends,
     hold_limit,
     raw_minutes,
     staleness_limit,
 )
 from ovenbird.history.schema import connect
 from ovenbird.sql import sql
-from ovenbird_core import CATALOGUE, StalenessPolicy, ValueKind
+from ovenbird_core import CATALOGUE, HeishaSignal, StalenessPolicy, ValueKind
 
 STEPS: Final = (0, *ROLLUP_STEPS)
 CHUNK_S: Final = int(SECONDS_PER_DAY)
@@ -52,7 +56,9 @@ COMMAND_COLUMNS: Final = ("ts", "kind", "value", "status", "attempt", "topic", "
 ALARM_COLUMNS: Final = ("ts", "code", "severity", "event", "message", "detail")
 HEISHAMON_PREFIXES: Final = ("main/", "extra/", "optional/", "1wire/", "s0/", "opentherm/")
 HA_PREFIX: Final = "ha/"
-HA_ENTITY_RE: Final = re.compile(r"[a-z_]+\.[a-z0-9_]+", re.ASCII)
+HA_KEY_RE: Final = re.compile(r"[a-z_]+\.[a-z0-9_]+(?:#[a-z_]+)?", re.ASCII)
+REPEAT_S: Final = 300.0
+LIVENESS_SIGNAL: Final = HeishaSignal.HEATPUMP_STATE.value
 STATS_KEYS: Final = {
     "uptime_s": "uptime",
     "voltage_v": "voltage",
@@ -606,18 +612,24 @@ class CaptureLine:
     retained
         Marks a value carried in from before the window (as a broker's retained
         store delivers it).
+    repeat
+        Marks a synthetic repeat of a held value (``"syn": true``), standing in for
+        HeishaMon's 300 s republish that history does not store.
     """
 
     t: float
     key: str
     payload: str
     retained: bool = False
+    repeat: bool = False
 
     def to_json(self) -> str:
         """Return the record as one JSON line without newline, as the recorder writes it."""
         body: dict[str, Any] = {"t": round(self.t, 3), "k": self.key, "p": self.payload}
         if self.retained:
             body["r"] = True
+        if self.repeat:
+            body["syn"] = True
         return json.dumps(body, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -635,7 +647,7 @@ def capture_key(name: str, base: str, topics: Mapping[str, str]) -> str | None:
     """
     if name.startswith(HEISHAMON_PREFIXES):
         return f"{base}/{name}"
-    if name.startswith(HA_PREFIX) and HA_ENTITY_RE.fullmatch(name[len(HA_PREFIX) :]):
+    if name.startswith(HA_PREFIX) and HA_KEY_RE.fullmatch(name[len(HA_PREFIX) :]):
         return name
     return topics.get(name)
 
@@ -701,6 +713,12 @@ def capture_records(
 ) -> Iterator[CaptureLine]:
     """Yield the stored changes in ``[start, end)`` as capture records, oldest first.
 
+    Every value of a HeishaMon signal is also repeated every :data:`REPEAT_S` seconds
+    after its change (also a change before ``start``), as the board republishes it,
+    while its rollups show it held (:func:`ovenbird.history.query.hold_ends`); a gap
+    or the next change ends the repeats. A text value repeats while
+    ``main/Heatpump_State`` was held. Repeats are marked ``repeat``.
+
     Parameters
     ----------
     path
@@ -726,7 +744,10 @@ def capture_records(
     chosen: list[SignalInfo] = []
     keys: list[str | None] = []
     stats_names: dict[int, str] = {}
+    liveness: SignalInfo | None = None
     for info in stored_signals(path):
+        if info.name == LIVENESS_SIGNAL:
+            liveness = info
         if info.name.startswith(HEARTBEAT_PREFIX):
             stats_names[len(chosen)] = info.name[len(HEARTBEAT_PREFIX) :]
             chosen.append(info)
@@ -736,27 +757,44 @@ def capture_records(
         if key is not None:
             chosen.append(info)
             keys.append(key)
-    if not chosen:
+    extent = _extent(path)
+    if not chosen or extent is None:
         return
     policy = staleness or StalenessPolicy()
     stats = _stats_before(path, chosen, stats_names, start)
-    if carry:
-        conn = connect(path, read_only=True)
-        try:
-            seeds = _seed(conn, chosen, start, policy)
-        finally:
-            conn.close()
-        for point in seeds:
-            key = keys[point.signal]
-            if key is not None:
-                payload = capture_payload(chosen[point.signal], point.value, point.ts)
-                yield CaptureLine(start, key, payload, retained=True)
+    repeating = {
+        index: info
+        for index, info in enumerate(chosen)
+        if keys[index] is not None
+        and info.name.startswith(HEISHAMON_PREFIXES)
+        and (info.kind != SampleKind.TEXT or liveness is not None)
+    }
+    conn = connect(path, read_only=True)
+    try:
+        held = _held_before(conn, repeating, start)
+        seeds = _seed(conn, chosen, start, policy) if carry else []
+    finally:
+        conn.close()
+    for point in seeds:
+        key = keys[point.signal]
+        if key is not None:
+            payload = capture_payload(chosen[point.signal], point.value, point.ts)
+            yield CaptureLine(start, key, payload, retained=True)
     stats_key = f"{base}/stats"
-    for points in series_chunks(path, chosen, start, end, 0, policy, carry=False):
+    day = math.floor(max(start, extent[0]) / CHUNK_S) * CHUNK_S
+    last = min(end, extent[1])
+    while day < last:
+        lo, hi = max(start, day), min(end, day + CHUNK_S)
+        points = [
+            point
+            for chunk in series_chunks(path, chosen, lo, hi, 0, policy, carry=False)
+            for point in chunk
+        ]
+        lines: list[CaptureLine] = []
         pending: float | None = None
         for point in points:
             if pending is not None and point.ts != pending:
-                yield CaptureLine(pending, stats_key, stats_payload(stats))
+                lines.append(CaptureLine(pending, stats_key, stats_payload(stats)))
                 pending = None
             field = stats_names.get(point.signal)
             if field is not None:
@@ -767,9 +805,137 @@ def capture_records(
             key = keys[point.signal]
             if key is not None:
                 payload = capture_payload(chosen[point.signal], point.value, point.ts)
-                yield CaptureLine(point.ts, key, payload)
+                lines.append(CaptureLine(point.ts, key, payload))
         if pending is not None:
-            yield CaptureLine(pending, stats_key, stats_payload(stats))
+            lines.append(CaptureLine(pending, stats_key, stats_payload(stats)))
+        conn = connect(path, read_only=True)
+        try:
+            lines += _repeats(conn, repeating, keys, held, points, lo, hi, policy, liveness)
+        finally:
+            conn.close()
+        lines.sort(key=lambda line: (line.t, line.repeat))
+        yield from lines
+        day += CHUNK_S
+
+
+def _extent(path: Path) -> tuple[float, float] | None:
+    """Return the first and the end of the stored values and rollups, ``None`` when empty."""
+    conn = _open(path, "sample")
+    if conn is None:
+        return None
+    try:
+        queries = [
+            "SELECT min(ts), max(ts) FROM sample",
+            *(
+                f"SELECT min(bucket), max(bucket) + {step} FROM rollup WHERE step = {step}"  # noqa: S608
+                for step in ROLLUP_STEPS
+            ),
+        ]
+        if _has_table(conn, "text_sample"):
+            queries.append("SELECT min(ts), max(ts) FROM text_sample")
+        found = [conn.execute(query).fetchone() for query in queries]
+    finally:
+        conn.close()
+    firsts = [float(row[0]) for row in found if row[0] is not None]
+    lasts = [float(row[1]) for row in found if row[1] is not None]
+    if not firsts:
+        return None
+    return min(firsts), max(lasts) + 1e-6
+
+
+def _held_before(
+    conn: sqlite3.Connection, signals: Mapping[int, SignalInfo], start: float
+) -> dict[int, tuple[float, float | str]]:
+    """Return the last change before ``start`` of each signal, whatever its age.
+
+    Parameters
+    ----------
+    conn
+        Open history connection.
+    signals
+        Signals by their index in the export.
+    start
+        Start of the export, Unix seconds.
+    """
+    texts = _has_table(conn, "text_sample")
+    held: dict[int, tuple[float, float | str]] = {}
+    for index, info in signals.items():
+        table = "text_sample" if info.kind == SampleKind.TEXT else "sample"
+        if table == "text_sample" and not texts:
+            continue
+        row = conn.execute(
+            sql(
+                "SELECT ts, value FROM {table} WHERE signal_id = ? AND ts < ? "
+                "ORDER BY ts DESC LIMIT 1",
+                table=table,
+            ),
+            (info.db_id, start),
+        ).fetchone()
+        if row is not None:
+            held[index] = (float(row[0]), _value(row[1]))
+    return held
+
+
+def _repeats(
+    conn: sqlite3.Connection,
+    signals: Mapping[int, SignalInfo],
+    keys: Sequence[str | None],
+    held: dict[int, tuple[float, float | str]],
+    points: Sequence[Point],
+    lo: float,
+    hi: float,
+    policy: StalenessPolicy,
+    liveness: SignalInfo | None,
+) -> list[CaptureLine]:
+    """Return the repeats of the held HeishaMon values in ``[lo, hi)`` and advance ``held``.
+
+    Parameters
+    ----------
+    conn
+        Open history connection.
+    signals
+        The repeated signals by their index in the export.
+    keys
+        Capture key of every exported signal.
+    held
+        Last change of each repeated signal before ``lo``; updated to the last one
+        before ``hi``.
+    points
+        The changes in ``[lo, hi)``, in time order.
+    lo, hi
+        Window, Unix seconds.
+    policy
+        Staleness policy (how long a value is held after a reading).
+    liveness
+        ``main/Heatpump_State``, whose holds bound the repeats of text values.
+    """
+    changes: dict[int, list[tuple[float, float | str]]] = {}
+    for point in points:
+        if point.signal in signals:
+            changes.setdefault(point.signal, []).append((point.ts, point.value))
+    lines: list[CaptureLine] = []
+    for index, info in signals.items():
+        intervals = ([held[index]] if index in held else []) + changes.get(index, [])
+        if not intervals:
+            continue
+        held[index] = intervals[-1]
+        source = liveness if info.kind == SampleKind.TEXT and liveness is not None else info
+        step = MINUTE if minute_rollups(source.name) else QUARTER
+        ends = hold_ends(conn, source.db_id, step, lo, hi, hold_limit(source.name, policy))
+        key = keys[index]
+        if not ends or key is None:
+            continue
+        stops = [ts for ts, _ in intervals[1:]] + [hi]
+        for (changed, value), stop in zip(intervals, stops, strict=True):
+            due = changed + REPEAT_S * max(1, math.ceil((lo - changed) / REPEAT_S))
+            while due < min(stop, hi):
+                bucket = math.floor(due / step) * step
+                if due < ends.get(bucket, -math.inf):
+                    lines.append(
+                        CaptureLine(due, key, capture_payload(info, value, due), repeat=True)
+                    )
+                due += REPEAT_S
+    return lines
 
 
 def _stats_before(

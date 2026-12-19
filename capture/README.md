@@ -52,6 +52,9 @@ days). Every file starts with a header `{"v":1,...}`; each other line is
 `r` is set only when the broker delivered the message from its retained store
 (initial flush / reconnect) — it does *not* mean the publisher used retain,
 MQTT clears that flag on live deliveries. Replay decides retain by topic class.
+Files exported by ovenbird (`GET api/v1/export/capture`) may also carry `"syn":true`
+on synthetic 300 s repeats of held HeishaMon values; the recorder never writes it and
+readers that ignore unknown keys replay them like the board's own dumps.
 `meta.json` records broker, filters and start time.
 
 Size: ~220k messages/day ≈ 15–30 MB raw, 1–2 MB/day gzipped; two months ≈ 100–150 MB.

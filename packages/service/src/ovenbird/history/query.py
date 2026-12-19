@@ -267,6 +267,49 @@ def _rollup(
     return _grid(values, first_bucket, end, step)
 
 
+def hold_ends(
+    conn: sqlite3.Connection,
+    signal_id: int,
+    step: int,
+    start: float,
+    end: float,
+    max_hold: float,
+) -> dict[int, float]:
+    """Return until when a signal's value was held in each of its rollup buckets.
+
+    A bucket with a reading holds the value until ``max_hold`` after its last reading
+    (cut at the bucket's end); one without a reading holds the value carried in from
+    its start for the bucket's duration. A reading is known by a last value after the
+    bucket's start, or by a row without duration (the newest reading, not yet followed
+    by another). Buckets without a rollup row are left out.
+
+    Parameters
+    ----------
+    conn
+        Open history connection.
+    signal_id
+        Signal to read.
+    step
+        Rollup step of the buckets.
+    start, end
+        Window in unix seconds; buckets from ``start`` rounded down to the step.
+    max_hold
+        Longest time a value is held after a reading.
+    """
+    rows = conn.execute(
+        "SELECT bucket, duration, last_ts FROM rollup "
+        "WHERE step = ? AND signal_id = ? AND bucket >= ? AND bucket < ? ORDER BY bucket",
+        (step, signal_id, math.floor(start / step) * step, end),
+    ).fetchall()
+    return {
+        int(bucket): min(
+            float(bucket + step),
+            last_ts + max_hold if last_ts > bucket or duration <= 0 else float(bucket) + duration,
+        )
+        for bucket, duration, last_ts in rows
+    }
+
+
 def raw_minutes(
     conn: sqlite3.Connection,
     signal_id: int,
@@ -305,11 +348,7 @@ def raw_minutes(
     first = math.floor(start / MINUTE) * MINUTE
     if first >= end:
         return {}
-    quarters = conn.execute(
-        "SELECT bucket, duration, last_ts FROM rollup "
-        "WHERE step = ? AND signal_id = ? AND bucket >= ? AND bucket < ? ORDER BY bucket",
-        (QUARTER, signal_id, math.floor(first / QUARTER) * QUARTER, end),
-    ).fetchall()
+    quarters = hold_ends(conn, signal_id, QUARTER, first, end, max_hold)
     if not quarters:
         return {}
     seed = conn.execute(
@@ -326,10 +365,9 @@ def raw_minutes(
     index = 0
     held = None if seed is None else float(seed[1])
     minutes: dict[float, Minute] = {}
-    for quarter, duration, last_ts in quarters:
-        bound = last_ts + max_hold if last_ts > quarter else quarter + duration
+    for quarter, held_until in quarters.items():
         minute = max(first, float(quarter))
-        stop = min(float(quarter + QUARTER), end, bound)
+        stop = min(end, held_until)
         while minute < stop:
             minute_end = minute + MINUTE
             cursor, weighted, covered = minute, 0.0, 0.0

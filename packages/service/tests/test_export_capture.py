@@ -18,7 +18,15 @@ from ovenbird.history.database import TextSample
 from ovenbird.history.export import capture_records, resolve_signals, series_chunks
 from ovenbird.runtime import Runtime
 from ovenbird.testing import FakeClock
-from ovenbird_core import Heartbeat, HeishaMonParser, InputRouter, Reading
+from ovenbird_core import (
+    Heartbeat,
+    HeishaMonParser,
+    InputRouter,
+    Instant,
+    Reading,
+    StalenessPolicy,
+    StateStore,
+)
 from ovenbird_core.capture import parse_capture_line, replay_results
 
 T0 = 1_800_000_000.0
@@ -104,10 +112,10 @@ def test_raw_series_include_text(history: Path) -> None:
 
 
 def records(
-    history: Path, start: float, end: float, *, carry: bool = False
+    history: Path, start: float, end: float, *, carry: bool = False, repeats: bool = False
 ) -> list[dict[str, Any]]:
-    """Return the capture records of a window as JSON objects."""
-    return [
+    """Return the capture records of a window as JSON objects, without repeats by default."""
+    found = [
         json.loads(line.to_json())
         for line in capture_records(
             history,
@@ -118,6 +126,7 @@ def records(
             carry=carry,
         )
     ]
+    return found if repeats else [item for item in found if not item.get("syn")]
 
 
 def test_capture_records_rebuild_the_topics(history: Path) -> None:
@@ -202,7 +211,7 @@ def test_capture_endpoint_streams_a_header_and_records(client: TestClient) -> No
     assert header["v"] == 1
     assert header["filters"] == ["panasonic_heat_pump/#"]
     assert header["started"] == "2027-01-15T08:00:00Z"
-    assert all(set(line) <= {"t", "k", "p", "r"} for line in lines[1:])
+    assert all(set(line) <= {"t", "k", "p", "r", "syn"} for line in lines[1:])
     assert any(line["k"] == "panasonic_heat_pump/main/Error" for line in lines[1:])
     assert all(T0 <= line["t"] < T0 + DAY for line in lines[1:])
 
@@ -231,3 +240,84 @@ def test_series_endpoint_takes_carry(client: TestClient) -> None:
     only = client.get("/api/v1/export/series", params={**params, "carry": "false"}, headers=NO_GZIP)
     assert len(carried.text.splitlines()) == 2
     assert [json.loads(line)["value"] for line in only.text.splitlines()] == [4.0]
+
+
+HEATING = "main/Heating_Mode"
+THERMOSTAT = "ha/climate.living_room#current_temperature"
+
+
+def steady(path: Path) -> None:
+    """Write an hour of a constant ``Heating_Mode`` sent every 300 s, then a gap, then a value.
+
+    The error text and a thermostat attribute change once; ``Heatpump_State`` (the board's
+    liveness for text repeats) is constant like ``Heating_Mode``.
+    """
+    db = HistoryDatabase(open_history(path))
+    try:
+        samples = []
+        for i in range(13):
+            ts = T0 + 300 * i
+            samples += [
+                Sample(HEATING, None, SampleKind.ENUM, ts, 0.0, 330.0),
+                Sample("main/Heatpump_State", None, SampleKind.ENUM, ts, 1.0, 330.0),
+            ]
+        samples.append(number(THERMOSTAT, T0 + 30, 20.5))
+        db.write_batch(samples, [TextSample(ERROR, T0 + 10, "No error")])
+        db.write_batch([Sample(HEATING, None, SampleKind.ENUM, T0 + 3700, None, 0.0)])
+        db.write_batch([Sample(HEATING, None, SampleKind.ENUM, T0 + 5000, 0.0, 330.0)])
+    finally:
+        db.close()
+
+
+def test_held_values_repeat_every_300_s_until_a_gap(tmp_path: Path) -> None:
+    """A value held unchanged is repeated every 300 s, marked ``syn``, until its gap."""
+    path = tmp_path / "history.db"
+    steady(path)
+    found = records(path, T0, T0 + 2 * 3600, repeats=True)
+    heating = [item for item in found if item["k"] == f"aquarea/{HEATING}"]
+    changes = [item["t"] for item in heating if not item.get("syn")]
+    repeats = [item["t"] for item in heating if item.get("syn")]
+    assert changes == [T0, T0 + 5000]
+    assert repeats == [T0 + 300 * i for i in range(1, 13)]
+    assert all(item["p"] == "0" for item in heating)
+    assert [item["t"] for item in found] == sorted(item["t"] for item in found)
+    errors = [item["t"] for item in found if item["k"] == f"aquarea/{ERROR}"]
+    assert errors == [T0 + 10] + [T0 + 10 + 300 * i for i in range(1, 13)]
+
+
+def test_repeats_start_from_the_change_before_the_window(tmp_path: Path) -> None:
+    """A day pull repeats the values held into it, on the grid of their last change."""
+    path = tmp_path / "history.db"
+    steady(path)
+    found = records(path, T0 + 1000, T0 + 2000, repeats=True)
+    heating = [item["t"] for item in found if item["k"] == f"aquarea/{HEATING}"]
+    assert heating == [T0 + 1200, T0 + 1500, T0 + 1800]
+
+
+def test_a_replay_of_the_export_keeps_constant_signals_fresh(tmp_path: Path) -> None:
+    """Replayed through the staleness policy, a constant signal stays fresh between changes."""
+    path = tmp_path / "history.db"
+    steady(path)
+    lines = [
+        parse_capture_line(json.dumps(item)) for item in records(path, T0, T0 + 3600, repeats=True)
+    ]
+    store = StateStore(StalenessPolicy())
+    router = InputRouter(HeishaMonParser("aquarea"))
+    for result in replay_results([line for line in lines if line is not None], router):
+        store.apply(result)
+    view = store.view(HEATING, Instant.from_capture(T0 + 3599))
+    assert view is not None
+    assert view.fresh
+
+
+def test_thermostat_attributes_are_exported_under_their_signal(tmp_path: Path) -> None:
+    """``ha/climate.x#attribute`` becomes an HA state record that replays as the same signal."""
+    path = tmp_path / "history.db"
+    steady(path)
+    found = [item for item in records(path, T0, T0 + 600) if item["k"] == THERMOSTAT]
+    assert len(found) == 1
+    assert json.loads(found[0]["p"])["state"] == "20.5"
+    line = parse_capture_line(json.dumps(found[0]))
+    assert line is not None
+    readings = [r for r in replay_results([line]) if isinstance(r, Reading)]
+    assert [(r.signal, r.value) for r in readings] == [(THERMOSTAT, 20.5)]

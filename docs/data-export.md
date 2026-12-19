@@ -62,7 +62,7 @@ and stream with `Accept-Encoding: gzip`.
 | --- | --- |
 | `export/series?signals=all&step=raw&format=ndjson&carry=false&from=..&to=..` | every stored change in the window, one JSON object per value: `{"at", "signal", "unit", "value"}` |
 | `export/series?signals=all&step=60&format=ndjson&from=..&to=..` | 1 min rollups with `min` and `max` (rebuilt from raw samples for record-only signals, see above) |
-| `export/capture?from=..&to=..` | the same changes as capture-format JSONL (`{"t", "k", "p"}` per line after a header), for the replay and simulation tools of `capture/` and `packages/sim` |
+| `export/capture?from=..&to=..` | the same changes as capture-format JSONL (`{"t", "k", "p"}` per line after a header) plus synthetic 300 s repeats (`"syn": true`, see below), for the replay and simulation tools of `capture/` and `packages/sim` |
 | `export/journal/{decisions,commands,alarms,forecast}?format=ndjson&from=..&to=..` | the controller's journals |
 | `history/signals` | the signal inventory |
 
@@ -97,11 +97,39 @@ Partition on the signal id as it is (escape `/` per the writer's rules, for exam
 - A day file is written whole and replaced on a rerun: re-pulling a window returns the
   same rows as long as retention has not removed them.
 - Keys: `(signal, at)` is unique in a raw series export; `(signal, at)` per step in a
-  rollup export; `(t, k, p)` in a capture export. Rows of the same key in two pulls are
+  rollup export; `(t, k, p)` in a capture export (repeats fall on a fixed 300 s grid from
+  each change, so two pulls give the same ones). Rows of the same key in two pulls are
   the same value.
 - A raw sample can move only when the service restarts in the middle of a value: the
   first value after a start is stored again with its new time. De-duplicate on
   consecutive equal values per signal if that matters.
 - `heishamon/*` numbers are stored once a minute, so `export/capture` holds one `stats`
-  record per minute, not one every 5 s as the board publishes it. HeishaMon's 300 s full
-  dumps are not stored either (a value that did not change has no new sample).
+  record per minute, not one every 5 s as the board publishes it.
+
+## Capture export: changes plus synthetic repeats
+
+History stores changes, not HeishaMon's full dump every 300 s. A replay that only saw
+the changes could not tell "unchanged" from "silent": a constant signal such as
+`main/Heating_Mode` would go stale after its 330 s limit and the controller would refuse.
+`export/capture` therefore adds the repeats back:
+
+- Every value of a HeishaMon signal (`main/*`, `extra/*`, `optional/*`, `1wire/*`, `s0/*`,
+  `opentherm/*`) is repeated every 300 s after its change, also a change before the window,
+  so a single day file is self-contained within five minutes.
+- A repeat is only written while the signal's rollups show the value was held: a gap (a
+  value that became unavailable, an outage longer than the signal's hold limit) or the next
+  change ends them. For control signals this is exact to the second through the 1 min
+  rollups; record-only signals use their 15 min rollups (bounded by the hold limit after
+  the last reading). A text value (`main/Error`, a 1-wire alias) repeats while
+  `main/Heatpump_State` was held.
+- A repeat is marked `"syn": true`; tools that want the stored changes only drop those
+  lines. The recorder in `capture/` never writes this key.
+- Home Assistant and plain MQTT inputs are not repeated (HA does not republish; their
+  staleness follows HA's own timestamps or the input's settings).
+- A thermostat attribute ovenbird reads (`ha/climate.x#current_temperature`) is exported
+  under that key, with the attribute value as `state`; replayed it becomes the same signal.
+
+On a recorded day (14 Nov 2026, 17 signals) this adds about 16 % records (3,201 repeats to
+20,281 changes); replayed through the default staleness policy, no control signal is
+stale at any minute, against stale `Heating_Mode`, `Operating_Mode_State` and
+`Heatpump_State` all day without the repeats.
