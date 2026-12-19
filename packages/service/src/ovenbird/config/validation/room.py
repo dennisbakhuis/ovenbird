@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 
 def room_issues(settings: Settings) -> list[Issue]:
-    """Return the violated rules of the room signal, its liveness signals and its cross-check.
+    """Return the violated rules of the room signal, its liveness, cross-check and fallback.
 
     Parameters
     ----------
@@ -30,6 +30,15 @@ def room_issues(settings: Settings) -> list[Issue]:
                 field,
                 "room_signal_required",
                 "control_room_liveness_signals and _crosscheck_signal need control_room_signal",
+            )
+        )
+    if room is None and settings.control_room_fallback_enabled:
+        issues.append(
+            Issue(
+                "control_room_fallback_enabled",
+                "room_signal_required",
+                "control_room_fallback_enabled needs control_room_signal (a sensor to fall "
+                "back from)",
             )
         )
     if room is not None and room in liveness:

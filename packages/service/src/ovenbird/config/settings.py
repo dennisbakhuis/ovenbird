@@ -188,6 +188,13 @@ class Settings(
         Optional plausibility cross-check of the room value (e.g.
         ``main/Room_Thermostat_Temp``): a disagreement of more than 1.5 K after a
         slowly learned offset for 2 h switches the room feedback off.
+    control_room_fallback_enabled, control_room_fallback_after_s,
+    control_room_fallback_min_c, control_room_fallback_max_c,
+    control_room_fallback_max_held_s
+        Room-sensor fallback (off by default): after 5 h without a trusted room value
+        the pump's ``main/Room_Thermostat_Temp`` drives the room feedback while it is
+        fresh, inside 5 to 35 °C and changed within 24 h; never for the stove detection
+        or the pump power-off.
     control_comfort_c
         Room target in °C.
     control_min_setpoint_c
@@ -238,6 +245,9 @@ class Settings(
         part); unset takes the preset's.
     control_feedback_output_limit_k, control_feedback_integral_limit_k
         Clamps of the feedback and of its integrator; unset takes the preset's.
+    control_feedback_upper_limit_k
+        How far the feedback may raise the water (0 to 15 K); unset takes the output
+        limit, which stays the limit downwards.
     control_max_supply_c
         Hard maximum water setpoint; unset takes the emitter's (40 °C screed and
         mixed, 55 °C radiators). The configuration API only lowers it.
@@ -246,6 +256,10 @@ class Settings(
     control_ramp_enabled, control_ramp_hold_s, control_ramp_max_below_curve_k,
     control_ramp_release_k_per_h
         Start ramp after a compressor start; unset takes the preset's.
+    control_ramp_restart, control_ramp_relaxed_hz, control_ramp_tcap, control_ramp_tcap_hz,
+    control_ramp_tcap_below_c, control_ramp_max_restarts
+        Frequency-based soft start (off by default): the ramp's hold restarts while the
+        compressor runs above 21 Hz (a T-CAP unit: 36 Hz below 5 °C), at most 7 times.
     control_cycling_enabled, control_cycling_min_run_s
         Protection against the pump's stop rule early in a run.
     control_quiet_windows

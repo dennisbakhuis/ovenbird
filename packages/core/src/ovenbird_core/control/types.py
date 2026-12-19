@@ -81,6 +81,7 @@ class ReasonCode(StrEnum):
     SUMMER = "summer"
     PUMP_OFF_PANEL = "pump_off_panel"
     PUMP_POWER_ON = "pump_power_on"
+    ROOM_FALLBACK = "room_fallback"
 
 
 class RoomProfile(StrEnum):

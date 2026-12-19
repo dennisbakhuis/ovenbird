@@ -310,6 +310,60 @@ the integrator for afterwards.
   waiting for the pump to confirm", "off by ovenbird", "switching the pump on again").
   Records without the rule and with the pump on are unchanged.
 
+## HeishaMoNR control options
+
+Four opt-in choices that HeishaMoNR makes differently. Each default keeps the behaviour
+above, and a record made with the defaults is byte for byte the one made before they
+existed.
+
+- **Room correction cap** (`RoomFeedbackConfig.upper_limit_k`, unset by default, 0 to
+  15 K). The room feedback is clamped to `[−output_limit_k, upper_limit_k]` instead of
+  `±output_limit_k`: `output_limit_k` (0 to 5 K, 3 K) stays the cooling limit and the
+  default of the heating one. HeishaMoNR's "incremental setpoints" raise the water by up
+  to a custom maximum (around +15 K) when the room is far too cold. The integrator's
+  upper clamp scales in the same ratio (`integral_limit_k · upper / output`), so the
+  larger correction can also be held at rest; its lower clamp stays `integral_limit_k`,
+  and anti-windup stops it at either limit. The held offset of a lost room value is at
+  most the upper limit. The safety envelope and the maximum supply still clamp the sum
+  afterwards.
+- **Frequency-based soft start** (`StartRampConfig.restart`, off). When the start ramp's
+  hold phase ends (its non-defrost run time reaches `hold_s`) while the compressor still
+  runs above its relaxed frequency, the hold starts again (`ramp_elapsed_s` back to 0,
+  `ramp_restarts` + 1), at most `max_restarts` (7) times per run; a new run starts the
+  count again. The relaxed frequency is `relaxed_hz` (21 Hz), or `tcap_hz` (36 Hz) for a
+  T-CAP unit (`tcap`) below `tcap_below_c` (5 °C) of the pump's outside temperature or
+  without one. The restart is checked once, at the end of each hold, as HeishaMoNR's
+  SoftStart (v2) checks once when its phase 1 ends; the cap keeps tracking the outlet
+  and never drops. The `start_ramp` note says "hold restarted 1 of 7 times"; the record
+  adds `ramp_relaxed_hz` and, while above zero, `ramp_restarts`.
+- **Quiet level during a defrost** (`QuietStartConfig.defrost`: `keep` | `default_level`,
+  `keep`). With quiet mode around a start, `keep` repeats the level of the tick before the
+  defrost. `default_level` asks for the scheduled level (level 0 outside the quiet
+  windows) from the first tick that sees `Defrosting_State` 1, as HeishaMoNR's quiet-mode
+  add-on and quiet mode manager send their default level at the defrost start; after the
+  defrost the usual rule applies again (the start window if it still runs, the armed
+  level while the compressor is off, else the schedule). The command adapter sends quiet
+  commands during a defrost (it drops only the pump duty there), so the level goes out at
+  the defrost start, spacing and budget permitting. The record adds `quiet_start_defrost`
+  and the note "defrost: quiet level 0 (the scheduled level)".
+- **Room-sensor fallback** (`OvenbirdConfig.room_fallback`, a `RoomFallbackConfig`;
+  `None`, off). Once the room sensor has given no trusted value (fresh and plausible) for
+  `after_s` (5 h; after a restart counted from its last proof of life), the room feedback
+  uses `signal` (`main/Room_Thermostat_Temp`) while that value is fresh, a number inside
+  `plausible_min_c` … `plausible_max_c` (5 … 35 °C: a zone without a thermostat reports
+  a constant such as −128 or −78) and changed within `max_held_s` (24 h; a change time
+  must be known). With the cross-check on the same signal its learned offset is taken
+  off. The fallback input has the thermostat's step (`step_k`, 1 K) and drives the PI and
+  its integrator like the room sensor; it counts as reduced trust: the wood-stove
+  detection, the stove term and the pump power-off still see no trusted room value, and
+  a plan slice stays paused (`room_untrusted`). The room sensor takes over at its first
+  trusted value. The reason is `room_fallback`; the record adds `room_fallback`
+  (true while used), `room_fallback_signal`, `room_fallback_c`, `room_untrusted_s`,
+  `room_fallback_reason` (why the thermostat is not used although due),
+  `room_fallback_held_s` and `room_fallback_offset_k`, and the state
+  `room_untrusted_since`; the `room_feedback` term and the note start with "fallback room
+  input main/Room_Thermostat_Temp (no trusted room sensor value for 5.2 h)".
+
 ## Plan slices
 
 A `PlanSlice` is the hook by which a planner reaches the controller: a room-temperature
@@ -420,7 +474,7 @@ curve, room_feedback, start_ramp, cycling_protect, defrost_freeze, dhw_freeze, r
 room_implausible, heishamon_dead, mode_mismatch, mode_unknown, mode_off, inputs_missing,
 safety_clamp, deadband_hold, dwell_hold, override, override_missing, plan_preheat,
 plan_setback, pump_duty_heat, pump_duty_idle, quiet_schedule, quiet_start, stove,
-room_target, away, summer, pump_off_panel, pump_power_on
+room_target, away, summer, pump_off_panel, pump_power_on, room_fallback
 ```
 
 `RoomProfile`:

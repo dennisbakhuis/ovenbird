@@ -387,3 +387,23 @@ def test_the_power_fields_are_left_out_at_their_defaults() -> None:
     clock = FakeClock(T0)
     body = json.loads(encode_state(state(clock), clock()))
     assert not any(key.startswith("power_") for key in body["state"])
+
+
+def test_the_option_fields_are_left_out_at_their_defaults() -> None:
+    """Without a hold restart or a lost room sensor neither field is stored."""
+    clock = FakeClock(T0)
+    body = json.loads(encode_state(state(clock), clock()))
+    assert "ramp_restarts" not in body["state"]
+    assert "room_untrusted_since" not in body["state"]
+
+
+def test_the_option_fields_survive_a_restart() -> None:
+    """The restart count and the untrusted time (as an age) are restored."""
+    saved_at = FakeClock(T0)
+    now = saved_at()
+    busy = replace(state(saved_at), ramp_restarts=3, room_untrusted_since=now.monotonic - 1_800.0)
+    later = FakeClock(T0 + 60.0)
+    restored, _ = decode_state(encode_state(busy, now), Instant(1_000.0, later().wall), 900.0)
+    assert restored is not None
+    assert restored.ramp_restarts == 3
+    assert restored.room_untrusted_since == pytest.approx(1_000.0 - 1_860.0)
