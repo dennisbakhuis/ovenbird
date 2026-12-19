@@ -106,7 +106,19 @@ def board_alarm_hook(
     clock: Callable[[], Instant],
     limits: Callable[[], BoardLimits],
 ) -> Callable[[], None]:
-    """Return the hook that evaluates the board alarms after each counter sample."""
+    """Return the hook that evaluates the board alarms after each counter sample.
+
+    Parameters
+    ----------
+    watch
+        The board's recent numbers.
+    alarms
+        The alarm board to raise and clear on.
+    clock
+        Source of the current instant.
+    limits
+        Returns the alarm limits in effect.
+    """
 
     def hook() -> None:
         """Raise and clear the board alarms from the latest numbers."""

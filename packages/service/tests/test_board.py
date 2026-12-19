@@ -281,6 +281,7 @@ def test_the_reader_answers_every_failure_and_caches() -> None:
     calls: list[str] = []
 
     def fetch_ok(url: str, timeout: float, limit: int) -> bytes:
+        """Answer with one option and note the URL."""
         calls.append(url)
         return b'{"listenonly":"enabled"}'
 
@@ -297,7 +298,10 @@ def test_the_reader_answers_every_failure_and_caches() -> None:
     assert len(calls) == 2
 
     def failing(error: Exception) -> Callable[[str, float, int], bytes]:
+        """Return a fetch that raises ``error``."""
+
         def fetch(url: str, timeout: float, limit: int) -> bytes:
+            """Raise the error."""
             raise error
 
         return fetch
@@ -421,6 +425,7 @@ def test_the_board_settings_need_admin_and_a_host(
     fetched: list[str] = []
 
     def fetch(url: str, timeout: float, limit: int) -> bytes:
+        """Note the URL and answer with one option."""
         fetched.append(url)
         return b'{"opentherm":"enabled"}'
 

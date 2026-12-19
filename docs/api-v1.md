@@ -2559,7 +2559,7 @@ until the new run has 50 reads (`reads`) or a second sample (`reconnects_hour`).
 are the failed reads per kind in percent of all reads. `lwt_offline_days` lists the last
 30 local days, oldest first, with the live (not retained) `Offline` notices of the
 board's last will; kept 60 days across restarts as the fact `heishamon_lwt_days`. The
-30-day graphs use the history signals `heishamon/<field>` of `GET history/series`.
+30-day graphs use the history signals `heishamon/<field>` of `GET api/v1/history` (step 900 or 3600, no 1 min rollups).
 `lifetime` sums the `daily` table (completed local days, so today is missing): compressor
 starts, defrosts, compressor run hours and the highest compressor frequency with the day
 it was first seen; zeros and `null` without rows.

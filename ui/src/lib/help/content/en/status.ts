@@ -62,6 +62,13 @@ export const topic: HelpTopic = {
       body: '- **Critical**: a safety limit, such as water too hot, too little flow or a pump error. Until it clears, ovenbird only lets the water temperature go down.\n- **Warning**: something needs a look, like a silent room sensor or someone else changing the pump.\n- **Info**: good to know, no action needed, like HeishaMon restarting.',
     },
     {
+      id: 'board',
+      kind: 'see',
+      title: 'HeishaMon board',
+      body: 'The health of the board that talks to the pump, from its own statistics: firmware, uptime, network (a board on a cable says **Wired**), supply voltage, free memory and **MQTT reconnects**.\n\n**Pump reads in the last hour** is the share of reads that failed, per kind (checksum, header, too short, too long, time-out). It comes from counter differences and starts again after a board restart. A high rate usually means a poor cable or plug between the board and the pump (CN-CNT). **Offline notices** counts how often the board went offline on MQTT, per local day.\n\n**Heat pump lifetime** adds up every completed day: compressor starts, defrosts, run hours and the highest compressor frequency. **Last 30 days** draws the failed reads, reconnects, free heap and Wi-Fi signal. In expert view **Board options** shows what the board itself has set (listen only, 1-wire, S0, OpenTherm); set its address under [Settings → Connections](#/settings/connections?field=heishamon_host). The alarms and their limits are under [Settings → Alerts](#/settings/alerts).',
+      target: 'status.board',
+    },
+    {
       id: 'monitors',
       kind: 'see',
       title: 'Safety monitors',

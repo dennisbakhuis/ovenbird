@@ -22,6 +22,7 @@ import { shadow as enShadow } from './en/shadow';
 import { trial as enTrial } from './en/trial';
 import { house as enHouse } from './en/house';
 import { weather as enWeather } from './en/weather';
+import { board as enBoard } from './en/board';
 
 export const en = {
   ...enShell,
@@ -48,6 +49,7 @@ export const en = {
   ...enHotwater,
   ...enIntegrations,
   ...enNotify,
+  ...enBoard,
 };
 
 export type MessageKey = keyof typeof en;

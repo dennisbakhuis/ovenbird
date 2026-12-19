@@ -224,7 +224,7 @@ the alarm journal as informational `stove_mode` events (not alarms).
 the service stopped (it says which settings were not confirmed); it clears when a
 release finishes ok or ovenbird controls again. `notify_failing` (warning) is raised
 after 3 failed push sends in a row on one channel (it names the channel) and clears once
-no channel is at that streak; it is never pushed itself. The yearly archive raises `archive_failing` (warning) after 4 failed steps
+no channel is at that streak; it is never pushed itself. The HeishaMon board raises `heishamon_read_errors`, `heishamon_reconnects`, `heishamon_low_heap` (warnings) and `heishamon_weak_wifi` (info) from its `stats` counters (limits `board_*`, off with `board_alarms_enabled`; `GET api/v1/system/heishamon`). The yearly archive raises `archive_failing` (warning) after 4 failed steps
 in a row (history retention waits for it at most 3 days) and `archive_rebuilt` (warning,
 24 h) when it moved a damaged working copy aside and rebuilt it (`docs/api-v1.md`,
 Yearly archive).
