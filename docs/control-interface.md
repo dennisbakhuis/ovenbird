@@ -325,7 +325,10 @@ existed.
   larger correction can also be held at rest; its lower clamp stays `integral_limit_k`,
   and anti-windup stops it at either limit. The held offset of a lost room value is at
   most the upper limit. The safety envelope and the maximum supply still clamp the sum
-  afterwards.
+  afterwards. In the service a cap above 5 K needs pro mode (`pump_pro_enabled`): the
+  validation error `upper_limit_needs_pro` refuses it without pro mode, and refuses
+  switching pro mode off while the cap is above 5 K, so the cap in effect is always the
+  one configured (never clamped behind the operator's back).
 - **Frequency-based soft start** (`StartRampConfig.restart`, off). When the start ramp's
   hold phase ends (its non-defrost run time reaches `hold_s`) while the compressor still
   runs above its relaxed frequency, the hold starts again (`ramp_elapsed_s` back to 0,

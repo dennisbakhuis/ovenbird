@@ -984,8 +984,9 @@ dynamic bounds follow the current emitter and limits).
   (0 outside the windows) is asked for while the pump defrosts, as HeishaMoNR does.
   `feedback` adds the advanced `control_feedback_upper_limit_k` (0 to 15 K, unset: the
   correction limit `control_feedback_output_limit_k`, which stays the limit downwards;
-  soft maximum 5 K): how far the room feedback may raise the water, with the integrator's
-  upper clamp scaled in the same ratio. `ramp` adds the advanced frequency-based soft
+  soft maximum 5 K; above 5 K only with `pump_pro_enabled`, error `upper_limit_needs_pro`,
+  which also refuses switching pro mode off under such a cap): how far the room feedback
+  may raise the water, with the integrator's upper clamp scaled in the same ratio. `ramp` adds the advanced frequency-based soft
   start: `control_ramp_restart` (off), `control_ramp_relaxed_hz` (10 to 60 Hz, 21 Hz),
   `control_ramp_tcap` (off: a T-CAP unit), `control_ramp_tcap_hz` (10 to 80 Hz, 36 Hz),
   `control_ramp_tcap_below_c` (−15 to 15 °C, 5 °C) and `control_ramp_max_restarts` (1 to
@@ -1116,6 +1117,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `outside_envelope` | error | `at`, `by_k` | the curve leaves the safety envelope |
 | `integral_above_output` | error | - | integrator limit above the output limit |
 | `ramp_below_envelope` | error | `max` | start ramp reaching below the envelope |
+| `upper_limit_needs_pro` | error | `max` | a room correction cap (`control_feedback_upper_limit_k`) above `max` (5 K) while pro mode (`pump_pro_enabled`) is off; also refuses switching pro mode off under such a cap |
 | `fixed_range` | error | `min`, `max` | with weather-dependent control off, a fixed water temperature outside [minimum setpoint, maximum supply] |
 | `location_pair` | error | - | latitude without longitude or the reverse |
 | `location_required` | error | - | a manual or browser location without coordinates |

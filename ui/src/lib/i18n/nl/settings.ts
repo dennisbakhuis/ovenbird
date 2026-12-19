@@ -134,6 +134,8 @@ export const settings: Record<keyof typeof en, string> = {
   check_curve_range:
     'Watertemperaturen van de stooklijn moeten tussen het minimale setpoint ({min} °C) en de maximale aanvoer ({max} °C) liggen.',
   check_integral_above_output: 'De integraalgrens mag de uitgangsgrens niet overschrijden.',
+  check_upper_limit_needs_pro:
+    'Een correctiegrens omhoog boven {max} K vraagt de pro-modus voor pompinstellingen (Instellingen → Bescherming). Zet de pro-modus aan, of verlaag de grens tot {max} K of minder voordat je de pro-modus uitzet.',
   check_ramp_below_envelope:
     'De zachte start mag niet meer dan {max} K onder de stooklijn komen (de veiligheidsband).',
   check_location_pair: 'Vul zowel breedtegraad als lengtegraad in, of geen van beide.',

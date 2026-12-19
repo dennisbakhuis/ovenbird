@@ -138,8 +138,9 @@ class RoomCorrectionWide(OptionScenario):
     window_s: float = 6 * HOUR
 
     def changes(self, run: FullRun) -> dict[str, Any]:
-        """Return the upper limit and the raised comfort target."""
+        """Return the upper limit (above 5 K: with pro mode) and the raised comfort target."""
         return {
+            "pump_pro_enabled": True,
             "control_feedback_upper_limit_k": UPPER_LIMIT_K,
             "control_comfort_c": run.config.profile.comfort_c + COMFORT_RAISE_K,
         }

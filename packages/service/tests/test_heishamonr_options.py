@@ -53,15 +53,53 @@ def test_the_defaults_keep_todays_controller() -> None:
 
 def test_the_upper_limit_reaches_the_feedback() -> None:
     """The upper limit is passed on; the output limit stays the cooling limit."""
-    config = controller_config(settings(control_feedback_upper_limit_k=9.5))
+    config = controller_config(settings(control_feedback_upper_limit_k=9.5, pump_pro_enabled=True))
     assert config.feedback.upper_limit_k == 9.5
     assert config.feedback.low_k == 3.0
 
 
 def test_the_upper_limit_has_a_hard_range() -> None:
-    """Above 15 K is refused."""
+    """Above 15 K is refused, also in pro mode."""
     with pytest.raises(ValidationError):
-        settings(control_feedback_upper_limit_k=16.0)
+        settings(control_feedback_upper_limit_k=16.0, pump_pro_enabled=True)
+
+
+def test_up_to_five_kelvin_needs_no_pro_mode() -> None:
+    """A cap of at most 5 K is allowed without pro mode."""
+    config = controller_config(settings(control_feedback_upper_limit_k=5.0))
+    assert config.feedback.upper_limit_k == 5.0
+
+
+def test_above_five_kelvin_needs_pro_mode() -> None:
+    """A cap above 5 K without pro mode is the ``upper_limit_needs_pro`` error."""
+    with pytest.raises(ValidationError, match="needs pro mode"):
+        settings(control_feedback_upper_limit_k=5.5)
+
+
+def test_a_cap_above_five_kelvin_needs_pro_mode_in_the_config_api(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """The configuration API refuses a cap above 5 K while pro mode is off."""
+    manager = ConfigManager.open(make_settings(), FakeClock())
+    errors = manager.validate({"control_feedback_upper_limit_k": 8.0}).errors
+    assert [(e.field, e.code, e.params) for e in errors] == [
+        ("control_feedback_upper_limit_k", "upper_limit_needs_pro", {"max": 5.0})
+    ]
+    assert manager.validate({"control_feedback_upper_limit_k": 8.0, "pump_pro_enabled": True}).valid
+
+
+def test_pro_mode_cannot_go_off_under_a_wide_cap(make_settings: Callable[..., Settings]) -> None:
+    """Switching pro mode off while the cap is above 5 K is refused until the cap is lowered."""
+    manager = ConfigManager.open(
+        make_settings(pump_pro_enabled=True, control_feedback_upper_limit_k=8.0), FakeClock()
+    )
+    errors = manager.validate({"pump_pro_enabled": False}).errors
+    assert [(e.field, e.code) for e in errors] == [
+        ("control_feedback_upper_limit_k", "upper_limit_needs_pro")
+    ]
+    assert "lower the cap" in errors[0].message
+    both = {"pump_pro_enabled": False, "control_feedback_upper_limit_k": 5.0}
+    assert manager.validate(both).valid
 
 
 def test_the_soft_start_restart_reaches_the_ramp() -> None:
