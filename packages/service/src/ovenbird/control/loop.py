@@ -807,7 +807,15 @@ class ControlLoop:
             self.alarms.clear(code, moment, "the pump is switched on again")
 
     def _power_event(self, before: OvenbirdState, moment: Instant) -> None:
-        """Journal ovenbird's own power switching as an informational ``pump_power`` event."""
+        """Journal ovenbird's own power switching as an informational ``pump_power`` event.
+
+        Parameters
+        ----------
+        before
+            Controller state before the tick.
+        moment
+            Time of the tick.
+        """
         after = self.state
         kind: AlarmEventKind | None = None
         message = ""

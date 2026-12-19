@@ -17,6 +17,28 @@ export const OFF_WINDOW_MS = 15 * MINUTE;
 const OFF_SINCE_MS = 45 * MINUTE;
 
 /**
+ * The `power` block of a pump that is on with the power-off rule switched off.
+ */
+export const POWER_OFF_RULE: PowerStatus = {
+  enabled: false,
+  stove: false,
+  summer: false,
+  mode: 'absolute',
+  off_c: 23,
+  on_c: 22.5,
+  off_k: 2,
+  on_k: 1.5,
+  min_off_s: 1200,
+  min_on_s: 1800,
+  pump: 'on',
+  owner: null,
+  shadow: false,
+  wall_override: false,
+  switching: null,
+  since: null,
+};
+
+/**
  * The control status' `power` block: the rule's configuration from the stored values (default:
  * off, pump on), and under `pump:off-panel` or `pump:off-stove` the pump's state.
  */

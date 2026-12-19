@@ -10,7 +10,7 @@ from pydantic import SecretStr, ValidationError
 
 from ovenbird.config import Settings
 from ovenbird.ha import SUBSCRIBE_ID, EntityState, HaInput
-from ovenbird.history.database import Sample
+from ovenbird.history.database import Sample, TextSample
 from ovenbird.runtime import Runtime
 from ovenbird.signals import signal_candidates
 from ovenbird_core import GridPower
@@ -29,9 +29,10 @@ class Sink:
         """Start empty."""
         self.samples: list[Sample] = []
 
-    def offer(self, sample: Sample) -> None:
-        """Keep a sample."""
-        self.samples.append(sample)
+    def offer(self, sample: Sample | TextSample) -> None:
+        """Keep a numeric sample; text samples are not used here."""
+        if isinstance(sample, Sample):
+            self.samples.append(sample)
 
     def healthy(self) -> bool:
         """Report a healthy writer."""

@@ -17,6 +17,7 @@ import type {
   SummerStatus,
   Term,
 } from '../src/lib/core/types';
+import { POWER_OFF_RULE } from './power.ts';
 
 const MINUTE = 60_000;
 const CYCLE_MIN = 360;
@@ -878,6 +879,7 @@ export function makeControl(nowMs: number, state: MockState, pumpWaterC = 29): M
     });
   }
   return {
+    power: POWER_OFF_RULE,
     mode: state.paused ? 'shadow' : 'auto',
     configured_mode: 'auto',
     paused: state.paused,

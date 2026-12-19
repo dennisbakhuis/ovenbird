@@ -102,6 +102,7 @@ const TARGET_HASH: Record<string, string> = {
   'settings/room.monitor': '#/settings/alerts',
   'settings/mqtt.inputs': '#/settings/sensors',
   'settings/ha.sensors': '#/settings/sensors',
+  'settings/ha.grid': '#/settings/sensors',
   'settings/pump-duty.hot-water': '#/settings/house',
 };
 

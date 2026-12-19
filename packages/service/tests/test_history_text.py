@@ -158,6 +158,7 @@ class Sink:
     """History sink that keeps what it is offered."""
 
     def __init__(self) -> None:
+        """Start empty."""
         self.items: list[Sample | TextSample] = []
 
     def offer(self, sample: Sample | TextSample) -> None:

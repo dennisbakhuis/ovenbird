@@ -89,7 +89,7 @@ test('liveness lists the room sensor device first', async ({ page }) => {
   await expect(select).toBeVisible();
   await select.selectOption('ha/sensor.living_room_temperature');
   await page.getByTestId('room-sensor-behaviour-details').locator('summary').click();
-  const list = page.getByTestId('signal-multi');
+  const list = page.getByTestId('room-sensor-behaviour-details').getByTestId('signal-multi');
   await expect(list).toBeVisible();
   const first = list.locator('li').first();
   await expect(first).toContainText('Living room climate humidity');

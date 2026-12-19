@@ -229,7 +229,13 @@ class DailyBook:
         return {**self.archive.open_months(), **self.archive.frozen()}
 
     def _archive_first(self, months: dict[Month, Path]) -> float | None:
-        """Return the first 1 min bucket the archive holds, ``None`` without any."""
+        """Return the first 1 min bucket the archive holds, ``None`` without any.
+
+        Parameters
+        ----------
+        months
+            Archive files by month.
+        """
         if self.archive is None:
             return None
         for month, path in months.items():

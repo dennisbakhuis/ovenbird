@@ -393,7 +393,19 @@ def decide(cfg: PowerConfig | None, state: OvenbirdState, seen: PowerInputs) -> 
 def _maybe_off(
     cfg: PowerConfig, state: OvenbirdState, seen: PowerInputs, off_c: float, on_c: float | None
 ) -> PowerStep:
-    """Start ovenbird's off episode when a cause asks for it and nothing stands in the way."""
+    """Start ovenbird's off episode when a cause asks for it and nothing stands in the way.
+
+    Parameters
+    ----------
+    cfg
+        Power-off rule.
+    state
+        Controller state before this tick.
+    seen
+        What this tick knows about the pump, the room and the causes.
+    off_c, on_c
+        Switch-off and switch-on room temperatures in effect, in °C.
+    """
     cause = _wanted_cause(cfg, seen, off_c)
     if cause is None or seen.mode is Mode.MANUAL:
         return PowerStep(state, off_c=off_c, on_c=on_c)
@@ -441,7 +453,21 @@ def _episode(
     off_c: float | None,
     on_c: float | None,
 ) -> PowerStep:
-    """Continue ovenbird's off episode: keep the pump off, leave it to the wall, or end it."""
+    """Continue ovenbird's off episode: keep the pump off, leave it to the wall, or end it.
+
+    Parameters
+    ----------
+    cfg
+        Power-off rule, ``None`` once it was removed.
+    state
+        Controller state before this tick.
+    seen
+        What this tick knows about the pump, the room and the causes.
+    owner
+        Cause the pump was switched off for.
+    off_c, on_c
+        Switch-off and switch-on room temperatures in effect, in °C.
+    """
     text = CAUSE_TEXT[owner]
     ended = _end(cfg, owner, seen, on_c if on_c is not None else float("inf"))
     if state.power_wall_override:
@@ -478,7 +504,23 @@ def _switch_on(
     off_c: float | None,
     on_c: float | None,
 ) -> PowerStep:
-    """Ask the pump on again once the episode is over and its minimum off time has passed."""
+    """Ask the pump on again once the episode is over and its minimum off time has passed.
+
+    Parameters
+    ----------
+    cfg
+        Power-off rule, ``None`` once it was removed.
+    state
+        Controller state before this tick.
+    seen
+        What this tick knows about the pump, the room and the causes.
+    owner
+        Cause the pump was switched off for.
+    ended
+        Why the episode ended, ``None`` when it was already asked on.
+    off_c, on_c
+        Switch-off and switch-on room temperatures in effect, in °C.
+    """
     text = CAUSE_TEXT[owner]
     intent_off = CommandIntent(IntentKind.PUMP_POWER, 0, CAUSE_REASON[owner])
     if not state.power_on_wanted:

@@ -84,7 +84,8 @@ describe('the pump switched off', () => {
   });
 
   it('knows the panel from a refusal when the status has no power block', () => {
-    const plain = makeControl(0, { paused: false, holdReleased: true });
+    const withPower = makeControl(0, { paused: false, holdReleased: true });
+    const plain = { ...withPower, power: undefined } as unknown as typeof withPower;
     const refused = { ...makeDecision(0, 0), reason: 'pump_off_panel' };
     expect(fact(plain, refused).kind).toBe('pump_off');
     expect(fact(plain).kind).not.toBe('pump_off');

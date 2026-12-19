@@ -107,6 +107,11 @@ class Runtime:
         derived loop heat (:func:`ovenbird.history.database.heat_sample`). The numbers
         of a live HeishaMon ``stats`` message are stored once every
         :data:`STATS_SAMPLE_S`, and at once after a board restart.
+
+        Parameters
+        ----------
+        item
+            A parse result from an input.
         """
         changed = self.store.apply(item)
         if changed:
