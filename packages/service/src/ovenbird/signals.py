@@ -5,7 +5,8 @@ Home Assistant candidates come from the entity index the HA input refreshes at e
 or a temperature unit) and thermostats (``climate.*`` read through their
 ``current_temperature``, as ``ha/climate.x#current_temperature``, in HA's temperature
 unit) for the room, cross-check and stove reference signals, every sensor for the
-liveness signals. Each carries its entity id and, when HA's registry was read, its
+liveness signals; sensors with device class or unit power (W, kW) and energy (Wh, kWh)
+for the grid and solar pickers. Each carries its entity id and, when HA's registry was read, its
 area and device. MQTT inputs come from the settings, HeishaMon's
 ``main/Room_Thermostat_Temp`` from the catalogue; their values from the state store.
 
@@ -41,6 +42,10 @@ if TYPE_CHECKING:
 
 TEMPERATURE_UNITS: Final = frozenset({"°C", "°F", "K"})
 TEMPERATURE_CLASS: Final = "temperature"
+POWER_UNITS: Final = frozenset({"W", "kW"})
+ENERGY_UNITS: Final = frozenset({"Wh", "kWh"})
+POWER_CLASS: Final = "power"
+ENERGY_CLASS: Final = "energy"
 CROSSCHECK_SIGNALS: Final = (HeishaSignal.ROOM_THERMOSTAT_TEMP,)
 HEISHAMON_MAIN_PREFIX: Final = "main/"
 MIRROR_MIN_SIGNALS: Final = 3
@@ -65,6 +70,12 @@ def _is_temperature(state: EntityState) -> bool:
     return (
         state.attributes.get("device_class") == TEMPERATURE_CLASS or state.unit in TEMPERATURE_UNITS
     )
+
+
+def _is_quantity(state: EntityState, device_class: str, units: frozenset[str]) -> bool:
+    """Return whether an HA entity is a power or an energy by device class or unit."""
+    unit = None if state.unit is None else state.unit.strip()
+    return state.attributes.get("device_class") == device_class or unit in units
 
 
 def _ha_entry(
@@ -305,7 +316,7 @@ def signal_candidates(
     -------
     dict
         ``ha`` (enabled, link up, HA's temperature unit) and the ``room``,
-        ``liveness`` and ``crosscheck`` candidates.
+        ``liveness``, ``crosscheck``, ``power`` and ``energy`` candidates.
     """
     moment = now or runtime.clock()
     index = ha.index if ha is not None else {}
@@ -317,6 +328,8 @@ def signal_candidates(
     room: list[dict[str, Any]] = []
     liveness: list[dict[str, Any]] = []
     crosscheck: list[dict[str, Any]] = []
+    power: list[dict[str, Any]] = []
+    energy: list[dict[str, Any]] = []
     for entity_id in sorted(index):
         state = index[entity_id]
         if entity_id.startswith(f"{CLIMATE_DOMAIN}."):
@@ -330,6 +343,10 @@ def signal_candidates(
         if _is_temperature(state):
             room.append(entry)
             crosscheck.append(entry)
+        if _is_quantity(state, POWER_CLASS, POWER_UNITS):
+            power.append(entry)
+        if _is_quantity(state, ENERGY_CLASS, ENERGY_UNITS):
+            energy.append(entry)
     for item in settings.mqtt_inputs:
         entry = _store_entry(
             runtime, item.signal_id, item.topic, item.unit, SourceKind.MQTT.value, moment
@@ -338,6 +355,10 @@ def signal_candidates(
         if item.unit in TEMPERATURE_UNITS:
             room.append(entry)
             crosscheck.append(entry)
+        if item.unit in POWER_UNITS:
+            power.append(entry)
+        if item.unit in ENERGY_UNITS:
+            energy.append(entry)
     for signal in CROSSCHECK_SIGNALS:
         crosscheck.append(
             _store_entry(runtime, signal, None, None, SourceKind.HEISHAMON.value, moment)
@@ -353,4 +374,6 @@ def signal_candidates(
         "room": room,
         "liveness": liveness,
         "crosscheck": crosscheck,
+        "power": power,
+        "energy": energy,
     }

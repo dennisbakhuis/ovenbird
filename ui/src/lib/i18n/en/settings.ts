@@ -110,6 +110,9 @@ export const settings = {
   check_liveness_is_room: 'The room sensor cannot be one of its own liveness signals.',
   check_crosscheck_is_room: 'The cross-check sensor must differ from the room sensor.',
   check_signal_not_temperature: 'The signal {signal} is not a temperature in °C.',
+  check_grid_power_ambiguous:
+    'Use either one net grid power signal or the import and export pair, not both.',
+  check_grid_power_incomplete: 'Grid import and export power come as a pair: choose both.',
   check_signal_unknown: 'The service does not know the signal {signal}.',
   check_stove_hysteresis:
     'The exit hysteresis may not be larger than the start threshold above comfort: wood-stove mode would only end below the comfort temperature.',
@@ -304,6 +307,10 @@ export const settings = {
   roomNowValue: 'Room now {value} °C',
   roomNowLabel: 'Room now',
   roomSensorBehaviour: 'Sensor behaviour',
+  gridSolarTitle: 'Grid & solar',
+  gridSolarIntro:
+    'Optional: the electricity meter and the solar panels, from Home Assistant. ovenbird stores them with the rest of the history; nothing in the control uses them yet.',
+  group_grid: 'Grid & solar',
   curveReadPoint: 'Point {n}: {water} °C water at {outside} °C outside',
   curveReadNow: 'Today at {outside} °C outside the curve gives',
   curveReadIssued: 'sent {water} °C',

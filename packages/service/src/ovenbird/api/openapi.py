@@ -52,6 +52,8 @@ EMPTY_SIGNALS: Final[dict[str, Any]] = {
     "room": [],
     "liveness": [],
     "crosscheck": [],
+    "power": [],
+    "energy": [],
 }
 
 

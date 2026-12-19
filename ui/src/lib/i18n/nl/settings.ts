@@ -114,6 +114,9 @@ export const settings: Record<keyof typeof en, string> = {
   check_liveness_is_room: 'De kamersensor kan niet zijn eigen levensteken-signaal zijn.',
   check_crosscheck_is_room: 'De kruiscontrole-sensor moet verschillen van de kamersensor.',
   check_signal_not_temperature: 'Het signaal {signal} is geen temperatuur in °C.',
+  check_grid_power_ambiguous:
+    'Gebruik of één netto netvermogen, of het paar import en export, niet beide.',
+  check_grid_power_incomplete: 'Netvermogen voor import en export horen bij elkaar: kies beide.',
   check_signal_unknown: 'De service kent het signaal {signal} niet.',
   check_stove_hysteresis:
     'De hysterese bij stoppen mag niet groter zijn dan de startdrempel boven comfort: de houtkachelmodus zou pas onder de comforttemperatuur stoppen.',
@@ -311,6 +314,10 @@ export const settings: Record<keyof typeof en, string> = {
   roomStatusPlausibleNo: 'niet aannemelijk',
   roomNowValue: 'Kamer nu {value} °C',
   roomNowLabel: 'Kamer nu',
+  gridSolarTitle: 'Net & zon',
+  gridSolarIntro:
+    'Optioneel: de elektriciteitsmeter en de zonnepanelen, uit Home Assistant. ovenbird bewaart ze bij de rest van de geschiedenis; de regeling gebruikt ze nog nergens voor.',
+  group_grid: 'Net & zon',
   roomSensorBehaviour: 'Gedrag van de sensor',
   curveReadPoint: 'Punt {n}: {water} °C water bij {outside} °C buiten',
   curveReadNow: 'Vandaag bij {outside} °C buiten geeft de stooklijn',

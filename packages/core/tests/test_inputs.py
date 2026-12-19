@@ -249,3 +249,31 @@ def test_router_rejects_huge_numbers_in_plain_payloads(payload: str) -> None:
     """Huge digit strings in a plain payload give an error and never raise."""
     result = ROUTER.route(message("climate_manager_capture/room_temp", payload))
     assert isinstance(result, ParseError)
+
+
+@pytest.mark.parametrize(
+    ("quantity", "state", "unit", "value", "canonical"),
+    [
+        ("power", "1.5", "kW", 1500.0, "W"),
+        ("power", "320", "W", 320.0, "W"),
+        ("energy", "4200", "Wh", 4.2, "kWh"),
+        ("energy", "12.5", "kWh", 12.5, "kWh"),
+        ("energy", "3", "MWh", 3.0, "MWh"),
+        ("power", "3", None, 3.0, None),
+    ],
+)
+def test_ha_reading_power_and_energy_units(
+    quantity: str, state: str, unit: str | None, value: float, canonical: str | None
+) -> None:
+    """Power and energy inputs are converted to W and kWh; other units pass unchanged."""
+    result = ha_reading("sensor.p1", state, instant=NOW, unit=unit, quantity=quantity)  # type: ignore[arg-type]
+    assert isinstance(result, Reading)
+    assert result.value == pytest.approx(value)
+    assert result.unit == canonical
+
+
+def test_ha_reading_without_quantity_keeps_kw() -> None:
+    """Other entities keep their reported unit."""
+    result = ha_reading("sensor.p1", "1.5", instant=NOW, unit="kW")
+    assert isinstance(result, Reading)
+    assert (result.value, result.unit) == (1.5, "kW")

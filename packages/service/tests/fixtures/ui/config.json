@@ -920,6 +920,48 @@
       "stored": null,
       "value": false
     },
+    "grid_export_energy_signals": {
+      "default": [],
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": []
+    },
+    "grid_export_power_signal": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
+    },
+    "grid_import_energy_signals": {
+      "default": [],
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": []
+    },
+    "grid_import_power_signal": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
+    },
+    "grid_net_positive": {
+      "default": "import",
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": "import"
+    },
+    "grid_net_power_signal": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
+    },
     "ha_entities": {
       "default": [],
       "locked": true,
@@ -1263,6 +1305,20 @@
       "source": "default",
       "stored": null,
       "value": "unset"
+    },
+    "pv_energy_signal": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
+    },
+    "pv_power_signal": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
     },
     "safety_defrost_low_flow": {
       "default": "auto",

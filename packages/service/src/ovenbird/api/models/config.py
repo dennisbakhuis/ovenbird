@@ -285,6 +285,8 @@ class ConfigSignals(ApiModel):
     room: list[SignalCandidate]
     liveness: list[SignalCandidate]
     crosscheck: list[SignalCandidate]
+    power: list[SignalCandidate]
+    energy: list[SignalCandidate]
 
 
 class HaConnectionResult(ApiModel):

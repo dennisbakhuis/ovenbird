@@ -111,6 +111,8 @@ VALIDATION_ERRORS: Final = (
     "liveness_is_room",
     "crosscheck_is_room",
     "signal_unknown",
+    "grid_power_ambiguous",
+    "grid_power_incomplete",
     "pump_duty_order",
     "pump_duty_clamp",
     "stove_hysteresis",
