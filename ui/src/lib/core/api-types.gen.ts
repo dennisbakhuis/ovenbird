@@ -794,6 +794,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/export/capture': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Export Capture
+     * @description ``GET export/capture``: the stored changes as capture-format JSONL, streamed.
+     */
+    get: operations['export_capture_api_v1_export_capture_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/export/journal/{kind}': {
     parameters: {
       query?: never;
@@ -1691,8 +1711,10 @@ export interface components {
     /** @description ``GET config/signals``: the signal picker's candidates. */
     ConfigSignals: {
       crosscheck: components['schemas']['SignalCandidate'][];
+      energy: components['schemas']['SignalCandidate'][];
       ha: components['schemas']['HaLinkState'];
       liveness: components['schemas']['SignalCandidate'][];
+      power: components['schemas']['SignalCandidate'][];
       room: components['schemas']['SignalCandidate'][];
     };
     /** @description A stored configuration version; ``values`` only from ``config/versions/{number}``. */
@@ -3212,7 +3234,7 @@ export interface components {
       value: number | null;
     };
     /** @enum {string} */
-    SignalKindName: 'number' | 'enum' | 'bool';
+    SignalKindName: 'number' | 'enum' | 'bool' | 'text';
     /** @description The stored range of one signal at one resolution (``step`` 0 is raw). */
     SignalRange: {
       first: string;
@@ -4603,6 +4625,39 @@ export interface operations {
       };
     };
   };
+  export_capture_api_v1_export_capture_get: {
+    parameters: {
+      query?: {
+        carry?: boolean;
+        from?: string | null;
+        to?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   export_journal_api_v1_export_journal__kind__get: {
     parameters: {
       query?: {
@@ -4641,6 +4696,7 @@ export interface operations {
   export_series_api_v1_export_series_get: {
     parameters: {
       query?: {
+        carry?: boolean;
         format?: components['schemas']['StreamFormat'];
         from?: string | null;
         layout?: components['schemas']['LayoutName'];

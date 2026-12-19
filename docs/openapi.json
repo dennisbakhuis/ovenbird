@@ -1649,10 +1649,22 @@
             },
             "type": "array"
           },
+          "energy": {
+            "items": {
+              "$ref": "#/components/schemas/SignalCandidate"
+            },
+            "type": "array"
+          },
           "ha": {
             "$ref": "#/components/schemas/HaLinkState"
           },
           "liveness": {
+            "items": {
+              "$ref": "#/components/schemas/SignalCandidate"
+            },
+            "type": "array"
+          },
+          "power": {
             "items": {
               "$ref": "#/components/schemas/SignalCandidate"
             },
@@ -1669,7 +1681,9 @@
           "ha",
           "room",
           "liveness",
-          "crosscheck"
+          "crosscheck",
+          "power",
+          "energy"
         ],
         "type": "object"
       },
@@ -9249,7 +9263,8 @@
         "enum": [
           "number",
           "enum",
-          "bool"
+          "bool",
+          "text"
         ],
         "type": "string"
       },
@@ -12133,6 +12148,74 @@
         "summary": "Export Archive"
       }
     },
+    "/api/v1/export/capture": {
+      "get": {
+        "description": "``GET export/capture``: the stored changes as capture-format JSONL, streamed.",
+        "operationId": "export_capture_api_v1_export_capture_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "carry",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Capture"
+      }
+    },
     "/api/v1/export/journal/{kind}": {
       "get": {
         "description": "``GET export/journal/{kind}``: decisions, commands, alarms or forecasts, streamed.",
@@ -12284,6 +12367,15 @@
             "schema": {
               "$ref": "#/components/schemas/StreamFormat",
               "default": "csv"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carry",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
             }
           }
         ],
