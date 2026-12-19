@@ -35,6 +35,7 @@ from ovenbird_core.heishamon import (
     LwtNotice,
     MqttMessage,
     ParseResult,
+    recorded_only,
 )
 from ovenbird_core.inputs import InputRouter, MqttSignal, ha_reading, ha_signal
 from ovenbird_core.instant import Instant
@@ -112,4 +113,5 @@ __all__ = [
     "heat_delivered_w",
     "heat_power_w",
     "pump_setting_spec",
+    "recorded_only",
 ]

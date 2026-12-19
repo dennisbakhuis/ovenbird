@@ -13,7 +13,7 @@ from ovenbird.ha import SUBSCRIBE_ID, EntityState, HaInput
 from ovenbird.history.database import Sample, TextSample
 from ovenbird.runtime import Runtime
 from ovenbird.signals import signal_candidates
-from ovenbird_core import GridPower
+from ovenbird_core import GridPower, HeishaMonParser, InputRouter, MqttMessage, Reading
 
 HA: dict[str, Any] = {"ha_url": "http://ha.local:8123", "ha_token": "token"}
 NET = "sensor.p1_power"
@@ -166,3 +166,71 @@ def test_candidates_offer_power_and_energy_sensors() -> None:
     body = signal_candidates(Settings(**HA), runtime, FakeHa(index))  # type: ignore[arg-type]
     assert {c["signal"] for c in body["power"]} == {f"ha/{NET}", f"ha/{PV}"}
     assert {c["signal"] for c in body["energy"]} == {f"ha/{IMPORT_1}"}
+
+
+P1_TOPIC = "p1/power"
+P1_SIGNAL = "p1_power"
+METER_TOPIC = "p1/energy"
+METER_SIGNAL = "p1_energy"
+
+
+def mqtt_grid(power_unit: str | None, energy_unit: str | None) -> dict[str, Any]:
+    """Return settings values reading the grid power and energy from plain MQTT topics."""
+    return {
+        "mqtt_inputs": [
+            {"topic": P1_TOPIC, "signal": P1_SIGNAL, "unit": power_unit},
+            {"topic": METER_TOPIC, "signal": METER_SIGNAL, "unit": energy_unit},
+        ],
+        "grid_net_power_signal": P1_SIGNAL,
+        "grid_import_energy_signals": (METER_SIGNAL,),
+    }
+
+
+def test_plain_mqtt_grid_inputs_are_converted() -> None:
+    """A plain MQTT grid input in kW or MWh is read as W or kWh, as an HA one is."""
+    settings = Settings(**mqtt_grid("kW", "MWh"))
+    specs = settings.mqtt_signals()
+    assert specs[P1_TOPIC].quantity == "power"
+    assert specs[METER_TOPIC].quantity == "energy"
+    assert settings.power_signals == {P1_SIGNAL}
+    assert settings.energy_signals == {METER_SIGNAL}
+    assert settings.ha_power_signals == frozenset()
+    router = InputRouter(HeishaMonParser(), specs)
+    power = router.route(MqttMessage(P1_TOPIC, "1.5", False, Runtime().clock()))
+    energy = router.route(MqttMessage(METER_TOPIC, "0.25", False, Runtime().clock()))
+    assert isinstance(power, Reading)
+    assert isinstance(energy, Reading)
+    assert (power.value, power.unit, power.source_unit) == (1500.0, "W", "kW")
+    assert (energy.value, energy.unit, energy.source_unit) == (250.0, "kWh", "MWh")
+
+
+@pytest.mark.parametrize(("power_unit", "energy_unit"), [("kVA", "kWh"), ("W", None)])
+def test_plain_mqtt_grid_input_needs_a_fitting_unit(
+    power_unit: str | None, energy_unit: str | None
+) -> None:
+    """A plain MQTT grid input without a power or energy unit is refused when saved."""
+    with pytest.raises(ValidationError) as error:
+        Settings(**mqtt_grid(power_unit, energy_unit))
+    issues = error.value.errors()[0]["ctx"]["issues"]
+    assert [issue["code"] for issue in issues] == ["grid_unit"]
+
+
+def test_ha_grid_input_in_an_odd_unit_is_refused_not_stored() -> None:
+    """An HA grid power in a unit that is no power unit is refused: no number reaches history."""
+    settings = Settings(**HA, grid_net_power_signal=f"ha/{NET}")
+    sink = Sink()
+    runtime = Runtime(ha_enabled=True, history=sink)
+    runtime.grid = settings.grid_power()
+    client = HaInput(
+        "http://ha",
+        SecretStr("t"),
+        settings.ha_subscriptions,
+        runtime,
+        power=settings.ha_power_signals,
+        energy=settings.ha_energy_signals,
+    )
+    client.open_session()
+    feed(client, NET, "1.5", "kVA")
+    assert [s.value for s in sink.samples if s.signal == f"ha/{NET}"] in ([], [None])
+    view = runtime.snapshot()["signals"].get(f"ha/{NET}")
+    assert view is None or view["value"] is None or view["reason"] is not None

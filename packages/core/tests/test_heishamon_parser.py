@@ -19,6 +19,7 @@ from ovenbird_core.heishamon import (
     LwtNotice,
     MqttMessage,
     ParseResult,
+    recorded_only,
 )
 from ovenbird_core.instant import Instant
 from ovenbird_core.readings import Ignored, ParseError, ParseErrorKind, Reading, SourceKind
@@ -434,3 +435,21 @@ def test_huge_digit_strings_in_main_topics_are_errors(suffix: str) -> None:
     """A huge digit payload on a numeric topic is a parse error, never an exception."""
     result = error(suffix, "9" * 5000)
     assert result.kind is ParseErrorKind.MALFORMED
+
+
+def test_recorded_only_names_every_signal_the_controller_never_reads() -> None:
+    """Record-only: the catalogued topics outside the control set and the board's own topics."""
+    assert not recorded_only("main/Outside_Temp")
+    assert not recorded_only("main/Error")
+    assert recorded_only("main/Fan1_Motor_Speed")
+    assert recorded_only("extra/Heat_Power_Consumption_Extra")
+    assert recorded_only("optional/Z1_Water_Pump")
+    assert recorded_only("1wire/28ff641e93acb036")
+    assert recorded_only("1wire/28ff641e93acb036/alias")
+    assert recorded_only("s0/Watt/1")
+    assert recorded_only("opentherm/read/roomTemp")
+    assert not recorded_only("ha/sensor.room")
+    assert not recorded_only("mqtt/garden/temp")
+    assert not recorded_only("heishamon/uptime_s")
+    assert all(not recorded_only(signal) for signal in CONTROL_SIGNALS)
+    assert all(recorded_only(signal) for signal in set(CATALOGUE) - CONTROL_SIGNALS)

@@ -217,9 +217,9 @@ def build_router(
         return runtime.health()
 
     @router.get("/snapshot", **returns(Snapshot))
-    async def snapshot() -> Json:
-        """Return the latest value of every signal."""
-        return runtime.snapshot()
+    async def snapshot(full: Annotated[bool, Query(alias="all")] = False) -> Json:
+        """Return the latest value of the signals; ``all=true`` adds the record-only ones."""
+        return runtime.snapshot(full=full)
 
     @router.get("/history", **returns(History, encoder=True))
     def history(

@@ -113,6 +113,8 @@ export const settings = {
   check_grid_power_ambiguous:
     'Use either one net grid power signal or the import and export pair, not both.',
   check_grid_power_incomplete: 'Grid import and export power come as a pair: choose both.',
+  check_grid_unit:
+    'The MQTT input {signal} is read as a {quantity}: give it a unit ovenbird can convert (W, kW, MW or Wh, kWh, MWh).',
   check_signal_unknown: 'The service does not know the signal {signal}.',
   check_stove_hysteresis:
     'The exit hysteresis may not be larger than the start threshold above comfort: wood-stove mode would only end below the comfort temperature.',

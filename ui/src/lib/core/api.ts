@@ -217,7 +217,11 @@ function windowQuery(from?: Date, to?: Date, extra: Record<string, string | numb
 
 export const fetchHealth = (signal?: AbortSignal) => getJson<Health>('api/v1/health', signal);
 
-export const fetchSnapshot = (signal?: AbortSignal) => getJson<Snapshot>('api/v1/snapshot', signal);
+/**
+ * Fetch the snapshot; `all` adds the record-only HeishaMon signals the live snapshot leaves out.
+ */
+export const fetchSnapshot = (signal?: AbortSignal, options: { all?: boolean } = {}) =>
+  getJson<Snapshot>(options.all ? 'api/v1/snapshot?all=true' : 'api/v1/snapshot', signal);
 
 /**
  * Fetch a single-use pass for the live connection, or null when the service has none to give.

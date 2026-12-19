@@ -181,6 +181,25 @@ class LwtNotice:
 type ParseResult = Reading | Heartbeat | LwtNotice | ParseError | Ignored
 
 
+def recorded_only(signal: SignalId) -> bool:
+    """Whether ``signal`` is a HeishaMon signal that is only recorded, never a control input.
+
+    These are the catalogued topics with ``recorded_only`` set (every ``main/*``
+    topic outside :data:`~ovenbird_core.catalogue.CONTROL_SIGNALS`, all ``extra/*``
+    and ``optional/*``) and the board's own sensors (``1wire/*``, ``s0/*``,
+    ``opentherm/*``). The ``heishamon/*`` stats are not signals of the parser.
+
+    Parameters
+    ----------
+    signal
+        Any signal id.
+    """
+    spec = CATALOGUE.get(signal)
+    if spec is not None:
+        return spec.recorded_only
+    return signal.startswith(BOARD_PREFIXES)
+
+
 def decode_payload(payload: str | bytes) -> str | None:
     """Return the payload as text, or ``None`` when it is not valid UTF-8."""
     if isinstance(payload, str):

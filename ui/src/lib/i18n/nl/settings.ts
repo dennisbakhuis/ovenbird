@@ -117,6 +117,8 @@ export const settings: Record<keyof typeof en, string> = {
   check_grid_power_ambiguous:
     'Gebruik of één netto netvermogen, of het paar import en export, niet beide.',
   check_grid_power_incomplete: 'Netvermogen voor import en export horen bij elkaar: kies beide.',
+  check_grid_unit:
+    'De MQTT-invoer {signal} wordt gelezen als {quantity}: geef een eenheid die ovenbird kan omrekenen (W, kW, MW of Wh, kWh, MWh).',
   check_signal_unknown: 'De service kent het signaal {signal} niet.',
   check_stove_hysteresis:
     'De hysterese bij stoppen mag niet groter zijn dan de startdrempel boven comfort: de houtkachelmodus zou pas onder de comforttemperatuur stoppen.',

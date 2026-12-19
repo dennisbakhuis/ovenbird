@@ -107,6 +107,14 @@ is older than 3 h); it never affects `ready`.
 
 ## `GET api/v1/snapshot`
 
+Query `all` (`false` by default): the snapshot holds every signal except the record-only
+HeishaMon signals (the catalogued topics the controller never reads, all `extra/*` and
+`optional/*`, and the board's own `1wire/*`, `s0/*` and `opentherm/*` sensors; a plain MQTT
+input keeps its signal whatever its id). `all=true` adds them, for a page that lists every
+signal (the UI's Signals page polls it). The WebSocket snapshot is the default one: with a
+full HeishaMon board it is about 10 kB instead of 25 kB every 5 s. History, the monitors and
+the control read every signal regardless.
+
 ```json
 {
   "at": "2026-01-14T18:00:00Z",
@@ -187,6 +195,14 @@ is too long for the step; a signal that does not exist gets an empty series.
 ```
 
 Numeric signals are averaged per step; enum/boolean signals take the last value per step.
+
+The record-only HeishaMon signals (catalogued topics the controller never reads, `extra/*`,
+`optional/*`, `1wire/*`, `s0/*`, `opentherm/*`) and the `heishamon/*` stats have no 1 min
+rollups, only 15 min and 1 h ones. Their `step` 60 series is rebuilt from their raw samples
+(the value held since the last change, time-weighted per minute) in the quarter hours that
+have a 15 min rollup, up to the signal's staleness limit after the quarter's last reading.
+At the edges of an outage such a minute can show a value a real 1 min rollup would not
+have; minutes older than the raw retention are empty.
 
 ## `GET api/v1/decisions?from=<iso>&to=<iso>&limit=<n>`
 
@@ -867,8 +883,11 @@ dynamic bounds follow the current emitter and limits).
   `grid_power_incomplete`), or instead `grid_net_power_signal` (together with the pair:
   `grid_power_ambiguous`) with `grid_net_positive` (`import`, default, or `export`: the
   direction a positive net value stands for); `pv_power_signal` and `pv_energy_signal`.
-  Home Assistant values of these signals are converted when they arrive: kW to W, Wh to kWh
-  (`source_unit` keeps the reported unit); W and kWh pass unchanged. With a configured grid
+  Values of these signals are converted when they arrive, from Home Assistant and from an
+  MQTT input alike: kW and MW to W, Wh and MWh to kWh (`source_unit` keeps the reported
+  unit); W and kWh pass unchanged. A value in any other unit, or without a unit, is refused
+  (a `unit` parse error, shown as the signal's reason and not stored); an MQTT input used
+  here must be configured with a fitting unit (`grid_unit`). With a configured grid
   power the service stores `derived/grid_surplus_w` (W; export minus import, a gap while an
   input is missing or stale) in history whenever one of its inputs reports.
 - `tier`: `basic`, `advanced` (both `editable`) or `expert` (displayed only, "fixed by
@@ -1033,6 +1052,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `signal_unknown` | error | `signal` | a signal the service cannot receive |
 | `grid_power_ambiguous` | error | - | `grid_net_power_signal` together with an import or export power signal |
 | `grid_power_incomplete` | error | - | only one of `grid_import_power_signal` and `grid_export_power_signal` |
+| `grid_unit` | error | `signal`, `unit`, `quantity` | an MQTT input used as a grid or solar power without the unit `W`, `kW` or `MW`, or as an energy without `Wh`, `kWh` or `MWh` |
 | `pump_duty_order` | error | - | idle duty above heat duty |
 | `pump_duty_clamp` | error | `min`, `max` | a duty outside `command_pump_duty_min`/`_max` |
 | `stove_hysteresis` | error | `max` | wood-stove exit hysteresis above the entry threshold (it would end below comfort) |
@@ -1147,7 +1167,7 @@ Candidates for the signal pickers:
 Home Assistant candidates come from the `get_states` result the HA input re-reads every
 5 min (read-only): temperature sensors (device class `temperature` or a temperature
 unit) and thermostats for `room` and `crosscheck`, every `sensor.*` for `liveness`; `power` lists sensors with device class `power` or a unit
-W or kW and `energy` those with device class `energy` or a unit Wh or kWh (MQTT inputs with such
+W, kW or MW and `energy` those with device class `energy` or a unit Wh, kWh or MWh (MQTT inputs with such
 a unit too), for the grid and solar pickers. A
 thermostat (`climate.*`) is offered through its `current_temperature` attribute as the
 signal `ha/climate.<name>#current_temperature`, in HA's temperature unit (converted to
@@ -2187,7 +2207,8 @@ exports and the yearly archive's list are open to the `read` role, like `history
 `decisions`; compaction, the archive and the yearly archive's downloads and deletion need
 `admin`.
 
-`history.db` keeps raw samples (on change), 1 min, 15 min and 1 h rollups per signal,
+`history.db` keeps raw samples (on change), 1 min, 15 min and 1 h rollups per signal
+(no 1 min rollups for record-only HeishaMon signals and `heishamon/*`, see `GET history`),
 the journals (decisions, commands, alarms) and the issued forecasts. A decision row
 keeps its JSON texts deflated in one BLOB with a per-database dictionary (an earlier
 decision; a new one each day), about an eighth of the plain text; the API returns the
@@ -2309,7 +2330,8 @@ the replay and simulation tools read), oldest first, streamed a UTC day at a tim
  "recorder": "ovenbird 0.9.0", "started": "2027-01-15T00:00:00Z", "to": "2027-01-16T00:00:00Z"}
 ```
 
-then one record per stored change, `{"t": <unix s, 3 decimals>, "k": <key>, "p": <payload>}`:
+then one record per stored change, `{"t": <unix s, 3 decimals>, "k": <key>, "p": <payload>}`,
+plus the synthetic repeats described below:
 
 - HeishaMon signals (`main/*`, `extra/*`, `optional/*`, `1wire/*`, `s0/*`, `opentherm/*`)
   under `<heishamon_base>/<signal>`, payloads as the board publishes them (integers for
@@ -2319,13 +2341,16 @@ then one record per stored change, `{"t": <unix s, 3 decimals>, "k": <key>, "p":
   stored minute with every field known by then (`uptime` in ms, `voltage`, `free heap`,
   `total reads`, ...);
 - Home Assistant signals (`ha/<entity_id>`) as `ha/<entity_id>` with
-  `{"state", "unit", "last_updated", "last_reported"}`;
+  `{"state", "unit", "last_updated", "last_reported"}`; a thermostat attribute
+  (`ha/climate.x#current_temperature`) under that key, the attribute value as `state`;
 - plain MQTT inputs under their configured topic. Derived signals are left out.
 
 With `carry=true` (default `false`) the window starts with the value each signal held at
 `from` (within its staleness limit), each record marked `"r": true` as a broker's retained
-store delivers it. History stores changes only, so the records are the changes, not every
-publish of the board (no 300 s full dumps, stats once a minute). Media type
+store delivers it. History stores changes only (stats once a minute); in place of the
+board's 300 s full dumps every HeishaMon value is repeated every 300 s after its change
+(also a change before `from`) while its rollups show it held, until a gap or the next
+change, each repeat marked `"syn": true` (see `docs/data-export.md`). Media type
 `application/x-ndjson`, `Content-Disposition: attachment;
 filename="ovenbird-capture-<from>.jsonl"`, gzip as for `export/series`.
 
@@ -2575,7 +2600,8 @@ as `?ticket=` (see Roles and request rules).
 
 Server → client messages, JSON:
 
-- `{"type": "snapshot", "data": <snapshot as above>}` — on connect, then at most every 5 s
+- `{"type": "snapshot", "data": <snapshot as above>}` — the default snapshot (no record-only
+  signals); on connect, then at most every 5 s
   when something changed (coalesced; slow clients are disconnected).
 - `{"type": "health", "data": <health as above>}` — on change.
 - `{"type": "decision", "data": <decision as in api/v1/decisions>}` — after every

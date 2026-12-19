@@ -229,3 +229,99 @@ def test_the_writer_keeps_the_table_filled(history: Path) -> None:
         "2027-02-01",
         "2027-02-02",
     ]
+
+
+def drop_day(path: Path, start: float, end: float) -> None:
+    """Delete the samples and rollups of ``[start, end)``, as if nothing was recorded then."""
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute("DELETE FROM rollup WHERE bucket >= ? AND bucket < ?", (start, end))
+        conn.execute("DELETE FROM sample WHERE ts >= ? AND ts < ?", (start, end))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def figure(row: dict[str, object], column: str) -> float:
+    """Return a numeric column of a stored row."""
+    value = row[column]
+    assert isinstance(value, int | float)
+    return float(value)
+
+
+def computed_at(path: Path) -> dict[str, float]:
+    """Return when each row was computed, by day."""
+    return {day: figure(row, "computed_at") for day, row in stored(path).items()}
+
+
+def test_an_empty_day_is_filled_once_its_archive_arrives(history: Path, tmp_path: Path) -> None:
+    """A day without data is not frozen: its archived month later fills it."""
+    now = START + DAYS * DAY + 7200.0
+    reference = tmp_path / "reference.db"
+    shutil.copyfile(history, reference)
+    drop_rollups_before(history, START + 2 * DAY)
+    folder = tmp_path / "archive"
+    archive_month(reference, folder, frozen=True).rename(folder / "2027-02.zip")
+    book = DailyBook(folder, timezone=ZONE)
+    fill(history, book, now)
+    before = stored(history)
+    assert before["2027-01-30"]["electric_kwh"] is None
+    assert not before["2027-01-30"]["coverage"]
+    archive_month(reference, folder, frozen=True)
+    fill(history, book, now + 900.0)
+    after = stored(history)
+    assert after["2027-01-30"]["source"] == SOURCE_ARCHIVE
+    assert figure(after["2027-01-30"], "coverage") > 0.99
+    assert after["2027-01-30"]["electric_kwh"] is not None
+    assert after["2027-02-01"]["computed_at"] == before["2027-02-01"]["computed_at"]
+
+
+def test_a_partial_day_is_recomputed_when_its_data_grows(history: Path) -> None:
+    """A row with low coverage is recomputed once more of its day reached history.db."""
+    now = START + DAYS * DAY + 7200.0
+    missing_from, missing_to = START + DAY + 12 * 3600.0, START + 2 * DAY
+    restored = history.with_name("restored.db")
+    shutil.copyfile(history, restored)
+    drop_day(history, missing_from, missing_to)
+    book = DailyBook(None, timezone=ZONE)
+    fill(history, book, now)
+    assert figure(stored(history)["2027-01-31"], "coverage") < 0.6
+    db = HistoryDatabase(open_history(history))
+    try:
+        db.write_batch(
+            item for item in day_samples(START, DAYS) if missing_from <= item.ts <= missing_to
+        )
+    finally:
+        db.close()
+    fill(history, book, now + 900.0)
+    fill(restored, DailyBook(None, timezone=ZONE), now)
+    assert figure(stored(history)["2027-01-31"], "coverage") > 0.99
+    for column in FIGURES:
+        assert stored(history)["2027-01-31"][column] == pytest.approx(
+            stored(restored)["2027-01-31"][column]
+        ), column
+
+
+def test_settled_and_unchanged_rows_are_not_recomputed(history: Path) -> None:
+    """A step without new data does nothing; neither does one after the data is gone."""
+    now = START + DAYS * DAY + 7200.0
+    drop_day(history, START + DAY + 12 * 3600.0, START + 2 * DAY)
+    book = DailyBook(None, timezone=ZONE)
+    fill(history, book, now)
+    first = stored(history)
+    conn = open_history(history)
+    try:
+        assert book.step(conn, now + 900.0) is False
+    finally:
+        conn.close()
+    assert computed_at(history) == {day: figure(row, "computed_at") for day, row in first.items()}
+    db = HistoryDatabase(open_history(history))
+    try:
+        db.apply_retention(Retention(raw_days=1.0, minute_days=1.0, hour_days=1.0), now + 30 * DAY)
+    finally:
+        db.close()
+    fill(history, book, now + 30 * DAY)
+    after = stored(history)
+    for day, row in first.items():
+        for column in FIGURES:
+            assert after[day][column] == row[column], (day, column)

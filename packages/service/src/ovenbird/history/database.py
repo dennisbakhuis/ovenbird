@@ -5,6 +5,11 @@ when they change and subject to the raw retention; they have no rollups. HeishaM
 ``stats`` numbers are stored as ``heishamon/<field>`` signals
 (:func:`heartbeat_samples`).
 
+The record-only HeishaMon signals (:func:`ovenbird_core.recorded_only`) and the
+``heishamon/*`` stats get no 1 min rollups, only 15 min and 1 h ones
+(:func:`rollup_steps`): nothing reads them at that resolution, and a 1 min series of
+them is rebuilt from their raw samples (:func:`ovenbird.history.query.raw_minutes`).
+
 Raw samples are stored when a signal's value changes. Every live reading (also an
 unchanged one) confirms the value held since the previous reading; that held
 interval is integrated into the 1 min, 15 min and 1 h rollup buckets it overlaps,
@@ -40,10 +45,13 @@ from ovenbird_core import (
     ValueKind,
     grid_surplus_w,
     heat_delivered_w,
+    recorded_only,
 )
 from ovenbird_core.derived import GRID_SURPLUS_SIGNAL, GridPower
 
 ROLLUP_STEPS: Final = (60, 900, 3600)
+MINUTE: Final = ROLLUP_STEPS[0]
+COARSE_STEPS: Final = ROLLUP_STEPS[1:]
 SECONDS_PER_DAY: Final = 86_400.0
 INCREMENTAL_VACUUM: Final = 2
 HEAT_SIGNAL: Final = "derived/heat_delivered_w"
@@ -88,6 +96,22 @@ ON CONFLICT (step, signal_id, bucket) DO UPDATE SET
     last = CASE WHEN excluded.last_ts >= last_ts THEN excluded.last ELSE last END,
     last_ts = max(last_ts, excluded.last_ts)
 """
+
+
+def minute_rollups(signal: str) -> bool:
+    """Whether ``signal`` gets 1 min rollups: all but record-only HeishaMon signals and stats.
+
+    Parameters
+    ----------
+    signal
+        Signal id.
+    """
+    return not (signal.startswith(HEARTBEAT_PREFIX) or recorded_only(signal))
+
+
+def rollup_steps(signal: str) -> tuple[int, ...]:
+    """Return the rollup steps kept for ``signal`` (see :func:`minute_rollups`)."""
+    return ROLLUP_STEPS if minute_rollups(signal) else COARSE_STEPS
 
 
 class SampleKind(StrEnum):
@@ -412,6 +436,7 @@ class HistoryDatabase:
     _signal_meta: dict[str, tuple[str | None, str]] = field(default_factory=dict)
     _held: dict[int, _Held] = field(default_factory=dict)
     _max_holds: dict[int, float] = field(default_factory=dict)
+    _steps: dict[int, tuple[int, ...]] = field(default_factory=dict)
     _texts: dict[int, tuple[float, str]] = field(default_factory=dict)
 
     def write_snapshot(self, target: Path) -> None:
@@ -450,6 +475,7 @@ class HistoryDatabase:
         signal_id = int(row[0])
         self._signal_ids[sample.signal] = signal_id
         self._signal_meta[sample.signal] = meta
+        self._steps[signal_id] = rollup_steps(sample.signal)
         return signal_id
 
     def _text_rows(
@@ -505,16 +531,17 @@ class HistoryDatabase:
                     self._end_hold(sample, aggregates)
                     continue
                 signal_id = self._signal_id(sample)
+                steps = self._steps[signal_id]
                 held = self._held.get(signal_id)
                 if held is not None and sample.ts < held.ts:
                     result.skipped += 1
                     continue
                 if held is not None:
                     end = min(sample.ts, held.ts + sample.max_hold)
-                    _integrate(aggregates, signal_id, held.value, held.ts, end)
+                    _integrate(aggregates, signal_id, held.value, held.ts, end, steps)
                 if held is None or held.value != sample.value:
                     raw_rows.append((signal_id, sample.ts, sample.value))
-                for step in ROLLUP_STEPS:
+                for step in steps:
                     bucket = _bucket(sample.ts, step)
                     aggregates.setdefault((step, signal_id, bucket), _Aggregate()).add(
                         sample.value, 0.0, sample.ts
@@ -572,7 +599,8 @@ class HistoryDatabase:
             self._held[signal_id] = held
             return
         max_hold = self._max_holds.get(signal_id, 0.0)
-        _integrate(aggregates, signal_id, held.value, held.ts, min(gap.ts, held.ts + max_hold))
+        end = min(gap.ts, held.ts + max_hold)
+        _integrate(aggregates, signal_id, held.value, held.ts, end, rollup_steps(gap.signal))
 
     def apply_retention(self, retention: Retention, now: float) -> int:
         """Delete data older than the retention limits; a signal's newest raw sample stays.
@@ -635,6 +663,7 @@ def _integrate(
     value: float,
     start: float,
     end: float,
+    steps: tuple[int, ...] = ROLLUP_STEPS,
 ) -> None:
     """Add a value held from ``start`` to ``end`` to the aggregate of every rollup step it spans.
 
@@ -650,8 +679,10 @@ def _integrate(
         Start of the hold, Unix time.
     end
         End of the hold, Unix time.
+    steps
+        Rollup steps of the signal (:func:`rollup_steps`).
     """
-    for step in ROLLUP_STEPS:
+    for step in steps:
         cursor = start
         while cursor < end:
             bucket = _bucket(cursor, step)

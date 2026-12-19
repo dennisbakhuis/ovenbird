@@ -213,7 +213,7 @@ def bundle(
             "last_rehearsal": loop.release.last_rehearsal(),
         },
         "trial": supervision.status(now, history=history),
-        "signals": supervision.runtime.snapshot(now),
+        "signals": supervision.runtime.snapshot(now, full=True),
         "history_writer": history_writer_stats(supervision.runtime.history),
     }
     secrets = secret_values(settings)
