@@ -61,7 +61,9 @@
   and the integrator stays at or above that mark until the device reports again,
   so a reading nothing confirms cannot wind down the house's learned offset.
   Defrost, DHW and a wood-stove episode (which holds the integrator itself) defer
-  the undo to their end; the mark is kept meanwhile.
+  the undo to their end; the mark is kept meanwhile. While the room-sensor
+  fallback drives the feedback there is no undo and no mark: the integrator
+  follows the pump's thermostat like a live sensor.
 * **Plausibility cross-check** (optional): when the room value and the
   cross-check signal minus their slowly learned offset disagree by more than the
   threshold (1.5 K) for the sustain time (2 h), the room input counts as
@@ -536,6 +538,15 @@ class _Tick:
         if self.room is not None:
             return self.room
         return None if self.fallback is None else self.fallback.room
+
+    @property
+    def on_fallback(self) -> bool:
+        """Whether the pump's thermostat stands in for the room sensor this tick.
+
+        The lost sensor's rollback and its at-life mark do not apply then: the
+        integrator follows the fallback like a live sensor.
+        """
+        return self.room is None and self.fallback is not None and self.fallback.room is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1200,7 +1211,7 @@ class OvenbirdController:
             tick.implausible,
             stove=tick.stove.active,
             summer=tick.summer,
-            fallback=tick.room is None and tick.control_room is not None,
+            fallback=tick.on_fallback,
             room_target=(
                 tick.room_shift.override.kind
                 if tick.room_shift is not None and tick.room_shift.applied
@@ -1665,7 +1676,7 @@ class OvenbirdController:
             cycling=total.floor.cycling,
             dt=tick.dt,
         )
-        lost = tick.room_lost_at is not None
+        lost = tick.room_lost_at is not None and not tick.on_fallback
         at_life = integral_at_life(cfg, state, tick.room, tick.dt, lost=lost)
         integral, frozen_by = rollback(
             cfg,

@@ -30,6 +30,7 @@ from ovenbird_core.control import (
     ReasonCode,
     RoomFallbackConfig,
     RoomFeedbackConfig,
+    RoomProfile,
     RoomSensorProfile,
     StartRampConfig,
     StepResult,
@@ -448,6 +449,54 @@ class TestRoomFallback:
         assert term is not None
         assert "room value not trusted" in term.note
         assert results[-1].decision.controller_state["room_target_c"] == MIXED.comfort_room_c
+
+    @staticmethod
+    def wound_up(ctrl: OvenbirdController, room: float) -> OvenbirdState:
+        """Return the state after four hours of a running plant with the room at ``room``."""
+        warmup = every(replace(RUNNING, room=room, thermostat=room), 240, step=60.0)
+        return run(ctrl, warmup)[-1].state
+
+    @staticmethod
+    def on_warm_fallback(
+        ctrl: OvenbirdController, state: OvenbirdState
+    ) -> list[StepResult[OvenbirdState]]:
+        """Return twelve hours on a thermostat reading 22 °C after the sensor went silent."""
+        warm = replace(silent(22.0, thermostat_held_s=600.0), compressor_hz=35, outlet=26.0)
+        return run(ctrl, every(warm, 144, step=300.0, start=240 * 60.0), state=state)
+
+    @pytest.mark.parametrize("profile", [RoomProfile.PERIODIC, RoomProfile.ON_CHANGE])
+    def test_the_integrator_unwinds_on_the_fallback(self, profile: RoomProfile) -> None:
+        """A thermostat above target brings the integrator down for either sensor profile."""
+        ctrl = fallback_controller(room=RoomSensorProfile(kind=profile), comfort_room_c=20.5)
+        state = self.wound_up(ctrl, 20.0)
+        later = self.on_warm_fallback(ctrl, state)
+        used = [r for r in later if r.decision.controller_state.get("room_fallback")]
+        assert used
+        last = used[-1]
+        assert last.state.integral_k < state.integral_k - 0.2
+        assert last.state.integral_at_life_k is None
+        frozen = str(last.decision.controller_state.get("frozen_by") or "")
+        assert "room_lost_rollback" not in frozen
+
+    def test_the_wide_cap_unwinds_on_the_fallback(self) -> None:
+        """With the cap at 15 K a large integrator still comes down on the fallback."""
+        fb = replace(MIXED.feedback, upper_limit_k=15.0)
+        room = RoomSensorProfile(kind=RoomProfile.ON_CHANGE)
+        ctrl = fallback_controller(room=room, comfort_room_c=20.5, feedback=fb)
+        state = replace(self.wound_up(ctrl, 20.0), integral_k=10.0, integral_at_life_k=10.0)
+        later = self.on_warm_fallback(ctrl, state)
+        used = [r for r in later if r.decision.controller_state.get("room_fallback")]
+        assert used[-1].state.integral_k < 9.0
+
+    def test_the_lost_sensor_still_rolls_back_before_the_fallback(self) -> None:
+        """Until the fallback is used a lost ``on_change`` sensor keeps its rollback mark."""
+        room = RoomSensorProfile(kind=RoomProfile.ON_CHANGE)
+        ctrl = fallback_controller(room=room, comfort_room_c=20.5)
+        state = self.wound_up(ctrl, 20.0)
+        later = self.on_warm_fallback(ctrl, state)
+        before = [r for r in later if not r.decision.controller_state.get("room_fallback")]
+        assert before
+        assert before[0].state.integral_at_life_k is not None
 
     def test_carry_state_forgets_the_untrusted_time_without_the_fallback(self) -> None:
         """A configuration without the fallback drops since when the room is untrusted."""

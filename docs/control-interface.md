@@ -354,10 +354,12 @@ existed.
   a constant such as −128 or −78) and changed within `max_held_s` (24 h; a change time
   must be known). With the cross-check on the same signal its learned offset is taken
   off. The fallback input has the thermostat's step (`step_k`, 1 K) and drives the PI and
-  its integrator like the room sensor; it counts as reduced trust: the wood-stove
-  detection, the stove term and the pump power-off still see no trusted room value, and
-  a plan slice stays paused (`room_untrusted`). The room sensor takes over at its first
-  trusted value. The reason is `room_fallback`; the record adds `room_fallback`
+  its integrator like the room sensor: the lost sensor's rollback and its at-life mark do
+  not apply while the fallback is used, so the integrator follows the thermostat and
+  stays where the fallback left it when the fallback stops. It counts as reduced trust:
+  the wood-stove detection, the stove term and the pump power-off still see no trusted
+  room value, and a plan slice stays paused (`room_untrusted`). The room sensor takes
+  over at its first trusted value. The reason is `room_fallback`; the record adds `room_fallback`
   (true while used), `room_fallback_signal`, `room_fallback_c`, `room_untrusted_s`,
   `room_fallback_reason` (why the thermostat is not used although due),
   `room_fallback_held_s` and `room_fallback_offset_k`, and the state
