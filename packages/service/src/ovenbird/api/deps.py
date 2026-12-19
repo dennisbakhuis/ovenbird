@@ -30,7 +30,15 @@ from typing import TYPE_CHECKING, Any, Final
 
 from fastapi import HTTPException, Request
 
-from ovenbird.api.auth import Role, origin_allowed, origin_key, own_origin_host, scope_role
+from ovenbird.api.auth import (
+    Role,
+    Via,
+    origin_allowed,
+    origin_key,
+    own_origin_host,
+    scope_role,
+    scope_via,
+)
 from ovenbird.config import Settings
 from ovenbird.configstore import Actor
 
@@ -148,7 +156,8 @@ def principal(request: Request, settings: Settings) -> Principal:
         case Role.OPERATE:
             name = f"operate token from {source}"
         case Role.READ:
-            name = f"anonymous from {source}"
+            via = "read token" if scope_via(request.scope) is Via.TOKEN else "anonymous"
+            name = f"{via} from {source}"
     return Principal(role, Actor(name, source))
 
 

@@ -141,3 +141,32 @@ test('Settings → Protection holds the pro-mode switch with its warning', async
   await expect(card.getByTestId('pump-pro-warning')).toContainText('how the pump itself behaves');
   await expect(card.getByRole('switch', { name: /Pro mode for pump settings/ })).not.toBeChecked();
 });
+
+for (const name of ['read', 'operate'] as const) {
+  test(`with the ${name} role the pump rows are disabled before any write is tried`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, `pro:on.role:${name}.${tag()}`, baseURL);
+    await english(page, true);
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') requests.push(request.url());
+    });
+    await page.goto('./#/insights/pump');
+    await expect(page.getByTestId('pump-pro')).toBeVisible();
+    await expect(page.getByTestId('pump-edit-quiet_mode_priority')).toHaveCount(0);
+    await page.getByTestId('pump-group-quiet').locator('summary').click();
+    await expect(page.getByTestId('pump-not-admin').first()).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+}
+
+test('the admin role leaves the pump rows editable', async ({ page, context, baseURL }) => {
+  await scenario(context, `pro:on.${tag()}`, baseURL);
+  await english(page, true);
+  await page.goto('./#/insights/pump');
+  await expect(page.getByTestId('pump-pro').getByTestId('pump-edit-holiday_mode')).toBeEnabled();
+  await expect(page.getByTestId('pump-not-admin')).toHaveCount(0);
+});

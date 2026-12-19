@@ -485,6 +485,7 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_WEATHER_ENABLED` / `_LATITUDE` / `_LONGITUDE` / `_LOCATION_SOURCE` | `false` / unset / unset / `ha_zone_home` | forecast (opt-in; Open-Meteo, no key; location rounded to 0.01°, else HA's `zone.home`); see Weather |
 | `OVENBIRD_WEATHER_SIM_FILE` | unset | simulation only: the simulator's Open-Meteo cache the simulated forecast derives from (synthetic winter when unset) |
 | `OVENBIRD_OPERATE_TOKEN` | unset | environment only: bearer token (≥ 32 characters) of the operate role (validate, switch off and on) |
+| `OVENBIRD_READ_TOKEN` | unset | environment only: bearer token (≥ 32 characters, different from the operate token and the admin password) of the read role only, for a job that pulls `export/*` and `insight/*`; it can never operate or change configuration |
 | `OVENBIRD_CONFIG_SEED` | unset | export file that becomes version 1 of an empty configuration store |
 | `OVENBIRD_ALLOW_COMMANDS` | `false` | publish guard, environment only |
 | `OVENBIRD_COMMAND_BROKERS` | empty | publish guard, environment only (`host` or `host:port`, comma-separated) |
@@ -517,7 +518,7 @@ forgotten first. WebSocket handshakes from browsers must come from the service's
 origin (same scheme, host and port as the request) or one in
 `OVENBIRD_HTTP_ALLOWED_ORIGINS`. Roles: `read` (any authenticated request; without an
 admin password a loopback-only service serves requests without credentials as `read`),
-`operate` (`Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>`, same lockout as Basic) and
+`operate` (`Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>`, same lockout as Basic; a request with `Authorization: Bearer <OVENBIRD_READ_TOKEN>` is served as `read`) and
 `admin` (Basic admin, or the ingress source). Every state-changing request needs
 `Content-Type: application/json`, the header `X-Ovenbird-Request: 1`, an own or allowed
 `Origin` when sent, `Sec-Fetch-Site: same-origin` when sent, and a body of at most

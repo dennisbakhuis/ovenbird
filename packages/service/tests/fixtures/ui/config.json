@@ -1537,6 +1537,13 @@
       "stored": null,
       "value": null
     },
+    "read_token": {
+      "default": null,
+      "locked": true,
+      "source": "default",
+      "stored": null,
+      "value": "unset"
+    },
     "safety_defrost_low_flow": {
       "default": "auto",
       "locked": false,

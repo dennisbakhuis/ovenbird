@@ -215,6 +215,21 @@ function windowQuery(from?: Date, to?: Date, extra: Record<string, string | numb
   return text ? `?${text}` : '';
 }
 
+/**
+ * Who the service takes the caller for. Hand-written until `api-types` is regenerated with
+ * `GET auth/me`; then use `Schemas['AuthMe']`.
+ */
+export interface AuthMe {
+  role: 'read' | 'operate' | 'admin';
+  via: 'ingress' | 'basic' | 'token' | 'anonymous';
+  admin_configured: boolean;
+}
+
+/**
+ * Fetch the caller's role (`GET auth/me`); an older service answers 404.
+ */
+export const fetchAuthMe = (signal?: AbortSignal) => getJson<AuthMe>('api/v1/auth/me', signal);
+
 export const fetchHealth = (signal?: AbortSignal) => getJson<Health>('api/v1/health', signal);
 
 /**

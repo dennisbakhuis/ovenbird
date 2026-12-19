@@ -267,15 +267,10 @@ test.describe('Status problems', () => {
     context,
     baseURL,
   }) => {
-    await scenario(context, 'alarms:critical', baseURL);
+    await scenario(context, 'alarms:critical.role:operate', baseURL);
     await english(page);
-    await page.route('**/api/v1/control/pause', (route) =>
-      route.fulfill({ status: 403, json: { detail: 'forbidden' } }),
-    );
     await page.goto('./#/status');
     const card = page.locator('[data-problem="alarm:outlet_overshoot"]');
-    await expect(card.getByTestId('problem-undo')).toBeEnabled();
-    await card.getByTestId('problem-pause').click();
     await expect(card.getByTestId('problem-undo')).toBeDisabled();
     await expect(card.getByTestId('problem-diagnostics')).toBeDisabled();
     await expect(card.getByTestId('problem-admin-only')).toHaveText(

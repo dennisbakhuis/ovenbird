@@ -2,7 +2,7 @@ import { asCurve, curveWater } from '../src/lib/core/curve.ts';
 import type { ConfigDoc } from '../src/lib/core/types';
 import { MOCK_ENV_NOTIFY, type ConfigState } from './config.ts';
 import { health } from './fixtures.ts';
-import type { Scenario } from './scenario.ts';
+import { notAdmin, type Scenario } from './scenario.ts';
 import type { MockResult } from './trial.ts';
 
 const MINUTE = 60_000;
@@ -206,7 +206,7 @@ export function envelopeProof(
   doc: ConfigDoc,
   paused: boolean,
 ): MockResult {
-  if (scenario.role === 'viewer')
+  if (notAdmin(scenario))
     return { status: 403, body: { detail: 'this action needs the admin role' } };
   const action = body['action'];
   if (action !== 'confirm' && action !== 'clear')

@@ -133,12 +133,13 @@ Two kinds of settings:
 | `OVENBIRD_LOG_LEVEL` | `INFO` |
 
 Secrets (`mqtt_password`, `ha_token`, `admin_password`, `operate_token`,
-`notify_ntfy_topic`, `notify_ntfy_token`, `notify_telegram_token`, `notify_deadman_url`)
+`read_token`, `notify_ntfy_topic`, `notify_ntfy_token`, `notify_telegram_token`, `notify_deadman_url`)
 are never logged and appear as `set`/`unset` in the API. Only the Home Assistant token,
 the broker password and the Telegram bot token can be stored, and only when they are
 entered in the app (below); the others are never stored. Keep them in an env file of mode `0600`
 outside the data directory. Leave `OVENBIRD_OPERATE_TOKEN` unset until the HA
-integration needs it.
+integration needs it. `OVENBIRD_READ_TOKEN` (at least 32 characters, different from the other
+credentials) is the token for a scheduled job that only pulls data (`docs/data-export.md`).
 
 ### Host check and the admin password
 

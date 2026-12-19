@@ -27,7 +27,7 @@ SUPERVISOR_HA_URL: Final = "http://supervisor/core"
 INGRESS_SOURCE: Final = "172.30.32.2"
 INGRESS_BIND_HOST: Final = "0.0.0.0"  # noqa: S104
 ENV_ONLY_FIELDS: Final = frozenset(
-    {"allow_commands", "command_brokers", "simulation", "operate_token"}
+    {"allow_commands", "command_brokers", "simulation", "operate_token", "read_token"}
 )
 SECRET_FIELDS: Final = frozenset(
     {
@@ -35,6 +35,7 @@ SECRET_FIELDS: Final = frozenset(
         "ha_token",
         "admin_password",
         "operate_token",
+        "read_token",
         "notify_ntfy_topic",
         "notify_ntfy_token",
         "notify_telegram_token",

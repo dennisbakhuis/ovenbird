@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- `GET api/v1/auth/me` returns the role of the caller; the UI knows it at start.
+- `OVENBIRD_READ_TOKEN`: a bearer token of the read role only, for a job that pulls the export and insight endpoints.
+
 ## [0.8.7] - 2026-12-16
 
 The published image with the 0.8.5 changes. 0.8.6 was tagged, but its image build stopped on

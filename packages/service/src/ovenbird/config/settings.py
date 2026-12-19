@@ -42,7 +42,11 @@ from ovenbird.config.sources import (
     apply_ingress_mode,
     options_file,
 )
-from ovenbird.config.validation.access import check_bind, check_simulation
+from ovenbird.config.validation.access import (
+    check_bind,
+    check_distinct_credentials,
+    check_simulation,
+)
 from ovenbird.config.validation.duty import check_duty_range
 from ovenbird.config.validation.ha import check_ha, valid_ha_signal
 from ovenbird.config.validation.issues import raise_issues
@@ -337,6 +341,10 @@ class Settings(
         (``GET api/v1/insight/periods``), so a change applies to the whole history.
     operate_token
         Bearer token of the operate role (at least 32 characters); environment only.
+    read_token
+        Bearer token of the read role only (at least 32 characters, different from the operate
+        token and the admin password), for a job that pulls ``export/*`` and ``insight/*``;
+        environment only.
     notify_ntfy_url
         ntfy server (``https://ntfy.sh`` or a local one) for alarm notifications;
         unset disables them. Environment or options file only, like the topic.
@@ -485,6 +493,7 @@ class Settings(
         if self.simulation:
             check_simulation(self)
         check_bind(self)
+        check_distinct_credentials(self)
         raise_issues(self)
         return self
 

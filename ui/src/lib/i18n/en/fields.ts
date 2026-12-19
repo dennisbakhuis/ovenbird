@@ -266,6 +266,7 @@ export const fields = {
   'cfg.mqtt_tls.label': 'MQTT over TLS',
   'cfg.mqtt_username.label': 'MQTT user name',
   'cfg.operate_token.label': 'Operate token',
+  'cfg.read_token.label': 'Read-only token',
   'cfg.safety_defrost_max_s.label': 'Longest defrost',
   'cfg.safety_flow_sustain_s.label': 'Low flow duration',
   'cfg.safety_interval_s.label': 'Safety check interval',

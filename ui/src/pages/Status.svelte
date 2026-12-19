@@ -29,6 +29,7 @@
   import Why from '$ui/Why.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
   import { modeView } from '$lib/core/mode';
+  import { role } from '$lib/core/role.svelte';
   import ActivityTimeline from '$components/activity/ActivityTimeline.svelte';
   import {
     groupCommands,
@@ -279,6 +280,11 @@
 
   $effect(() => {
     void live.decisionSeq;
+    if (role.admin === false) {
+      audit = [];
+      auditState = 'forbidden';
+      return;
+    }
     const from = new Date(windowFrom);
     const to = new Date(windowTo);
     const controller = new AbortController();
