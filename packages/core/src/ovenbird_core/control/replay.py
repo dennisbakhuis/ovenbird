@@ -59,6 +59,7 @@ STATE_TIME_FIELDS: Final = frozenset(
         "stopped_at",
         "crosscheck_since",
         "room_lost_at",
+        "room_untrusted_since",
         "stove_since",
         "stove_low_at",
         "stove_trusted_since",
@@ -148,6 +149,8 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             "power_panel_off",
         ):
             values[item.name] = bool(raw)
+        elif item.name == "ramp_restarts":
+            values[item.name] = _int(raw) or 0
         elif item.name in ("setpoint", "pump_duty", "quiet_level"):
             values[item.name] = _int(raw)
         elif isinstance(default, float):
@@ -298,6 +301,7 @@ def replay_inputs(
             actual[ACTUAL_SIGNALS[ref.signal]] = _actual(ref)
         elif ref.source is not None:
             signals[ref.signal] = _view(ref, now)
+    _restore_fallback_held(signals, record.controller_state)
     snapshot = Snapshot(
         now=now,
         signals=MappingProxyType(signals),
@@ -322,6 +326,20 @@ def replay_inputs(
         ),
         power_command=_power_command(record.controller_state.get("power_command")),
     )
+
+
+def _restore_fallback_held(
+    signals: dict[SignalId, SignalView], state: Mapping[str, StateValue]
+) -> None:
+    """Give the fallback thermostat's view the change age kept in ``room_fallback_held_s``.
+
+    An input reference carries no change age, and the room-sensor fallback only uses a
+    thermostat value whose change age is known.
+    """
+    signal = state.get("room_fallback_signal")
+    view = signals.get(signal) if isinstance(signal, str) else None
+    if view is not None:
+        signals[view.signal] = replace(view, held=_float(state.get("room_fallback_held_s")))
 
 
 def _power_command(value: StateValue) -> PowerCommand:

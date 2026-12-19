@@ -30,6 +30,7 @@ from ovenbird.config.values import (
     CurvePairs,
     DefrostLowFlowMode,
     EmitterName,
+    QuietDefrostName,
     QuietWindowSetting,
     RoomProfileName,
     SetpointRegister,
@@ -44,8 +45,10 @@ from ovenbird_core.control import (
     OvenbirdConfig,
     PowerConfig,
     PumpDutyConfig,
+    QuietDefrost,
     QuietModeConfig,
     QuietStartConfig,
+    RoomFallbackConfig,
     RoomFeedbackConfig,
     RoomProfile,
     RoomSensorProfile,
@@ -81,6 +84,14 @@ class ControlSettings(FeatureSettings):
         range and how far it may be from the pump's sensor.
     control_pump_duty
         Let the controller set the maximum pump duty (off by default).
+    control_room_fallback_enabled
+        Use the pump's room thermostat (``main/Room_Thermostat_Temp``) as the room input
+        after a long room-sensor silence (off by default; needs a room sensor).
+    control_room_fallback_after_s, control_room_fallback_min_c, control_room_fallback_max_c,
+    control_room_fallback_max_held_s
+        :class:`~ovenbird_core.control.RoomFallbackConfig`: how long the room sensor must
+        have given no trusted value, the thermostat's plausible range and how long its
+        value may stay unchanged.
     """
 
     control_mode: ControlModeName = "shadow"
@@ -95,6 +106,11 @@ class ControlSettings(FeatureSettings):
         RoomSensorProfile, "liveness"
     )
     control_room_crosscheck_signal: str | None = core_field(RoomSensorProfile, "crosscheck")
+    control_room_fallback_enabled: bool = False
+    control_room_fallback_after_s: float = core_field(RoomFallbackConfig, "after_s")
+    control_room_fallback_min_c: float = core_field(RoomFallbackConfig, "plausible_min_c")
+    control_room_fallback_max_c: float = core_field(RoomFallbackConfig, "plausible_max_c")
+    control_room_fallback_max_held_s: float = core_field(RoomFallbackConfig, "max_held_s")
     control_outside_signal: str | None = core_field(OutsideSource, "signal", unset=True)
     control_outside_max_age_s: float = core_field(OutsideSource, "max_age_s")
     control_outside_plausible_min_c: float = core_field(OutsideSource, "plausible_min_c")
@@ -285,6 +301,15 @@ class TuningSettings(FeatureSettings):
         fixed water temperature. Independent of the room feedback.
     control_feedback_enabled
         Room feedback (PI) on; off leaves the curve (or fixed temperature) only.
+    control_feedback_upper_limit_k
+        How far the room feedback may raise the water (0 to 15 K); unset takes the
+        correction limit ``control_feedback_output_limit_k``, which stays the cooling limit.
+    control_ramp_restart, control_ramp_relaxed_hz, control_ramp_tcap, control_ramp_tcap_hz,
+    control_ramp_tcap_below_c, control_ramp_max_restarts
+        Frequency-based soft start (off by default, see
+        :class:`~ovenbird_core.control.StartRampConfig`): restart the start ramp's hold
+        while the compressor runs above 21 Hz (a T-CAP unit: 36 Hz below 5 °C outside),
+        at most 7 times per run.
     control_quiet_windows
         Up to four daily quiet-mode windows.
     control_quiet_enabled
@@ -298,6 +323,9 @@ class TuningSettings(FeatureSettings):
     control_quiet_start_min_outside_c
         No quiet mode around a start below this filtered outside temperature (-25 to
         15 °C, -5 °C), so a start on a cold night keeps full power.
+    control_quiet_start_defrost
+        Quiet level during a defrost: ``keep`` (default) or ``default_level`` (the
+        scheduled level, as HeishaMoNR).
     """
 
     control_curve: CurvePairs | None = None
@@ -315,6 +343,7 @@ class TuningSettings(FeatureSettings):
     control_feedback_integral_limit_k: float | None = core_field(
         RoomFeedbackConfig, "integral_limit_k", unset=True
     )
+    control_feedback_upper_limit_k: float | None = core_field(RoomFeedbackConfig, "upper_limit_k")
     control_max_supply_c: float | None = core_field(SafetyLimits, "max_supply_c", unset=True)
     control_deadband_k: float | None = core_field(SetpointStageConfig, "deadband_k", unset=True)
     control_dwell_s: float | None = core_field(SetpointStageConfig, "dwell_s", unset=True, ge=300.0)
@@ -326,6 +355,12 @@ class TuningSettings(FeatureSettings):
     control_ramp_release_k_per_h: float | None = core_field(
         StartRampConfig, "release_k_per_h", unset=True
     )
+    control_ramp_restart: bool = core_field(StartRampConfig, "restart")
+    control_ramp_relaxed_hz: float = core_field(StartRampConfig, "relaxed_hz")
+    control_ramp_tcap: bool = core_field(StartRampConfig, "tcap")
+    control_ramp_tcap_hz: float = core_field(StartRampConfig, "tcap_hz")
+    control_ramp_tcap_below_c: float = core_field(StartRampConfig, "tcap_below_c")
+    control_ramp_max_restarts: int = core_field(StartRampConfig, "max_restarts")
     control_cycling_enabled: bool | None = core_field(CyclingConfig, "enabled", unset=True)
     control_cycling_min_run_s: float | None = core_field(CyclingConfig, "min_run_s", unset=True)
     control_quiet_windows: tuple[QuietWindowSetting, ...] = Field(
@@ -337,6 +372,7 @@ class TuningSettings(FeatureSettings):
     control_quiet_start_level: int = core_field(QuietStartConfig, "level")
     control_quiet_start_arm: bool = core_field(QuietStartConfig, "arm_before_start")
     control_quiet_start_min_outside_c: float = core_field(QuietStartConfig, "min_outside_c")
+    control_quiet_start_defrost: QuietDefrostName = core_field(QuietStartConfig, "defrost")
     control_timezone: str = core_field(QuietModeConfig, "timezone")
     control_envelope_curve: CurvePairs | None = None
     control_envelope_below_k: float | None = core_field(
@@ -512,6 +548,7 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         kp=pick(settings.control_feedback_kp, fb.kp) if enabled else 0.0,
         ti_s=pick(settings.control_feedback_ti_s, fb.ti_s) if enabled else 0.0,
         output_limit_k=pick(settings.control_feedback_output_limit_k, fb.output_limit_k),
+        upper_limit_k=settings.control_feedback_upper_limit_k,
         integral_limit_k=pick(settings.control_feedback_integral_limit_k, fb.integral_limit_k),
         max_integration_step_s=pick(
             settings.control_feedback_max_integration_step_s, fb.max_integration_step_s
@@ -534,6 +571,12 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
             below_outlet_k=pick(settings.control_ramp_below_outlet_k, ramp.below_outlet_k),
             max_below_curve_k=pick(settings.control_ramp_max_below_curve_k, ramp.max_below_curve_k),
             release_k_per_h=pick(settings.control_ramp_release_k_per_h, ramp.release_k_per_h),
+            restart=settings.control_ramp_restart,
+            relaxed_hz=settings.control_ramp_relaxed_hz,
+            tcap=settings.control_ramp_tcap,
+            tcap_hz=settings.control_ramp_tcap_hz,
+            tcap_below_c=settings.control_ramp_tcap_below_c,
+            max_restarts=settings.control_ramp_max_restarts,
         ),
         cycling=CyclingConfig(
             enabled=pick(settings.control_cycling_enabled, cyc.enabled),
@@ -576,6 +619,7 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
                 level=settings.control_quiet_start_level,
                 arm_before_start=settings.control_quiet_start_arm,
                 min_outside_c=settings.control_quiet_start_min_outside_c,
+                defrost=QuietDefrost(settings.control_quiet_start_defrost),
             )
             if settings.control_quiet_start_enabled
             else None
@@ -586,6 +630,19 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         power=power_config(settings),
         outside=outside_source(settings),
         plan_rule_max_k=settings.control_plan_rule_max_k,
+        room_fallback=room_fallback(settings),
+    )
+
+
+def room_fallback(settings: Settings) -> RoomFallbackConfig | None:
+    """Return the room-sensor fallback (``None``: off, or no room sensor to fall back from)."""
+    if not settings.control_room_fallback_enabled or settings.control_room_signal is None:
+        return None
+    return RoomFallbackConfig(
+        after_s=settings.control_room_fallback_after_s,
+        plausible_min_c=settings.control_room_fallback_min_c,
+        plausible_max_c=settings.control_room_fallback_max_c,
+        max_held_s=settings.control_room_fallback_max_held_s,
     )
 
 

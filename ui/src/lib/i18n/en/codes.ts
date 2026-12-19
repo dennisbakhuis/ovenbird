@@ -287,6 +287,9 @@ export const codes = {
   audit_mqtt_connection_reverted: 'MQTT broker change reverted',
   reason_pump_off_panel: 'Pump off at the panel',
   reason_pump_power_on: 'Pump switched on again',
+  reason_room_fallback: 'Pump thermostat as room value',
+  explain_reason_room_fallback:
+    'The room sensor has given no trusted value for hours, so room correction uses the heat pump’s own room thermostat ({room} °C against a target of {target} °C) and adjusts the heating curve’s {curve} °C by {feedback}. Water setpoint {setpoint} °C.',
   explain_reason_pump_off_panel:
     'The pump is switched off at the wall panel, so ovenbird counts the whole system as off and sends nothing until it is switched on again.',
   explain_reason_pump_power_on:

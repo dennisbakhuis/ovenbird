@@ -155,7 +155,12 @@ from typing import Final
 from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.control import power as power_mode
 from ovenbird_core.control import stove as stove_mode
-from ovenbird_core.control.config import OutsideSource, OvenbirdConfig
+from ovenbird_core.control.config import (
+    OutsideSource,
+    OvenbirdConfig,
+    QuietDefrost,
+    RoomFallbackConfig,
+)
 from ovenbird_core.control.curve import filter_outside
 from ovenbird_core.control.integrator import freezes, integral_at_life, integrate, rollback
 from ovenbird_core.control.notes import (
@@ -232,12 +237,13 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     The issued setpoint, its change time (dwell timer), the run and filter state
     survive, so a new configuration moves the setpoint only through deadband and
     dwell (or a hard constraint). The integrator and its mark at the room
-    sensor's last proof of life are clamped to the new limit, and reset (the mark
+    sensor's last proof of life are clamped to the new limits, and reset (the mark
     forgotten) when the new configuration has no integral part; a disabled start ramp
-    ends a running ramp; a changed cross-check signal forgets the learned offset;
-    a configuration without wood-stove mode ends an episode and forgets its state
-    (an episode otherwise continues under the new thresholds); a configuration without
-    the summer switch forgets its slow mean and turns it off.
+    ends a running ramp; a configuration without the room-sensor fallback forgets
+    since when the room sensor is untrusted; a changed cross-check signal forgets the
+    learned offset; a configuration without wood-stove mode ends an episode and
+    forgets its state (an episode otherwise continues under the new thresholds); a
+    configuration without the summer switch forgets its slow mean and turns it off.
 
     Parameters
     ----------
@@ -252,15 +258,22 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
         The state to continue with under ``new``.
     """
     feedback = new.feedback
-    limit = feedback.integral_limit_k
     proportional_only = feedback.ki_per_s == 0.0
-    integral = 0.0 if proportional_only else min(max(state.integral_k, -limit), limit)
+    integral = 0.0 if proportional_only else feedback.clamp_integral(state.integral_k)
     mark = state.integral_at_life_k
     if mark is not None:
-        mark = None if proportional_only else min(max(mark, -limit), limit)
+        mark = None if proportional_only else feedback.clamp_integral(mark)
     carried = replace(state, integral_k=integral, integral_at_life_k=mark)
     if not new.ramp.enabled and carried.ramp_phase is not RampPhase.IDLE:
-        carried = replace(carried, ramp_phase=RampPhase.IDLE, ramp_elapsed_s=0.0, ramp_cap=None)
+        carried = replace(
+            carried,
+            ramp_phase=RampPhase.IDLE,
+            ramp_elapsed_s=0.0,
+            ramp_cap=None,
+            ramp_restarts=0,
+        )
+    if new.room_fallback is None:
+        carried = replace(carried, room_untrusted_since=None)
     if old.room.crosscheck != new.room.crosscheck:
         carried = replace(
             carried, crosscheck_offset_k=None, crosscheck_since=None, crosscheck_latched=None
@@ -394,6 +407,7 @@ class _Observed:
     outside: float | None
     curve: CurveOutside
     outlet: float | None
+    frequency: float | None
     running: bool | None
     defrost: bool | None
     dhw: bool | None
@@ -454,6 +468,35 @@ def _powered(actual: ActualValue | None) -> bool | None:
     return None
 
 
+def _thermostat(fc: RoomFallbackConfig, view: SignalView | None) -> tuple[float | None, str]:
+    """Return the pump thermostat's usable value, or ``None`` and why it is not used.
+
+    Parameters
+    ----------
+    fc
+        Fallback configuration (plausible range, longest unchanged time).
+    view
+        Latest reading of the thermostat's signal.
+    """
+    if view is None or view.age is None:
+        return None, "has no value"
+    if view.reason is not None or not view.fresh:
+        return None, "is stale"
+    value = as_number(view.value)
+    if value is None:
+        return None, "is not a number"
+    if not fc.plausible_min_c <= value <= fc.plausible_max_c:
+        return None, (
+            f"is implausible, {value:g} °C is outside "
+            f"{fc.plausible_min_c:g}…{fc.plausible_max_c:g} °C"
+        )
+    if view.held is None:
+        return None, "has no known change time yet"
+    if view.held > fc.max_held_s:
+        return None, "has not changed for too long (a constant default)"
+    return value, ""
+
+
 @dataclass(frozen=True, slots=True)
 class _Tick:
     """What one controlled tick sees before any term is computed."""
@@ -485,6 +528,56 @@ class _Tick:
     lost_for: float
     fade: float
     pump_off: bool = False
+    fallback: _Fallback | None = None
+
+    @property
+    def control_room(self) -> RoomInput | None:
+        """The room value the feedback works on: the trusted one, else the fallback's."""
+        if self.room is not None:
+            return self.room
+        return None if self.fallback is None else self.fallback.room
+
+
+@dataclass(frozen=True, slots=True)
+class _Fallback:
+    """The room-sensor fallback of one tick (only with the fallback configured).
+
+    Parameters
+    ----------
+    since
+        Since when the room sensor has given no trusted value (``None``: it is trusted).
+    room
+        The fallback room input when it is used this tick.
+    reason
+        Why the thermostat is not used although the fallback is due.
+    held_s
+        Seconds since the thermostat's value last changed, if known.
+    offset_k
+        The cross-check's learned offset taken off the thermostat, if any.
+    untrusted_s
+        How long the room sensor has given no trusted value.
+    """
+
+    since: float | None
+    room: RoomInput | None = None
+    reason: str | None = None
+    held_s: float | None = None
+    offset_k: float | None = None
+    untrusted_s: float | None = None
+
+    @property
+    def clause(self) -> str | None:
+        """The note's clause naming the fallback input (``None`` while it is not used)."""
+        if self.room is None:
+            return None
+        hours = (self.untrusted_s or 0.0) / 3600.0
+        text = (
+            f"fallback room input {self.room.source} (no trusted room sensor value for "
+            f"{hours:.1f} h"
+        )
+        if self.offset_k is not None:
+            text += f"; cross-check offset {signed(self.offset_k)} K taken off"
+        return text + ")"
 
 
 @dataclass(frozen=True, slots=True)
@@ -635,6 +728,9 @@ class OvenbirdController:
         crosscheck = self.config.room.crosscheck
         if crosscheck is not None:
             refs.append(_view_ref(snapshot, crosscheck))
+        fallback = self.config.room_fallback
+        if fallback is not None and fallback.signal != crosscheck:
+            refs.append(_view_ref(snapshot, fallback.signal))
         stove = self.config.stove
         if stove is not None and stove.reference is not None:
             refs.append(_view_ref(snapshot, stove.reference))
@@ -651,6 +747,7 @@ class OvenbirdController:
             outside=outside,
             curve=curve_outside(self.config.outside, snapshot, outside),
             outlet=outlet,
+            frequency=_fresh_number(snapshot.get(HeishaSignal.COMPRESSOR_FREQ)),
             running=running.value,
             defrost=defrost.value,
             dhw=dhw.value,
@@ -686,21 +783,25 @@ class OvenbirdController:
         dt = 0.0 if state.last_tick_at is None else max(0.0, now - state.last_tick_at)
         running, started, stopped = state.running, state.run_started_at, state.stopped_at
         phase, elapsed, cap = state.ramp_phase, state.ramp_elapsed_s, state.ramp_cap
+        restarts = state.ramp_restarts
         if observed.running is True:
             if state.running is False:
                 started = now
-                phase, elapsed, cap = RampPhase.IDLE, 0.0, None
+                phase, elapsed, cap, restarts = RampPhase.IDLE, 0.0, None, 0
                 quiet_start = observed.dhw is False and observed.defrost is False
                 if self.config.ramp.enabled and quiet_start:
                     phase = RampPhase.HOLD
             elif state.running is True and phase is not RampPhase.IDLE:
                 if observed.defrost is not True:
+                    before = elapsed
                     elapsed += dt
+                    if self._restarts_hold(before, elapsed, restarts, observed):
+                        elapsed, restarts = 0.0, restarts + 1
             running = True
         elif observed.running is False:
             if state.running is True:
                 stopped = now
-            started, phase, elapsed, cap = None, RampPhase.IDLE, 0.0, None
+            started, phase, elapsed, cap, restarts = None, RampPhase.IDLE, 0.0, None, 0
             running = False
         outside_filtered, outside_at = state.outside_filtered, state.outside_at
         if observed.curve.value is not None:
@@ -730,6 +831,7 @@ class OvenbirdController:
             ramp_phase=phase,
             ramp_elapsed_s=elapsed,
             ramp_cap=cap,
+            ramp_restarts=restarts,
             outside_filtered=outside_filtered,
             outside_at=outside_at,
             summer_mean_c=summer[0],
@@ -737,6 +839,31 @@ class OvenbirdController:
             summer_mean_from=summer[2],
             summer_active=summer[3],
         )
+
+    def _restarts_hold(
+        self, before: float, elapsed: float, restarts: int, observed: _Observed
+    ) -> bool:
+        """Whether the start ramp's hold phase starts again at this tick.
+
+        With the frequency-based restart, when the hold ends at this tick (its run time
+        crosses ``hold_s``) while the compressor still runs above its relaxed frequency
+        and fewer than ``max_restarts`` restarts happened in this run.
+
+        Parameters
+        ----------
+        before, elapsed
+            Hold run time before and after this tick, in s.
+        restarts
+            Restarts so far in this run.
+        observed
+            What this tick read from the snapshot (frequency, outside temperature).
+        """
+        rc = self.config.ramp
+        if not rc.restart or restarts >= rc.max_restarts or observed.frequency is None:
+            return False
+        if not before < rc.hold_s <= elapsed:
+            return False
+        return observed.frequency > rc.threshold_hz(observed.outside)
 
     def _track_summer(
         self, state: OvenbirdState, observed: _Observed, now: float
@@ -1053,6 +1180,7 @@ class OvenbirdController:
                 ramp_cap=total.ramp.cap,
                 pump_duty=duty,
                 quiet_level=quiet,
+                room_untrusted_since=None if tick.fallback is None else tick.fallback.since,
                 crosscheck_offset_k=tick.check.offset,
                 crosscheck_since=tick.check.since,
                 crosscheck_latched=tick.check.latched,
@@ -1067,11 +1195,12 @@ class OvenbirdController:
             None if tick.plan is None else tick.plan.applied,
             tick.defrost,
             tick.dhw,
-            tick.room,
+            tick.control_room,
             inputs,
             tick.implausible,
             stove=tick.stove.active,
             summer=tick.summer,
+            fallback=tick.room is None and tick.control_room is not None,
             room_target=(
                 tick.room_shift.override.kind
                 if tick.room_shift is not None and tick.room_shift.applied
@@ -1216,6 +1345,8 @@ class OvenbirdController:
             else None
         )
         lost_for = 0.0 if room_lost_at is None else now - room_lost_at
+        fallback = self._fallback(state, inputs, room, check, now)
+        control_room = room if room is not None or fallback is None else fallback.room
         return _Tick(
             now=now,
             dt=dt,
@@ -1248,12 +1379,70 @@ class OvenbirdController:
             implausible=implausible,
             reference_c=reference_c,
             stove=stove,
-            pi_room=None if stove.active or summer else room,
+            pi_room=None if stove.active or summer else control_room,
             room_lost_at=room_lost_at,
             lost_for=lost_for,
             fade=max(0.0, 1.0 - lost_for / HELD_INTEGRAL_FADE_S),
             pump_off=observed.pump is False,
+            fallback=fallback,
         )
+
+    def _fallback(
+        self,
+        state: OvenbirdState,
+        inputs: ControlInputs,
+        room: RoomInput | None,
+        check: _Check,
+        now: float,
+    ) -> _Fallback | None:
+        """Return the room-sensor fallback of this tick (``None`` without it configured).
+
+        The untrusted time starts when the room sensor's value stops being trusted (after
+        a restart, at its last proof of life when that is known); once it reaches
+        ``after_s`` the pump's thermostat is used while it is fresh, plausible and moving
+        (see :class:`~ovenbird_core.control.config.RoomFallbackConfig`).
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking.
+        inputs
+            Controller inputs of this tick (snapshot, room input).
+        room
+            The room sensor's trusted value, ``None`` when unusable.
+        check
+            Outcome of the plausibility cross-check (its learned offset).
+        now
+            Monotonic time of this tick, in s.
+        """
+        fc = self.config.room_fallback
+        if fc is None:
+            return None
+        if room is not None:
+            return _Fallback(None)
+        since = state.room_untrusted_since
+        if since is None:
+            seen = inputs.room
+            known = seen is not None and not seen.fresh and seen.age is not None
+            since = now - (seen.age or 0.0) if known and seen is not None else now
+        untrusted = now - since
+        if untrusted < fc.after_s:
+            return _Fallback(since, untrusted_s=untrusted)
+        view = inputs.snapshot.get(fc.signal)
+        held = None if view is None else view.held
+        offset = check.offset if self.config.room.crosscheck == fc.signal else None
+        value, why = _thermostat(fc, view)
+        if value is None:
+            return _Fallback(since, reason=why, held_s=held, untrusted_s=untrusted)
+        fallback_room = RoomInput(
+            value if offset is None else value - offset,
+            None if view is None else view.age,
+            True,
+            fc.signal,
+            quantum_k=fc.step_k,
+            held_s=held,
+        )
+        return _Fallback(since, fallback_room, None, held, offset, untrusted)
 
     def _sum(self, state: OvenbirdState, tick: _Tick) -> _Sum:
         """Add the terms up to the continuous, safety-clamped ``pre_round`` (stages 3-4).
@@ -1284,7 +1473,7 @@ class OvenbirdController:
             state,
             target,
             stove=tick.stove.active,
-            room=tick.room,
+            room=tick.control_room,
             fresh_room=tick.fresh_room,
             implausible=tick.implausible,
             deviation=tick.check.deviation,
@@ -1292,6 +1481,7 @@ class OvenbirdController:
             fade=tick.fade,
             lost_for=tick.lost_for,
             summer=tick.summer,
+            fallback=None if tick.fallback is None else tick.fallback.clause,
         )
         terms.append(feedback.term)
         plan_raw, plan_w, plan_t = plan_term(cfg, shift, tick.outside_f, pi_room=tick.pi_room)
@@ -1453,8 +1643,8 @@ class OvenbirdController:
         frozen_by = freezes(
             defrost=tick.defrost,
             dhw=tick.dhw,
-            implausible=tick.implausible,
-            room=tick.room,
+            implausible=tick.implausible and tick.control_room is None,
+            room=tick.control_room,
             seen=tick.seen,
             stove=tick.stove.active,
             manual=tick.manual_setpoint is not None,
@@ -1554,7 +1744,7 @@ class OvenbirdController:
         )
         extra: dict[str, StateValue] = {
             "frozen_by": ",".join(frozen_by) or None,
-            "room_target_c": total.target if tick.room is not None else None,
+            "room_target_c": total.target if tick.control_room is not None else None,
             "room_error_k": feedback.error,
             "dwell_remaining_s": dwell_left,
             "safety_low_c": bounds.low,
@@ -1569,9 +1759,15 @@ class OvenbirdController:
         extra |= self._manual_extra(tick)
         extra |= self._summer_extra(tick)
         extra |= self._power_extra(state, inputs, observed, power)
+        quiet_defrost = self._quiet_defrost(observed, new_state)
         if cfg.quiet_start is not None:
             extra["quiet_start"] = self._quiet_window(state, inputs, observed)
             extra["quiet_start_armed"] = self._quiet_armed(state, observed)
+            if cfg.quiet_start.defrost is not QuietDefrost.KEEP:
+                extra["quiet_start_defrost"] = cfg.quiet_start.defrost.value
+        if cfg.ramp.restart:
+            extra["ramp_relaxed_hz"] = cfg.ramp.threshold_hz(observed.outside)
+        extra |= self._fallback_extra(tick)
         if not cfg.weather_compensation:
             extra["base"] = "fixed"
         if cfg.outside is not None:
@@ -1617,6 +1813,8 @@ class OvenbirdController:
                 cycling_lift_k=floor.cycling,
                 integer_clamp=setpoint.integer_clamp,
                 dwell_left_s=dwell_left,
+                fallback=None if tick.fallback is None else tick.fallback.clause,
+                quiet_defrost=quiet_defrost,
             )
         )
         if power.sentence is not None:
@@ -1625,7 +1823,7 @@ class OvenbirdController:
             new_state,
             inputs,
             observed,
-            ladder=_ladder(None if tick.plan is None else tick.plan.applied, tick.room),
+            ladder=_ladder(None if tick.plan is None else tick.plan.applied, tick.control_room),
             reason=reason,
             note=note,
             intents=tuple(intents),
@@ -1637,6 +1835,34 @@ class OvenbirdController:
             flip=flip,
             actor=tick.override.actor if tick.override is not None else None,
         )
+
+    def _quiet_defrost(self, observed: _Observed, new_state: OvenbirdState) -> int | None:
+        """Return the quiet level the ``default_level`` choice asks during a defrost, if any."""
+        qs = self.config.quiet_start
+        if qs is None or qs.defrost is not QuietDefrost.DEFAULT_LEVEL:
+            return None
+        return new_state.quiet_level if observed.defrost is True else None
+
+    def _fallback_extra(self, tick: _Tick) -> dict[str, StateValue]:
+        """Return the room-sensor fallback's entries of the controller state (none without it).
+
+        ``room_fallback`` says whether the pump's thermostat drives the room feedback;
+        ``room_fallback_reason`` why it does not although the fallback is due.
+        """
+        fc = self.config.room_fallback
+        fallback = tick.fallback
+        if fc is None or fallback is None:
+            return {}
+        used = fallback.room is not None
+        return {
+            "room_fallback": used,
+            "room_fallback_signal": fc.signal,
+            "room_untrusted_s": fallback.untrusted_s,
+            "room_fallback_reason": fallback.reason,
+            "room_fallback_held_s": fallback.held_s,
+            "room_fallback_offset_k": fallback.offset_k,
+            "room_fallback_c": None if fallback.room is None else fallback.room.value,
+        }
 
     @staticmethod
     def _manual_extra(tick: _Tick) -> dict[str, StateValue]:
@@ -1749,7 +1975,8 @@ class OvenbirdController:
 
         The schedule's level, or within the window after a compressor start (and, when
         armed, while the compressor is off) the quieter of it and the start level; during
-        a defrost the previous level is kept.
+        a defrost the previous level is kept, or with ``defrost`` ``default_level`` the
+        schedule's level is asked for.
         """
         cfg = self.config
         scheduled = cfg.quiet.level_at(inputs.now.wall) if cfg.quiet is not None else None
@@ -1761,7 +1988,9 @@ class OvenbirdController:
             state, observed
         )
         level = max(base, qs.level) if around_start else base
-        if observed.defrost is True and state.quiet_level is not None:
+        if observed.defrost is True and qs.defrost is QuietDefrost.DEFAULT_LEVEL:
+            level = base
+        elif observed.defrost is True and state.quiet_level is not None:
             level = state.quiet_level
         return level, ReasonCode.QUIET_START if level > base else ReasonCode.QUIET_SCHEDULE
 

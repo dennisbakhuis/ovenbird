@@ -188,6 +188,7 @@ const REASON_CATEGORIES: Record<string, ReasonCategory> = {
   deadband_hold: 'limited',
   dwell_hold: 'limited',
   room_stale: 'limited',
+  room_fallback: 'limited',
   room_implausible: 'limited',
   defrost_freeze: 'frozen',
   dhw_freeze: 'frozen',

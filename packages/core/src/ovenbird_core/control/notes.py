@@ -238,6 +238,7 @@ def reason_code(
     stove: bool = False,
     summer: bool = False,
     room_target: OverrideKind | None = None,
+    fallback: bool = False,
 ) -> ReasonCode:
     """Return the reason code of the setpoint intent (the binding first, then the mode).
 
@@ -268,6 +269,8 @@ def reason_code(
         The summer switch is on.
     room_target
         Kind of the manual room target that applies, ``None`` without one.
+    fallback
+        ``room`` is the pump's thermostat (the room-sensor fallback), not the sensor.
     """
     mapped = BINDING_REASONS.get(binding) if binding is not None else None
     if mapped is not None:
@@ -289,7 +292,7 @@ def reason_code(
     if dhw:
         return ReasonCode.DHW_FREEZE
     if room is not None:
-        return ReasonCode.ROOM_FEEDBACK
+        return ReasonCode.ROOM_FALLBACK if fallback else ReasonCode.ROOM_FEEDBACK
     if implausible:
         return ReasonCode.ROOM_IMPLAUSIBLE
     if inputs.room is not None:
@@ -410,6 +413,12 @@ class NoteInputs:
         The integer setpoint before and after a safety bound clamped it.
     dwell_left_s
         Seconds until the dwell time is over.
+    fallback
+        Clause naming the fallback room input (the pump's thermostat), ``None`` while
+        the room sensor's own value is used.
+    quiet_defrost
+        Quiet level asked during a defrost by the ``default_level`` choice, ``None``
+        otherwise.
     """
 
     curve_sp: float
@@ -440,6 +449,8 @@ class NoteInputs:
     cycling_lift_k: float = 0.0
     integer_clamp: tuple[int, int] | None = None
     dwell_left_s: float = 0.0
+    fallback: str | None = None
+    quiet_defrost: int | None = None
 
 
 def decision_note(note: NoteInputs) -> str:
@@ -485,7 +496,12 @@ def _feedback_parts(note: NoteInputs, error: float) -> list[str]:
         f"Room {abs(error):.1f} K {side} target; PI adds {signed(note.pi_k)} K to "
         f"{_curve_text(note)}"
     )
-    return [lead] if note.status is None else [lead, note.status]
+    parts = [lead]
+    if note.fallback is not None:
+        parts.append(note.fallback)
+    if note.status is not None:
+        parts.append(note.status)
+    return parts
 
 
 def _without_feedback(note: NoteInputs) -> str:
@@ -508,6 +524,8 @@ def _freeze_parts(note: NoteInputs) -> list[str]:
         parts.append("DHW run in progress: integrator frozen, no decrease")
     if note.duty_skipped:
         parts.append("defrost: the pump sets its own duty; no duty command")
+    if note.quiet_defrost is not None:
+        parts.append(f"defrost: quiet level {note.quiet_defrost} (the scheduled level)")
     return parts
 
 

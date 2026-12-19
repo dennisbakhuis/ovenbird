@@ -78,6 +78,8 @@ class OvenbirdState:
         Non-defrost run time since the ramp started.
     ramp_cap
         Current ramp cap in °C.
+    ramp_restarts
+        Restarts of the ramp's hold phase in the current run (frequency-based restart).
     pump_duty
         Last desired max pump duty.
     quiet_level
@@ -92,6 +94,9 @@ class OvenbirdState:
     room_lost_at
         When the room value went stale or implausible (the held offset fades
         from then).
+    room_untrusted_since
+        Since when the room sensor has given no trusted value (tracked only with the
+        room-sensor fallback; ``None`` while it is trusted).
     integral_at_life_k
         Integrator at the room sensor's last proof of life (``on_change``), kept
         while the value is lost; a device silent beyond ``alive_decay_start_s``,
@@ -174,12 +179,14 @@ class OvenbirdState:
     ramp_phase: RampPhase = RampPhase.IDLE
     ramp_elapsed_s: float = 0.0
     ramp_cap: float | None = None
+    ramp_restarts: int = 0
     pump_duty: int | None = None
     quiet_level: int | None = None
     crosscheck_offset_k: float | None = None
     crosscheck_since: float | None = None
     crosscheck_latched: float | None = None
     room_lost_at: float | None = None
+    room_untrusted_since: float | None = None
     integral_at_life_k: float | None = None
     stove_source: StoveSource | None = None
     stove_trigger: StoveTrigger | None = None
@@ -240,7 +247,9 @@ class OvenbirdState:
     def as_flat(self) -> dict[str, StateValue]:
         """Return the state as a flat, JSON-friendly mapping.
 
-        The summer switch's entries are present only once its slow mean has a value,
+        The ramp's restart count is present only while it is above zero, the room
+        sensor's untrusted time only while the fallback tracks it, the summer switch's
+        entries only once its slow mean has a value,
         and the pump power entries only once one of them left its default
         (``power_verified`` only during an episode of ovenbird's), so a configuration
         without these features records exactly what it did before.
@@ -283,6 +292,10 @@ class OvenbirdState:
             "stove_step_low_at": self.stove_step_low_at,
             "stove_fault": self.stove_fault,
         }
+        if self.ramp_restarts:
+            flat["ramp_restarts"] = self.ramp_restarts
+        if self.room_untrusted_since is not None:
+            flat["room_untrusted_since"] = self.room_untrusted_since
         if self.summer_mean_c is not None or self.summer_active:
             flat |= {
                 "summer_mean_c": self.summer_mean_c,

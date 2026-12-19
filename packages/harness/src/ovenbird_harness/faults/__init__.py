@@ -24,6 +24,9 @@ are grouped by family:
 ``power``
     ovenbird's own pump power-off for the wood stove against the wall panel
     (``stove_power_hold``, ``stove_power_wall_on``, ``stove_power_compressor``).
+``options``
+    The HeishaMoNR control options switched on (``room_correction_wide``,
+    ``soft_start_restart``, ``quiet_defrost_default``, ``room_fallback``).
 ``room``
     The room temperature (``ha_link_down``, ``room_sensor_silent``,
     ``room_sensor_dies_warm``, ``ha_reread_fails``, ``room_sensor_fails_high``).
@@ -55,6 +58,13 @@ from ovenbird_harness.faults.commands import (
     SetpointAboveMax,
 )
 from ovenbird_harness.faults.link import BrokerDrop, HeishaMonRestart, TopicStale
+from ovenbird_harness.faults.options import (
+    OptionScenario,
+    QuietDefrostDefault,
+    RoomCorrectionWide,
+    RoomFallback,
+    SoftStartRestart,
+)
 from ovenbird_harness.faults.power import (
     StovePower,
     StovePowerCompressor,
@@ -139,8 +149,12 @@ __all__ = [
     "HaRereadFails",
     "HeishaMonRestart",
     "ModeChange",
+    "OptionScenario",
     "OvenbirdRestart",
     "PumpSettingWrite",
+    "QuietDefrostDefault",
+    "RoomCorrectionWide",
+    "RoomFallback",
     "RoomSensorDiesWarm",
     "RoomSensorFailsHigh",
     "RoomSensorSilent",
@@ -148,6 +162,7 @@ __all__ = [
     "Scheduler",
     "Seen",
     "SetpointAboveMax",
+    "SoftStartRestart",
     "StoveEvening",
     "StovePower",
     "StovePowerCompressor",

@@ -15,7 +15,7 @@ from ovenbird_core.control.notes import HARD_HIGH
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
 from ovenbird_core.control.stages import round_half_up
 from ovenbird_core.control.state import OvenbirdState
-from ovenbird_core.control.terms import Feedback, clamp
+from ovenbird_core.control.terms import Feedback
 from ovenbird_core.control.types import RoomInput
 
 
@@ -130,8 +130,8 @@ def integrate(
     frozen = list(frozen_by)
     if error is not None and not frozen:
         saturated = (
-            (u_raw > fb.output_limit_k and error > 0.0)
-            or (u_raw < -fb.output_limit_k and error < 0.0)
+            (u_raw > fb.high_k and error > 0.0)
+            or (u_raw < -fb.low_k and error < 0.0)
             or (pre_clamp > bounds.high + EPSILON and error > 0.0)
             or (pre_clamp < bounds.low - EPSILON and error < 0.0)
             or (final < round_half_up(pre_round) and binding in HARD_HIGH and error > 0.0)
@@ -144,7 +144,7 @@ def integrate(
             frozen.append("room_authority")
         else:
             step_s = min(dt, fb.max_integration_step_s)
-            integral = clamp(integral + fb.ki_per_s * feedback.e_int * step_s, fb.integral_limit_k)
+            integral = fb.clamp_integral(integral + fb.ki_per_s * feedback.e_int * step_s)
     return integral, frozen
 
 
@@ -232,7 +232,7 @@ def rollback(
     """
     if defrost or dhw or stove or at_life is None or integral >= at_life:
         return integral, frozen_by
-    at_life = clamp(at_life, cfg.feedback.integral_limit_k)
+    at_life = cfg.feedback.clamp_integral(at_life)
     if integral >= at_life:
         return integral, frozen_by
     if lost:

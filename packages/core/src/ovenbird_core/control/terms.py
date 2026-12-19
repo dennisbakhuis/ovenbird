@@ -257,7 +257,7 @@ def held_offset(cfg: OvenbirdConfig, state: OvenbirdState, room: RoomInput) -> f
     """Return the offset over the curve kept while the room value is not trusted.
 
     The positive integrator plus the proportional part of one sensor step, the
-    latter at most ``held_step_max_k`` and the sum at most the feedback clamp.
+    latter at most ``held_step_max_k`` and the sum at most the feedback's upper limit.
     Inside the integrator's dead zone the P part carries the room by up to
     ``kp * quantum_k``, which the integrator alone misses; without a room value
     the loop is open and cannot see the room drifting low, so the estimate takes
@@ -268,7 +268,7 @@ def held_offset(cfg: OvenbirdConfig, state: OvenbirdState, room: RoomInput) -> f
     """
     fb = cfg.feedback
     step = min(fb.held_step_max_k, fb.kp * room.quantum_k)
-    return min(fb.output_limit_k, state.held_integral_k + step)
+    return min(fb.high_k, state.held_integral_k + step)
 
 
 def room_feedback(
@@ -285,6 +285,7 @@ def room_feedback(
     fade: float,
     lost_for: float,
     summer: bool = False,
+    fallback: str | None = None,
 ) -> Feedback:
     """Return the room feedback (PI) of one tick (see the room value guards).
 
@@ -318,6 +319,9 @@ def room_feedback(
         Time the room value has been unusable, in s.
     summer
         The summer switch is on.
+    fallback
+        Clause naming the fallback room input when ``room`` is the pump's thermostat
+        (``None``: the room sensor's own value).
     """
     fb = cfg.feedback
     error: float | None = None
@@ -341,7 +345,7 @@ def room_feedback(
         e_int = math.copysign(max(0.0, abs(error) - room.quantum_k), error)
         authority = cfg.room.authority(room.held_s, room.age)
         u_raw = fb.kp * error + state.integral_k
-        u_lim = clamp(u_raw, fb.output_limit_k)
+        u_lim = fb.clamp_output(u_raw)
         if u_lim < 0.0:
             u = u_lim * authority + (1.0 - authority) * held_offset(cfg, state, room)
         else:
@@ -351,6 +355,8 @@ def room_feedback(
             f"room {room.value:.2f} °C vs target {target:.2f} °C: "
             f"P {signed(fb.kp * error)} K + I {signed(state.integral_k)} K; {status}"
         )
+        if fallback is not None:
+            fb_note = f"{fallback}: {fb_note}"
     elif implausible and fresh_room is not None:
         held = held_offset(cfg, state, fresh_room) * fade
         u_raw = u_lim = u = held
@@ -576,7 +582,9 @@ def start_ramp(
 ) -> Ramp:
     """Return the start ramp (≤ 0): a cap tracking the outlet after a compressor start.
 
-    The cap holds for ``hold_s`` and then rises at ``release_k_per_h``; it never
+    The cap holds for ``hold_s`` (restarted by the tracking while the compressor has
+    not relaxed, see :class:`~ovenbird_core.control.config.StartRampConfig`) and then
+    rises at ``release_k_per_h``; it never
     falls below the outlet minus ``below_outlet_k`` or the curve minus
     ``max_below_curve_k``, and is frozen during defrost and DHW. The ramp ends once
     the cap is no longer below ``base``.
@@ -627,6 +635,11 @@ def start_ramp(
             ramp_note = (
                 f"{phase.value} phase, cap {cap:.2f} °C ({state.ramp_elapsed_s / 60:.0f} min run)"
             )
+            if state.ramp_restarts:
+                ramp_note += (
+                    f"; hold restarted {state.ramp_restarts} of {rc.max_restarts} times, the "
+                    "compressor had not relaxed (minutes count from the last restart)"
+                )
     term = Term("start_ramp", ramp_raw, ramp, "K", ramp_note)
     return Ramp(phase, cap, ramp_raw, ramp, term)
 

@@ -48,6 +48,10 @@ class PlantView:
         Room temperature.
     heatpump_state
         ``Heatpump_State`` (1 on, 0 off; ``None``: not reported).
+    thermostat
+        The pump's ``Room_Thermostat_Temp`` (``None``: not reported).
+    thermostat_held_s
+        Seconds since the thermostat's value last changed (``None``: unknown).
     alive
         HeishaMon heartbeat alive.
     stale
@@ -67,12 +71,19 @@ class PlantView:
     quiet: int | None = None
     room: float | None = 21.0
     heatpump_state: int | None = None
+    thermostat: float | None = None
+    thermostat_held_s: float | None = 600.0
     alive: bool = True
     stale: frozenset[SignalId] = field(default_factory=frozenset)
 
 
 def _view(
-    now: Instant, signal: SignalId, value: Value, source: SourceKind, stale: bool
+    now: Instant,
+    signal: SignalId,
+    value: Value,
+    source: SourceKind,
+    stale: bool,
+    held: float | None = None,
 ) -> SignalView:
     """Return a signal view that is fresh or aged beyond its source's freshness limit.
 
@@ -88,6 +99,8 @@ def _view(
         Source the value came from.
     stale
         Whether the view is aged past the freshness limit.
+    held
+        Seconds since the value last changed (``None``: unknown).
     """
     max_age = HA_MAX_AGE_S if source is SourceKind.HA else HEISHAMON_MAX_AGE_S
     age = max_age + 60.0 if stale else FRESH_AGE_S
@@ -102,6 +115,7 @@ def _view(
         fresh=not stale,
         retained=False,
         source_timestamp=None,
+        held=held,
     )
 
 
@@ -144,6 +158,16 @@ def synthetic_snapshot(
         for signal, value, source in pairs
         if value is not None
     }
+    if plant.thermostat is not None:
+        signal = HeishaSignal.ROOM_THERMOSTAT_TEMP
+        views[signal] = _view(
+            now,
+            signal,
+            plant.thermostat,
+            SourceKind.HEISHAMON,
+            signal in plant.stale,
+            plant.thermostat_held_s,
+        )
     heishamon = HeishaMonStatus(
         alive=plant.alive,
         heartbeat_age=2.0 if plant.alive else 600.0,

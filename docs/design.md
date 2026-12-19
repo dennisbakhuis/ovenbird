@@ -143,16 +143,23 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
 - Curve: piecewise-linear, user-editable; initial points imported from the pump's stored
   curve.
 - Room feedback: PI on room error (target = schedule comfort + plan room offset), clamped
-  ±3 K water, anti-windup, frozen during defrost/DHW and when room temp is stale or
+  ±3 K water (opt-in: a separate upper limit up to +15 K, like HeishaMoNR's incremental
+  setpoints, with the integrator's upper clamp scaled with it), anti-windup, frozen during defrost/DHW and when room temp is stale or
   implausible: the held offset (positive integrator plus the P part of one sensor step,
   at most 0.4 K) then stays applied, fading to zero over 24 h, and cooling integrated
   since the sensor's last proof of life is undone. Integer output with rounding
-  hysteresis to avoid limit cycles.
+  hysteresis to avoid limit cycles. Opt-in room-sensor fallback (HeishaMoNR's room input
+  selector): after 5 h without a trusted room value the pump's
+  `main/Room_Thermostat_Temp` drives the PI while it is fresh, plausible (5–35 °C, not a
+  constant default) and moving, minus the cross-check's learned offset; reduced trust, so
+  the wood-stove detection, the pump power-off and plan slices never act on it.
 - Plan term: planner works in **room-temperature offsets**; with a room sensor they shift
   the PI target, without one they map to water via the curve's sensitivity.
 - Start ramp (on by default for high-mass emitters): setpoint tracks just under outlet for
   the first N min after a compressor start, bounded at curve − N K, defrost-aware,
-  model-specific (T-CAP vs others).
+  model-specific (T-CAP vs others). Opt-in frequency-based restart (HeishaMoNR's
+  SoftStart v2): when the hold ends while the compressor still runs above 21 Hz (a T-CAP
+  unit 36 Hz below 5 °C outside), the hold starts again, at most 7 times per run.
 - Cycling: never let the setpoint trigger the pump's stop rule inside a minimum-run window;
   prefer fewer, longer runs. KPI: share of runs < 20 min.
 - Optional: idle pump duty (never lowered while the compressor runs or a DHW run is active;
@@ -241,8 +248,10 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   window, through the same quiet-mode intent. Armed by default: the level is already
   requested while the compressor is off, so the next run starts quiet instead of being
   capped a tick or more into its burst. Not used below a filtered outside temperature (−5 °C by default), so a cold
-  restart keeps full power, nor during hot water; held through a defrost. It costs two
-  quiet-mode commands per run.
+  restart keeps full power, nor during hot water; held through a defrost, or (opt-in
+  `default_level`, as HeishaMoNR) dropped to the scheduled level while the pump defrosts,
+  sent at the defrost start. It costs two quiet-mode commands per run (four with a
+  defrost and `default_level`).
 - Compressor starts are counted from `Compressor_Freq` (a restart around a defrost is no
   start) and warn (`compressor_starts`) above 4 per hour in two consecutive hours or 30
   per day.

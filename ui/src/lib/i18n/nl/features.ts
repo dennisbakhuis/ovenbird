@@ -239,13 +239,18 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.control_quiet_start_minutes.help': 'Hoe lang de warmtepomp na een start stil blijft.',
   'cfg.control_quiet_start_level.label': 'Stilteniveau na een start',
   'cfg.control_quiet_start_level.help':
-    'Van 1 tot 3. Een hoger niveau is stiller en remt de compressor meer af. Tijdens ontdooien blijft het niveau zoals het was.',
+    'Van 1 tot 3. Een hoger niveau is stiller en remt de compressor meer af. Voor ontdooien zie de volgende instelling.',
   'cfg.control_quiet_start_arm.label': 'Instellen vóór de start',
   'cfg.control_quiet_start_arm.help':
     'Zet de stille modus aan zodra een run stopt, zodat de volgende start al stil is. Zonder dit volgt de stille modus de start een minuut of meer later en mist hij een deel van het eerste piekje.',
   'cfg.control_quiet_start_min_outside_c.label': 'Niet onder buitentemperatuur',
   'cfg.control_quiet_start_min_outside_c.help':
     'Onder deze buitentemperatuur gebruikt ovenbird geen stille modus rond een start, zodat een start in een koude nacht vol vermogen krijgt.',
+  'cfg.control_quiet_start_defrost.label': 'Stilteniveau tijdens ontdooien',
+  'cfg.control_quiet_start_defrost.help':
+    'Houd het niveau zoals het was, of ga terug naar het geplande niveau (0 buiten de stille tijdvakken) zolang de warmtepomp ontdooit, zoals HeishaMoNR doet, zodat het ontdooien vol vermogen heeft. Het niveau wordt verstuurd als het ontdooien begint.',
+  'cfg.control_quiet_start_defrost.opt.keep': 'Niveau houden',
+  'cfg.control_quiet_start_defrost.opt.default_level': 'Gepland niveau (zoals HeishaMoNR)',
   'cfg.control_cycling_max_raise_k.label': 'Grootste verhoging tegen pendelen',
   'cfg.control_cycling_max_raise_k.help':
     'Hoeveel K boven de stooklijn de watertemperatuur mag komen om te voorkomen dat de compressor te vroeg stopt.',
