@@ -291,6 +291,9 @@ export const codes: Record<keyof typeof en, string> = {
   audit_mqtt_connection_reverted: 'Wijziging van de MQTT-broker teruggedraaid',
   reason_pump_off_panel: 'Pomp uit op het paneel',
   reason_pump_power_on: 'Pomp weer aangezet',
+  reason_room_fallback: 'Thermostaat van de pomp als kamerwaarde',
+  explain_reason_room_fallback:
+    'De kamersensor gaf urenlang geen vertrouwde waarde, dus de ruimtecorrectie gebruikt de eigen kamerthermostaat van de warmtepomp ({room} °C tegen een doel van {target} °C) en past de {curve} °C van de stooklijn aan met {feedback}. Aanvoertemperatuur {setpoint} °C.',
   explain_reason_pump_off_panel:
     'De pomp staat uit op het bedieningspaneel, dus ovenbird telt het hele systeem als uit en stuurt niets tot de pomp weer aan staat.',
   explain_reason_pump_power_on:

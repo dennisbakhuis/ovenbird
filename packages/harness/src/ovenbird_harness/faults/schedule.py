@@ -33,6 +33,12 @@ from ovenbird_harness.faults.link import (
     HeishaMonRestart,
     TopicStale,
 )
+from ovenbird_harness.faults.options import (
+    QuietDefrostDefault,
+    RoomCorrectionWide,
+    RoomFallback,
+    SoftStartRestart,
+)
 from ovenbird_harness.faults.power import (
     StovePowerCompressor,
     StovePowerHold,
@@ -83,6 +89,10 @@ SCENARIOS: Final[dict[str, Callable[[], Scenario]]] = {
     "stove_power_hold": StovePowerHold,
     "stove_power_wall_on": StovePowerWallOn,
     "stove_power_compressor": StovePowerCompressor,
+    "room_correction_wide": RoomCorrectionWide,
+    "soft_start_restart": SoftStartRestart,
+    "quiet_defrost_default": QuietDefrostDefault,
+    "room_fallback": RoomFallback,
 }
 HA_SCENARIOS: Final = frozenset(
     {
@@ -91,6 +101,7 @@ HA_SCENARIOS: Final = frozenset(
         "room_sensor_dies_warm",
         "ha_reread_fails",
         "room_sensor_fails_high",
+        "room_fallback",
     }
 )
 

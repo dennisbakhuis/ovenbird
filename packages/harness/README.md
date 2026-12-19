@@ -119,7 +119,17 @@ within 2 min, register back within 3 min) and `ha_reread_fails` (2 h of failing
 with the step reported at once: taken for a sensor fault within 2 min, no wood-stove
 episode, `room_implausible` within the cross-check's sustain time, no cooling feedback
 while it holds, the room above the comfort floor, the alarm cleared within 1 h after the
-sensor recovers; the `RoomFeed.bias` hook), one per slot after a
+sensor recovers; the `RoomFeed.bias` hook), and the HeishaMoNR control options switched
+on (`ovenbird_harness.faults.options`): `room_correction_wide` (an upward correction
+limit of 8 K with comfort +3 K for 6 h: the correction passes 3 K but never 8 K, and is
+back within 3 K as soon as the option is off), `soft_start_restart` (the hold restarts
+while the compressor runs above a 10 Hz settled frequency, at most twice per run, the
+count zero at every new run), `quiet_defrost_default` (quiet around a start with
+`default_level`; a plant defrost forced inside a start's quiet window: level 0 sent at the
+defrost start and nothing else while it lasts) and `room_fallback` (the room sensor 3.7 K
+high for 6 h with the fallback after 1 h: the pump's thermostat is used only after the
+wait, within 1.5 K of the true room, and given up within 1 h after the sensor recovers),
+one per slot after a
 warm-up day or at `--at`. Every expectation is `pass` or `fail`; one that cannot be evaluated (for
 example no decision held longer than 6 h under `on_change`) fails, and any status other
 than `pass` fails the run. The stepped system opens the run's configuration store

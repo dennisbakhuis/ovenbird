@@ -36,6 +36,20 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_room_crosscheck_signal.label': 'Controlesensor',
   'cfg.control_room_crosscheck_signal.help':
     'Een tweede temperatuur die ongeveer met de kamersensor moet overeenkomen. Zo niet, dan wordt de ruimtecorrectie gepauzeerd.',
+  'cfg.control_room_fallback_enabled.label': 'Terugvallen op de thermostaat van de pomp',
+  'cfg.control_room_fallback_enabled.help':
+    'Als de kamersensor urenlang geen vertrouwde waarde gaf, gebruik dan de eigen kamerthermostaat van de warmtepomp (de temperatuur van de bediening) voor de ruimtecorrectie, zoals HeishaMoNR doet. Alleen zolang de thermostaat een plausibele waarde meldt die verandert, en nooit om de houtkachel te herkennen of de pomp uit te zetten. De kamersensor neemt het weer over zodra hij meldt.',
+  'cfg.control_room_fallback_after_s.label': 'Terugvallen na',
+  'cfg.control_room_fallback_after_s.help':
+    'Hoe lang de kamersensor stil of onbetrouwbaar moet zijn voordat de thermostaat wordt gebruikt.',
+  'cfg.control_room_fallback_min_c.label': 'Laagste plausibele thermostaatwaarde',
+  'cfg.control_room_fallback_min_c.help':
+    'Een thermostaatwaarde hieronder wordt niet gebruikt. Een zone zonder thermostaat meldt een vaste waarde zoals −128.',
+  'cfg.control_room_fallback_max_c.label': 'Hoogste plausibele thermostaatwaarde',
+  'cfg.control_room_fallback_max_c.help': 'Een thermostaatwaarde hierboven wordt niet gebruikt.',
+  'cfg.control_room_fallback_max_held_s.label': 'Thermostaat mag gelijk blijven',
+  'cfg.control_room_fallback_max_held_s.help':
+    'Een thermostaatwaarde die langer dan dit niet veranderde wordt niet gebruikt: waarschijnlijk een vaste standaardwaarde, geen meting.',
   'cfg.control_comfort_c.label': 'Comfortdoel',
   'cfg.control_comfort_c.help': 'De kamertemperatuur waar de regelaar naartoe werkt.',
   'cfg.control_weather_compensation.label': 'Weersafhankelijke regeling',
@@ -55,7 +69,10 @@ export const fields: Record<keyof typeof en, string> = {
     'Hoe langzaam de correctie opbouwt om een blijvende kamerafwijking weg te werken. 0 schakelt het integrerende deel uit.',
   'cfg.control_feedback_output_limit_k.label': 'Correctiegrens',
   'cfg.control_feedback_output_limit_k.help':
-    'Het meeste dat de ruimtecorrectie bij de stooklijn mag optellen of aftrekken, in K.',
+    'Het meeste dat de ruimtecorrectie van de stooklijn mag aftrekken, in K, en ook het meeste dat ze mag optellen zolang er geen grens omhoog is ingesteld.',
+  'cfg.control_feedback_upper_limit_k.label': 'Correctiegrens omhoog',
+  'cfg.control_feedback_upper_limit_k.help':
+    'Het meeste dat de ruimtecorrectie bij de stooklijn mag optellen als de kamer te koud is, in K (tot 15). Leeg gebruikt de correctiegrens. HeishaMoNR verhoogt het water tot ongeveer 15 K als een kamer veel te koud is; boven 5 K wordt om bevestiging gevraagd. De maximale aanvoertemperatuur en de veiligheidsband blijven gelden.',
   'cfg.control_feedback_integral_limit_k.label': 'Integratiegrens',
   'cfg.control_feedback_integral_limit_k.help':
     'Het meeste dat het integrerende deel mag bijdragen, in K. Het kan niet boven de correctiegrens uitkomen.',
@@ -96,6 +113,24 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_ramp_release_k_per_h.label': 'Vrijgavesnelheid zachte start',
   'cfg.control_ramp_release_k_per_h.help':
     'Hoe snel de aanvoertemperatuur terugklimt naar de stooklijn, in K per uur.',
+  'cfg.control_ramp_restart.label': 'Wachten tot de compressor terugschakelt',
+  'cfg.control_ramp_restart.help':
+    'Als de aanhoudtijd afloopt terwijl de compressor nog hoog toert, begint de aanhoudtijd opnieuw, zoals de zachte start van HeishaMoNR. De aanvoertemperatuur blijft dan net onder de uitlaat tot de compressor tot rust is gekomen.',
+  'cfg.control_ramp_relaxed_hz.label': 'Tot rust onder',
+  'cfg.control_ramp_relaxed_hz.help':
+    'De compressor geldt als tot rust gekomen op of onder deze frequentie (21 Hz voor de meeste units).',
+  'cfg.control_ramp_tcap.label': 'T-CAP-warmtepomp',
+  'cfg.control_ramp_tcap.help':
+    'Een T-CAP-unit met groot vermogen komt bij kou buiten pas bij een hogere frequentie tot rust.',
+  'cfg.control_ramp_tcap_hz.label': 'T-CAP tot rust onder',
+  'cfg.control_ramp_tcap_hz.help':
+    'De rustfrequentie van een T-CAP-unit onder de T-CAP-buitentemperatuur (36 Hz).',
+  'cfg.control_ramp_tcap_below_c.label': 'T-CAP onder buitentemperatuur',
+  'cfg.control_ramp_tcap_below_c.help':
+    'Onder deze buitentemperatuur gebruikt een T-CAP-unit zijn eigen rustfrequentie.',
+  'cfg.control_ramp_max_restarts.label': 'Meeste herstarts van de aanhoudtijd',
+  'cfg.control_ramp_max_restarts.help':
+    'Hoe vaak de aanhoudtijd in één run opnieuw mag beginnen voordat de aanvoertemperatuur toch wordt vrijgegeven.',
   'cfg.control_cycling_enabled.label': 'Pendelbeveiliging',
   'cfg.control_cycling_enabled.help':
     'Houdt de aanvoertemperatuur vroeg in een run hoog genoeg zodat de pomp niet stopt en herstart. Uitzetten geeft een waarschuwing.',

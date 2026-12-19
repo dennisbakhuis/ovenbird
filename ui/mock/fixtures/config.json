@@ -447,6 +447,13 @@
       "stored": null,
       "value": 21600.0
     },
+    "control_feedback_upper_limit_k": {
+      "default": null,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": null
+    },
     "control_fixed_water_c": {
       "default": 30.0,
       "locked": false,
@@ -573,6 +580,13 @@
       "stored": null,
       "value": true
     },
+    "control_quiet_start_defrost": {
+      "default": "keep",
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": "keep"
+    },
     "control_quiet_start_enabled": {
       "default": false,
       "locked": false,
@@ -643,12 +657,54 @@
       "stored": null,
       "value": 5.0
     },
+    "control_ramp_max_restarts": {
+      "default": 7,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 7
+    },
+    "control_ramp_relaxed_hz": {
+      "default": 21.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 21.0
+    },
     "control_ramp_release_k_per_h": {
       "default": 4.0,
       "locked": false,
       "source": "preset",
       "stored": null,
       "value": 4.0
+    },
+    "control_ramp_restart": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
+    "control_ramp_tcap": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
+    "control_ramp_tcap_below_c": {
+      "default": 5.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 5.0
+    },
+    "control_ramp_tcap_hz": {
+      "default": 36.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 36.0
     },
     "control_room_alive_decay_end_s": {
       "default": 28800.0,
@@ -698,6 +754,41 @@
       "source": "preset",
       "stored": null,
       "value": 43200.0
+    },
+    "control_room_fallback_after_s": {
+      "default": 18000.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 18000.0
+    },
+    "control_room_fallback_enabled": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
+    "control_room_fallback_max_c": {
+      "default": 35.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 35.0
+    },
+    "control_room_fallback_max_held_s": {
+      "default": 86400.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 86400.0
+    },
+    "control_room_fallback_min_c": {
+      "default": 5.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 5.0
     },
     "control_room_liveness_signals": {
       "default": [],

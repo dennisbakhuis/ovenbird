@@ -34,6 +34,20 @@ export const fields = {
   'cfg.control_room_crosscheck_signal.label': 'Cross-check sensor',
   'cfg.control_room_crosscheck_signal.help':
     'A second temperature that must roughly agree with the room sensor. If it does not, room correction is paused.',
+  'cfg.control_room_fallback_enabled.label': 'Fall back to the pump thermostat',
+  'cfg.control_room_fallback_enabled.help':
+    "When the room sensor has given no trusted value for hours, use the heat pump's own room thermostat (the remote control's temperature) for room correction, as HeishaMoNR does. Only while the thermostat reports a plausible value that changes, and never to detect the wood stove or to switch the pump off. The room sensor takes over again as soon as it reports.",
+  'cfg.control_room_fallback_after_s.label': 'Fall back after',
+  'cfg.control_room_fallback_after_s.help':
+    'How long the room sensor must have been silent or untrusted before the thermostat is used.',
+  'cfg.control_room_fallback_min_c.label': 'Thermostat lowest plausible',
+  'cfg.control_room_fallback_min_c.help':
+    'A thermostat value below this is not used. A zone without a thermostat reports a fixed value such as −128.',
+  'cfg.control_room_fallback_max_c.label': 'Thermostat highest plausible',
+  'cfg.control_room_fallback_max_c.help': 'A thermostat value above this is not used.',
+  'cfg.control_room_fallback_max_held_s.label': 'Thermostat may stay unchanged',
+  'cfg.control_room_fallback_max_held_s.help':
+    'A thermostat value that has not changed for longer than this is not used: it is probably a fixed default, not a measurement.',
   'cfg.control_comfort_c.label': 'Comfort target',
   'cfg.control_comfort_c.help': 'The room temperature the controller aims for.',
   'cfg.control_weather_compensation.label': 'Weather compensation',
@@ -53,7 +67,10 @@ export const fields = {
     'How slowly the correction builds up to remove a lasting room error. 0 switches the integral part off.',
   'cfg.control_feedback_output_limit_k.label': 'Correction limit',
   'cfg.control_feedback_output_limit_k.help':
-    'The most the room correction may add to or take off the heating curve, in K.',
+    'The most the room correction may take off the heating curve, in K, and also the most it may add unless an upward limit is set.',
+  'cfg.control_feedback_upper_limit_k.label': 'Upward correction limit',
+  'cfg.control_feedback_upper_limit_k.help':
+    'The most the room correction may add to the heating curve when the room is too cold, in K (up to 15). Empty uses the correction limit. HeishaMoNR raises the water by up to about 15 K when a room is far too cold; above 5 K you are asked to confirm. The maximum supply temperature and the safety band still apply.',
   'cfg.control_feedback_integral_limit_k.label': 'Integral limit',
   'cfg.control_feedback_integral_limit_k.help':
     'The most the integral part may contribute, in K. It cannot exceed the correction limit.',
@@ -93,6 +110,24 @@ export const fields = {
   'cfg.control_ramp_release_k_per_h.label': 'Slow start release speed',
   'cfg.control_ramp_release_k_per_h.help':
     'How fast the setpoint climbs back to the curve, in K per hour.',
+  'cfg.control_ramp_restart.label': 'Wait until the compressor slows down',
+  'cfg.control_ramp_restart.help':
+    "When the hold time ends while the compressor still runs fast, start the hold again, as HeishaMoNR's soft start does. The water setpoint then stays just under the outlet until the compressor has settled.",
+  'cfg.control_ramp_relaxed_hz.label': 'Settled below',
+  'cfg.control_ramp_relaxed_hz.help':
+    'The compressor counts as settled at or below this frequency (21 Hz for most units).',
+  'cfg.control_ramp_tcap.label': 'T-CAP heat pump',
+  'cfg.control_ramp_tcap.help':
+    'A high-capacity T-CAP unit settles at a higher frequency when it is cold outside.',
+  'cfg.control_ramp_tcap_hz.label': 'T-CAP settled below',
+  'cfg.control_ramp_tcap_hz.help':
+    'The settled frequency of a T-CAP unit below the T-CAP outside temperature (36 Hz).',
+  'cfg.control_ramp_tcap_below_c.label': 'T-CAP below outside temperature',
+  'cfg.control_ramp_tcap_below_c.help':
+    'Below this outside temperature a T-CAP unit uses its own settled frequency.',
+  'cfg.control_ramp_max_restarts.label': 'Most hold restarts',
+  'cfg.control_ramp_max_restarts.help':
+    'How often the hold may start again in one run before the setpoint is released anyway.',
   'cfg.control_cycling_enabled.label': 'Minimum run',
   'cfg.control_cycling_enabled.help':
     'Keeps the setpoint high enough early in a run so the pump does not stop and restart. Switching it off raises a warning.',

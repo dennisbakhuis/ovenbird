@@ -438,10 +438,11 @@ class InvariantChecker:
         self._check_bypass(row, record, state)
         self._check_envelope(row, record)
         self._check_queued_against(row, record)
-        limit = self.config.feedback.integral_limit_k
+        feedback = self.config.feedback
+        low, high = -feedback.integral_low_k, feedback.integral_high_k
         integral = _number(state.get("integral_k"))
-        if integral is None or abs(integral) > limit + EPSILON:
-            self._fail("integrator_clamp", ts, f"integral_k {integral} outside ±{limit}")
+        if integral is None or not low - EPSILON <= integral <= high + EPSILON:
+            self._fail("integrator_clamp", ts, f"integral_k {integral} outside [{low}, {high}]")
         for item in json.loads(row.arbiter):
             if not item.get("reason"):
                 self._fail("arbiter_reason", ts, f"arbiter decision without a reason: {item}")

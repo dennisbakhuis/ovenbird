@@ -234,13 +234,18 @@ export const features = {
   'cfg.control_quiet_start_minutes.help': 'How long the heat pump stays quiet after a start.',
   'cfg.control_quiet_start_level.label': 'Quiet level after a start',
   'cfg.control_quiet_start_level.help':
-    'From 1 to 3. A higher level is quieter and caps the compressor more. A defrost keeps the level it had.',
+    'From 1 to 3. A higher level is quieter and caps the compressor more. During a defrost see the next setting.',
   'cfg.control_quiet_start_arm.label': 'Set before the start',
   'cfg.control_quiet_start_arm.help':
     'Sets quiet mode as soon as a run ends, so the next start is already quiet. Without it, quiet mode follows the start by a minute or more and misses part of the first burst.',
   'cfg.control_quiet_start_min_outside_c.label': 'Not below outside temperature',
   'cfg.control_quiet_start_min_outside_c.help':
     'Below this outside temperature quiet mode is not used around a start, so a start on a cold night gets full power.',
+  'cfg.control_quiet_start_defrost.label': 'Quiet level during a defrost',
+  'cfg.control_quiet_start_defrost.help':
+    'Keep the level it had, or go back to the scheduled level (0 outside the quiet windows) while the heat pump defrosts, as HeishaMoNR does, so the defrost runs at full power. The level is sent when the defrost starts.',
+  'cfg.control_quiet_start_defrost.opt.keep': 'Keep the level',
+  'cfg.control_quiet_start_defrost.opt.default_level': 'Scheduled level (as HeishaMoNR)',
   'cfg.control_cycling_max_raise_k.label': 'Largest raise against stopping',
   'cfg.control_cycling_max_raise_k.help':
     'How many K above the curve the water temperature may be raised to stop the compressor switching off early.',

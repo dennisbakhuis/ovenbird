@@ -428,7 +428,17 @@ the `pump_power` intent (0 with reason `stove` or `summer`, 1 with `pump_power_o
 `summer` or null), the `room_target` term and reasons `room_target` / `away`.
 `controller_state.quiet_start` is true inside the quiet window after a start and
 `controller_state.quiet_start_armed` while the start level is requested ahead of the next
-start (`control_quiet_start_*`; reason `quiet_start` on the quiet-mode intent in both).
+start (`control_quiet_start_*`; reason `quiet_start` on the quiet-mode intent in both);
+`quiet_start_defrost` is `default_level` when that choice is set (the note then says
+"defrost: quiet level 0 (the scheduled level)" during a defrost). With the
+frequency-based soft start (`control_ramp_restart`) decisions carry `ramp_relaxed_hz` (the
+frequency in force) and, while above zero, `ramp_restarts`; the `start_ramp` note says
+"hold restarted 1 of 7 times". With the room-sensor fallback
+(`control_room_fallback_enabled`) decisions carry `room_fallback` (true while the pump's
+thermostat drives the room feedback), `room_fallback_signal`, `room_fallback_c`,
+`room_untrusted_s`, `room_fallback_reason`, `room_fallback_held_s`,
+`room_fallback_offset_k` and `room_untrusted_since`; while it is used the reason is
+`room_fallback` (see `docs/control-interface.md`, HeishaMoNR control options).
 `control` is null when the service runs without a control loop.
 
 ## CSV exports (`?format=csv`)
@@ -952,7 +962,25 @@ dynamic bounds follow the current emitter and limits).
   compressor start, the quieter of it and a window. Armed, the level is also requested
   while the compressor is off so the next run starts quiet; below the outside limit
   (filtered curve temperature) and during hot water it is not used; held through a
-  defrost (sent through the same quiet-mode path). `monitors` adds `safety_starts_alarm_enabled` (on),
+  defrost (sent through the same quiet-mode path), or with the advanced
+  `control_quiet_start_defrost` `default_level` (default `keep`) the scheduled level
+  (0 outside the windows) is asked for while the pump defrosts, as HeishaMoNR does.
+  `feedback` adds the advanced `control_feedback_upper_limit_k` (0 to 15 K, unset: the
+  correction limit `control_feedback_output_limit_k`, which stays the limit downwards;
+  soft maximum 5 K): how far the room feedback may raise the water, with the integrator's
+  upper clamp scaled in the same ratio. `ramp` adds the advanced frequency-based soft
+  start: `control_ramp_restart` (off), `control_ramp_relaxed_hz` (10 to 60 Hz, 21 Hz),
+  `control_ramp_tcap` (off: a T-CAP unit), `control_ramp_tcap_hz` (10 to 80 Hz, 36 Hz),
+  `control_ramp_tcap_below_c` (−15 to 15 °C, 5 °C) and `control_ramp_max_restarts` (1 to
+  20, 7): the start ramp's hold restarts while the compressor runs above the relaxed
+  frequency when it ends. `room` adds the advanced room-sensor fallback:
+  `control_room_fallback_enabled` (off; needs `control_room_signal`,
+  `room_signal_required`), `control_room_fallback_after_s` (1 to 48 h, 5 h),
+  `control_room_fallback_min_c` (−10 to 15 °C, 5 °C), `control_room_fallback_max_c` (25 to
+  50 °C, 35 °C) and `control_room_fallback_max_held_s` (1 h to 7 d, 24 h): after that long
+  without a trusted room value the pump's `main/Room_Thermostat_Temp` drives the room
+  feedback while it is fresh, inside the range and changed within the held limit; never
+  the wood-stove detection or the pump power-off. `monitors` adds `safety_starts_alarm_enabled` (on),
   `safety_starts_per_hour_max` (1 to 20, 4) and `safety_starts_per_day_max` (1 to 200,
   30) for `compressor_starts`. `control_cycling_max_raise_k` is an advanced field of
   `cycling`.
@@ -1046,7 +1074,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `input_topic_repeated` | error | `path`, `topic` | an MQTT input topic listed twice |
 | `input_signal_reserved` | error | `path`, `signal` | an MQTT input signal id reserved for the pump, Home Assistant or the service: a HeishaMon catalogue signal, `stats`, `LWT`, or an id starting with `main/`, `ha/`, `commands/` or `derived/` |
 | `input_signal_repeated` | error | `path`, `signal` | two MQTT inputs with the same signal id (also when a custom id equals another input's `mqtt/<topic>`) |
-| `room_signal_required` | error | - | liveness, cross-check or the automatic wood-stove detection without a room signal |
+| `room_signal_required` | error | - | liveness, cross-check, the room-sensor fallback or the automatic wood-stove detection without a room signal |
 | `liveness_is_room` | error | - | the room signal listed as its own liveness |
 | `crosscheck_is_room` | error | - | the room signal as its own cross-check |
 | `signal_unknown` | error | `signal` | a signal the service cannot receive |
