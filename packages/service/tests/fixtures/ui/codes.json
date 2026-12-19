@@ -286,7 +286,8 @@
     "away",
     "summer",
     "pump_off_panel",
-    "pump_power_on"
+    "pump_power_on",
+    "room_fallback"
   ],
   "release_item_status": [
     "queued",
