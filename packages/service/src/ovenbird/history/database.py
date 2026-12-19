@@ -1,5 +1,10 @@
 """Write raw samples and incrementally maintained rollups; apply retention.
 
+Text values (``main/Error``, a 1-wire alias) are kept apart as text samples, stored
+when they change and subject to the raw retention; they have no rollups. HeishaMon's
+``stats`` numbers are stored as ``heishamon/<field>`` signals
+(:func:`heartbeat_samples`).
+
 Raw samples are stored when a signal's value changes. Every live reading (also an
 unchanged one) confirms the value held since the previous reading; that held
 interval is integrated into the 1 min, 15 min and 1 h rollup buckets it overlaps,
@@ -25,6 +30,8 @@ from typing import Final
 from ovenbird.history.snapshot import write_snapshot
 from ovenbird_core import (
     CATALOGUE,
+    HEARTBEAT_METRICS,
+    Heartbeat,
     HeishaSignal,
     ParseError,
     Reading,
@@ -42,6 +49,9 @@ INCREMENTAL_VACUUM: Final = 2
 HEAT_SIGNAL: Final = "derived/heat_delivered_w"
 HEAT_UNIT: Final = "W"
 HEAT_DECIMALS: Final = 1
+HEARTBEAT_PREFIX: Final = "heishamon/"
+HEARTBEAT_HOLD_S: Final = 180.0
+HEARTBEAT_SIGNALS: Final = tuple(HEARTBEAT_PREFIX + name for name in HEARTBEAT_METRICS)
 HEAT_INPUTS: Final = frozenset(
     {
         HeishaSignal.COMPRESSOR_FREQ,
@@ -56,6 +66,14 @@ DELETE_OLD_SAMPLES: Final = """
 DELETE FROM sample
 WHERE ts < ?
   AND ts < (SELECT max(newer.ts) FROM sample AS newer WHERE newer.signal_id = sample.signal_id)
+"""
+
+DELETE_OLD_TEXTS: Final = """
+DELETE FROM text_sample
+WHERE ts < ?
+  AND ts < (
+    SELECT max(newer.ts) FROM text_sample AS newer WHERE newer.signal_id = text_sample.signal_id
+  )
 """
 
 UPSERT_ROLLUP: Final = """
@@ -73,11 +91,15 @@ ON CONFLICT (step, signal_id, bucket) DO UPDATE SET
 
 
 class SampleKind(StrEnum):
-    """How a signal is aggregated: numbers are averaged, enums and flags take the last value."""
+    """How a signal is aggregated: numbers are averaged, enums and flags take the last value.
+
+    Text signals have no aggregate; they only have text samples.
+    """
 
     NUMBER = "number"
     ENUM = "enum"
     BOOL = "bool"
+    TEXT = "text"
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +129,68 @@ class Sample:
     ts: float
     value: float | None
     max_hold: float
+
+
+@dataclass(frozen=True, slots=True)
+class TextSample:
+    """One text observation handed to the history writer.
+
+    Parameters
+    ----------
+    signal
+        Signal id.
+    ts
+        Wall-clock unix seconds of the observation.
+    value
+        The text.
+    """
+
+    signal: str
+    ts: float
+    value: str
+
+
+def text_from_reading(reading: Reading) -> TextSample | None:
+    """Turn a live text reading into a text sample.
+
+    Parameters
+    ----------
+    reading
+        A reading from the state store's input.
+
+    Returns
+    -------
+    TextSample or None
+        ``None`` for retained deliveries (they carry no time information) and
+        values that are not text.
+    """
+    if reading.retained or not isinstance(reading.value, str):
+        return None
+    return TextSample(reading.signal, reading.observed.wall.timestamp(), reading.value)
+
+
+def heartbeat_samples(heartbeat: Heartbeat) -> list[Sample]:
+    """Turn the numbers of a live HeishaMon heartbeat into ``heishamon/<field>`` samples.
+
+    Parameters
+    ----------
+    heartbeat
+        A parsed ``stats`` message.
+
+    Returns
+    -------
+    list of Sample
+        One sample per reported number, held for at most :data:`HEARTBEAT_HOLD_S`;
+        empty for a retained heartbeat.
+    """
+    if heartbeat.retained:
+        return []
+    ts = heartbeat.observed.wall.timestamp()
+    return [
+        Sample(HEARTBEAT_PREFIX + name, unit, SampleKind.NUMBER, ts, value, HEARTBEAT_HOLD_S)
+        for name, (value, unit) in heartbeat.metrics().items()
+        if math.isfinite(value)
+    ]
 
 
 def gap_sample(error: ParseError) -> Sample | None:
@@ -303,11 +387,14 @@ class WriteResult:
         Rollup rows inserted or updated.
     skipped
         Samples older than the signal's previous one.
+    texts
+        Text samples inserted (text changes).
     """
 
     samples: int = 0
     rollup_rows: int = 0
     skipped: int = 0
+    texts: int = 0
 
 
 @dataclass
@@ -325,6 +412,7 @@ class HistoryDatabase:
     _signal_meta: dict[str, tuple[str | None, str]] = field(default_factory=dict)
     _held: dict[int, _Held] = field(default_factory=dict)
     _max_holds: dict[int, float] = field(default_factory=dict)
+    _texts: dict[int, tuple[float, str]] = field(default_factory=dict)
 
     def write_snapshot(self, target: Path) -> None:
         """Write a consistent copy of the database to ``target`` (see :mod:`.snapshot`)."""
@@ -333,6 +421,7 @@ class HistoryDatabase:
     def forget_held(self) -> None:
         """Drop the held values, so no interval is integrated across a write gap."""
         self._held.clear()
+        self._texts.clear()
 
     def _known_signal_id(self, name: str) -> int | None:
         """Return the id of a signal already stored, or ``None``."""
@@ -342,16 +431,20 @@ class HistoryDatabase:
         row = self.conn.execute("SELECT id FROM signal WHERE name = ?", (name,)).fetchone()
         return None if row is None else int(row[0])
 
-    def _signal_id(self, sample: Sample) -> int:
+    def _signal_id(self, sample: Sample | TextSample) -> int:
         """Return the id of the sample's signal, storing or updating it when needed."""
-        meta = (sample.unit, sample.kind.value)
+        if isinstance(sample, TextSample):
+            unit, kind = None, SampleKind.TEXT
+        else:
+            unit, kind = sample.unit, sample.kind
+        meta = (unit, kind.value)
         known = self._signal_ids.get(sample.signal)
         if known is not None and self._signal_meta.get(sample.signal) == meta:
             return known
         self.conn.execute(
             "INSERT INTO signal (name, unit, kind) VALUES (?, ?, ?) "
             "ON CONFLICT (name) DO UPDATE SET unit = excluded.unit, kind = excluded.kind",
-            (sample.signal, sample.unit, sample.kind.value),
+            (sample.signal, unit, kind.value),
         )
         row = self.conn.execute("SELECT id FROM signal WHERE name = ?", (sample.signal,)).fetchone()
         signal_id = int(row[0])
@@ -359,13 +452,41 @@ class HistoryDatabase:
         self._signal_meta[sample.signal] = meta
         return signal_id
 
-    def write_batch(self, samples: Iterable[Sample]) -> WriteResult:
-        """Store samples and update the rollups in one transaction.
+    def _text_rows(
+        self, texts: Iterable[TextSample], result: WriteResult
+    ) -> list[tuple[int, float, str]]:
+        """Return the rows of the text samples that change their signal's text.
+
+        Parameters
+        ----------
+        texts
+            Text samples in arrival order.
+        result
+            Counters; older samples than the signal's previous one count as skipped.
+        """
+        rows: list[tuple[int, float, str]] = []
+        for item in texts:
+            signal_id = self._signal_id(item)
+            last = self._texts.get(signal_id)
+            if last is not None and item.ts < last[0]:
+                result.skipped += 1
+                continue
+            if last is None or last[1] != item.value:
+                rows.append((signal_id, item.ts, item.value))
+            self._texts[signal_id] = (item.ts, item.value)
+        return rows
+
+    def write_batch(
+        self, samples: Iterable[Sample], texts: Iterable[TextSample] = ()
+    ) -> WriteResult:
+        """Store samples and text samples and update the rollups in one transaction.
 
         Parameters
         ----------
         samples
             Samples in arrival order.
+        texts
+            Text samples in arrival order.
 
         Returns
         -------
@@ -376,6 +497,7 @@ class HistoryDatabase:
         aggregates: dict[tuple[int, int, int], _Aggregate] = {}
         raw_rows: list[tuple[int, float, float]] = []
         held_before = dict(self._held)
+        texts_before = dict(self._texts)
         self.conn.execute("BEGIN")
         try:
             for sample in samples:
@@ -402,6 +524,11 @@ class HistoryDatabase:
             self.conn.executemany(
                 "INSERT OR REPLACE INTO sample (signal_id, ts, value) VALUES (?, ?, ?)", raw_rows
             )
+            text_rows = self._text_rows(texts, result)
+            self.conn.executemany(
+                "INSERT OR REPLACE INTO text_sample (signal_id, ts, value) VALUES (?, ?, ?)",
+                text_rows,
+            )
             self.conn.executemany(
                 UPSERT_ROLLUP,
                 [
@@ -424,10 +551,12 @@ class HistoryDatabase:
             if self.conn.in_transaction:
                 self.conn.execute("ROLLBACK")
             self._held = held_before
+            self._texts = texts_before
             self._signal_ids.clear()
             self._signal_meta.clear()
             raise
         result.samples = len(raw_rows)
+        result.texts = len(text_rows)
         result.rollup_rows = len(aggregates)
         return result
 
@@ -466,6 +595,7 @@ class HistoryDatabase:
             if retention.raw_days is not None:
                 cutoff = now - retention.raw_days * SECONDS_PER_DAY
                 deleted += self.conn.execute(DELETE_OLD_SAMPLES, (cutoff,)).rowcount
+                deleted += self.conn.execute(DELETE_OLD_TEXTS, (cutoff,)).rowcount
             for step, days in retention.rollup_days().items():
                 if days is None:
                     continue

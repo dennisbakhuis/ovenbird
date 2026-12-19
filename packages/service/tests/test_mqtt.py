@@ -11,7 +11,7 @@ import pytest
 
 from ovenbird.backoff import Backoff
 from ovenbird.config import MqttInput, Settings
-from ovenbird.history.database import Sample
+from ovenbird.history.database import Sample, TextSample
 from ovenbird.mqtt import InboundMessage, MqttIngest, subscriptions
 from ovenbird.runtime import Runtime
 from ovenbird.testing import FakeClock, FakeMqttClient, inbound
@@ -25,9 +25,9 @@ class RecordingHistory:
 
     def __init__(self) -> None:
         """Start with no recorded samples."""
-        self.samples: list[Sample] = []
+        self.samples: list[Sample | TextSample] = []
 
-    def offer(self, sample: Sample) -> None:
+    def offer(self, sample: Sample | TextSample) -> None:
         """Record a sample."""
         self.samples.append(sample)
 

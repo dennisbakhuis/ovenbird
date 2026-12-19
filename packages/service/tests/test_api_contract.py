@@ -90,6 +90,7 @@ DOWNLOADS = frozenset(
     {
         "GET /api/v1/diagnostics",
         "GET /api/v1/export/series",
+        "GET /api/v1/export/capture",
         "GET /api/v1/export/journal/{kind}",
         "GET /api/v1/export/archive",
         "GET /api/v1/archive/months/{month}",

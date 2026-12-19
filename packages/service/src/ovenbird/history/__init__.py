@@ -9,6 +9,7 @@ from ovenbird.history.database import (
     Retention,
     Sample,
     SampleKind,
+    TextSample,
     sample_from_reading,
 )
 from ovenbird.history.journal import (
@@ -39,6 +40,7 @@ __all__ = [
     "SchemaTooNewError",
     "Series",
     "StateRow",
+    "TextSample",
     "default_step",
     "latest_decision",
     "open_history",

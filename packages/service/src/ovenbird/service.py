@@ -58,6 +58,7 @@ from ovenbird.control.starts import start_counter
 from ovenbird.ha import REFRESH_INTERVAL_S, Connector, HaInput
 from ovenbird.history import HistoryWriter
 from ovenbird.history.archive import AlarmHook, ConfigSource, MonthArchiver, clean_build_folders
+from ovenbird.history.days import DailyBook
 from ovenbird.history.journal import latest_decision
 from ovenbird.hotwater import dhw_installed
 from ovenbird.instance import Endpoint, InstanceLock, probe_host
@@ -179,6 +180,8 @@ def follow_retention(writer: HistoryWriter) -> Callable[[Settings], None]:
     def follow(settings: Settings) -> None:
         """Apply a new retention and archive configuration to the history writer."""
         writer.set_retention(settings.history_retention(), settings.history_journal_days())
+        if isinstance(writer.daily, DailyBook):
+            writer.daily.configure(timezone=settings.control_timezone)
         if writer.archiver is not None:
             writer.archiver.configure(
                 enabled=settings.history_archive_enabled, timezone=settings.control_timezone
@@ -259,6 +262,7 @@ def build_writer[W: HistoryWriter](
         journal_days=settings.history_journal_days(),
         wall=time.time if wall is None else wall,
         archiver=archiver,
+        daily=DailyBook(settings.archive_dir, timezone=settings.control_timezone),
     )
 
 

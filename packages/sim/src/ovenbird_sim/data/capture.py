@@ -100,6 +100,8 @@ def decode(topic: str, payload: str) -> tuple[str, float] | None:
         return (LIVENESS, 1.0)
     if name.startswith("main/"):
         spec = CATALOGUE.get(name)
+        if spec is not None and spec.recorded_only:
+            spec = None
         if spec is not None and spec.kind is ValueKind.TEXT:
             return None
         number = _number(payload)
