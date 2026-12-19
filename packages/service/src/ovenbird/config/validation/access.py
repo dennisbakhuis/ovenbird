@@ -26,6 +26,36 @@ def check_operate_token(value: SecretStr | None) -> SecretStr | None:
     return value
 
 
+def check_read_token(value: SecretStr | None) -> SecretStr | None:
+    """Return the read token when it is long enough (same minimum as the operate token).
+
+    Raises
+    ------
+    ValueError
+        When it is shorter than :data:`MIN_OPERATE_TOKEN` characters.
+    """
+    if value is not None and len(value.get_secret_value()) < MIN_OPERATE_TOKEN:
+        raise ValueError(f"read_token must have at least {MIN_OPERATE_TOKEN} characters")
+    return value
+
+
+def check_distinct_credentials(settings: Settings) -> None:
+    """Check the read token differs from the operate token and the admin password.
+
+    Raises
+    ------
+    ValueError
+        When the read token equals another credential, which would grant a higher role.
+    """
+    if settings.read_token is None:
+        return
+    secret = settings.read_token.get_secret_value()
+    for name in ("operate_token", "admin_password"):
+        other = getattr(settings, name)
+        if other is not None and other.get_secret_value() == secret:
+            raise ValueError(f"read_token must differ from {name}")
+
+
 def check_simulation(settings: Settings) -> None:
     """Check that simulation mode only talks to a loopback or dev-stack broker.
 

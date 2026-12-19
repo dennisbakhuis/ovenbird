@@ -68,7 +68,8 @@ the raw samples.
 ## Endpoints
 
 All are `GET`, open to the `read` role (any authenticated request; use the operate token
-as `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` or the admin's Basic credentials)
+as `Authorization: Bearer <OVENBIRD_READ_TOKEN>`, the read-only token meant for a pulling
+job; the operate token and the admin's Basic credentials also work but grant more)
 and stream with `Accept-Encoding: gzip`.
 
 | Endpoint | Use |

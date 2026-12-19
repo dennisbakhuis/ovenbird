@@ -268,7 +268,7 @@ test.describe('quick save', () => {
     context,
     baseURL,
   }) => {
-    await scenario(context, baseURL);
+    await scenario(context, baseURL, '.role:operate');
     await language(page);
     await page.route('**/api/v1/config/signals', (route) =>
       route.fulfill({ status: 403, contentType: 'application/json', body: '{"detail":"admin"}' }),

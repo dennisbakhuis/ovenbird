@@ -45,6 +45,8 @@ def basic(user: str = "admin", password: str = PASSWORD) -> dict[str, str]:
 
 
 BEARER = {"Authorization": f"Bearer {TOKEN}"}
+READ_TOKEN = "read-token-" + "y" * 26
+READ_BEARER = {"Authorization": f"Bearer {READ_TOKEN}"}
 
 
 async def no_sleep(_: float) -> None:
@@ -108,14 +110,18 @@ def stack(settings: Settings, clock: FakeClock | None = None, *, from_env: bool 
 @pytest.fixture
 def open_settings(make_settings: Callable[..., Settings]) -> Settings:
     """Settings with an operate token and no admin password (open mode)."""
-    return make_settings(**PUBLISH, operate_token=TOKEN)
+    return make_settings(**PUBLISH, operate_token=TOKEN, read_token=READ_TOKEN)
 
 
 @pytest.fixture
 def secured(make_settings: Callable[..., Settings]) -> Settings:
     """Settings on a non-loopback host with an operate token and admin password."""
     return make_settings(
-        **PUBLISH, operate_token=TOKEN, http_host="0.0.0.0", admin_password=PASSWORD
+        **PUBLISH,
+        operate_token=TOKEN,
+        read_token=READ_TOKEN,
+        http_host="0.0.0.0",
+        admin_password=PASSWORD,
     )
 
 
@@ -189,7 +195,9 @@ def call(client: TestClient, method: str, path: str, headers: dict[str, str]) ->
     [
         ("open", {}, "read"),
         ("open", BEARER, "operate"),
+        ("open", READ_BEARER, "read"),
         ("secured", BEARER, "operate"),
+        ("secured", READ_BEARER, "read"),
         ("secured", basic(), "admin"),
         ("ingress", {}, "admin"),
     ],
@@ -213,6 +221,24 @@ def test_role_matrix(
         assert status not in {401, 403}, (status, role, path)
     else:
         assert status == 403, (status, role, path)
+
+
+def test_the_read_token_is_refused_by_every_state_changing_route(secured: Settings) -> None:
+    """Walking all routes of the application, the read token never passes a write."""
+    rig = stack(secured)
+    with rig.client() as client:
+        paths = client.app.openapi()["paths"]  # type: ignore[attr-defined]
+        statuses: dict[tuple[str, str], int] = {}
+        for template, methods in paths.items():
+            path = "/".join("x" if part.startswith("{") else part for part in template.split("/"))
+            for method in methods:
+                if method.upper() in {"GET", "HEAD", "OPTIONS"} or path.endswith("/live/ticket"):
+                    continue
+                statuses[(method.upper(), template)] = call(
+                    client, method.upper(), path, READ_BEARER
+                )
+    assert len(statuses) > 20
+    assert {key: code for key, code in statuses.items() if code != 403} == {}
 
 
 @pytest.mark.parametrize(("method", "path", "needed"), ENDPOINTS)

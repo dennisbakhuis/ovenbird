@@ -6,7 +6,7 @@ import type {
   ConfigDoc,
 } from '../src/lib/core/types';
 import type { Download } from './data.ts';
-import type { Scenario } from './scenario.ts';
+import { notAdmin, type Scenario } from './scenario.ts';
 
 const MONTHS_KEPT = 15;
 const FIRST_DAY = 12;
@@ -214,7 +214,7 @@ export function archiveDownload(
   key: string,
   scenario: Scenario,
 ): Download {
-  if (scenario.role === 'viewer') return refusal(403, 'this action needs the admin role');
+  if (notAdmin(scenario)) return refusal(403, 'this action needs the admin role');
   const stored = months(now, key, scenario);
   if (kind === 'months') {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ident)) return refusal(400, 'month must be YYYY-MM');
@@ -244,7 +244,7 @@ export function archiveDelete(
   key: string,
   scenario: Scenario,
 ): { status: number; body: ArchiveDeleteResult | { detail: string } } {
-  if (scenario.role === 'viewer')
+  if (notAdmin(scenario))
     return { status: 403, body: { detail: 'this action needs the admin role' } };
   const period = body['period'];
   if (typeof period !== 'string' || !/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(period))

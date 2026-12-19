@@ -19,6 +19,7 @@
   import type { PanelSpec } from '$components/charts/types';
   import { SERIES } from '$components/charts/palette';
   import { fetchHistory, isForbidden } from '$lib/core/api';
+  import { role } from '$lib/core/role.svelte';
   import { formatDay, formatDuration, formatNumber } from '$lib/core/format';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { poll } from '$lib/core/poll.svelte';
@@ -70,6 +71,11 @@
   $effect(() => {
     if (!settings.expert || !detailsOpen) return;
     void live.configVersion;
+    if (role.admin === false) {
+      options = undefined;
+      optionsState = 'forbidden';
+      return;
+    }
     return poll(
       async (signal) => {
         try {

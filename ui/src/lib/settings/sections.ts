@@ -80,6 +80,7 @@ const FIXED_SECTION: readonly (readonly [string, SectionId])[] = [
   ['http_', 'connections'],
   ['admin_', 'connections'],
   ['operate_token', 'connections'],
+  ['read_token', 'connections'],
   ['ingress', 'connections'],
 ];
 

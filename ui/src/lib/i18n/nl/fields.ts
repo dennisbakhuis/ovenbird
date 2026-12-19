@@ -274,6 +274,7 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.mqtt_tls.label': 'MQTT via TLS',
   'cfg.mqtt_username.label': 'MQTT-gebruikersnaam',
   'cfg.operate_token.label': 'Bedieningstoken',
+  'cfg.read_token.label': 'Alleen-lezen-token',
   'cfg.safety_defrost_max_s.label': 'Langste ontdooiing',
   'cfg.safety_flow_sustain_s.label': 'Duur van te lage doorstroming',
   'cfg.safety_interval_s.label': 'Interval van de veiligheidscontrole',

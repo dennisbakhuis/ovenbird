@@ -72,7 +72,7 @@ they are editable in the UI and through `api/v1/config`. The environment keeps o
 publish gates, connections, credentials, the clock and `OVENBIRD_CONTROL_MODE` (the mode
 ceiling). Another seed: `OVENBIRD_SEED_FILE=path/to/export.json make dev-up` on a fresh
 volume (`make dev-down` plus `docker volume rm ovenbird-dev_ovenbird-data`); an operate
-token for API tests: `OVENBIRD_OPERATE_TOKEN` (at least 32 characters).
+token for API tests: `OVENBIRD_OPERATE_TOKEN` and a read-only one `OVENBIRD_READ_TOKEN` (at least 32 characters each).
 `make dev-check` (`dev/check_sim.py`) asserts decisions under room feedback, verified
 commands, no failed commands, no alarm raised or active (`--allow-alarm CODE` to accept
 one, `--from ISO` to check a window), health ready with `alarms` ok, every safety monitor

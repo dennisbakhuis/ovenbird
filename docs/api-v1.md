@@ -21,7 +21,7 @@ stack runs a scaled clock) and are `[from, to)`.
 
 | Role | How | May |
 |---|---|---|
-| read | any authenticated request; without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except `config/export`, `config/signals`, `audit` and `diagnostics` |
+| read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except `config/export`, `config/signals`, `audit` and `diagnostics` |
 | operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
 | admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only) | everything |
 
@@ -33,8 +33,8 @@ with credentials, ingress requests and `health` are not checked.
 
 The lockout (`429`) counts failures per source and username: a source holds at most 32
 username keys, further usernames share one overflow key, and a locked entry is never
-evicted. The configured admin username and the operate token are always counted on their
-own.
+evicted. The configured admin username and the bearer tokens (operate and read, which share
+one key per source) are always counted on their own.
 
 Wrong credentials or a wrong token get `401` (`429` while locked out, see the service
 README); a role that is too low gets `403` (for admin actions without a configured admin
@@ -76,6 +76,19 @@ from the ingress source; without it `ingress (Home Assistant admin)`).
 Every response carries `Content-Security-Policy: default-src 'self'; connect-src 'self';
 img-src 'self' data:; style-src 'self' 'unsafe-inline'` (plus `; frame-ancestors 'self'`
 outside ingress) and `X-Content-Type-Options: nosniff`.
+
+## `GET api/v1/auth/me` (read)
+
+```json
+{"role": "operate", "via": "token", "admin_configured": true}
+```
+
+The role of the caller (`read`, `operate`, `admin`) and how it was granted (`ingress`,
+`basic`, `token` for either bearer token, `anonymous` for a loopback service without a
+password); `admin_configured` is whether an admin login exists (or ingress). No secret
+is returned; sent with `Cache-Control: no-store`. The UI loads it at start and after a
+login to show or hide the controls a role cannot use; the service still decides every
+request.
 
 ## `POST api/v1/live/ticket` (read)
 

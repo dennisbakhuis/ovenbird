@@ -1,9 +1,10 @@
-"""Authentication (admin Basic, operate bearer token), roles, lockout and the Origin check.
+"""Authentication (admin Basic, operate and read tokens), roles, lockout and the Origin check.
 
 Requests from trusted source addresses (the Home Assistant ingress proxy) skip the
 credential check and act as admin. Every other source presents either the admin's
 HTTP Basic credentials (role ``admin``) or ``Authorization: Bearer
-<OVENBIRD_OPERATE_TOKEN>`` (role ``operate``); without a configured admin password a
+<OVENBIRD_OPERATE_TOKEN>`` (role ``operate``) or ``Bearer <OVENBIRD_READ_TOKEN>`` (role
+``read``, for pulling data only); without a configured admin password a
 loopback-only service also serves requests without credentials (role ``read``), but
 only when their ``Host`` is a loopback name or the host of an allowed origin (DNS
 rebinding). The role is stamped into the ASGI scope for the endpoints
@@ -47,6 +48,7 @@ MAX_KEYS_PER_SOURCE: Final = 32
 OVERFLOW_KEY: Final = "\x00overflow"
 DEFAULT_PORTS: Final = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 ROLE_SCOPE_KEY: Final = "ovenbird.role"
+VIA_SCOPE_KEY: Final = "ovenbird.via"
 BEARER_KEY: Final = "\x00bearer"
 TICKET_TTL_S: Final = 30.0
 MAX_TICKETS: Final = 256
@@ -69,10 +71,26 @@ class Role(StrEnum):
 ROLE_RANK: Final = {Role.READ: 0, Role.OPERATE: 1, Role.ADMIN: 2}
 
 
+class Via(StrEnum):
+    """How a request got its role."""
+
+    INGRESS = "ingress"
+    BASIC = "basic"
+    TOKEN = "token"  # noqa: S105
+    TICKET = "ticket"
+    ANONYMOUS = "anonymous"
+
+
 def scope_role(scope: Mapping[str, Any]) -> Role:
     """Return the role the authentication middleware stamped on a request (``read`` if none)."""
     role = scope.get(ROLE_SCOPE_KEY)
     return role if isinstance(role, Role) else Role.READ
+
+
+def scope_via(scope: Mapping[str, Any]) -> Via:
+    """Return how the middleware granted a request its role (``anonymous`` if unknown)."""
+    via = scope.get(VIA_SCOPE_KEY)
+    return via if isinstance(via, Via) else Via.ANONYMOUS
 
 
 @dataclass(slots=True)
@@ -422,12 +440,12 @@ async def _reject(
 class BasicAuthMiddleware:
     """ASGI middleware authenticating HTTP and WebSocket requests and stamping their role.
 
-    Admin Basic credentials give ``admin``, the operate bearer token ``operate``, a
-    trusted source (ingress) ``admin``. A request that carries wrong credentials (or
-    a wrong token) counts as a failed login of its ``(source address, username)``
-    key; a locked-out key gets ``429`` (WebSocket: close ``1008``) without its
-    credentials being checked until the lockout ends. Failures under other usernames
-    never lock out the configured one. With ``required`` (an admin password or app
+    Admin Basic credentials give ``admin``, the operate bearer token ``operate``, the read
+    bearer token ``read`` (and nothing more), a trusted source (ingress) ``admin``. A request
+    that carries wrong credentials (or a wrong token) counts as a failed login of its
+    ``(source address, username)`` key; a locked-out key gets ``429`` (WebSocket: close
+    ``1008``) without its credentials being checked until the lockout ends. Failures under
+    other usernames never lock out the configured one. With ``required`` (an admin password or app
     mode) requests without credentials get the ``401`` challenge and do not count;
     without it they are served as ``read`` (a Basic header is then ignored, a wrong
     bearer token still refused). A WebSocket handshake with a valid ``?ticket=`` pass
@@ -451,6 +469,8 @@ class BasicAuthMiddleware:
         Failed-login rate limiter; a default one when omitted.
     operate_token
         Bearer token of the operate role; ``None`` disables it.
+    read_token
+        Bearer token of the read role; ``None`` disables it.
     required
         Whether every other request must authenticate.
     tickets
@@ -469,6 +489,7 @@ class BasicAuthMiddleware:
         trusted_sources: Collection[str] = (),
         limiter: FailedAuthLimiter | None = None,
         operate_token: str | None = None,
+        read_token: str | None = None,
         required: bool = True,
         tickets: LiveTickets | None = None,
         allowed_hosts: Collection[str] = (),
@@ -480,13 +501,16 @@ class BasicAuthMiddleware:
         self._hosts = frozenset(host.lower() for host in allowed_hosts)
         self._password = password
         self._token = operate_token
+        self._read_token = read_token
         self._required = required
         self._exempt = frozenset(exempt)
         self._trusted = frozenset(trusted_sources)
         self.limiter = limiter or FailedAuthLimiter()
 
-    async def _serve(self, scope: Scope, receive: Receive, send: Send, role: Role) -> None:
-        """Stamp ``role`` on the scope and pass the connection to the application.
+    async def _serve(
+        self, scope: Scope, receive: Receive, send: Send, role: Role, via: Via
+    ) -> None:
+        """Stamp ``role`` and ``via`` on the scope and pass the connection to the application.
 
         Parameters
         ----------
@@ -498,8 +522,11 @@ class BasicAuthMiddleware:
             ASGI send callable.
         role
             Role granted to the connection.
+        via
+            How the connection got its role.
         """
         scope[ROLE_SCOPE_KEY] = role
+        scope[VIA_SCOPE_KEY] = via
         await self.app(scope, receive, send)
 
     def _host_allowed(self, scope: Scope) -> bool:
@@ -527,12 +554,12 @@ class BasicAuthMiddleware:
             return
         source = _source(scope)
         if source in self._trusted:
-            await self._serve(scope, receive, send, Role.ADMIN)
+            await self._serve(scope, receive, send, Role.ADMIN, Via.INGRESS)
             return
         if scope["type"] == "websocket" and self._tickets is not None:
             granted = self._tickets.redeem(_query_ticket(scope))
             if granted is not None:
-                await self._serve(scope, receive, send, granted)
+                await self._serve(scope, receive, send, granted, Via.TICKET)
                 return
         header = _header(scope, b"authorization")
         if header is not None and (self._required or is_bearer(header)):
@@ -547,18 +574,22 @@ class BasicAuthMiddleware:
                 header, self._username, self._password
             ):
                 self.limiter.success(key)
-                await self._serve(scope, receive, send, Role.ADMIN)
+                await self._serve(scope, receive, send, Role.ADMIN, Via.BASIC)
                 return
             if self._token is not None and bearer_matches(header, self._token):
                 self.limiter.success(key)
-                await self._serve(scope, receive, send, Role.OPERATE)
+                await self._serve(scope, receive, send, Role.OPERATE, Via.TOKEN)
+                return
+            if self._read_token is not None and bearer_matches(header, self._read_token):
+                self.limiter.success(key)
+                await self._serve(scope, receive, send, Role.READ, Via.TOKEN)
                 return
             self.limiter.failure(key, pinned=pinned)
         elif not self._required:
             if not self._host_allowed(scope):
                 await _reject(send, scope, 400, "invalid host", [])
                 return
-            await self._serve(scope, receive, send, Role.READ)
+            await self._serve(scope, receive, send, Role.READ, Via.ANONYMOUS)
             return
         challenge = f'Basic realm="{REALM}", charset="UTF-8"'.encode()
         headers = [(b"www-authenticate", challenge)] if _may_prompt(scope) else []

@@ -59,7 +59,7 @@ import { framePage } from './frame.ts';
 import { makeBasics } from './basics.ts';
 import { makeInsightDaily } from './insight.ts';
 import { makePeriods } from './periods.ts';
-import { parseScenario, scenarioKey, scenarioNow, type Scenario } from './scenario.ts';
+import { notAdmin, parseScenario, scenarioKey, scenarioNow, type Scenario } from './scenario.ts';
 import { initialPumpState, pumpSettings, triggerAction, writeSetting } from './pump.ts';
 import { makeWeather } from './weather.ts';
 import { sendCsv } from './csv.ts';
@@ -133,6 +133,7 @@ const HOUR = 3_600_000;
  * Endpoints added in UI wave 3; `newapi:missing` answers 404 on all of them (an older service).
  */
 const WAVE3_PATHS = [
+  '/auth/me',
   '/shadow/divergence',
   '/trial/status',
   '/insight/runs',
@@ -933,8 +934,7 @@ export function mockApi(): Plugin {
           return send(withScenarioDoc(result.body, scenario, integrations), result.status);
         }
         if (path.endsWith('/api/v1/config/mqtt/test') || path.endsWith('/api/v1/config/mqtt')) {
-          if (scenario.role === 'viewer')
-            return send({ detail: 'this action needs the admin role' }, 403);
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
           if (path.endsWith('/test')) {
             const result = mqttTest(mqtt(), body, scenario, now);
             return send(result.body, result.status);
@@ -1021,8 +1021,7 @@ export function mockApi(): Plugin {
           return send(result.body, result.status);
         }
         if (req.method === 'PUT' && path.endsWith('/api/v1/config/notify')) {
-          if (scenario.role === 'viewer')
-            return send({ detail: 'this action needs the admin role' }, 403);
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
           const result = setNotify(configState, body, paused(), scenario.notify === 'env');
           if (result.status === 200) forgetNotifyTest(key);
           return send(withScenarioDoc(result.body, scenario, integrations), result.status);
@@ -1045,8 +1044,7 @@ export function mockApi(): Plugin {
           return send(result.body, result.status);
         }
         if (path.endsWith('/api/v1/history/compact')) {
-          if (scenario.role === 'viewer')
-            return send({ detail: 'this action needs the admin role' }, 403);
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
           return send(compact(now, key), 202);
         }
         if (path.endsWith('/control/stove')) {
@@ -1119,6 +1117,14 @@ export function mockApi(): Plugin {
       return send({ detail: 'format must be json or csv' }, 422);
 
     if (path.endsWith('/api/v1/health')) return send(health);
+    if (path.endsWith('/api/v1/auth/me')) {
+      if (scenario.role === 'viewer') return send({ detail: 'not found' }, 404);
+      return send(
+        scenario.role === undefined
+          ? { role: 'admin', via: 'basic', admin_configured: true }
+          : { role: scenario.role, via: 'token', admin_configured: true },
+      );
+    }
     if (path.endsWith('/api/v1/snapshot')) {
       const snapshot = withWaterTarget(
         stoveRoom(makeSnapshot(now, scenario), stoveOn()),
@@ -1389,8 +1395,7 @@ export function mockApi(): Plugin {
     if (path.endsWith('/api/v1/system/about'))
       return send(makeAbout(now, scenario, doc(), paused(), release() === 'releasing', key));
     if (path.endsWith('/api/v1/system/heishamon/settings')) {
-      if (scenario.role === 'viewer')
-        return send({ detail: 'this action needs the admin role' }, 403);
+      if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
       return send(makeBoardSettings(scenario));
     }
     if (path.endsWith('/api/v1/system/heishamon')) return send(makeHeishamon(now, scenario));

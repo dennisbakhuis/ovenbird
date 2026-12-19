@@ -1,7 +1,7 @@
 """Bodies of the read-only core routes (:func:`ovenbird.api.app.build_router`).
 
 ``health``, ``snapshot``, ``history``, ``decisions``, ``decisions/latest``,
-``alarms``, ``commands`` and ``live/ticket``. The CSV forms and the WebSocket are
+``alarms``, ``commands``, ``auth/me`` and ``live/ticket``. The CSV forms and the WebSocket are
 not modelled here (see :mod:`ovenbird.api.models.ws` for the live messages).
 """
 
@@ -160,6 +160,14 @@ class CommandsPage(ApiModel):
     to: str
     limit: int
     commands: list[CommandLogEntry]
+
+
+class AuthMe(ApiModel):
+    """``GET auth/me``: the role of the caller and how it was granted; no secrets."""
+
+    role: Literal["read", "operate", "admin"]
+    via: Literal["ingress", "basic", "token", "anonymous"]
+    admin_configured: bool
 
 
 class LiveTicket(ApiModel):

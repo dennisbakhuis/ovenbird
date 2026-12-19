@@ -39,6 +39,8 @@ Deployment facts:
 - P6 Operate token holder: the Home Assistant integration (`Authorization: Bearer`). Controls:
   pause, resume, temporary room targets, notification tests, replays. Trusted for: the
   `operate` role.
+- P6b Read token holder: a scheduled data pull (`Authorization: Bearer <OVENBIRD_READ_TOKEN>`).
+  Controls: nothing; it can read what the `read` role reads. Trusted for: the `read` role.
 - P7 Admin: HTTP Basic admin, or a Home Assistant admin through ingress. Controls: the whole
   configuration, release of holds, pump settings writes, archives. Trusted for: everything
   inside the publish gates and clamps.
@@ -130,7 +132,8 @@ Deployment facts:
   - I9 The diagnostics bundle has no secret field, and any configured secret value inside it
     is replaced by `[redacted]`. Enforced: `system/diagnostics.py`.
   - I10 The operate token has a minimum length. Enforced: `config/validation/access.py`
-    `check_operate_token`.
+    `check_operate_token`. The read token has the same minimum (`check_read_token`) and must
+    differ from the operate token and the admin password (`check_distinct_credentials`).
   - I30 A token never follows a Home Assistant URL change (`token_required`). Enforced:
     `configstore/effective.py` `_token_follows_url`, `_base_token_elsewhere`.
   - I31 Refused-request audit rows hold at most 200 characters; only they are pruned (90 days).

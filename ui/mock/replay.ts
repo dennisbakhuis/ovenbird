@@ -1,5 +1,5 @@
 import type { ConfigVersion } from '../src/lib/core/types';
-import type { Scenario } from './scenario.ts';
+import { cannotOperate, type Scenario } from './scenario.ts';
 import { minuteAt } from './shadow.ts';
 
 const MINUTE = 60_000;
@@ -196,7 +196,7 @@ export function startReplay(
   context: ReplayContext,
   body: Record<string, unknown>,
 ): { status: number; body: unknown } {
-  if (context.scenario.role === 'viewer')
+  if (cannotOperate(context.scenario))
     return { status: 403, body: { detail: 'this action needs the operate role' } };
   const from = typeof body['from'] === 'string' ? Date.parse(body['from']) : NaN;
   const to = typeof body['to'] === 'string' ? Date.parse(body['to']) : NaN;
@@ -258,7 +258,7 @@ export function replayJob(id: string): { status: number; body: unknown } {
 
 /** `POST replay/{id}/cancel`: stops a running job; 403 for a `role:viewer` scenario. */
 export function cancelReplay(id: string, scenario: Scenario): { status: number; body: unknown } {
-  if (scenario.role === 'viewer')
+  if (cannotOperate(scenario))
     return { status: 403, body: { detail: 'this action needs the operate role' } };
   const job = jobs.get(id);
   if (!job) return { status: 404, body: { detail: 'not found' } };
