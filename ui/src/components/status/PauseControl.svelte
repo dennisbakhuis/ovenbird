@@ -17,6 +17,7 @@
   } from '$lib/core/control.svelte';
   import { firstWriteText } from '$lib/core/controlText';
   import { modeView } from '$lib/core/mode';
+  import PumpOffNotice from '$components/shell/PumpOffNotice.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
 
   let { ctl, testid = 'problem' }: { ctl: ControlStore; testid?: string } = $props();
@@ -42,6 +43,7 @@
 </script>
 
 {#if view.canPause}
+  <PumpOffNotice control={ctl.control} decision={ctl.decision} variant="warn" />
   <Button onclick={() => run(() => ctl.pause())} disabled={busy} data-testid="{testid}-pause">
     <Icon name="pause" size={16} />{t('pause')}
   </Button>

@@ -26,6 +26,7 @@
   import type { MessageKey } from '$lib/i18n';
   import Art from '$components/art/Art.svelte';
   import Icon from '$ui/Icon.svelte';
+  import PumpOffNotice from './PumpOffNotice.svelte';
   import PumpPair from './PumpPair.svelte';
   import StoveBanner from '$components/stove/StoveBanner.svelte';
   import StoveStart from '$components/stove/StoveStart.svelte';
@@ -184,6 +185,7 @@
       {/if}
       <div class="sheet-actions">
         {#if view.canPause}
+          <PumpOffNotice control={ctl.control} decision={ctl.decision} variant="warn" />
           <Button onclick={() => run(() => ctl.pause())} disabled={busy} data-testid="pause">
             <Icon name="pause" size={16} />{t('pause')}
           </Button>

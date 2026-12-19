@@ -248,7 +248,7 @@ export function controlSentence(fact: ControlFact, parts: SentenceParts): string
       const key = fact.kind === 'simulated' ? 'control_simulated' : 'control_controlling';
       if (fact.power.wallOverride)
         return text('control_wallOverride', {
-          cause: text(`powerCause_${fact.power.owner ?? 'unknown'}`),
+          cause: text(`powerEnd_${fact.power.owner ?? 'unknown'}`),
         });
       if (fact.power.switching) return text(`control_switching_${fact.power.switching}`);
       if (fact.safetyHold.length === 0) return text(key);

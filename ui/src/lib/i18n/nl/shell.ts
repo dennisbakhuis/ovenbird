@@ -200,6 +200,16 @@ export const shell: Record<keyof typeof en, string> = {
   control_switching_on: 'ovenbird zet de pomp aan',
   control_wallOverride:
     'Je zette de pomp aan op het bedieningspaneel: ovenbird laat hem aan tot de {cause} voorbij is',
+  powerEnd_stove: 'houtkacheluur',
+  powerEnd_summer: 'zomerperiode',
+  powerEnd_schedule: 'geplande uitperiode',
+  powerEnd_unknown: 'uitperiode',
+  pumpOffStays_ovenbird:
+    'De pomp staat uit (door ovenbird, {cause}) en blijft uit tot ovenbird weer regelt of je haar aanzet op het bedieningspaneel',
+  pumpOffStays_panel:
+    'De pomp is uitgezet op het bedieningspaneel; ovenbird stuurt niets tot ze weer aan staat',
+  pumpOffWarn:
+    'ovenbird heeft de pomp uitgezet; die blijft daarna uit. Zet de pomp op het bedieningspaneel aan als je warmte wilt.',
   powerCause_stove: 'houtkachel',
   powerCause_summer: 'zomer',
   powerCause_schedule: 'schema',
