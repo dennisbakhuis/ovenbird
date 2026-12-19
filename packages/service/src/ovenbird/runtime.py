@@ -219,8 +219,16 @@ class Runtime:
             weather=self.weather_check(moment) if self.weather_check is not None else "disabled",
         )
 
-    def snapshot(self, now: Instant | None = None) -> Json:
-        """Return the snapshot body at ``now``, with the safety monitor's defrost when set."""
+    def snapshot(self, now: Instant | None = None, *, full: bool = False) -> Json:
+        """Return the snapshot body at ``now``, with the safety monitor's defrost when set.
+
+        Parameters
+        ----------
+        now
+            Time of the snapshot; the clock's time when omitted.
+        full
+            Include the record-only HeishaMon signals; the live snapshot leaves them out.
+        """
         snapshot = self.store.snapshot(now or self.clock())
         defrost = self.defrost(snapshot) if self.defrost is not None else None
-        return snapshot_payload(snapshot, defrost)
+        return snapshot_payload(snapshot, defrost, full=full)

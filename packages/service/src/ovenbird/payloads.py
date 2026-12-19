@@ -11,12 +11,14 @@ from ovenbird_core import (
     Derived,
     SignalView,
     Snapshot,
+    SourceKind,
     Value,
     ValueKind,
     compressor_running,
     defrost_active,
     dhw_active,
     heat_delivered_w,
+    recorded_only,
 )
 
 API_VERSION: Final = 1
@@ -135,7 +137,7 @@ def defrost_payload(
     }
 
 
-def snapshot_payload(snapshot: Snapshot, defrost: Json | None = None) -> Json:
+def snapshot_payload(snapshot: Snapshot, defrost: Json | None = None, *, full: bool = True) -> Json:
     """Return the body of ``GET api/v1/snapshot``.
 
     Parameters
@@ -145,6 +147,10 @@ def snapshot_payload(snapshot: Snapshot, defrost: Json | None = None) -> Json:
     defrost
         The safety monitor's view of the current defrost (:func:`defrost_payload`);
         without a monitor only ``active``, from ``Defrosting_State``.
+    full
+        Include the record-only HeishaMon signals
+        (:func:`ovenbird_core.recorded_only`, from the board); ``False`` leaves them
+        out, as the live snapshot does.
 
     Returns
     -------
@@ -152,6 +158,11 @@ def snapshot_payload(snapshot: Snapshot, defrost: Json | None = None) -> Json:
         ``at``, ``heishamon``, ``links`` (source kind to up), ``signals`` (sorted by
         id), ``derived`` and ``defrost``.
     """
+    shown = sorted(
+        signal
+        for signal, view in snapshot.signals.items()
+        if full or view.source is not SourceKind.HEISHAMON or not recorded_only(signal)
+    )
     status = snapshot.heishamon
     lwt = None if status.lwt_online is None else ("Online" if status.lwt_online else "Offline")
     return {
@@ -162,9 +173,7 @@ def snapshot_payload(snapshot: Snapshot, defrost: Json | None = None) -> Json:
             "lwt": lwt,
         },
         "links": {source.value: up for source, up in sorted(snapshot.links.items())},
-        "signals": {
-            signal: signal_payload(snapshot.signals[signal]) for signal in sorted(snapshot.signals)
-        },
+        "signals": {signal: signal_payload(snapshot.signals[signal]) for signal in shown},
         "derived": {
             "compressor_running": derived_payload(compressor_running(snapshot)),
             "defrost_active": derived_payload(defrost_active(snapshot)),

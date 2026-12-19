@@ -107,6 +107,14 @@ is older than 3 h); it never affects `ready`.
 
 ## `GET api/v1/snapshot`
 
+Query `all` (`false` by default): the snapshot holds every signal except the record-only
+HeishaMon signals (the catalogued topics the controller never reads, all `extra/*` and
+`optional/*`, and the board's own `1wire/*`, `s0/*` and `opentherm/*` sensors; a plain MQTT
+input keeps its signal whatever its id). `all=true` adds them, for a page that lists every
+signal (the UI's Signals page polls it). The WebSocket snapshot is the default one: with a
+full HeishaMon board it is about 10 kB instead of 25 kB every 5 s. History, the monitors and
+the control read every signal regardless.
+
 ```json
 {
   "at": "2026-01-14T18:00:00Z",
@@ -2579,7 +2587,8 @@ as `?ticket=` (see Roles and request rules).
 
 Server → client messages, JSON:
 
-- `{"type": "snapshot", "data": <snapshot as above>}` — on connect, then at most every 5 s
+- `{"type": "snapshot", "data": <snapshot as above>}` — the default snapshot (no record-only
+  signals); on connect, then at most every 5 s
   when something changed (coalesced; slow clients are disconnected).
 - `{"type": "health", "data": <health as above>}` — on change.
 - `{"type": "decision", "data": <decision as in api/v1/decisions>}` — after every

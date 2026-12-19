@@ -7,6 +7,8 @@
   import Details from '$ui/Details.svelte';
   import { hotWater } from '$lib/core/hotWater.svelte';
   import type { LiveStore } from '$lib/core/live.svelte';
+  import { fetchSnapshot } from '$lib/core/api';
+  import { poll } from '$lib/core/poll.svelte';
   import { t, tOpt } from '$lib/core/settings.svelte';
   import {
     freshness,
@@ -32,7 +34,18 @@
     COLLAPSED.includes(group) || (phone.current && rows > PHONE_OPEN_ROWS);
   const filtering = $derived(query.trim() !== '' || onlyAttention);
 
-  const all = $derived(live.snapshot?.signals ?? {});
+  const RECORDED_POLL_MS = 5000;
+  let recorded = $state<Record<string, Signal>>({});
+  $effect(() =>
+    poll(
+      async (signal) => {
+        recorded = (await fetchSnapshot(signal, { all: true })).signals;
+      },
+      { intervalMs: RECORDED_POLL_MS, maxBackoffMs: 60_000 },
+    ),
+  );
+
+  const all = $derived({ ...recorded, ...(live.snapshot?.signals ?? {}) });
   const visible = $derived(
     Object.entries(all).filter(
       ([id]) => !isInternalSignal(id) && (hotWater.shown || !isHotWaterSignal(id)),

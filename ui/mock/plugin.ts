@@ -40,7 +40,7 @@ import {
   versionsList,
   withNotifyEnv,
 } from './config.ts';
-import { health, makeHistory, makeSnapshot } from './fixtures.ts';
+import { health, makeHistory, makeSnapshot, withRecordOnly } from './fixtures.ts';
 import {
   initialMqtt,
   integrationAlarms,
@@ -1084,8 +1084,13 @@ export function mockApi(): Plugin {
       return send({ detail: 'format must be json or csv' }, 422);
 
     if (path.endsWith('/api/v1/health')) return send(health);
-    if (path.endsWith('/api/v1/snapshot'))
-      return send(withWaterTarget(stoveRoom(makeSnapshot(now, scenario), stoveOn()), pumpWater()));
+    if (path.endsWith('/api/v1/snapshot')) {
+      const snapshot = withWaterTarget(
+        stoveRoom(makeSnapshot(now, scenario), stoveOn()),
+        pumpWater(),
+      );
+      return send(param('all') === 'true' ? withRecordOnly(snapshot) : snapshot);
+    }
     if (path.endsWith('/api/v1/history')) {
       const ids = (param('signals') ?? '').split(',').filter(Boolean);
       const step = param('step');

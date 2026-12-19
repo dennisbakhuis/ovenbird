@@ -341,8 +341,6 @@ export function makeSnapshot(nowMs: number, scenario?: Scenario): Snapshot {
         label: QUIET_LABELS[s.quietLevel] ?? null,
         age: 40.1,
       }),
-      'main/DHW_Temp': signal({ value: round(s.dhwTemp), unit: '°C', age: 30 }),
-      'main/DHW_Target_Temp': signal({ value: 50, unit: '°C', age: 40.1 }),
       'main/DHW_Installed': signal({ value: scenario?.dhw === 'none' ? 0 : 1, age: 40.1 }),
       'ha/sensor.living_room_temperature': signal({
         value: room.value,
@@ -373,6 +371,23 @@ export function makeSnapshot(nowMs: number, scenario?: Scenario): Snapshot {
       },
     },
     defrost: defrostOf(nowMs, s, scenario),
+  };
+}
+
+/**
+ * The snapshot with the record-only HeishaMon signals `GET snapshot?all=true` adds: catalogued
+ * topics the controller never reads and the board's own sensors.
+ */
+export function withRecordOnly(snapshot: Snapshot): Snapshot {
+  return {
+    ...snapshot,
+    signals: {
+      ...snapshot.signals,
+      'main/DHW_Temp': signal({ value: round(REFERENCE.dhwTemp), unit: '°C', age: 30 }),
+      'main/DHW_Target_Temp': signal({ value: 50, unit: '°C', age: 40.1 }),
+      'main/Fan1_Motor_Speed': signal({ value: 520, unit: 'r/min', age: 12 }),
+      '1wire/28ff641e93acb036': signal({ value: 19.8, unit: '°C', age: 20 }),
+    },
   };
 }
 

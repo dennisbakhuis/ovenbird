@@ -245,4 +245,15 @@ test.describe('small comparisons', () => {
     await page.setViewportSize({ width: 400, height: 860 });
     await expect(page.getByTestId('signal-raw-id').first()).toBeHidden();
   });
+
+  test('Signals lists the record-only signals the live snapshot leaves out', async ({ page }) => {
+    await english(page);
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto('./#/advanced/signals');
+    await page.getByTestId('signals-attention').waitFor();
+    await page.getByRole('searchbox').fill('Fan1');
+    await expect(
+      page.getByTestId('signal-raw-id').filter({ hasText: 'main/Fan1_Motor_Speed' }),
+    ).toBeVisible();
+  });
 });
