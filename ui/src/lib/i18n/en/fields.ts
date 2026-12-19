@@ -310,6 +310,12 @@ export const fields = {
   'cfg.house_window_orientation.opt.south': 'South',
   'cfg.house_window_orientation.opt.west': 'West',
   'cfg.house_window_orientation.opt.mixed': 'Mixed',
+  'cfg.insight_hdd_base_c.label': 'Degree day base temperature',
+  'cfg.insight_hdd_base_c.help':
+    'Outside mean below this temperature counts as heating need in the degree days on Insights → Energy (default 18 °C). A change applies to the whole history.',
+  'cfg.insight_hdd_weighted.label': 'Weighted degree days (Dutch)',
+  'cfg.insight_hdd_weighted.help':
+    'Weigh each day’s degree days by season: 0.8 from April to September, 1.0 in March and October, 1.1 from November to February.',
   'cfg.house_occupants.label': 'Occupants',
   'cfg.house_occupants.help':
     'How many people live in the house. People give off heat, which is a starting point for the heat-loss estimate.',

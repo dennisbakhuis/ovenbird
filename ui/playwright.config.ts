@@ -65,6 +65,7 @@ export default defineConfig({
     { name: 'shadow', testMatch: 'shadow.spec.ts', dependencies: ['routes'] },
     { name: 'trial', testMatch: 'trial.spec.ts', dependencies: ['routes'] },
     { name: 'house', testMatch: 'house.spec.ts', dependencies: ['routes'] },
+    { name: 'periods', testMatch: 'periods.spec.ts', dependencies: ['routes'] },
     { name: 'ha', testMatch: 'ha.spec.ts', dependencies: ['routes'] },
     { name: 'deice', testMatch: 'deice.spec.ts', dependencies: ['routes'] },
     { name: 'system', testMatch: 'system.spec.ts', dependencies: ['routes'] },

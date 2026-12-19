@@ -37,6 +37,13 @@ export const topic: HelpTopic = {
       },
       target: 'insights.daily',
     },
+    {
+      id: 'periods',
+      kind: 'see',
+      title: 'Months, years and seasons',
+      body: 'Below the daily charts the **Months / Years / Seasons** switch shows the same figures per period: [[cop|COP]] and heat and electricity in kWh, the heating **degree days** against their **normal** (the mean of 1991 to 2020), a scatter of the heat of each day against its degree days with a fitted line, and a table. A heating season runs from August to July and its COP is the **seasonal COP (SCOP)**. In the Seasons view two curves compare the degree days and heat so far with the last season.\n\nA degree day is how far the day’s mean outside temperature is below the base of 18 °C (you can change it, and switch on the Dutch weighting, in the house settings). Days from before ovenbird started use the temperature of the Open-Meteo weather archive; that needs the weather forecast switched on. Grid and solar figures appear when you have set those signals in the settings.',
+      target: 'insights.periods',
+    },
   ],
   questions: [
     {

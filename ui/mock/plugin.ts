@@ -57,6 +57,7 @@ import {
 import { framePage } from './frame.ts';
 import { makeBasics } from './basics.ts';
 import { makeInsightDaily } from './insight.ts';
+import { makePeriods } from './periods.ts';
 import { parseScenario, scenarioKey, scenarioNow, type Scenario } from './scenario.ts';
 import { initialPumpState, pumpSettings, writeSetting } from './pump.ts';
 import { makeWeather } from './weather.ts';
@@ -1252,6 +1253,13 @@ export function mockApi(): Plugin {
       if (!Number.isInteger(days) || days < 1 || days > 90)
         return send({ detail: 'days must be an integer from 1 to 90' }, 422);
       return send(makeInsightDaily(days, now));
+    }
+    if (path.endsWith('/api/v1/insight/periods')) {
+      if (scenario.periods === 'missing') return send({ detail: 'Not Found' }, 404);
+      const by = param('by') ?? 'month';
+      if (by !== 'month' && by !== 'year' && by !== 'season')
+        return send({ detail: 'by must be month, year or season' }, 422);
+      return send(makePeriods(by, now, scenario.periods === 'grid'));
     }
     if (path.endsWith('/api/v1/insight/basics')) {
       if (scenario.basics === 'error') return send({ detail: 'internal error' }, 500);
