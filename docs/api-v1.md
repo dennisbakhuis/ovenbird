@@ -384,7 +384,10 @@ once the number is well inside its limit and are switched off with
 Panasonic remote; clears 24 h after the last such change), `pump_off_panel` (the pump
 reports `Heatpump_State` 0 without ovenbird having switched it off: switched off at the
 wall panel; the whole system counts as off, nothing is sent and `room_below_floor` stays
-ok; clears when the pump reports 1) (info). An alarm clears only
+ok; clears when the pump reports 1; within 30 min after an error reset was sent the
+message adds that cause and `detail` `after_error_reset` holds the seconds since, as
+`SetReset` restarts the pump's controller, which can come back switched off: still a
+panel off, ovenbird does not switch it on) (info). An alarm clears only
 when its condition is gone. `verification_failed` is also raised when an operator's
 pump-setting write is not confirmed after its retries ("not supported by this
 model?"); that does not hold setpoint control and clears once the pump reports the

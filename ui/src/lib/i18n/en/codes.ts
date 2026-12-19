@@ -304,7 +304,7 @@ export const codes = {
   alarmText_pump_off_panel:
     'The pump is switched off at the wall panel, so ovenbird sends nothing.',
   alarmWhy_pump_off_panel:
-    'Someone switched the pump off on the wall panel. The panel is the general override, so ovenbird treats the whole system as off.',
+    'Someone switched the pump off on the wall panel, or the pump came back switched off after an error reset (that restarts the pump’s controller). The panel is the general override, so ovenbird treats the whole system as off and does not switch it on.',
   alarm_pump_power: 'Pump switched off or on',
   alarmText_pump_power:
     'ovenbird switched the pump off or on again, or the pump was switched on at the panel during that time.',
