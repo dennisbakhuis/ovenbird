@@ -65,6 +65,7 @@ from ovenbird.history.settings import HistorySettings
 from ovenbird.insight.settings import HouseSettings
 from ovenbird.notify.settings import NotifySettings
 from ovenbird.stove.settings import StoveSettings
+from ovenbird.system.settings import BoardSettings
 from ovenbird.weather.settings import WeatherSettings
 from ovenbird_core import CONTROL_SIGNALS, GridPower, MqttSignal, StalenessPolicy
 from ovenbird_core.control import (
@@ -91,6 +92,7 @@ class Settings(
     StoveSettings,
     DayShiftSettings,
     GridSettings,
+    BoardSettings,
     ControlSettings,
     HistorySettings,
     InstallationSettings,

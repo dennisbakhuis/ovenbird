@@ -71,6 +71,7 @@ from ovenbird.runtime import Runtime
 from ovenbird.signals import signal_candidates
 from ovenbird.stove.request import load_request
 from ovenbird.system.about import record_start
+from ovenbird.system.boardalarms import board_alarm_hook
 from ovenbird.system.facts import Facts
 from ovenbird.trial.release import ReleaseManager
 from ovenbird.trial.supervision import Supervision
@@ -639,6 +640,10 @@ def build_service(
     )
     if writer.archiver is not None:
         writer.archiver.alarm = archive_alarms(control.alarms, clock)
+    runtime.board.attach(facts, lambda: manager.settings.control_timezone)
+    runtime.board_hook = board_alarm_hook(
+        runtime.board, control.alarms, clock, lambda: manager.settings.board_limits()
+    )
     supervision = Supervision(
         runtime, lambda: manager.settings, control, manager, None, facts, started, starts
     )

@@ -23,6 +23,7 @@ from ovenbird.history.database import (
     text_from_reading,
 )
 from ovenbird.payloads import Json, health_payload, snapshot_payload
+from ovenbird.system.board import BoardWatch
 from ovenbird_core import (
     GridPower,
     Heartbeat,
@@ -96,6 +97,8 @@ class Runtime:
         self.alarm_level: str | None = None
         self.weather_check: Callable[[Instant], str] | None = None
         self.defrost: Callable[[Snapshot], Json] | None = None
+        self.board = BoardWatch()
+        self.board_hook: Callable[[], None] | None = None
         self._stats_sampled: tuple[float, float | None] | None = None
 
     def apply(self, item: ParseResult) -> None:
@@ -116,6 +119,11 @@ class Runtime:
         changed = self.store.apply(item)
         if changed:
             self.version += 1
+        if self.board.observe(item) and self.board_hook is not None:
+            try:
+                self.board_hook()
+            except Exception:
+                LOGGER.exception("board alarm check failed")
         if self.history is None:
             return
         if isinstance(item, Heartbeat):

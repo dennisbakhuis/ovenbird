@@ -15,8 +15,15 @@ from fastapi.responses import JSONResponse, Response
 from ovenbird.api.auth import Role
 from ovenbird.api.deps import SupervisionDeps, bound, principal, require_role
 from ovenbird.api.models.base import returns
-from ovenbird.api.models.supervision import SystemAbout
+from ovenbird.api.models.supervision import (
+    SystemAbout,
+    SystemHeishamon,
+    SystemHeishamonSettings,
+)
+from ovenbird.insight.lifetime import lifetime_totals
 from ovenbird.payloads import Json
+from ovenbird.system.board import board_body
+from ovenbird.system.boardsettings import BoardSettingsReader
 from ovenbird.system.diagnostics import DEFAULT_ITEMS, MAX_ITEMS, bundle, to_zip
 
 
@@ -26,6 +33,38 @@ async def about(deps: SupervisionDeps, request: Request) -> Json:
     if principal(request, deps.settings).role is not Role.ADMIN:
         body["admin_password_short"] = False
     return body
+
+
+async def heishamon(deps: SupervisionDeps) -> Json:
+    """``GET system/heishamon``: the board's health and the pump's lifetime counters."""
+    supervision = deps.supervision
+    effective = supervision.current()
+    now = supervision.now()
+    lifetime = await asyncio.to_thread(lifetime_totals, effective.history_path)
+    return {
+        "board": board_body(supervision.runtime.board, effective.board_limits(), now),
+        "lifetime": lifetime,
+    }
+
+
+async def heishamon_settings(
+    deps: SupervisionDeps, request: Request, reader: BoardSettingsReader
+) -> Json:
+    """``GET system/heishamon/settings``: the board's own options (admin; expert view).
+
+    Parameters
+    ----------
+    deps
+        Supervision dependencies (settings, supervision facade).
+    request
+        Incoming request; it needs the admin role.
+    reader
+        Fetches and caches the board's settings page.
+    """
+    require_role(request, deps.settings, Role.ADMIN)
+    supervision = deps.supervision
+    host = supervision.current().heishamon_host
+    return await asyncio.to_thread(reader.read, host, supervision.now().wall.timestamp())
 
 
 async def diagnostics(
@@ -67,5 +106,13 @@ def build_system_router(deps: SupervisionDeps) -> APIRouter:
     """Return the system routes without prefix (the caller adds ``/api/v1``)."""
     router = APIRouter()
     router.get("/system/about", **returns(SystemAbout))(bound(about, deps))
+    router.get("/system/heishamon", **returns(SystemHeishamon))(bound(heishamon, deps))
+    reader = BoardSettingsReader()
+
+    async def board_settings(request: Request) -> Json:
+        """``GET system/heishamon/settings``: the board's own options (admin)."""
+        return await heishamon_settings(deps, request, reader)
+
+    router.get("/system/heishamon/settings", **returns(SystemHeishamonSettings))(board_settings)
     router.get("/diagnostics", response_model=None)(bound(diagnostics, deps))
     return router

@@ -608,4 +608,82 @@ class SystemAbout(ApiModel):
     safety_net: SafetyNet | None
 
 
+class BoardReads(ApiModel):
+    """Failed pump reads over the last hour, from counter differences."""
+
+    window_s: Number
+    reads: int
+    error_pct: Number
+    kinds: dict[str, Number]
+
+
+class BoardLwtDay(ApiModel):
+    """Offline notices of one local day."""
+
+    date: str
+    count: int
+
+
+class BoardLimits(ApiModel):
+    """The thresholds of the board alarms."""
+
+    enabled: bool
+    read_error_pct_max: Number
+    reconnects_per_hour_max: int
+    free_heap_min_bytes: int
+    wifi_min_pct: int
+
+
+class BoardHealth(ApiModel):
+    """The HeishaMon board: latest ``stats`` numbers, read-error rates and LWT cycles."""
+
+    known: bool
+    age_s: Number | None
+    firmware: str | None
+    board: str | None
+    uptime_s: Number | None
+    wired: bool
+    wifi_pct: int | None
+    voltage_v: Number | None
+    free_memory_pct: Number | None
+    free_heap_bytes: int | None
+    mqtt_reconnects: int | None
+    rules_active: int | None
+    restarts_seen: int
+    reads: BoardReads | None
+    reconnects_hour: int | None
+    lwt_offline_days: list[BoardLwtDay]
+    limits: BoardLimits
+
+
+class PumpLifetime(ApiModel):
+    """Lifetime counters of the heat pump summed over the ``daily`` table."""
+
+    days: int
+    first_day: str | None
+    last_day: str | None
+    starts: int
+    defrosts: int
+    run_hours: Number
+    max_compressor_hz: Number | None
+    max_compressor_hz_day: str | None
+
+
+class SystemHeishamon(ApiModel):
+    """``GET system/heishamon``: the board's health and the pump's lifetime counters."""
+
+    board: BoardHealth
+    lifetime: PumpLifetime
+
+
+class SystemHeishamonSettings(ApiModel):
+    """``GET system/heishamon/settings``: the board's own on/off options, read-only."""
+
+    configured: bool
+    host: str | None
+    ok: bool
+    error: Literal["timeout", "unreachable", "too_large", "bad_response"] | None
+    options: dict[str, bool]
+
+
 KEPT_MODELS: tuple[type[ApiModel], ...] = (ReleaseRun, NotifyTest, EnvelopeEvidence)
