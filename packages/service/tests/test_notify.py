@@ -638,3 +638,19 @@ def test_a_second_send_while_the_first_hangs_fails_without_a_new_thread(
     finally:
         transport.gate.set()
         notifier.close()
+
+
+def test_the_floor_alarm_message_names_ovenbirds_pump_off(rig: Rig) -> None:
+    """A cold room during a scheduled power-off is sent with the schedule's advice."""
+    notifier, transport, _, board, clock = rig
+    board.raise_alarm(
+        AlarmCode.ROOM_BELOW_FLOOR,
+        "room 18.0 °C against a comfort floor of 19.5 °C; the pump is switched off by ovenbird "
+        "for the schedule",
+        clock(),
+        {"pump_off_by": "schedule"},
+    )
+    flush(notifier)
+    lines = transport.bodies()[0]["message"].splitlines()
+    assert any(line.startswith("You:") and "schedule" in line for line in lines)
+    assert any(line.startswith("ovenbird:") and "schedule" in line for line in lines)

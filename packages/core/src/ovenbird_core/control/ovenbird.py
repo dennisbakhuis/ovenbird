@@ -1119,7 +1119,7 @@ class OvenbirdController:
         else:
             duty_reason = None if observed.defrost is True else reason
         intents = self._held_intents(state, reason, duty_reason)
-        power = power_mode.held_intent(state)
+        power = power_mode.held_intent(state, self.config.power)
         if power is not None:
             intents = (*intents, power)
         kept = "keeping the last intents" if intents else "no previous intent to keep"

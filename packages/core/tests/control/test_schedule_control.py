@@ -90,20 +90,21 @@ class Run:
         room: float | None = 21.0,
         pump: int | None = 1,
         *,
+        mode: Mode = Mode.AUTO,
         override: Override | None = None,
         room_override: Override | None = None,
         plan: PlanSlice | None = None,
         room_signal: str | None = "ha/sensor.living_room_temperature",
         **plant: Any,
     ) -> StepResult[OvenbirdState]:
-        """Step once with the room at ``room`` and the pump reporting ``pump``."""
+        """Step once with the room at ``room`` and the pump reporting ``pump`` in ``mode``."""
         if self.command is PowerCommand.SENT and pump == 0:
             self.command = PowerCommand.VERIFIED
         now = Instant(self.t, START + timedelta(seconds=self.t))
         inputs = synthetic_inputs(
             now,
             PlantView(room=room, heatpump_state=pump, **plant),
-            mode=Mode.AUTO,
+            mode=mode,
             override=override,
             room_override=room_override,
             plan=plan,
@@ -114,7 +115,7 @@ class Run:
         self.t += MINUTE
         if self.state.power_owner is None or not self.state.power_sent:
             self.command = PowerCommand.NONE
-        elif power(result) is not None and self.command is PowerCommand.NONE:
+        elif power(result) is not None and self.command is PowerCommand.NONE and mode is Mode.AUTO:
             self.command = PowerCommand.SENT
         return result
 
@@ -384,3 +385,61 @@ def test_a_failed_condition_keeps_the_entry_before() -> None:
     mild = Run(config(sched)).step(outside=8.0)
     assert mild.decision.controller_state["schedule_room_entry"] == 2
     assert "if outside above 6 °C" in mild.decision.note
+
+
+def test_a_shadow_schedule_off_handed_to_auto_waits_for_the_compressors_minimum_run() -> None:
+    """Shadow "would switch off", then auto while the compressor just started: it waits."""
+    cfg = config(POWER_NIGHT, power=power_rule())
+    run = Run(cfg)
+    run.until("20:35", mode=Mode.SHADOW, compressor_hz=0)
+    assert owner(run) is PowerCause.SCHEDULE
+    assert not run.state.power_sent
+    run.step(mode=Mode.SHADOW, compressor_hz=40)
+    handed = run.step(compressor_hz=40)
+    assert power(handed) is None
+    assert "the schedule asks the pump off, but not yet: the compressor started" in (
+        handed.decision.note
+    )
+    waiting = [run.step(compressor_hz=40) for _ in range(28)]
+    assert all(power(r) is None for r in waiting)
+    late = run.step(compressor_hz=40)
+    assert power(late) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.SCHEDULE)
+
+
+def test_a_shadow_schedule_off_handed_to_auto_waits_for_a_defrost() -> None:
+    """Resumed during a defrost: the scheduled switch-off waits for its end."""
+    run = Run(config(POWER_NIGHT, power=power_rule()))
+    run.until("20:35", mode=Mode.SHADOW)
+    assert power(run.step(defrost=1, compressor_hz=40)) is None
+    assert power(run.step()) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.SCHEDULE)
+
+
+def test_switching_the_schedule_power_off_during_a_hold_sends_no_scheduled_off() -> None:
+    """A hold after ``control_schedule_power`` went off repeats no off; then the pump comes on."""
+    run = Run(config(POWER_NIGHT, power=power_rule()))
+    run.until("20:31")
+    run.step(pump=0)
+    assert run.state.power_verified
+    plain = replace(POWER_NIGHT, power=False)
+    before = run.ctrl.config
+    run.ctrl = OvenbirdController(config(plain, power=None))
+    run.state = carry_state(run.state, before, run.ctrl.config)
+    held = run.step(pump=0, outside=None)
+    assert power(held) is None
+    assert owner(run) is PowerCause.SCHEDULE
+    on = run.step(pump=0)
+    assert power(on) == CommandIntent(IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON)
+    assert "no longer configured" in on.decision.note
+
+
+def test_an_off_only_schedule_keeps_the_pump_off() -> None:
+    """A ``pump_power`` 0 entry without an on entry keeps the pump off, whatever the room."""
+    sched = schedule(entry(7, "20:30", ScheduleAction.PUMP_POWER, 0), power=True)
+    run = Run(config(sched, power=power_rule()))
+    run.until("20:31")
+    run.step(pump=0)
+    cold = [run.step(8.0, 0) for _ in range(24 * 60)]
+    assert all(
+        power(r) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.SCHEDULE) for r in cold
+    )
+    assert owner(run) is PowerCause.SCHEDULE

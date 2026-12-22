@@ -197,6 +197,12 @@ class FullRun:
     ----------
     config
         What to run.
+
+    Attributes
+    ----------
+    follow_mode
+        The invariant checker expects the mode the service runs in (``shadow`` while
+        paused) instead of ``auto``; a scenario that pauses on purpose switches it on.
     """
 
     def __init__(self, config: RunConfig) -> None:
@@ -226,6 +232,7 @@ class FullRun:
         self.on_alarm: list[Listener[AlarmRow]] = []
         self.on_state: list[Listener[StateRow]] = []
         self.on_cycle: list[Listener[float]] = []
+        self.follow_mode = False
         self.system = self._new_system()
         cfg = controller_config(self.system.settings)
         self.checker = InvariantChecker(
@@ -233,6 +240,7 @@ class FullRun:
             self.system.adapter.config,
             defrosting=lambda: self.board.state.defrosting,
             dhw=lambda: self.board.dhw,
+            mode=self._expected_mode,
         )
         self.kpis = Kpis(
             config.profile.comfort_c, daily_budget=self.system.adapter.config.daily_budget
@@ -274,6 +282,10 @@ class FullRun:
         self.checker.reconfigure(
             version, controller_config(system.config.settings), system.adapter.config
         )
+
+    def _expected_mode(self) -> str:
+        """Return the mode the checker expects of a decision now (see ``follow_mode``)."""
+        return self.system.loop.effective_mode.value if self.follow_mode else "auto"
 
     def _decision(self, row: DecisionRow) -> None:
         """Feed a decision row to the checker, the KPIs and the listeners."""
@@ -453,8 +465,9 @@ class FullRun:
         )
         latest = self.system.loop.latest
         ladder = latest.get("ladder") if latest is not None else None
+        seen = self.service_up and self.broker_up and self.board_online
         blocked = (
-            not (self.service_up and self.broker_up and self.board_online)
+            not seen
             or self.commands_lost
             or adapter.hold_reason is not None
             or not self.system.loop.guard.permits
@@ -470,6 +483,7 @@ class FullRun:
             defrosting=board.state.defrosting,
             commands_blocked=blocked,
             powered=registers.heatpump_state == 1,
+            seen=seen,
         )
 
     def run(self) -> RunResult:

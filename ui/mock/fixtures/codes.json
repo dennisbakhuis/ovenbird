@@ -470,7 +470,8 @@
     "cycling_disabled",
     "emitter_changed",
     "weather_compensation_off",
-    "fixed_outside_envelope"
+    "fixed_outside_envelope",
+    "schedule_power_never_on"
   ],
   "weather_check": [
     "disabled",

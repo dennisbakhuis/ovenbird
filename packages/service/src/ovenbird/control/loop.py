@@ -834,6 +834,14 @@ class ControlLoop:
         """Whether the pump was switched off at the panel at the last tick."""
         return self.state.power_panel_off
 
+    @property
+    def pump_off_by(self) -> str | None:
+        """The cause ovenbird has the pump switched off for (verified), ``None`` otherwise."""
+        state = self.state
+        if state.power_owner is None or not state.power_verified or state.power_wall_override:
+            return None
+        return state.power_owner.value
+
     def power_status(self) -> dict[str, Any]:
         """Return the API form of the pump's power: the panel, the rule and ovenbird's episode."""
         rule = self.controller.config.power or power_mode.PowerConfig()

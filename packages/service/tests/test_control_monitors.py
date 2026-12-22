@@ -826,3 +826,31 @@ def test_the_comfort_floor_is_ok_while_the_pump_is_off_at_the_panel(plant: Plant
     assert finding.status is MonitorStatus.OK
     assert finding.message == "the pump is switched off at the panel"
     assert plant.run()[AlarmCode.ROOM_BELOW_FLOOR].status is MonitorStatus.PENDING
+
+
+@pytest.mark.parametrize("cause", ["schedule", "summer", "stove"])
+def test_the_comfort_floor_names_ovenbirds_own_pump_off(plant: Plant, cause: str) -> None:
+    """A cold room while ovenbird has the pump off still alarms, and the alarm names why."""
+    plant.room = "18.0"
+    finding = plant.run(1800.0, pump_off_by=cause)[AlarmCode.ROOM_BELOW_FLOOR]
+    assert finding.status is MonitorStatus.ACTIVE
+    assert finding.message.endswith(f"; the pump is switched off by ovenbird for the {cause}")
+    assert finding.detail == {"pump_off_by": cause}
+    plant.since = {}
+    plain = plant.run(1800.0)[AlarmCode.ROOM_BELOW_FLOOR]
+    assert plain.detail == {}
+
+
+def test_the_safety_monitor_raises_the_floor_alarm_with_the_cause(plant: Plant) -> None:
+    """The safety monitor stores ovenbird's pump-off cause with the raised alarm."""
+    alarms = AlarmBoard()
+    monitor = SafetyMonitor(CONFIG, alarms, plant.runtime, pump_off_by=lambda: "schedule")
+    plant.room = "18.0"
+    plant.feed()
+    monitor.check()
+    plant.clock.advance(1800.0)
+    plant.feed()
+    monitor.check()
+    (alarm,) = [a for a in alarms.active() if a.code is AlarmCode.ROOM_BELOW_FLOOR]
+    assert alarm.detail == {"pump_off_by": "schedule"}
+    assert "switched off by ovenbird for the schedule" in alarm.message

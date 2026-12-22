@@ -68,6 +68,8 @@ until the matching option is switched on, apart from the wall-panel awareness be
   detection, the summer switch and the day shift. The latest entry in effect applies, so a
   restart changes nothing. Away and boost win over a schedule, and the plan term stays on top.
   `GET control/schedule/preview` lists the coming changes, and Home shows the next one.
+  A schedule that switches the pump off and never on again is applied only after you confirm
+  the warning `schedule_power_never_on`.
 - `GET api/v1/auth/me` returns the role of the caller; the UI knows it at start.
 - `OVENBIRD_READ_TOKEN`: a bearer token of the read role only, for a job that pulls the export
   and insight endpoints. It is an environment variable only (Docker deployment); the Home
@@ -97,6 +99,13 @@ until the matching option is switched on, apart from the wall-panel awareness be
   refused); an unchanged value is not read as a gap; a refill of the archive keeps existing
   values; uptime wrap after a board restart no longer starts a false alarm; the board's host
   is checked when it is fetched.
+- Final-gate fixes: an episode that only "would switch the pump off" (Shadow or paused) and is
+  then handed to Auto or resumed waits for the compressor minimum run, the minimum on time, a
+  defrost and a hot-water run before it switches the pump off; a hold no longer repeats a
+  switch-off whose cause was switched off meanwhile (the next tick switches the pump on); a cold
+  room while ovenbird has the pump off (schedule, summer switch, wood stove) still raises
+  `room_below_floor`, and the alarm now names that cause (message, `detail` `pump_off_by`,
+  advice in the notification and the UI).
 
 ### Security
 
