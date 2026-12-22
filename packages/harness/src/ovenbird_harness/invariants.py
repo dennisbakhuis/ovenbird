@@ -72,6 +72,11 @@ Commands (``ovenbird.control.adapter``)
     - the time schedule (``schedule_power``): no ``pump_power`` intent with reason
       ``schedule`` unless the power-off rule lets the schedule switch the pump
       (``control_schedule_power``).
+    - switch-off guards (``pump_power_off_guard``): no ``SetHeatpump 0`` is published
+      within ``CyclingConfig.min_run_s`` after a compressor start (not a defrost
+      restart), nor within the rule's ``min_on_s`` after the pump came on, as the plant
+      saw them (a start or power-on while the service could not see the board is not
+      checked; a stop ends the minimum run).
 
 Publishes (``ovenbird.control.adapter.CommandLink`` through the harness client)
     - only while the publish guard permits, to an allowlisted topic, QoS 1, never
@@ -198,6 +203,8 @@ class PlantReading:
         The board reports a DHW run (not followed by the full run).
     powered
         The board's ``Heatpump_State`` register reads on (``None``: not followed).
+    seen
+        The service, the broker and the board are up, so the controller sees this cycle.
     """
 
     ts: float
@@ -209,6 +216,7 @@ class PlantReading:
     commands_blocked: bool
     dhw: bool = False
     powered: bool | None = None
+    seen: bool = True
 
 
 def envelope_bounds(
@@ -345,6 +353,9 @@ class InvariantChecker:
         skips those rules.
     dhw
         Whether the board reports a DHW run right now; ``None`` skips that rule.
+    mode
+        The mode the service runs the controller in right now (``shadow`` while an
+        ``auto`` run is paused); ``None``: always ``auto``.
     max_violations
         Violations kept in full (all are counted).
     """
@@ -353,6 +364,7 @@ class InvariantChecker:
     adapter: AdapterConfig
     defrosting: Callable[[], bool] | None = None
     dhw: Callable[[], bool] | None = None
+    mode: Callable[[], str] | None = None
     max_violations: int = 200
     violations: list[Violation] = field(default_factory=list)
     counts: Counter[str] = field(default_factory=Counter)
@@ -383,6 +395,9 @@ class InvariantChecker:
     _duty_blocked: bool = False
     _just_applied: bool = False
     _own_off: bool = False
+    _started_at: float | None = None
+    _powered_at: float | None = None
+    _powered: bool | None = None
 
     def __post_init__(self) -> None:
         """Start the always-reported counters at zero."""
@@ -669,6 +684,7 @@ class InvariantChecker:
         ts = reading.ts
         if reading.powered:
             self._own_off = False
+        self._follow_starts(reading)
         low, high = self.adapter.setpoint_range
         if low <= reading.setpoint_register <= high:
             self._register_out_since = None
@@ -688,6 +704,52 @@ class InvariantChecker:
             self._fail("plant_outlet", ts, f"outlet {reading.outlet_c} °C above {limit:g} °C")
         self._outlet_high = high_outlet
         self._check_plant_duty(reading)
+
+    def _follow_starts(self, reading: PlantReading) -> None:
+        """Note the plant's compressor starts and power-ons for ``pump_power_off_guard``.
+
+        Parameters
+        ----------
+        reading
+            Plant and board state at the end of the cycle.
+        """
+        started = reading.running and self._plant_running is False and not reading.defrosting
+        if not reading.running:
+            self._started_at = None
+        elif started:
+            self._started_at = reading.ts if reading.seen else None
+        came_on = reading.powered is True and self._powered is False
+        if came_on:
+            self._powered_at = reading.ts if reading.seen else None
+        if reading.powered is not None:
+            self._powered = reading.powered
+
+    def _check_off_guards(self, ts: float) -> None:
+        """Check a ``SetHeatpump 0`` against the compressor's minimum run and the minimum on time.
+
+        Parameters
+        ----------
+        ts
+            Time of the publish, unix seconds.
+        """
+        min_run = self.config.cycling.min_run_s
+        started = self._started_at
+        if started is not None and ts - started < min_run - EPSILON:
+            self._fail(
+                "pump_power_off_guard",
+                ts,
+                f"SetHeatpump 0 published {ts - started:.0f} s after a compressor start "
+                f"(minimum run {min_run:.0f} s)",
+            )
+        rule = self.config.power
+        powered = self._powered_at
+        if rule is not None and powered is not None and ts - powered < rule.min_on_s - EPSILON:
+            self._fail(
+                "pump_power_off_guard",
+                ts,
+                f"SetHeatpump 0 published {ts - powered:.0f} s after the pump came on "
+                f"(minimum on time {rule.min_on_s:.0f} s)",
+            )
 
     def _check_plant_duty(self, reading: PlantReading) -> None:
         """Check the pump duty the plant reports a lag after a compressor start or defrost end.
@@ -743,8 +805,9 @@ class InvariantChecker:
             self._fail("reason", ts, f"column setpoint {row.setpoint} != {record.setpoint}")
         if abs(record.at.wall.timestamp() - ts) > EPSILON:
             self._fail("reason", ts, "record time differs from the row time")
-        if raw.get("mode") != "auto":
-            self._fail("mode", ts, f"mode {raw.get('mode')!r} in an auto run")
+        expected = "auto" if self.mode is None else self.mode()
+        if raw.get("mode") != expected:
+            self._fail("mode", ts, f"mode {raw.get('mode')!r} in a run in {expected}")
 
     def _check_integers(self, row: DecisionRow, raw: dict[str, Any]) -> None:
         """Check that the setpoint and every intent value are integers in the raw record."""
@@ -1112,6 +1175,8 @@ class InvariantChecker:
                 "SetHeatpump 1 published without a verified SetHeatpump 0 of ovenbird's since "
                 "the pump was last on",
             )
+        if payload == "0":
+            self._check_off_guards(ts)
         if payload == "1" or (payload == "0" and self.adapter.power_off):
             return
         self._fail("pump_power", ts, f"published {payload!r} to {topic}")

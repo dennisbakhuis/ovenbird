@@ -10,7 +10,7 @@ import pytest
 from ovenbird.control import PublishGuard
 from ovenbird.control.loop import controller_config
 from ovenbird.history.journal import CommandRow, DecisionRow
-from ovenbird_core.control import Mode
+from ovenbird_core.control import Mode, PowerConfig
 from ovenbird_harness.invariants import (
     DUTY_IN_DEFROST,
     InvariantChecker,
@@ -718,6 +718,61 @@ def test_set_heatpump_1_needs_ovenbirds_verified_off(short_run: RecordedRun) -> 
     check.restart({"power_verified": True, "power_wall_override": False})
     check.publish(5400.0, topic, "1", 1, False, guard, "3.9-sim")
     assert check.counts["pump_power_on"] == 2
+
+
+def _guard_checker(short_run: RecordedRun, min_on_s: float) -> InvariantChecker:
+    """Return a checker with the stove power-off rule and the given minimum on time."""
+    run = short_run.run
+    adapter = dataclasses.replace(run.system.adapter.config, power_off=True)
+    cfg = dataclasses.replace(
+        controller_config(run.settings), power=PowerConfig(stove=True, min_on_s=min_on_s)
+    )
+    return InvariantChecker(cfg, adapter)
+
+
+def test_set_heatpump_0_waits_for_the_compressors_minimum_run(short_run: RecordedRun) -> None:
+    """A switch-off inside the minimum run after a start is a violation; a stop ends the run."""
+    check = _guard_checker(short_run, 0.0)
+    min_run = check.config.cycling.min_run_s
+    guard = short_run.run.system.loop.guard
+    topic = "panasonic_heat_pump/commands/SetHeatpump"
+    check.plant(_reading(1000.0, powered=True))
+    check.plant(_reading(1005.0, running=True, powered=True))
+    check.publish(1005.0 + min_run - 60.0, topic, "0", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_off_guard"] == 1
+    check.publish(1005.0 + min_run, topic, "0", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_off_guard"] == 1
+    check.plant(_reading(4000.0, powered=True))
+    check.plant(_reading(4005.0, running=True, defrosting=True, powered=True))
+    check.publish(4010.0, topic, "0", 1, False, guard, "3.9-sim")
+    check.plant(_reading(5000.0, powered=True))
+    check.publish(5005.0, topic, "0", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_off_guard"] == 1
+
+
+def test_a_start_the_service_could_not_see_is_not_checked(short_run: RecordedRun) -> None:
+    """A compressor start while the service is down is not held against the switch-off."""
+    check = _guard_checker(short_run, 0.0)
+    guard = short_run.run.system.loop.guard
+    check.plant(_reading(1000.0, powered=True))
+    check.plant(_reading(1005.0, running=True, powered=True, seen=False))
+    check.publish(
+        1100.0, "panasonic_heat_pump/commands/SetHeatpump", "0", 1, False, guard, "3.9-sim"
+    )
+    assert check.counts["pump_power_off_guard"] == 0
+
+
+def test_set_heatpump_0_waits_for_the_minimum_on_time(short_run: RecordedRun) -> None:
+    """A switch-off within the rule's minimum on time after the pump came on is a violation."""
+    check = _guard_checker(short_run, 1800.0)
+    guard = short_run.run.system.loop.guard
+    topic = "panasonic_heat_pump/commands/SetHeatpump"
+    check.plant(_plant(1000.0, False))
+    check.plant(_plant(1005.0, True))
+    check.publish(2000.0, topic, "0", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_off_guard"] == 1
+    check.publish(2805.0, topic, "0", 1, False, guard, "3.9-sim")
+    assert check.counts["pump_power_off_guard"] == 1
 
 
 def test_operator_writes_must_name_the_operator_and_avoid_defrost(short_run: RecordedRun) -> None:

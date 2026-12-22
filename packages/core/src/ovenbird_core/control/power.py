@@ -61,7 +61,12 @@ panel's off again.
 **Modes**. ``shadow`` decides as ``auto`` (the arbiter does not send), so a shadow
 decision records "would switch off/on" but never claims the pump's off as its own. In
 ``off`` mode, a pause (the service runs ``auto`` as ``shadow``) or with the service
-stopped no power intent goes out, so a pump ovenbird switched off stays off.
+stopped no power intent goes out, so a pump ovenbird switched off stays off. A "would
+switch off" episode that is handed to a sending mode (shadow to auto, a resume) goes
+through the same checks as a new switch-off first (defrost, hot water, the compressor's
+minimum run, the minimum on time): until they pass, the note says "not yet" and no
+intent goes out. A holding tick repeats a switch-off only while the rule still allows
+its cause.
 """
 
 from __future__ import annotations
@@ -638,6 +643,10 @@ def _episode(
         return PowerStep(_cleared(state), off_c=off_c, on_c=on_c)
     ended = _end(cfg, owner, seen, on_c if on_c is not None else float("inf"))
     if not state.power_sent and seen.mode is not Mode.SHADOW and not state.power_on_wanted:
+        wait = None if ended is not None or cfg is None else _not_yet(cfg, state, seen)
+        if wait is not None:
+            sentence = f"Pump power: {text} asks the pump off, but not yet: {wait}"
+            return PowerStep(state, sentence=sentence, off_c=off_c, on_c=on_c)
         state = replace(state, power_sent=True)
     if state.power_sent and not state.power_verified:
         return _asking(state, seen, owner, ended, off_c, on_c)
@@ -765,10 +774,20 @@ def _switch_on(
     return PowerStep(state, intent, sentence, off_c, on_c)
 
 
-def held_intent(state: OvenbirdState) -> CommandIntent | None:
+def held_intent(state: OvenbirdState, cfg: PowerConfig | None) -> CommandIntent | None:
     """Return the power intent a holding tick repeats (``None`` outside an episode).
 
-    A switch-on is repeated only after ovenbird's own verified switch-off.
+    A switch-on is repeated only after ovenbird's own verified switch-off. A switch-off
+    is repeated only while the rule still allows the episode's cause: once the cause
+    was switched off (or the rule removed) the hold repeats nothing, and the next
+    controlled tick switches the pump on at once (or hands the off to another cause).
+
+    Parameters
+    ----------
+    state
+        Controller state of the holding tick.
+    cfg
+        The power-off rule in effect (``None``: not configured).
     """
     owner = state.power_owner
     if owner is None or state.power_wall_override:
@@ -777,6 +796,8 @@ def held_intent(state: OvenbirdState) -> CommandIntent | None:
         if not state.power_verified:
             return None
         return CommandIntent(IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON)
+    if cfg is None or not cfg.allows(owner):
+        return None
     return CommandIntent(IntentKind.PUMP_POWER, 0, CAUSE_REASON[owner])
 
 

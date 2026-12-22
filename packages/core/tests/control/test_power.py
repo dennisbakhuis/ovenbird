@@ -379,7 +379,7 @@ def test_a_hold_repeats_the_power_intent() -> None:
     held = run.step(23.5, 0, outlet=None)
     assert held.decision.ladder is LadderLevel.HOLD
     assert power_intent(held) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
-    assert held_intent(OvenbirdState()) is None
+    assert held_intent(OvenbirdState(), STOVE_RULE) is None
 
 
 def test_the_ownership_survives_the_flat_form() -> None:
@@ -508,9 +508,9 @@ def test_an_episode_end_waits_for_a_switch_off_in_flight() -> None:
 def test_a_hold_repeats_a_switch_on_only_after_a_verified_off() -> None:
     """``held_intent`` never asks the pump on for an off ovenbird has not verified."""
     asked_on = OvenbirdState(power_owner=PowerCause.STOVE, power_sent=True, power_on_wanted=True)
-    assert held_intent(asked_on) is None
+    assert held_intent(asked_on, None) is None
     verified = replace(asked_on, power_verified=True)
-    assert held_intent(verified) == CommandIntent(
+    assert held_intent(verified, None) == CommandIntent(
         IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON
     )
 
@@ -596,3 +596,106 @@ def test_a_cold_young_summer_mean_ends_the_summer_off() -> None:
     on = run.step(None, 0, override=None, outside=5.0)
     assert power_intent(on) == CommandIntent(IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON)
     assert "summer switch ended" in on.decision.note
+
+
+SUMMER_STATE = OvenbirdState(
+    summer_mean_c=20.0, summer_mean_at=-60.0, summer_mean_from=-200_000.0, summer_active=True
+)
+
+
+def shadow_episode(cause: PowerCause) -> tuple[Run, dict[str, Any]]:
+    """Open a "would switch off" episode for ``cause`` in shadow; return the run and its inputs."""
+    if cause is PowerCause.STOVE:
+        run = Run(config(PowerConfig(stove=True, min_on_s=0.0)))
+        inputs: dict[str, Any] = {"room": 23.5}
+    else:
+        rule = PowerConfig(summer=True, min_on_s=0.0)
+        run = Run(config(rule, summer=SummerConfig()), SUMMER_STATE)
+        inputs = {"room": None, "override": None, "outside": 25.0}
+    would = run.step(mode=Mode.SHADOW, compressor_hz=0, **inputs)
+    assert "would switch the pump off" in would.decision.note
+    assert run.state.power_owner is cause
+    assert not run.state.power_sent
+    return run, inputs
+
+
+@pytest.mark.parametrize("cause", [PowerCause.STOVE, PowerCause.SUMMER])
+def test_a_shadow_episode_handed_to_auto_waits_for_the_compressors_minimum_run(
+    cause: PowerCause,
+) -> None:
+    """Shadow to auto while the compressor just started: no switch-off inside its minimum run."""
+    run, inputs = shadow_episode(cause)
+    run.steps(2, mode=Mode.SHADOW, compressor_hz=40, **inputs)
+    handed = run.step(compressor_hz=40, **inputs)
+    assert power_intent(handed) is None
+    assert "asks the pump off, but not yet: the compressor started less than" in (
+        handed.decision.note
+    )
+    assert run.state.power_owner is cause
+    assert not run.state.power_sent
+    window = run.steps(27, compressor_hz=40, **inputs)
+    assert power_intents(window) == []
+    late = run.step(compressor_hz=40, **inputs)
+    assert power_intent(late) == CommandIntent(IntentKind.PUMP_POWER, 0, CAUSE_REASON[cause])
+    assert run.state.power_sent
+
+
+@pytest.mark.parametrize("plant", [{"defrost": 1}, {"valve": 1}])
+def test_a_shadow_episode_handed_to_auto_waits_for_a_defrost_or_hot_water(
+    plant: dict[str, Any],
+) -> None:
+    """Resumed (or handed to auto) during a defrost or a hot-water run: the switch-off waits."""
+    run, inputs = shadow_episode(PowerCause.STOVE)
+    handed = run.step(**inputs, **plant)
+    assert power_intent(handed) is None
+    assert "not yet" in handed.decision.note
+    assert not run.state.power_sent
+    after = run.step(**inputs)
+    assert power_intent(after) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
+
+
+def test_a_shadow_episode_handed_to_auto_waits_for_the_minimum_on_time() -> None:
+    """An episode opened in shadow still honours the pump's minimum on time once sending."""
+    run = Run(config(PowerConfig(stove=True, min_on_s=1800.0)))
+    run.state = replace(run.state, power_owner=PowerCause.STOVE, power_on_at=T0 - 600.0)
+    handed = run.step(23.5)
+    assert power_intent(handed) is None
+    assert "it has been on for less than 30 min" in handed.decision.note
+    run.t = 1200.0
+    assert power_intent(run.step(23.5)) == CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.STOVE)
+
+
+def test_a_shadow_episode_that_ends_while_waiting_switches_nothing() -> None:
+    """The cause ends while the handed-over switch-off waits: dropped, nothing on."""
+    run, inputs = shadow_episode(PowerCause.STOVE)
+    run.step(compressor_hz=40, **inputs)
+    end = run.step(21.0, compressor_hz=40, override=Override(OverrideKind.STOVE, 0.0))
+    assert power_intent(end) is None
+    assert run.state.power_owner is None
+
+
+def test_a_hold_emits_nothing_for_a_cause_no_longer_allowed() -> None:
+    """Holding after the cause was switched off repeats no off; the next tick switches on."""
+    run = Run(config(STOVE_RULE))
+    switched_off(run)
+    run.ctrl = OvenbirdController(config(PowerConfig(summer=True)))
+    held = run.step(23.5, 0, outlet=None)
+    assert held.decision.ladder is LadderLevel.HOLD
+    assert power_intent(held) is None
+    assert run.state.power_owner is PowerCause.STOVE
+    on = run.step(23.5, 0)
+    assert power_intent(on) == CommandIntent(IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON)
+    assert "no longer configured" in on.decision.note
+
+
+def test_held_intent_follows_the_configured_causes() -> None:
+    """``held_intent`` repeats the off only while the rule still allows the owning cause."""
+    off = OvenbirdState(power_owner=PowerCause.SCHEDULE, power_sent=True, power_verified=True)
+    asked = CommandIntent(IntentKind.PUMP_POWER, 0, ReasonCode.SCHEDULE)
+    assert held_intent(off, PowerConfig(schedule=True)) == asked
+    assert held_intent(off, PowerConfig(stove=True)) is None
+    assert held_intent(off, None) is None
+    on = replace(off, power_on_wanted=True)
+    assert held_intent(on, None) == CommandIntent(
+        IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON
+    )

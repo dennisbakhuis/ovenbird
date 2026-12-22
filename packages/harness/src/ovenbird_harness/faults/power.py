@@ -18,12 +18,17 @@ board's ``extra_heat_w``); both are switched off again at the end of the window.
     The stove is lit right after a compressor start, so the room passes the off
     threshold inside the compressor's minimum-run window: the switch-off waits until
     the compressor has run that window (or stopped).
+``stove_power_resume``
+    Control is paused (the service runs ``auto`` as shadow) while the stove heats the
+    house, so the controller only records "would switch the pump off". Control resumes
+    right after the next compressor start: the switch-off that is handed over waits for
+    the compressor's minimum run (or its stop) like a new one.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Final
 
 from ovenbird.configstore import Actor
@@ -375,6 +380,156 @@ class StovePowerCompressor(StovePower):
             ),
             verdict(
                 "the controller waits for the compressor's minimum run",
+                bool(waits),
+                f"{len(waits)} decisions waiting",
+            ),
+            verdict(
+                "ovenbird switches the pump off only after the minimum run or the stop",
+                bool(offs) and not early,
+                f"first off {self.notes['first_off']}, {len(early)} early",
+            ),
+        ]
+
+
+@dataclass
+class StovePowerResume(StovePower):
+    """A shadow "would switch off" episode handed to auto right after a compressor start.
+
+    The compressor keeps running through the stove's heat while nothing is sent, so the
+    drill stops it once (as the pump does when its water is warm enough) a while after
+    the episode opened; control resumes at the restart that follows. The rule's minimum
+    on time is 0, so only the compressor's minimum run binds.
+    """
+
+    name: str = "stove_power_resume"
+    window_s: float = 8 * HOUR
+    heat_w: float = 12000.0
+    heat_s: float = 3 * HOUR
+    stop_after_s: float = 10 * 60.0
+    opened_at: float | None = None
+    forced_at: float | None = None
+    resumed_at: float | None = None
+    stopped_at: float | None = None
+    was_running: bool | None = None
+
+    def plan(self, run: FullRun) -> None:
+        """Enable the rule, pause control, light the stove and watch for the handover."""
+        extra = {"control_stove_power_min_on_s": 0.0}
+        run.follow_mode = True
+        self.at(0.0, self._configure(True, extra))
+        self.at(0.0, self._pause(True))
+        self.at(0.0, self._heat(self.heat_w))
+        self.at(self.heat_s, self._heat(0.0))
+        run.on_cycle.append(lambda t: self._watch(run, t))
+        self.at(self.window_s - 2 * TICK_S, self._pause(False))
+        self._finish(extra)
+
+    @staticmethod
+    def _pause(paused: bool) -> Callable[[FullRun, float], None]:
+        """Return an action that pauses or resumes control."""
+
+        def apply(run: FullRun, t: float) -> None:
+            """Pause or resume through the configuration store."""
+            manager = run.system.config
+            if paused:
+                manager.pause(Actor("harness"), "harness stove_power_resume")
+            else:
+                manager.resume(Actor("harness"))
+
+        return apply
+
+    @staticmethod
+    def _stop_compressor(run: FullRun) -> None:
+        """Stop the simulated compressor as the plant's own stop does."""
+        run.board.state = replace(
+            run.board.state,
+            running=False,
+            hz=0.0,
+            heat_w=0.0,
+            stop_timer_s=0.0,
+            start_timer_s=0.0,
+            off_s=0.0,
+        )
+
+    def _watch(self, run: FullRun, t: float) -> None:
+        """Note the shadow episode, stop the compressor, resume at its restart, note its own stop.
+
+        Parameters
+        ----------
+        run
+            The running full run.
+        t
+            Time of the cycle, unix seconds.
+        """
+        if not self.begun or self.done:
+            return
+        board = run.board.state
+        running = board.running
+        started = self.was_running is False and running and not board.defrosting
+        stopped = self.was_running is True and not running
+        self.was_running = running
+        if self.resumed_at is not None:
+            powered = run.board.registers.heatpump_state == 1
+            if stopped and powered and self.stopped_at is None:
+                self.stopped_at = t
+            return
+        state = run.system.loop.state
+        if state.power_owner is None or state.power_sent:
+            if self.forced_at is None:
+                self.opened_at = None
+            return
+        if self.opened_at is None:
+            self.opened_at = t
+            return
+        if self.forced_at is None:
+            if t - self.opened_at >= self.stop_after_s and running and not board.defrosting:
+                self._stop_compressor(run)
+                self.forced_at = t
+                self.was_running = False
+            return
+        if started:
+            self.resumed_at = t
+            self._pause(False)(run, t)
+
+    def checks(self, run: FullRun) -> list[Check]:
+        """Check that the handed-over switch-off waits for the compressor's minimum run."""
+        opened, resumed = self.opened_at, self.resumed_at
+        if opened is None or resumed is None:
+            return [
+                verdict(
+                    "control resumed right after a compressor start in a shadow episode",
+                    False,
+                    f"opened {opened}, resumed {resumed}",
+                )
+            ]
+        cycling = run.system.loop.controller.config.cycling
+        shadow = [d for d in self.between(opened, resumed) if "would switch" in d.note]
+        offs = self.power_sent("0", resumed, self.end)
+        waits = [
+            d
+            for d in self.between(resumed, resumed + cycling.min_run_s)
+            if "asks the pump off, but not yet: the compressor started less than" in d.note
+        ]
+        allowed = resumed + cycling.min_run_s - TICK_S
+        stop = self.stopped_at
+        early = [ts for ts in offs if ts < allowed and (stop is None or ts < stop - TICK_S)]
+        self.notes.update(
+            {
+                "shadow_episode": _iso(opened),
+                "resumed_at_start": _iso(resumed),
+                "compressor_stop": None if self.stopped_at is None else _iso(self.stopped_at),
+                "first_off": _iso(offs[0]) if offs else None,
+                "waits": len(waits),
+            }
+        )
+        return [
+            verdict(
+                "the paused controller records a would-switch-off episode",
+                bool(shadow),
+                f"{len(shadow)} decisions",
+            ),
+            verdict(
+                "after the resume the controller waits for the compressor's minimum run",
                 bool(waits),
                 f"{len(waits)} decisions waiting",
             ),
