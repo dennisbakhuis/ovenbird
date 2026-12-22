@@ -523,7 +523,7 @@
   }
   .states li.next :global(svg) {
     flex: none;
-    margin-top: 0.15em;
+    block-size: 1lh;
   }
   .states li.next a {
     overflow-wrap: anywhere;
