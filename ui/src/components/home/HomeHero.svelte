@@ -511,18 +511,21 @@
   .states li a {
     color: inherit;
   }
-  .states li.next {
-    max-width: 100%;
-    min-width: 0;
-  }
-  .states li.next a {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   .states li {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
+  }
+  .states li.next {
+    align-items: flex-start;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .states li.next :global(svg) {
+    flex: none;
+    margin-top: 0.15em;
+  }
+  .states li.next a {
+    overflow-wrap: anywhere;
   }
 </style>

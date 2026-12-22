@@ -220,3 +220,19 @@ test.describe('on Home', () => {
     await expect(page.getByTestId('home-schedule-next')).toContainText(/^Volgende: /);
   });
 });
+
+test('on a phone the next-change line wraps instead of hiding the pump change', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await scenario(context, 'schedule:power', baseURL);
+  await language(page, 'nl');
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('./#/home');
+  const link = page.getByTestId('home-schedule-next').locator('a');
+  await expect(link).toContainText('pomp uit');
+  await settled(page);
+  const clipped = await link.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  expect(clipped).toBe(false);
+});
