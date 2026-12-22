@@ -100,7 +100,9 @@ const CHECK_FIELD: Readonly<Record<string, string>> = {
 };
 
 function alarmActions(code: string, severity: Severity): ProblemAction[] {
-  const actions: ProblemAction[] = severity === 'critical' ? ['pause', 'undo'] : ['undo'];
+  const actions: ProblemAction[] = [];
+  if (severity === 'critical') actions.push('pause');
+  if (severity !== 'info') actions.push('undo');
   if (severity !== 'info') actions.push('diagnostics');
   actions.push('help');
   return code === 'hold_latched' ? ['release', ...actions] : actions;
@@ -186,15 +188,24 @@ export function deriveProblems(input: ProblemInput): Problem[] {
     .map(({ problem }) => problem);
 }
 
+/**
+ * The problems that count in the headline: an info-severity card (a notice such as a board
+ * restart, or the unfinished setup) is shown but is not a problem.
+ */
+export function countedProblems(problems: readonly Problem[]): Problem[] {
+  return problems.filter((problem) => problem.severity !== 'info');
+}
+
 export type Headline = 'allGood' | 'watching' | 'paused' | 'loading' | 'one' | 'many';
 
 /**
  * What the headline says: the problem count when there are problems, otherwise how ovenbird is
- * running (all good in Auto, watching only in Shadow, paused or off).
+ * running (info cards do not count; all good in Auto, watching only in Shadow, paused or off).
  */
 export function headline(problems: readonly Problem[], mode: ModeKey): Headline {
-  if (problems.length === 1) return 'one';
-  if (problems.length > 1) return 'many';
+  const real = countedProblems(problems).length;
+  if (real === 1) return 'one';
+  if (real > 1) return 'many';
   if (mode === 'unknown') return 'loading';
   if (mode === 'shadow') return 'watching';
   return mode === 'auto' ? 'allGood' : 'paused';

@@ -34,7 +34,9 @@
   import { signedOffset } from '$lib/home/manual';
   import { buildHash } from '$lib/core/location';
   import { translateOptional } from '$lib/i18n';
-  import { activeRoomText, nextChangeText } from '$lib/schedule/text';
+  import { activeRoomText, nextChangesText, relevantNext } from '$lib/schedule/text';
+  import type { SlottedChange } from '$lib/schedule/text';
+  import { fetchSchedulePreview } from '$lib/core/api';
 
   interface Props {
     verdict: Verdict;
@@ -158,10 +160,32 @@
       sayIn,
     );
   });
+  let upcoming = $state<SlottedChange[]>([]);
+  $effect(() => {
+    const wanted = schedule?.enabled === true && schedule.next !== null;
+    void schedule?.next?.at;
+    if (!wanted) {
+      upcoming = [];
+      return;
+    }
+    const controller = new AbortController();
+    fetchSchedulePreview(3, controller.signal)
+      .then((preview) => {
+        upcoming = preview.changes.map((c) => ({ ...c, targetC: c.target_c }));
+      })
+      .catch(() => {
+        upcoming = [];
+      });
+    return () => controller.abort();
+  });
   const scheduleNext = $derived.by(() => {
     if (!schedule?.enabled || !schedule.next) return '';
-    return nextChangeText(
-      { ...schedule.next, targetC: schedule.next.target_c },
+    const first: SlottedChange = {
+      ...schedule.next,
+      targetC: schedule.next.target_c,
+    };
+    return nextChangesText(
+      relevantNext(upcoming, first),
       live.clock,
       schedule.timezone ?? 'UTC',
       locale,
@@ -290,7 +314,7 @@
         </li>
       {/if}
       {#if scheduleNext}
-        <li data-testid="home-schedule-next">
+        <li class="next" data-testid="home-schedule-next">
           <Icon name="clock" size={16} /><a href={scheduleHref}>{scheduleNext}</a>
         </li>
       {/if}
@@ -486,6 +510,15 @@
   }
   .states li a {
     color: inherit;
+  }
+  .states li.next {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .states li.next a {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .states li {
     display: inline-flex;

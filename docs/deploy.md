@@ -459,7 +459,7 @@ controllers on: ovenbird holds when it sees another writer, but that is a safety
    directory while the container is stopped, or rely on file-system snapshots that
    include those two files.
 3. Pin the new tag and digest, pull, recreate the container. Database migrations run on
-   start and are forward-only: an older image refuses a newer `history.db` or `config.db`.
+   start and are forward-only. An older image does not run on a newer `config.db` (0.6.x refuses it); on a newer `history.db` it keeps running with the history off. Restore the copy from step 2 to go back.
 
 The config store moves to schema 3 (the audit prune trigger). A 0.6.x image refuses a
 `config.db` of schema 3, so a downgrade needs the copy from step 2 as well.

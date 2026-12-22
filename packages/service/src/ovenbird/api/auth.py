@@ -22,6 +22,8 @@ the live connection with it.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import math
 import secrets
 import time
@@ -50,6 +52,7 @@ DEFAULT_PORTS: Final = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 ROLE_SCOPE_KEY: Final = "ovenbird.role"
 VIA_SCOPE_KEY: Final = "ovenbird.via"
 BEARER_KEY: Final = "\x00bearer"
+FINGERPRINT_BYTES: Final = 16
 TICKET_TTL_S: Final = 30.0
 MAX_TICKETS: Final = 256
 TICKET_PARAM: Final = "ticket"
@@ -112,8 +115,8 @@ class FailedAuthLimiter:
     ``max_lockout``. A success, or ``forget_after`` seconds without failures,
     resets the key. A source keeps at most ``max_keys_per_source`` keys of its
     own; failures under further new usernames share its one overflow key
-    ``(source, OVERFLOW_KEY)``, unless the key is pinned (the configured username
-    and the bearer key), which is always counted under its own name. At most
+    ``(source, OVERFLOW_KEY)``, unless the key is pinned (the configured username),
+    which is always counted under its own name. At most
     ``max_sources`` keys are tracked: the least recently failing key that is not
     locked out is forgotten first, a locked one only when every key is locked.
 
@@ -375,13 +378,39 @@ def is_bearer(header: bytes | None) -> bool:
     return header is not None and header.partition(b" ")[0].lower() == b"bearer"
 
 
-def limiter_key(source: str, header: bytes | None) -> tuple[str, str]:
-    """Return the ``(source, username)`` key a login attempt is rate limited under.
+class TokenFingerprint:
+    """Keyed hash of a presented bearer token, so the limiter never holds the token itself.
 
-    Bearer tokens share one key per source, apart from every Basic username.
+    The key is random per instance, so fingerprints neither survive a restart nor allow
+    guessing a token from a limiter key.
     """
-    if is_bearer(header):
-        return source, BEARER_KEY
+
+    def __init__(self) -> None:
+        """Draw the random key."""
+        self._key = secrets.token_bytes(32)
+
+    def __call__(self, token: bytes) -> str:
+        """Return the hex fingerprint of ``token``."""
+        digest = hmac.digest(self._key, token, hashlib.blake2b)
+        return digest[:FINGERPRINT_BYTES].hex()
+
+
+def bearer_token(header: bytes) -> bytes:
+    """Return the token of a ``Bearer`` header, stripped like :func:`bearer_matches` does."""
+    return header.partition(b" ")[2].strip()
+
+
+def limiter_key(
+    source: str, header: bytes | None, fingerprint: TokenFingerprint | None = None
+) -> tuple[str, str]:
+    """Return the ``(source, name)`` key a login attempt is rate limited under.
+
+    A bearer token is keyed by its fingerprint, so a failing token never locks out another
+    one; a Basic login by its username.
+    """
+    if header is not None and is_bearer(header):
+        fingerprint = fingerprint or TokenFingerprint()
+        return source, BEARER_KEY + fingerprint(bearer_token(header))
     given = _decode_basic(header)
     name = "" if given is None else given[0].decode("utf-8", "replace")[:MAX_USERNAME_KEY]
     return source, name
@@ -443,9 +472,12 @@ class BasicAuthMiddleware:
     Admin Basic credentials give ``admin``, the operate bearer token ``operate``, the read
     bearer token ``read`` (and nothing more), a trusted source (ingress) ``admin``. A request
     that carries wrong credentials (or a wrong token) counts as a failed login of its
-    ``(source address, username)`` key; a locked-out key gets ``429`` (WebSocket: close
-    ``1008``) without its credentials being checked until the lockout ends. Failures under
-    other usernames never lock out the configured one. With ``required`` (an admin password or app
+    ``(source address, username)`` key (a bearer token: its keyed fingerprint instead of the
+    username, so a failing token never locks out another one); a locked-out key gets ``429``
+    (WebSocket: close ``1008``) without its credentials being checked until the lockout ends.
+    Failures under other usernames never lock out the configured one. A valid bearer token is
+    refused only while its source's overflow key is locked out, which takes failures under
+    more than 32 distinct names or tokens (guessing). With ``required`` (an admin password or app
     mode) requests without credentials get the ``401`` challenge and do not count;
     without it they are served as ``read`` (a Basic header is then ignored, a wrong
     bearer token still refused). A WebSocket handshake with a valid ``?ticket=`` pass
@@ -497,7 +529,8 @@ class BasicAuthMiddleware:
         self.app = app
         self._tickets = tickets
         self._username = username
-        self._pinned = frozenset({username[:MAX_USERNAME_KEY], BEARER_KEY})
+        self._pinned = frozenset({username[:MAX_USERNAME_KEY]})
+        self._fingerprint = TokenFingerprint()
         self._hosts = frozenset(host.lower() for host in allowed_hosts)
         self._password = password
         self._token = operate_token
@@ -506,6 +539,14 @@ class BasicAuthMiddleware:
         self._exempt = frozenset(exempt)
         self._trusted = frozenset(trusted_sources)
         self.limiter = limiter or FailedAuthLimiter()
+
+    def _bearer_role(self, header: bytes) -> Role | None:
+        """Return the role a valid ``Bearer`` header grants, or ``None``."""
+        if self._token is not None and bearer_matches(header, self._token):
+            return Role.OPERATE
+        if self._read_token is not None and bearer_matches(header, self._read_token):
+            return Role.READ
+        return None
 
     async def _serve(
         self, scope: Scope, receive: Receive, send: Send, role: Role, via: Via
@@ -563,26 +604,28 @@ class BasicAuthMiddleware:
                 return
         header = _header(scope, b"authorization")
         if header is not None and (self._required or is_bearer(header)):
-            key = limiter_key(source, header)
+            key = limiter_key(source, header, self._fingerprint)
             pinned = key[1] in self._pinned
-            wait = self.limiter.retry_after(key, pinned=pinned)
+            bearer_role = self._bearer_role(header)
+            if bearer_role is not None:
+                wait = self.limiter.retry_after((source, OVERFLOW_KEY), pinned=True)
+            else:
+                wait = self.limiter.retry_after(key, pinned=pinned)
             if wait > 0:
                 retry = str(math.ceil(wait)).encode()
                 await _reject(send, scope, 429, "too many failed logins", [(b"retry-after", retry)])
                 return
-            if self._password is not None and credentials_match(
-                header, self._username, self._password
+            if (
+                bearer_role is None
+                and self._password is not None
+                and credentials_match(header, self._username, self._password)
             ):
                 self.limiter.success(key)
                 await self._serve(scope, receive, send, Role.ADMIN, Via.BASIC)
                 return
-            if self._token is not None and bearer_matches(header, self._token):
+            if bearer_role is not None:
                 self.limiter.success(key)
-                await self._serve(scope, receive, send, Role.OPERATE, Via.TOKEN)
-                return
-            if self._read_token is not None and bearer_matches(header, self._read_token):
-                self.limiter.success(key)
-                await self._serve(scope, receive, send, Role.READ, Via.TOKEN)
+                await self._serve(scope, receive, send, bearer_role, Via.TOKEN)
                 return
             self.limiter.failure(key, pinned=pinned)
         elif not self._required:

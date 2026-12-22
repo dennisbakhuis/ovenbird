@@ -123,6 +123,55 @@ export function nextChangeText(
   });
 }
 
+export interface SlottedChange extends NextChange {
+  slot: string;
+}
+
+const RELEVANT_SLOTS: readonly string[] = ['room', 'power'];
+
+/**
+ * The changes worth naming on Home: the next room change and the next pump power change, in
+ * time order, so a coming pump-off does not hide behind a room change. Without either, the
+ * first change of any slot.
+ */
+export function relevantNext(
+  changes: readonly SlottedChange[],
+  first: SlottedChange | null,
+): SlottedChange[] {
+  const ordered = [...changes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const picked = RELEVANT_SLOTS.map((slot) => ordered.find((c) => c.slot === slot)).filter(
+    (c): c is SlottedChange => c !== undefined,
+  );
+  if (picked.length > 0) return picked.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const any = ordered[0] ?? first;
+  return any === null || any === undefined ? [] : [any];
+}
+
+/**
+ * "Next: setback 18 °C at 23:00 · pump off at 23:30" for several changes, the plain
+ * "Next: …" line for one, an empty string for none.
+ */
+export function nextChangesText(
+  items: readonly NextChange[],
+  nowMs: number,
+  zone: string,
+  language: Language,
+  say: Say,
+): string {
+  const [only] = items;
+  if (only === undefined) return '';
+  if (items.length === 1) return nextChangeText(only, nowMs, zone, language, say);
+  const list = items
+    .map((item) => {
+      const when = whenText(Date.parse(item.at), nowMs, zone, language, say);
+      const at = /^\d{2}:\d{2}$/.test(when) ? say('scheduleAtTime', { time: when }) : when;
+      const base = `${whatText(item, language, say)} ${at}`;
+      return item.conditional ? `${base} ${say('scheduleIfConditions')}` : base;
+    })
+    .join(' · ');
+  return say('scheduleNextList', { list });
+}
+
 export interface ActiveItem extends Described {
   slot: string;
   since: string;

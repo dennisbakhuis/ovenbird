@@ -280,13 +280,13 @@ export const features: Record<keyof typeof en, string> = {
     'De melding gaat af als dit binnen 24 uur wordt overschreden (standaard 30). Een herstart na het ontdooien telt niet mee.',
   'cfg.control_schedule_enabled.label': 'Tijdschema',
   'cfg.control_schedule_enabled.help':
-    'Wekelijkse regels die op vaste tijden het kamerdoel (comfort, verlaging of een temperatuur), de stille stand of de stroom van de pomp zetten, of functies aan en uit zetten. Wat een regel zet, blijft tot de volgende regel van dezelfde soort.',
+    'Wekelijkse regels die op vaste tijden het kamerdoel (comfort, verlaging of een temperatuur), het stilteniveau of de stroom van de pomp zetten, of functies aan en uit zetten. Wat een regel zet, blijft tot de volgende regel van dezelfde soort.',
   'cfg.control_schedule_entries.label': 'Regels van het schema',
   'cfg.control_schedule_entries.help':
     'Tot 16 regels, elk met weekdagen, een tijd, een actie en eventueel voorwaarden op de buiten- of kamertemperatuur. De tijden volgen de tijdzone, ook rond zomer- en wintertijd.',
   'cfg.control_schedule_power.label': 'Schema mag de pomp schakelen',
   'cfg.control_schedule_power.help':
-    'Sta regels toe die de pomp uit- en aanzetten. Het paneel blijft de baas: een pomp die aan de muur is aangezet, blijft aan tot de geplande uit-periode voorbij is. Gebruikt de kortste tijden van het houtkachelblok.',
+    'Sta regels toe die de pomp uit- en aanzetten. Het bedieningspaneel blijft de baas: een pomp die op het bedieningspaneel is aangezet, blijft aan tot de geplande uit-periode voorbij is. Gebruikt de kortste tijden van het houtkachelblok.',
   'cfg.control_schedule_setback_k.label': 'Verlaging',
   'cfg.control_schedule_setback_k.help':
     'Hoeveel een verlagingsregel het comfortdoel verlaagt (standaard 2 K).',

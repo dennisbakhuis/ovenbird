@@ -19,7 +19,7 @@ export const schedule = {
   scheduleBandConditional: ', alleen als de voorwaarden gelden',
 
   scheduleAction_room_comfort: 'Comforttemperatuur',
-  scheduleAction_room_setback: 'Nachtverlaging',
+  scheduleAction_room_setback: 'Verlaging',
   scheduleAction_room_target: 'Kamerdoel',
   scheduleAction_quiet: 'Stilteniveau',
   scheduleAction_pump_power: 'Pomp aan of uit',
@@ -46,6 +46,8 @@ export const schedule = {
   scheduleAtTime: 'om {time}',
   scheduleNext: 'Volgende: {what} {when}',
   scheduleNextConditional: 'Volgende: {what} {when}, als de voorwaarden gelden',
+  scheduleNextList: 'Volgende: {list}',
+  scheduleIfConditions: '(als de voorwaarden gelden)',
   scheduleSince: 'Schema: {what} sinds {since}',
   schedulePaused_stove: 'Schema: {what} wacht zolang de houtkachel brandt',
   schedulePaused_summer: 'Schema: {what} wacht zolang de zomerstand de verwarming uit houdt',
@@ -64,6 +66,7 @@ export const schedule = {
   scheduleDuplicate: 'Regel {id} dupliceren',
   scheduleDelete: 'Regel {id} verwijderen',
   scheduleDays: 'Dagen',
+  scheduleNeedDay: 'Kies minstens één dag.',
   scheduleDaysPreset: 'Snelkeuze dagen',
   scheduleTime: 'Tijd',
   scheduleActionLabel: 'Actie',
@@ -73,7 +76,7 @@ export const schedule = {
   scheduleOn: 'Aan',
   scheduleOff: 'Uit',
   scheduleComfortNote: 'Terug naar de comforttemperatuur: {c}.',
-  scheduleSetbackNote: 'Comfort min {k} K: {c}.',
+  scheduleSetbackNote: '{k} K onder comfort: {c}.',
   scheduleWhenMore: 'Alleen als…',
   scheduleWhenCount: 'Alleen als… ({n})',
   scheduleWhenHint:
@@ -88,7 +91,7 @@ export const schedule = {
     'Regels voor pomp aan of uit hebben de schakelaar “Schema mag de pomp schakelen” nodig.',
   schedulePowerLockedLink: 'Toon de schakelaar',
   schedulePowerWarning:
-    'Het paneel aan de muur heeft voorrang: zet iemand de pomp daar aan, dan blijft hij aan tot deze uitperiode voorbij is. ovenbird zet alleen weer aan wat het zelf heeft uitgezet.',
+    'Het bedieningspaneel heeft voorrang: zet iemand de pomp daar aan, dan blijft hij aan tot deze uitperiode voorbij is. ovenbird zet alleen weer aan wat het zelf heeft uitgezet.',
   scheduleRoomSignalNeeded:
     'Een kamervoorwaarde heeft een kamersensor nodig. Kies er een bij Sensoren.',
   scheduleComing: 'Komende wijzigingen',

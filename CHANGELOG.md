@@ -70,7 +70,8 @@ until the matching option is switched on, apart from the wall-panel awareness be
   `GET control/schedule/preview` lists the coming changes, and Home shows the next one.
 - `GET api/v1/auth/me` returns the role of the caller; the UI knows it at start.
 - `OVENBIRD_READ_TOKEN`: a bearer token of the read role only, for a job that pulls the export
-  and insight endpoints.
+  and insight endpoints. It is an environment variable only (Docker deployment); the Home
+  Assistant app has no option for it.
 - New validation codes for grid units and signals, schedule entries and the correction limit,
   and new alarm and reason codes; they are listed in `docs/api-v1.md`.
 
@@ -101,8 +102,16 @@ until the matching option is switched on, apart from the wall-panel awareness be
 
 - The HeishaMon host is never contacted at a loopback, link-local or multicast address. The check
   covers every address the name resolves to and is made at the time of the request.
-- The read token cannot write, cannot fetch the configuration export, signals list, audit or
-  diagnostics, and shares the lockout with the other credentials.
+- The read token cannot write and cannot fetch the nine admin-only reads (configuration export,
+  signals list, audit, diagnostics, archive export, the month, year and season archives and the
+  HeishaMon board settings).
+- **Bearer lockout per token.** A failing bearer token is locked out under a keyed fingerprint
+  of that token (never the token itself), so a job retrying a stale token no longer locks out a
+  valid operate or read token from the same address. A valid token is refused only while the
+  address has failed with more than 32 different names or tokens (guessing), which locks the
+  address's overflow key for up to 300 s. Wrong tokens of one value still lock out that value.
+- An operate or read token that starts or ends with whitespace is refused at startup (a header
+  value is stripped, so it could never match).
 - Pro settings are refused on the server when pro mode is off, whatever the UI shows.
 
 ### Upgrade notes
@@ -112,7 +121,11 @@ See also [docs/upgrading-0.9.md](docs/upgrading-0.9.md).
 - **Database.** Schema versions 7 to 10 run at the first start: text samples and the daily table
   (7), a daily basis and coarser record-only rollups (8), per-day weather and grid columns (9)
   and the weather location (10). Measured at about 1 to 1.5 s on databases of 150 to 400 MB. Make
-  a backup first as usual; a downgrade needs the backup.
+  a backup first as usual. An older image does not corrupt the migrated database: 0.8.7 keeps
+  running on a schema 10 `history.db` with the history off and retries, and drops the
+  `control_schedule_*` settings at its next configuration save. To go back, restore the
+  pre-upgrade backup (or import the configuration export) and do not save settings on 0.8.7;
+  see [docs/upgrading-0.9.md](docs/upgrading-0.9.md#going-back-to-087).
 - **More data.** Recording every topic adds samples. Expect the database to grow noticeably
   faster; the "long" retention preset (31 days raw) keeps it bounded.
 - **New alarms are on by default.** The board alarms are on; the pump-off alarm `pump_off_panel` is
