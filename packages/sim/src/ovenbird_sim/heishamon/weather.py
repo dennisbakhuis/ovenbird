@@ -25,6 +25,9 @@ COLD_WEEK_WARMEST_HOUR: Final = 15.0
 SUN_RISE_HOUR: Final = 8.5
 SUN_SET_HOUR: Final = 16.5
 SUN_PEAK_W_M2: Final = 260.0
+SYNTHETIC_DECIMALS: Final = 6
+"""Decimals the synthetic weather is rounded to, so ``math.cos`` and ``math.sin`` differing in
+the last bit between platforms cannot move a reading across a rounding boundary."""
 
 
 class Weather(Protocol):
@@ -151,7 +154,9 @@ class ColdWeek:
             phase = (local_hour - SUN_RISE_HOUR) / (SUN_SET_HOUR - SUN_RISE_HOUR)
             day = int(self._day_position(unix_s))
             solar = SUN_PEAK_W_M2 * COLD_WEEK_CLEARNESS[day] * math.sin(math.pi * phase)
-        return Exogenous(outside, solar, local_hour)
+        return Exogenous(
+            round(outside, SYNTHETIC_DECIMALS), round(solar, SYNTHETIC_DECIMALS), local_hour
+        )
 
 
 @dataclass(frozen=True, slots=True)
