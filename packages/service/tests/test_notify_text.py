@@ -63,3 +63,18 @@ def test_retired_codes_read_neutrally(code: str, language: Language) -> None:
     assert text.name.startswith(("Retired", "Vervallen"))
     assert (text.now, text.you) == ("", "")
     assert word(code, language) == text.name
+
+
+@pytest.mark.parametrize("language", ["en", "nl"])
+@pytest.mark.parametrize("cause", ["schedule", "summer", "stove"])
+def test_the_floor_alarm_names_ovenbirds_pump_off(language: Language, cause: str) -> None:
+    """A cold room while ovenbird has the pump off reads with its cause in both languages."""
+    plain = alarm_text("room_below_floor", language)
+    named = alarm_text("room_below_floor", language, {"pump_off_by": cause})
+    assert named.name == plain.name
+    assert named.now != plain.now
+    assert named.you != plain.you
+    assert alarm_text("room_below_floor", language, {"pump_off_by": "meteor"}) is plain
+    assert alarm_text("low_flow", language, {"pump_off_by": cause}) is alarm_text(
+        "low_flow", language
+    )

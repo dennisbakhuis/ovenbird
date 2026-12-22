@@ -287,7 +287,12 @@ the integrator for afterwards.
   the mean warms up, unless the young mean already lies below the switch's on
   threshold. Shadow records "would switch …" and never claims ownership; in `off`
   (refused) and shadow no power intent goes out while ovenbird owns the off, so the
-  pump stays off.
+  pump stays off. A "would switch off" episode handed to a sending mode (Shadow to Auto,
+  a resume) passes the same checks as a new switch-off first (defrost, DHW, known power,
+  the compressor's minimum run, `min_on_s`): until then the note says "… asks the pump
+  off, but not yet: …" and no intent goes out. A holding tick repeats ovenbird's
+  switch-off only while the rule still allows its cause; once the cause was switched off
+  it repeats nothing and the next controlled tick switches the pump on at once.
 - **Ownership** (`OvenbirdState`): `power_owner` (`stove` | `summer` | `schedule`;
   set while ovenbird asks the pump off; it passes between causes without a switch-on,
   see Time schedules), `power_sent` (asked in a sending
@@ -328,7 +333,7 @@ entries: an id (1 to 99, unique), weekdays, a local time `HH:MM` in `timezone`
 | `room_setback` | `room` | none: comfort − `setback_k` (2 K; 0.5 to 6 K) |
 | `room_target` | `room` | °C, 10 to 25 |
 | `quiet` | `quiet` | level 0 to 3 |
-| `pump_power` | `power` | 0 off, 1 on; only with `power` (`control_schedule_power`) |
+| `pump_power` | `power` | 0 off, 1 on; only with `power` (`control_schedule_power`); an enabled 0 entry without an enabled 1 entry keeps the pump off until the schedule changes (warning `schedule_power_never_on`) |
 | `stove_detection` | `stove` | 0 off, 1 on: the automatic wood-stove detection |
 | `summer_switch` | `summer` | 0 off, 1 on: the summer switch may act |
 | `day_shift` | `day_shift` | 0 off, 1 on: a `rule` plan slice (the sun day shift) applies |
@@ -485,7 +490,10 @@ What a planner may rely on, and what it must do, when it hands the controller a 
   exactly as without a rule, so `off` and `shadow` decide byte for byte like no rule.
 - **Comfort floor.** The safety monitor's `room_below_floor` alarm follows the applied
   room-target shift downward (the effective target minus comfort), by at most
-  `plan_rule_max_k`; a raised target never lifts the floor.
+  `plan_rule_max_k`; a raised target never lifts the floor. It stays `ok` while the
+  pump is off at the panel; while ovenbird has the pump off itself (verified; schedule,
+  summer switch or wood stove) it still applies, and the alarm names the cause (message
+  suffix, `detail` `pump_off_by`, cause-specific advice in the notification and the UI).
 
 The sun day shift (the pure rule `ovenbird_core.control.dayshift`, re-exported by
 `ovenbird.control.dayshift`; runner `ovenbird.control.dayshiftrun`; switch

@@ -905,7 +905,9 @@ class TestPumpPower:
         assert not rig.loop.state.power_verified
         assert rig.journal.events("pump_power") == []
         assert rig.loop.power_status()["switching"] == "off"
+        assert rig.loop.pump_off_by is None
         rig.cycle(23.6, 2)
+        assert rig.loop.pump_off_by == "stove"
         assert rig.published("SetHeatpump") == ["0"]
         assert rig.loop.state.power_verified
         assert rig.journal.events("pump_power") == ["started"]
@@ -918,6 +920,7 @@ class TestPumpPower:
         rig.pump["Heatpump_State"] = "1"
         rig.cycle(23.6, 1)
         assert rig.loop.state.power_wall_override
+        assert rig.loop.pump_off_by is None
         assert rig.journal.events("pump_power") == ["started", "recognised"]
         assert not rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
         assert rig.loop.controller.config.power is not None

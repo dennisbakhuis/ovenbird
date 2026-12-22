@@ -11,6 +11,7 @@
   import { ACTION_HREF, alarmAction, type MonitorWithLimit } from '$lib/activity/monitors';
   import { monitorText, serviceMessageText } from '$lib/activity/serviceText';
   import { settings, t, tc, tOpt } from '$lib/core/settings.svelte';
+  import { adviceKey } from '$lib/status/alarmText';
   import type { Alarm, Severity } from '$lib/core/types';
   import Icon from '$ui/Icon.svelte';
   import Why from '$ui/Why.svelte';
@@ -98,8 +99,8 @@
                 </Why>
               {/if}
             </p>
-            {@const now = tOpt(`alarmNow_${alarm.code}`)}
-            {@const you = tOpt(`alarmYou_${alarm.code}`)}
+            {@const now = tOpt(`alarmNow_${adviceKey(alarm)}`) ?? tOpt(`alarmNow_${alarm.code}`)}
+            {@const you = tOpt(`alarmYou_${adviceKey(alarm)}`) ?? tOpt(`alarmYou_${alarm.code}`)}
             {#if now || you}
               <dl class="advice" data-testid="alarm-advice-{alarm.code}">
                 {#if now}<div>

@@ -8,8 +8,9 @@ fall back to the code itself, so a new alarm is still sent, only less readable.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 type Language = Literal["en", "nl"]
 
@@ -580,14 +581,79 @@ WORDS: Final[dict[Language, dict[str, str]]] = {
 }
 
 
+PUMP_OFF_BY: Final[dict[Language, dict[str, AlarmText]]] = {
+    "en": {
+        "schedule": AlarmText(
+            "Room too cold",
+            "Keeps the pump switched off: the time schedule has a pump-off entry in effect. The "
+            "pump stays off until a pump-on entry of the schedule.",
+            "If the house should not get this cold, add or move a pump-on entry in the time "
+            "schedule (Settings → Comfort & away), or remove the pump-off entry.",
+        ),
+        "summer": AlarmText(
+            "Room too cold",
+            "Keeps the pump switched off for the summer switch until the summer switch ends.",
+            "If it is too cold for summer, switch off the summer pump power-off or raise the "
+            "summer switch's temperatures (Settings → Comfort & away).",
+        ),
+        "stove": AlarmText(
+            "Room too cold",
+            "Has the pump switched off for the wood stove; it switches it on again when the "
+            "room drops below the on temperature or the stove episode ends.",
+            "Check the room sensor and the stove. ovenbird switches the pump on again by itself.",
+        ),
+    },
+    "nl": {
+        "schedule": AlarmText(
+            "Kamer te koud",
+            "Houdt de pomp uit: er geldt een regel van het tijdschema die de pomp uitzet. De pomp "
+            "blijft uit tot een regel van het schema hem weer aanzet.",
+            "Hoort het huis niet zo koud te worden, voeg dan in het tijdschema een regel toe die "
+            "de pomp aanzet of verschuif die (Instellingen → Comfort & afwezig), of verwijder "
+            "de regel die hem uitzet.",
+        ),
+        "summer": AlarmText(
+            "Kamer te koud",
+            "Houdt de pomp uit voor de zomerstand, tot de zomerstand eindigt.",
+            "Is het te koud voor de zomerstand, zet dan het uitzetten van de pomp in de "
+            "zomerstand uit of verhoog de temperaturen van de zomerstand (Instellingen → Comfort & "
+            "afwezig).",
+        ),
+        "stove": AlarmText(
+            "Kamer te koud",
+            "Heeft de pomp uitgezet voor de houtkachel; hij zet hem weer aan als de kamer onder "
+            "de aan-temperatuur zakt of de houtkachelperiode eindigt.",
+            "Controleer de kamersensor en de kachel. ovenbird zet de pomp vanzelf weer aan.",
+        ),
+    },
+}
+
+
 RETIRED: Final[dict[str, tuple[str, str]]] = {
     "model_plan": ("Retired model plan entry", "Vervallen vermelding van het modelplan"),
     "house_learn_run": ("Retired house learning entry", "Vervallen vermelding van het huisleren"),
 }
 
 
-def alarm_text(code: str, language: Language) -> AlarmText:
-    """Return the display name and advice of ``code`` (the code itself when unknown)."""
+def alarm_text(code: str, language: Language, detail: Mapping[str, Any] | None = None) -> AlarmText:
+    """Return the display name and advice of ``code`` (the code itself when unknown).
+
+    Parameters
+    ----------
+    code
+        Alarm code.
+    language
+        Language of the words.
+    detail
+        The alarm's structured detail: a ``room_below_floor`` with ``pump_off_by``
+        (ovenbird has the pump switched off for the schedule, the summer switch or the
+        wood stove) reads with that cause.
+    """
+    cause = (detail or {}).get("pump_off_by")
+    if code == "room_below_floor" and isinstance(cause, str):
+        variant = PUMP_OFF_BY[language].get(cause)
+        if variant is not None:
+            return variant
     texts = NL if language == "nl" else EN
     found = texts.get(code)
     if found is not None:

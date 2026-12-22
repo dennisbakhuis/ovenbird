@@ -522,6 +522,7 @@ def build_control(
         room_shift=loop.room_shift,
         lowered_target=loop.lowered_target,
         pump_off_panel=lambda: loop.pump_off_panel,
+        pump_off_by=lambda: loop.pump_off_by,
         starts=start_counter(store, now.wall.timestamp(), config.compressor_min_hz),
         interval_s=settings.safety_interval_s,
         sleep=sleep,

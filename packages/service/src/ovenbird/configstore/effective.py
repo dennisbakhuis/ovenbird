@@ -152,6 +152,12 @@ VALIDATION_WARNINGS: Final = (
     "emitter_changed",
     "weather_compensation_off",
     "fixed_outside_envelope",
+    "schedule_power_never_on",
+)
+SCHEDULE_FIELDS: Final = (
+    "control_schedule_enabled",
+    "control_schedule_power",
+    "control_schedule_entries",
 )
 
 
@@ -470,6 +476,32 @@ def _fixed_clamped(candidate: Settings) -> tuple[float, float] | None:
     return (clamped[0], clamped[-1]) if clamped else None
 
 
+def _schedule_power_never_on(candidate: Settings) -> Issue | None:
+    """Return the warning for a schedule that switches the pump off and never on again.
+
+    An enabled ``pump_power`` 0 entry without any enabled ``pump_power`` 1 entry keeps the
+    pump off from its first switch-off on (``None`` when the schedule does not do that).
+    """
+    if not (candidate.control_schedule_enabled and candidate.control_schedule_power):
+        return None
+    power = [
+        entry
+        for entry in candidate.control_schedule_entries
+        if entry.enabled and entry.action == "pump_power"
+    ]
+    offs = [entry for entry in power if entry.value == 0]
+    if not offs or any(entry.value == 1 for entry in power):
+        return None
+    first = offs[0]
+    return Issue(
+        "control_schedule_entries",
+        "schedule_power_never_on",
+        f"schedule entry {first.id} switches the pump off and no entry switches it on again: "
+        "the pump stays off until the schedule changes",
+        {"id": first.id},
+    )
+
+
 def change_warnings(
     previous: Settings, candidate: Settings, changes: Mapping[str, Any]
 ) -> list[Issue]:
@@ -489,7 +521,8 @@ def change_warnings(
     list of Issue
         One warning per finding; codes ``below_soft_min``, ``above_soft_max``,
         ``curve_shift_large``, ``cycling_disabled``, ``emitter_changed``,
-        ``weather_compensation_off`` and ``fixed_outside_envelope``.
+        ``weather_compensation_off``, ``fixed_outside_envelope`` and
+        ``schedule_power_never_on``.
     """
     warnings: list[Issue] = []
     for name, requested in changes.items():
@@ -568,6 +601,10 @@ def change_warnings(
                     {"from": low, "to": high},
                 )
             )
+    if any(name in changes for name in SCHEDULE_FIELDS):
+        never_on = _schedule_power_never_on(candidate)
+        if never_on is not None:
+            warnings.append(never_on)
     if "control_emitter" in changes and candidate.control_emitter != previous.control_emitter:
         warnings.append(
             Issue(

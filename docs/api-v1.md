@@ -354,7 +354,9 @@ and raises it otherwise, `log` only journals it in mode 2 and for an unknown mod
 and never notified: the journal gets a `started` and a `cleared` event with severity
 `info` and `detail` `logged_only` = true, `profile`, `deice_mode`, `inlet_at_start_c`
 and `outside_at_start_c`),
-`room_below_floor`, `room_sensor_quiet` (an `on_change` room sensor without any proof of
+`room_below_floor` (while ovenbird itself has the pump switched off it is still raised:
+the message ends with the cause and `detail` `pump_off_by` is `schedule`, `summer` or
+`stove`), `room_sensor_quiet` (an `on_change` room sensor without any proof of
 life for 8 h; cooling learned since then is undone; clears on the next report),
 `room_sensor_silent` (an `on_change` room sensor without any proof of
 life beyond the silence limit), `room_unit_refused` (the HA room temperature has no
@@ -1056,7 +1058,9 @@ dynamic bounds follow the current emitter and limits).
   1 on); the four optional conditions (°C) let the entry apply only while each holds.
   Codes: `schedule_value`, `schedule_condition`, `schedule_id_repeated`,
   `schedule_clash`, `schedule_power_off` and `room_signal_required` (a room condition
-  without a room signal).
+  without a room signal); the warning `schedule_power_never_on` (an enabled `pump_power`
+  0 entry without an enabled `pump_power` 1 entry: the pump stays off until the schedule
+  changes).
   `manual` holds boost and away (see `POST control/boost`, `PUT control/away`):
   `control_boost_enabled` (on), `control_boost_default_s` (900 to 43200 s, 2 h),
   `control_boost_default_k` (0.5 to 2 K, 1 K), `control_away_enabled` (on),
@@ -1233,6 +1237,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `emitter_changed` | warning | `from`, `to` | a different emitter preset |
 | `weather_compensation_off` | warning | - | weather-dependent control (WAR) switched off |
 | `fixed_outside_envelope` | warning | `from`, `to` | the safety envelope overrides the fixed water temperature in that outside range (°C) |
+| `schedule_power_never_on` | warning | `id` | an enabled `pump_power` 0 entry (the first is named) and no enabled `pump_power` 1 entry: the schedule switches the pump off and never on again |
 
 Warnings are reported only for the changed fields.
 
