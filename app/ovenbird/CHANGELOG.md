@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.9.0 - 2026-12-19
+## 0.9.1 - 2026-12-22
+
+- The published version with the 0.9.0 changes below (0.9.0 was not published).
 
 - Knows when the pump is switched off at the wall panel and then sends nothing.
 - Optional: switch the pump off for a wood stove or the summer, and time schedules.

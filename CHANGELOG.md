@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-22
+
+The published image with the 0.9.0 changes. 0.9.0 was tagged, but its image build stopped on
+the golden check and three phone page heights.
+
+### Fixed
+
+- The synthetic weather of the simulator is rounded to six decimals, so `math.cos` and `math.sin`
+  differing in the last bit between Linux and macOS can no longer move the pump's outdoor reading
+  across a rounding step. The golden streams are now the same on both.
+- The phone height budgets of the Status sub-pages make room for the HeishaMon card.
+
 ## [0.9.0] - 2026-12-19
 
 Parity with the HeishaMoNR flow that ovenbird replaces: ovenbird now knows the pump's power
