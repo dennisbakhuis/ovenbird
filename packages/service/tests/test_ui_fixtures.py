@@ -26,6 +26,7 @@ from ovenbird.control.adapter import CommandStatus
 from ovenbird.control.alarms import (
     ENVELOPE_JOURNAL_CODE,
     HOLD_JOURNAL_CODE,
+    POWER_JOURNAL_CODE,
     AlarmCode,
     AlarmEventKind,
     Severity,
@@ -33,11 +34,12 @@ from ovenbird.control.alarms import (
 from ovenbird.control.dayshiftrun import JOURNAL_CODE as DAYSHIFT_JOURNAL_CODE
 from ovenbird.control.envelope import STATES as ENVELOPE_STATES
 from ovenbird.control.monitors import MonitorStatus
+from ovenbird.control.schedule import SCHEDULE_JOURNAL_CODE
 from ovenbird.hacheck import ERROR_CODES
 from ovenbird.mqttcheck import ERROR_CODES as MQTT_ERROR_CODES
 from ovenbird.notify.channels import CHANNELS
 from ovenbird.notify.notifier import HEALTH_STATES
-from ovenbird.pump.settings import OWNERS, REFUSAL_CODES, SETTING_IDS
+from ovenbird.pump.settings import ACTION_IDS, OWNERS, REFUSAL_CODES, SETTING_IDS
 from ovenbird.stove.request import STOVE_JOURNAL_CODE
 from ovenbird.testing import FakeClock
 from ovenbird.trial.checklist import CHECK_IDS, CHECK_STATUSES, PHASES
@@ -64,6 +66,7 @@ AUDIT_ACTIONS = (
     "mode_resume",
     "hold_release",
     "pump_setting",
+    "pump_action",
     "stove_request",
     "control_release",
     "snapshot_capture",
@@ -162,6 +165,8 @@ def codes() -> dict[str, list[str]]:
             STOVE_JOURNAL_CODE,
             ENVELOPE_JOURNAL_CODE,
             DAYSHIFT_JOURNAL_CODE,
+            POWER_JOURNAL_CODE,
+            SCHEDULE_JOURNAL_CODE,
         ],
         "severity": [severity.value for severity in Severity],
         "monitor_status": [status.value for status in MonitorStatus],
@@ -174,6 +179,7 @@ def codes() -> dict[str, list[str]]:
         "config_group": list(GROUP_ORDER),
         "audit_action": list(AUDIT_ACTIONS),
         "pump_setting": list(SETTING_IDS),
+        "pump_action": list(ACTION_IDS),
         "pump_owner": list(OWNERS),
         "pump_refusal": list(REFUSAL_CODES),
         "weather_check": list(STATUSES),

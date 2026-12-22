@@ -186,6 +186,8 @@ def body_for(path: str) -> dict[str, Any]:
         return {"changes": {"control_comfort_c": 21.4}, "hours": 1}
     if "/pump/settings/" in path:
         return {"value": 4, "expect": 5}
+    if "/pump/actions/" in path:
+        return {"confirm": True}
     if path.endswith("/replay"):
         return {"from": "2027-01-14T00:00:00Z", "to": "2027-01-15T00:00:00Z"}
     return {}
@@ -199,6 +201,7 @@ ENDPOINTS: list[tuple[str, str, str]] = [
     ("GET", "/api/v1/weather", "read"),
     ("GET", "/api/v1/pump/settings", "read"),
     ("POST", "/api/v1/pump/settings/heat_delta", "admin"),
+    ("POST", "/api/v1/pump/actions/force_defrost", "admin"),
 ]
 RANK = {"read": 0, "operate": 1, "admin": 2}
 
@@ -265,7 +268,13 @@ def test_without_credentials_nothing_is_served(
     ],
 )
 @pytest.mark.parametrize(
-    "path", ["/api/v1/pump/settings/heat_delta", "/api/v1/config/preview", "/api/v1/replay"]
+    "path",
+    [
+        "/api/v1/pump/settings/heat_delta",
+        "/api/v1/pump/actions/force_defrost",
+        "/api/v1/config/preview",
+        "/api/v1/replay",
+    ],
 )
 def test_request_rules(
     request: pytest.FixtureRequest,
@@ -445,6 +454,160 @@ def test_writes_are_refused_while_paused_and_in_shadow(
         )
     assert response.status_code == 409
     assert "control mode is shadow" in response.json()["detail"]["message"]
+
+
+PRO_VALUES: dict[str, Any] = {
+    HeishaSignal.HEATER_DELAY_TIME: 20,
+    HeishaSignal.HEATER_ON_OUTDOOR_TEMP: -5,
+    HeishaSignal.COMPRESSOR_FREQ: 38,
+    HeishaSignal.ERROR: "No error",
+}
+PRO_IDS = (
+    "quiet_mode_priority",
+    "powerful_mode_time",
+    "holiday_mode",
+    "heater_on_outdoor",
+    "heater_delay_time",
+    "heater_start_delta",
+    "heater_stop_delta",
+)
+
+
+def test_without_pro_mode_pro_rows_are_read_only_and_refused(ingress: Settings) -> None:
+    """Without pro mode the pro rows are read-only, both actions and pro writes are refused."""
+    rig = stack(ingress)
+    rig.report(PRO_VALUES)
+    with rig.client(client=INGRESS) as client:
+        body = client.get("/api/v1/pump/settings").json()
+        write = client.post(
+            "/api/v1/pump/settings/heater_delay_time",
+            json={"value": 30, "expect": 20},
+            headers=MARK,
+        )
+        act = client.post(
+            "/api/v1/pump/actions/force_defrost", json={"confirm": True}, headers=MARK
+        )
+    assert body["pro"] is False
+    rows = {row["id"]: row for row in body["settings"]}
+    for row_id in PRO_IDS:
+        assert (rows[row_id]["access"], rows[row_id]["pro"]) == ("read", True), row_id
+        assert "command" not in rows[row_id]
+    assert "pro" not in rows["heat_delta"]
+    assert [a["id"] for a in body["actions"]] == ["force_defrost", "error_reset"]
+    assert all(a["available"] is False for a in body["actions"])
+    assert body["actions"][0]["refusal"]["code"] == "pro_disabled"
+    assert (write.status_code, write.json()["detail"]["code"]) == (409, "pro_disabled")
+    assert (act.status_code, act.json()["detail"]["code"]) == (409, "pro_disabled")
+    assert rig.loop.adapter is not None
+    assert rig.loop.adapter.operator_writes == {}
+
+
+def test_with_pro_mode_pro_rows_are_writable(make_settings: Callable[..., Settings]) -> None:
+    """In pro mode a pro row is writable, and its write is queued and audited."""
+    rig = stack(make_settings(**PUBLISH, ingress=True, pump_pro_enabled=True))
+    rig.report(PRO_VALUES)
+    with rig.client(client=INGRESS) as client:
+        body = client.get("/api/v1/pump/settings").json()
+        response = client.post(
+            "/api/v1/pump/settings/heater_delay_time",
+            json={"value": 30, "expect": 20},
+            headers=MARK,
+        )
+        events = client.get(
+            "/api/v1/audit",
+            params={"from": "2000-01-01T00:00:00Z", "to": "2100-01-01T00:00:00Z"},
+        ).json()["events"]
+    assert body["pro"] is True
+    rows = {row["id"]: row for row in body["settings"]}
+    delay = rows["heater_delay_time"]
+    assert (delay["access"], delay["pro"], delay["command"]) == (
+        "write",
+        True,
+        "SetHeaterDelayTime",
+    )
+    assert (delay["min"], delay["max"], delay["unit"]) == (0, 60, "min")
+    assert rows["heater_start_delta"]["min"] == -10
+    assert response.status_code == 202, response.text
+    command = response.json()["command"]
+    assert (command["topic"], command["payload"]) == (
+        "panasonic_heat_pump/commands/SetHeaterDelayTime",
+        "30",
+    )
+    assert events[-1]["detail"] == {"setting": "heater_delay_time", "from": 20, "to": 30}
+
+
+def test_a_pump_action_needs_confirmation_and_is_audited(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """In pro mode a confirmed force defrost is queued and audited; one action at a time."""
+    rig = stack(make_settings(**PUBLISH, ingress=True, pump_pro_enabled=True))
+    rig.report(PRO_VALUES)
+    with rig.client(client=INGRESS) as client:
+        before = client.get("/api/v1/pump/settings").json()["actions"]
+        unconfirmed = client.post(
+            "/api/v1/pump/actions/force_defrost", json={"confirm": "yes"}, headers=MARK
+        )
+        unknown = client.post("/api/v1/pump/actions/reboot", json={"confirm": True}, headers=MARK)
+        reset = client.post(
+            "/api/v1/pump/actions/error_reset", json={"confirm": True}, headers=MARK
+        )
+        response = client.post(
+            "/api/v1/pump/actions/force_defrost",
+            json={"confirm": True, "comment": "ice on the coil"},
+            headers=MARK,
+        )
+        again = client.post(
+            "/api/v1/pump/actions/force_defrost", json={"confirm": True}, headers=MARK
+        )
+        after = client.get("/api/v1/pump/settings").json()["actions"]
+        events = client.get(
+            "/api/v1/audit",
+            params={"from": "2000-01-01T00:00:00Z", "to": "2100-01-01T00:00:00Z"},
+        ).json()["events"]
+    assert before[0]["available"] is True
+    assert (before[0]["signal"], before[0]["done"], before[0]["timeout_s"]) == (
+        "main/Defrosting_State",
+        1,
+        600.0,
+    )
+    assert before[1]["refusal"]["code"] == "no_error"
+    assert (unconfirmed.status_code, unconfirmed.json()["detail"]["code"]) == (
+        422,
+        "confirm_required",
+    )
+    assert (unknown.status_code, unknown.json()["detail"]["code"]) == (404, "unknown_action")
+    assert (reset.status_code, reset.json()["detail"]["code"]) == (409, "no_error")
+    assert response.status_code == 202, response.text
+    command = response.json()["command"]
+    assert (command["kind"], command["topic"], command["payload"]) == (
+        "force_defrost",
+        "panasonic_heat_pump/commands/SetForceDefrost",
+        "1",
+    )
+    assert (again.status_code, again.json()["detail"]["code"]) == (409, "in_flight")
+    assert after[0]["available"] is False
+    assert after[0]["last"]["status"] == "queued"
+    assert events[-1]["action"] == "pump_action"
+    assert events[-1]["detail"] == {"action": "force_defrost", "comment": "ice on the coil"}
+
+
+def test_a_queued_action_expires_in_the_status_while_the_link_is_down(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """Without adapter ticks (link down) the control loop expires a queued action."""
+    rig = stack(make_settings(**PUBLISH, ingress=True, pump_pro_enabled=True))
+    rig.report(PRO_VALUES)
+    with rig.client(client=INGRESS) as client:
+        response = client.post(
+            "/api/v1/pump/actions/force_defrost", json={"confirm": True}, headers=MARK
+        )
+        assert response.status_code == 202, response.text
+        rig.clock.advance(180.0)
+        rig.loop.tick()
+        actions = client.get("/api/v1/pump/settings").json()["actions"]
+    assert actions[0]["last"]["status"] == "dropped"
+    assert rig.loop.adapter is not None
+    assert rig.loop.adapter.operator_busy() is None
 
 
 def test_preview_now_and_open_loop_run(open_settings: Settings) -> None:

@@ -249,3 +249,73 @@ def test_router_rejects_huge_numbers_in_plain_payloads(payload: str) -> None:
     """Huge digit strings in a plain payload give an error and never raise."""
     result = ROUTER.route(message("climate_manager_capture/room_temp", payload))
     assert isinstance(result, ParseError)
+
+
+@pytest.mark.parametrize(
+    ("quantity", "state", "unit", "value", "canonical"),
+    [
+        ("power", "1.5", "kW", 1500.0, "W"),
+        ("power", "320", "W", 320.0, "W"),
+        ("energy", "4200", "Wh", 4.2, "kWh"),
+        ("energy", "12.5", "kWh", 12.5, "kWh"),
+        ("energy", "3", "MWh", 3000.0, "kWh"),
+        ("energy", "3", " MWh ", 3000.0, "kWh"),
+        ("power", "0.002", "MW", 2000.0, "W"),
+    ],
+)
+def test_ha_reading_power_and_energy_units(
+    quantity: str, state: str, unit: str | None, value: float, canonical: str | None
+) -> None:
+    """Power and energy inputs are converted to W and kWh."""
+    result = ha_reading("sensor.p1", state, instant=NOW, unit=unit, quantity=quantity)  # type: ignore[arg-type]
+    assert isinstance(result, Reading)
+    assert result.value == pytest.approx(value)
+    assert result.unit == canonical
+
+
+@pytest.mark.parametrize(
+    ("quantity", "unit"),
+    [("power", None), ("power", "kWh"), ("energy", "W"), ("energy", "GJ"), ("power", "VA")],
+)
+def test_ha_reading_refuses_a_unit_that_does_not_fit(quantity: str, unit: str | None) -> None:
+    """A power or energy input in another unit (or none) is refused, never passed on as is."""
+    result = ha_reading("sensor.p1", "3", instant=NOW, unit=unit, quantity=quantity)  # type: ignore[arg-type]
+    assert isinstance(result, ParseError)
+    assert result.kind is ParseErrorKind.UNIT
+    assert result.signal == "ha/sensor.p1"
+
+
+@pytest.mark.parametrize(
+    ("quantity", "unit", "payload", "value", "canonical"),
+    [
+        ("power", "kW", "1.25", 1250.0, "W"),
+        ("power", "W", "300", 300.0, "W"),
+        ("energy", "Wh", "4200", 4.2, "kWh"),
+        ("energy", "MWh", "1.5", 1500.0, "kWh"),
+    ],
+)
+def test_plain_mqtt_power_and_energy_are_converted(
+    quantity: str, unit: str, payload: str, value: float, canonical: str
+) -> None:
+    """A plain MQTT grid input is converted like an HA one and keeps its unit as source unit."""
+    spec = MqttSignal("p1_power", unit, quantity=quantity)  # type: ignore[arg-type]
+    result = spec.parse(message("p1/power", payload))
+    assert isinstance(result, Reading)
+    assert result.value == pytest.approx(value)
+    assert result.unit == canonical
+    assert result.source_unit == (None if unit == canonical else unit)
+
+
+def test_plain_mqtt_quantity_with_an_unknown_unit_is_refused() -> None:
+    """A plain MQTT grid input whose unit does not fit gives a unit error."""
+    spec = MqttSignal("p1_power", "kVA", quantity="power")
+    result = spec.parse(message("p1/power", "2"))
+    assert isinstance(result, ParseError)
+    assert result.kind is ParseErrorKind.UNIT
+
+
+def test_ha_reading_without_quantity_keeps_kw() -> None:
+    """Other entities keep their reported unit."""
+    result = ha_reading("sensor.p1", "1.5", instant=NOW, unit="kW")
+    assert isinstance(result, Reading)
+    assert (result.value, result.unit) == (1.5, "kW")

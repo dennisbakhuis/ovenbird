@@ -184,4 +184,24 @@ export const shell = {
   stoveBannerHandover: 'Started by hand, continued automatically · since {time}',
   stoveNotEnabled: 'Wood-stove mode is not enabled in Settings.',
   stoveSheetOff: 'Wood stove burning? ovenbird can back the heating off while it burns.',
+  control_pump_off_panel: 'The pump is switched off at the panel: ovenbird waits and sends nothing',
+  control_pump_off_ovenbird: 'ovenbird switched the pump off ({cause})',
+  control_switching_off: 'ovenbird is switching the pump off',
+  control_switching_on: 'ovenbird is switching the pump on',
+  control_wallOverride:
+    'You switched the pump on at the panel: ovenbird leaves it on until the {cause} ends',
+  powerEnd_stove: 'wood-stove episode',
+  powerEnd_summer: 'summer period',
+  powerEnd_schedule: 'scheduled off period',
+  powerEnd_unknown: 'power-off period',
+  pumpOffStays_ovenbird:
+    'The pump is off (ovenbird, {cause}) and stays off until ovenbird controls again or you switch it on at the wall panel',
+  pumpOffStays_panel:
+    'The pump is switched off at the wall panel; ovenbird sends nothing until it is on again',
+  pumpOffWarn:
+    'ovenbird switched the pump off; it stays off after this. Switch it on at the wall panel if you want heat.',
+  powerCause_stove: 'wood stove',
+  powerCause_summer: 'summer',
+  powerCause_schedule: 'schedule',
+  powerCause_unknown: 'power-off rule',
 };

@@ -53,6 +53,15 @@ direct port rejects every request.
 | `admin_password` | HTTP Basic password (user `admin`) for the optional direct port. |
 | `log_level` | `debug`, `info`, `warning`, `error` or `critical`. |
 
+### Tokens for jobs
+
+`OVENBIRD_READ_TOKEN` (the read-only Bearer token for a job that pulls the data) and
+`OVENBIRD_OPERATE_TOKEN` are environment variables only. The app has no option for them: the
+Supervisor passes only the options listed above, so the tokens cannot be set here. Use them with
+the Docker deployment (see `docs/deploy.md`). A job that must pull data from the app can use the
+direct port with the admin password, which grants the admin role, so prefer the Docker
+deployment for such a job.
+
 ## Data and backups
 
 History is stored in the app's `/data` volume. Backups are hot and never copy the live database

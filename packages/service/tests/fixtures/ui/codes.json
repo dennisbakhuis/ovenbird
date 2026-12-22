@@ -35,7 +35,12 @@
     "notify_failing",
     "archive_failing",
     "archive_rebuilt",
-    "compressor_starts"
+    "compressor_starts",
+    "pump_off_panel",
+    "heishamon_read_errors",
+    "heishamon_reconnects",
+    "heishamon_low_heap",
+    "heishamon_weak_wifi"
   ],
   "alarm_event": [
     "raised",
@@ -49,7 +54,9 @@
     "command_hold",
     "stove_mode",
     "envelope_correction",
-    "dayshift"
+    "dayshift",
+    "pump_power",
+    "schedule"
   ],
   "audit_action": [
     "config_apply",
@@ -60,6 +67,7 @@
     "mode_resume",
     "hold_release",
     "pump_setting",
+    "pump_action",
     "stove_request",
     "control_release",
     "snapshot_capture",
@@ -103,6 +111,7 @@
   "config_group": [
     "curve",
     "room",
+    "grid",
     "feedback",
     "limits",
     "behaviour",
@@ -110,10 +119,12 @@
     "cycling",
     "pump_duty",
     "pump",
+    "pump_pro",
     "stove",
     "dayshift",
     "summer",
     "manual",
+    "schedule",
     "quiet",
     "emitter",
     "monitors",
@@ -203,6 +214,10 @@
     "ok",
     "failing"
   ],
+  "pump_action": [
+    "force_defrost",
+    "error_reset"
+  ],
   "pump_owner": [
     "operator",
     "controller",
@@ -210,6 +225,11 @@
   ],
   "pump_refusal": [
     "unknown_setting",
+    "unknown_action",
+    "confirm_required",
+    "pro_disabled",
+    "compressor_off",
+    "no_error",
     "bad_comment",
     "not_an_integer",
     "out_of_range",
@@ -231,15 +251,16 @@
     "heat_delta",
     "pump_flowrate_mode",
     "heating_off_outdoor",
-    "max_pump_duty",
-    "quiet_mode_level",
     "quiet_mode_priority",
     "powerful_mode_time",
-    "heating_control",
+    "holiday_mode",
     "heater_on_outdoor",
     "heater_delay_time",
     "heater_start_delta",
     "heater_stop_delta",
+    "max_pump_duty",
+    "quiet_mode_level",
+    "heating_control",
     "room_heater_state",
     "heating_mode",
     "z1_curve_target_high",
@@ -281,7 +302,11 @@
     "stove",
     "room_target",
     "away",
-    "summer"
+    "summer",
+    "pump_off_panel",
+    "pump_power_on",
+    "room_fallback",
+    "schedule"
   ],
   "release_item_status": [
     "queued",
@@ -328,6 +353,7 @@
   "term": [
     "curve",
     "room_feedback",
+    "schedule",
     "plan",
     "room_target",
     "boost",
@@ -394,6 +420,8 @@
     "input_bounds",
     "integral_time",
     "retention_min",
+    "schedule_condition",
+    "schedule_value",
     "timezone",
     "window_empty",
     "input_topic_reserved",
@@ -404,11 +432,15 @@
     "liveness_is_room",
     "crosscheck_is_room",
     "signal_unknown",
+    "grid_power_ambiguous",
+    "grid_power_incomplete",
+    "grid_unit",
     "pump_duty_order",
     "pump_duty_clamp",
     "stove_hysteresis",
     "stove_min_above_max",
     "stove_reference_is_room",
+    "power_hysteresis",
     "signal_not_temperature",
     "min_above_max",
     "curve_range",
@@ -421,6 +453,9 @@
     "max_supply_raise",
     "dayshift_windows",
     "dayshift_on_needs_ack",
+    "schedule_id_repeated",
+    "schedule_clash",
+    "schedule_power_off",
     "connection_field",
     "ca_file_missing",
     "password_locked",
@@ -435,7 +470,8 @@
     "cycling_disabled",
     "emitter_changed",
     "weather_compensation_off",
-    "fixed_outside_envelope"
+    "fixed_outside_envelope",
+    "schedule_power_never_on"
   ],
   "weather_check": [
     "disabled",

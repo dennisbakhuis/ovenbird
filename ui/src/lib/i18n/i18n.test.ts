@@ -25,6 +25,7 @@ const PREFIXES: Record<string, string[]> = {
   config_source: ['source_'],
   validation_error: ['check_'],
   validation_warning: ['check_'],
+  pump_action: ['pumpAction_', 'pumpActionText_', 'pumpActionDone_'],
   pump_owner: ['pumpOwner_'],
   pump_refusal: ['pumpRefusal_'],
   pump_setting: ['pumpSetting_'],

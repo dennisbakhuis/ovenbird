@@ -129,6 +129,7 @@ export const codes: Record<keyof typeof en, string> = {
   audit_mode_resume: 'Aangezet (Automatisch)',
   audit_hold_release: 'Blokkade opgeheven',
   audit_pump_setting: 'Pompinstelling geschreven',
+  audit_pump_action: 'Pompactie aangevraagd',
   audit_stove_request: 'Houtkachelmodus aangevraagd',
   audit_control_release: 'Regeling teruggegeven',
   audit_notify_test: 'Testmelding verstuurd',
@@ -173,6 +174,12 @@ export const codes: Record<keyof typeof en, string> = {
   pumpRefusal_rate_limited: 'Te veel wijzigingen in korte tijd. Wacht even.',
   pumpRefusal_day_limit: 'De daglimiet voor handmatige wijzigingen is op.',
   pumpRefusal_write_budget: 'Het dagbudget voor schrijfacties is op.',
+  pumpRefusal_unknown_action: 'Deze pompactie bestaat niet.',
+  pumpRefusal_confirm_required: 'De actie moet eerst bevestigd worden.',
+  pumpRefusal_pro_disabled:
+    'De pro-modus staat uit. Een beheerder kan hem aanzetten in Instellingen.',
+  pumpRefusal_compressor_off: 'De compressor draait niet, dus er is niets te ontdooien.',
+  pumpRefusal_no_error: 'De pomp meldt geen fout om te resetten.',
   pumpSetting_z1_curve_target_high: 'Stooklijndoel bij het hoge buitenpunt',
   pumpSetting_z1_curve_target_low: 'Stooklijndoel bij het lage buitenpunt',
   pumpSetting_z1_curve_outside_high: 'Hoog buitenpunt van de stooklijn',
@@ -289,4 +296,21 @@ export const codes: Record<keyof typeof en, string> = {
     'De nieuwe MQTT-broker leverde geen HeishaMon-gegevens en teruggaan naar de vorige broker lukte niet.',
   audit_mqtt_connection: 'Verbinding met de MQTT-broker gewijzigd',
   audit_mqtt_connection_reverted: 'Wijziging van de MQTT-broker teruggedraaid',
+  reason_pump_off_panel: 'Pomp uit op het bedieningspaneel',
+  reason_pump_power_on: 'Pomp weer aangezet',
+  reason_room_fallback: 'Thermostaat van de pomp als kamerwaarde',
+  explain_reason_room_fallback:
+    'De kamersensor gaf urenlang geen vertrouwde waarde, dus de ruimtecorrectie gebruikt de eigen kamerthermostaat van de warmtepomp ({room} °C tegen een doel van {target} °C) en past de {curve} °C van de stooklijn aan met {feedback}. Aanvoertemperatuur {setpoint} °C.',
+  explain_reason_pump_off_panel:
+    'De pomp staat uit op het bedieningspaneel, dus ovenbird telt het hele systeem als uit en stuurt niets tot de pomp weer aan staat.',
+  explain_reason_pump_power_on:
+    'De reden om de pomp uit te laten staan (houtkachel, zomer of het tijdschema) is voorbij, dus ovenbird zet de pomp weer aan.',
+  alarm_pump_off_panel: 'Pomp uitgezet op het bedieningspaneel',
+  alarmText_pump_off_panel: 'De pomp staat uit op het bedieningspaneel, dus ovenbird stuurt niets.',
+  alarmWhy_pump_off_panel:
+    'Iemand heeft de pomp uitgezet op het bedieningspaneel, of de pomp kwam na een foutreset uitgeschakeld terug (die herstart de besturing van de pomp). Het bedieningspaneel gaat altijd voor, dus ovenbird behandelt het hele systeem als uit en zet hem niet aan.',
+  alarm_pump_power: 'Pomp uit- of aangezet',
+  alarmText_pump_power:
+    'ovenbird zette de pomp uit of weer aan, of de pomp werd in die tijd op het bedieningspaneel aangezet.',
+  kind_pump_power: 'Pomp aan/uit',
 };

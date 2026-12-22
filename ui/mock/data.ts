@@ -17,7 +17,7 @@ import {
   matchPreset,
   type RetentionField,
 } from '../src/lib/system/retention.ts';
-import type { Scenario } from './scenario.ts';
+import { notAdmin, type Scenario } from './scenario.ts';
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -344,7 +344,7 @@ export function journalExport(
  * `GET export/archive`: an empty zip under the service's file name; 403 for a viewer.
  */
 export function archiveExport(now: number, scenario: Scenario): Download {
-  if (scenario.role === 'viewer') return refusal(403, 'this action needs the admin role');
+  if (notAdmin(scenario)) return refusal(403, 'this action needs the admin role');
   const empty = new Uint8Array(22);
   empty.set([0x50, 0x4b, 0x05, 0x06]);
   return {

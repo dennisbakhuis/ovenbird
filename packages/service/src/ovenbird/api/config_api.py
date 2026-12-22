@@ -261,6 +261,8 @@ def build_config_router(
                 "room": [],
                 "liveness": [],
                 "crosscheck": [],
+                "power": [],
+                "energy": [],
             }
         return signals()
 

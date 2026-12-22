@@ -32,12 +32,14 @@ from ovenbird.api.auth import (
     LiveTickets,
     OriginCheckMiddleware,
     Role,
+    Via,
     origin_hosts,
+    scope_via,
 )
 from ovenbird.api.config_api import HaCheck, build_config_router
 from ovenbird.api.control_api import build_control_router
 from ovenbird.api.data_api import DataDeps, build_data_router
-from ovenbird.api.deps import RefusalAudit, SupervisionDeps, require_role
+from ovenbird.api.deps import RefusalAudit, SupervisionDeps, client_host, require_role
 from ovenbird.api.export import (
     ALARM_COLUMNS,
     COMMAND_COLUMNS,
@@ -49,6 +51,7 @@ from ovenbird.api.export import (
 from ovenbird.api.insight_api import build_insight_router
 from ovenbird.api.models.app import (
     AlarmsPage,
+    AuthMe,
     CommandsPage,
     DecisionsLatest,
     DecisionsPage,
@@ -217,9 +220,9 @@ def build_router(
         return runtime.health()
 
     @router.get("/snapshot", **returns(Snapshot))
-    async def snapshot() -> Json:
-        """Return the latest value of every signal."""
-        return runtime.snapshot()
+    async def snapshot(full: Annotated[bool, Query(alias="all")] = False) -> Json:
+        """Return the latest value of the signals; ``all=true`` adds the record-only ones."""
+        return runtime.snapshot(full=full)
 
     @router.get("/history", **returns(History, encoder=True))
     def history(
@@ -387,6 +390,19 @@ def build_router(
             "limit": limit,
             "commands": [row.to_json() for row in rows],
         }
+
+    @router.get("/auth/me", **returns(AuthMe))
+    async def auth_me(request: Request) -> JSONResponse:
+        """Return the role of the caller and how it was granted."""
+        who = require_role(request, settings, Role.READ)
+        trusted = client_host(request) in settings.trusted_sources
+        via = Via.INGRESS if trusted else scope_via(request.scope)
+        body = {
+            "role": who.role.value,
+            "via": via.value,
+            "admin_configured": settings.admin_password is not None or settings.ingress_mode,
+        }
+        return JSONResponse(body, headers=NO_STORE)
 
     @router.post("/live/ticket", **returns(LiveTicket))
     async def live_ticket(request: Request) -> JSONResponse:
@@ -578,6 +594,7 @@ def create_app(
     add_ui(app, settings.ui_dir)
     password = settings.admin_password
     token = settings.operate_token
+    read_token = settings.read_token
     app.add_middleware(
         BasicAuthMiddleware,
         username=settings.admin_username,
@@ -585,6 +602,7 @@ def create_app(
         exempt={HEALTH_PATH, *PUBLIC_ICONS},
         trusted_sources=settings.trusted_sources,
         operate_token=token.get_secret_value() if token is not None else None,
+        read_token=read_token.get_secret_value() if read_token is not None else None,
         required=settings.auth_required,
         tickets=tickets,
         allowed_hosts=origin_hosts(settings.http_allowed_origins),

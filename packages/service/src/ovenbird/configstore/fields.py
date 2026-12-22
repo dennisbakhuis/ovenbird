@@ -39,6 +39,7 @@ from ovenbird.config import (
 from ovenbird.config.fromcore import core_source
 from ovenbird_core.control import EmitterType, HeatingCurve, OvenbirdConfig, RoomSensorProfile
 from ovenbird_core.control.safety import DEFAULT_MAX_SUPPLY_C
+from ovenbird_core.control.schedule import MAX_ENTRIES
 
 SCHEMA_VERSION: Final = 1
 KP_SOFT_FACTORS: Final = (0.5, 2.0)
@@ -120,7 +121,8 @@ class FieldMeta:
         The default (``None``) means "the emitter preset's value".
     kind
         Value type when it is not a plain scalar (``curve``, ``signal``,
-        ``signal_list``, ``windows``, ``retention``: days where ``0`` keeps data forever).
+        ``signal_list``, ``windows``, ``schedule``, ``retention``: days where ``0`` keeps
+        data forever).
     feature
         The feature the field tunes (filled from :data:`FEATURE_PREFIXES`).
     """
@@ -162,12 +164,18 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_room_alive_decay_end_s": FieldMeta("room", A, display="h", step=1800.0, preset=True),
     "control_room_liveness_signals": FieldMeta("room", B, kind="signal_list"),
     "control_room_crosscheck_signal": FieldMeta("room", B, kind="signal"),
+    "control_room_fallback_enabled": FieldMeta("room", A),
+    "control_room_fallback_after_s": FieldMeta("room", A, display="h", step=1800.0),
+    "control_room_fallback_min_c": FieldMeta("room", A, step=1.0),
+    "control_room_fallback_max_c": FieldMeta("room", A, step=1.0),
+    "control_room_fallback_max_held_s": FieldMeta("room", A, display="h", step=3600.0),
     "control_comfort_c": FieldMeta("room", B, step=0.1, soft_min=18.0, soft_max=24.0),
     "control_feedback_enabled": FieldMeta("feedback", B),
     "control_feedback_kp": FieldMeta("feedback", A, step=0.1, preset=True),
     "control_feedback_ti_s": FieldMeta("feedback", A, display="h", step=600.0, preset=True),
     "control_feedback_output_limit_k": FieldMeta("feedback", A, step=0.1, preset=True),
     "control_feedback_integral_limit_k": FieldMeta("feedback", A, step=0.1, preset=True),
+    "control_feedback_upper_limit_k": FieldMeta("feedback", A, step=0.5, soft_max=5.0),
     "control_min_setpoint_c": FieldMeta(
         "limits", B, step=0.5, soft_min=20.0, soft_max=30.0, preset=True
     ),
@@ -180,6 +188,12 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_ramp_hold_s": FieldMeta("ramp", A, display="min", step=60.0, preset=True),
     "control_ramp_max_below_curve_k": FieldMeta("ramp", A, step=0.5, preset=True),
     "control_ramp_release_k_per_h": FieldMeta("ramp", A, step=0.5, preset=True),
+    "control_ramp_restart": FieldMeta("ramp", A),
+    "control_ramp_relaxed_hz": FieldMeta("ramp", A, step=1.0),
+    "control_ramp_tcap": FieldMeta("ramp", A),
+    "control_ramp_tcap_hz": FieldMeta("ramp", A, step=1.0),
+    "control_ramp_tcap_below_c": FieldMeta("ramp", A, step=0.5),
+    "control_ramp_max_restarts": FieldMeta("ramp", A, step=1.0),
     "control_cycling_enabled": FieldMeta("cycling", A, preset=True),
     "control_cycling_min_run_s": FieldMeta("cycling", A, display="min", step=60.0, preset=True),
     "control_pump_duty": FieldMeta("pump_duty", B),
@@ -187,6 +201,7 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_pump_duty_idle": FieldMeta("pump_duty", B, step=1.0),
     "control_pump_duty_idle_delay_s": FieldMeta("pump_duty", B, display="min", step=30.0),
     "hot_water": FieldMeta("pump", B),
+    "pump_pro_enabled": FieldMeta("pump_pro", B),
     "control_stove_enabled": FieldMeta("stove", B),
     "control_stove_auto": FieldMeta("stove", B),
     "control_stove_backoff_k": FieldMeta("stove", B, step=0.5, soft_max=6.0),
@@ -204,6 +219,14 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_stove_max_active_s": FieldMeta("stove", A, display="h", step=1800.0),
     "control_stove_reentry_hold_s": FieldMeta("stove", A, display="min", step=300.0),
     "control_stove_reference_band_k": FieldMeta("stove", A, step=0.1),
+    "control_stove_power_off": FieldMeta("stove", B),
+    "control_stove_power_mode": FieldMeta("stove", B),
+    "control_stove_power_off_c": FieldMeta("stove", B, step=0.5, soft_min=21.0, soft_max=26.0),
+    "control_stove_power_on_c": FieldMeta("stove", B, step=0.5, soft_min=20.0, soft_max=25.5),
+    "control_stove_power_off_k": FieldMeta("stove", B, step=0.5),
+    "control_stove_power_on_k": FieldMeta("stove", B, step=0.5),
+    "control_stove_power_min_off_s": FieldMeta("stove", A, display="min", step=300.0),
+    "control_stove_power_min_on_s": FieldMeta("stove", A, display="min", step=300.0),
     "control_dayshift_use": FieldMeta("dayshift", B),
     "control_dayshift_experimental_ok": FieldMeta("dayshift", B),
     "control_dayshift_day_start": FieldMeta("dayshift", B),
@@ -228,16 +251,23 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_quiet_start_level": FieldMeta("quiet", A, step=1.0),
     "control_quiet_start_arm": FieldMeta("quiet", A),
     "control_quiet_start_min_outside_c": FieldMeta("quiet", A, step=1.0),
+    "control_quiet_start_defrost": FieldMeta("quiet", A),
     "control_summer_enabled": FieldMeta("summer", B),
     "control_summer_off_c": FieldMeta("summer", B, step=0.5, soft_min=14.0, soft_max=22.0),
     "control_summer_hysteresis_k": FieldMeta("summer", A, step=0.5),
     "control_summer_mean_s": FieldMeta("summer", A, display="h", step=3600.0),
+    "control_summer_power_off": FieldMeta("summer", B),
     "control_boost_enabled": FieldMeta("manual", B),
     "control_boost_default_s": FieldMeta("manual", B, "s", "h", step=900.0),
     "control_boost_default_k": FieldMeta("manual", B, "K", step=0.5),
     "control_away_enabled": FieldMeta("manual", B),
     "control_away_target_c": FieldMeta("manual", B, "°C", step=0.5),
     "control_away_comfort_lead_s": FieldMeta("manual", A, "s", "h", step=1800.0),
+    "control_schedule_enabled": FieldMeta("schedule", B),
+    "control_schedule_entries": FieldMeta("schedule", B, kind="schedule"),
+    "control_schedule_power": FieldMeta("schedule", B),
+    "control_schedule_setback_k": FieldMeta("schedule", B, step=0.5),
+    "control_schedule_recheck_s": FieldMeta("schedule", A, display="min", step=300.0),
     "control_timezone": FieldMeta("quiet", B),
     "control_emitter": FieldMeta("emitter", B),
     "safety_room_floor_k": FieldMeta("monitors", A, "K", step=0.1),
@@ -246,6 +276,20 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "safety_starts_alarm_enabled": FieldMeta("monitors", A),
     "safety_starts_per_hour_max": FieldMeta("monitors", A, "starts", step=1.0),
     "safety_starts_per_day_max": FieldMeta("monitors", A, "starts", step=1.0),
+    "board_alarms_enabled": FieldMeta("monitors", A),
+    "board_read_error_pct_max": FieldMeta("monitors", A, "%", step=0.5),
+    "board_reconnects_per_hour_max": FieldMeta("monitors", A, step=1.0),
+    "board_free_heap_min_bytes": FieldMeta("monitors", A, "B", step=1000.0),
+    "board_wifi_min_pct": FieldMeta("monitors", A, "%", step=5.0),
+    "heishamon_host": FieldMeta("mqtt", A),
+    "grid_import_energy_signals": FieldMeta("grid", B, kind="signal_list"),
+    "grid_export_energy_signals": FieldMeta("grid", B, kind="signal_list"),
+    "grid_import_power_signal": FieldMeta("grid", B, kind="signal"),
+    "grid_export_power_signal": FieldMeta("grid", B, kind="signal"),
+    "grid_net_power_signal": FieldMeta("grid", B, kind="signal"),
+    "grid_net_positive": FieldMeta("grid", B),
+    "pv_power_signal": FieldMeta("grid", B, kind="signal"),
+    "pv_energy_signal": FieldMeta("grid", B, kind="signal"),
     "weather_enabled": FieldMeta("weather", B),
     "weather_latitude": FieldMeta("weather", B, "°", step=0.01),
     "weather_longitude": FieldMeta("weather", B, "°", step=0.01),
@@ -256,6 +300,8 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "house_window_area_m2": FieldMeta("house", A, "m²", step=1.0),
     "house_window_orientation": FieldMeta("house", A),
     "house_occupants": FieldMeta("house", B, step=1.0),
+    "insight_hdd_base_c": FieldMeta("house", A, "°C", step=0.5),
+    "insight_hdd_weighted": FieldMeta("house", A),
     "house_basics_enabled": FieldMeta("house", B),
     "history_raw_days": FieldMeta(
         "history", A, "d", step=1.0, soft_min=1.0, soft_max=90.0, kind="retention"
@@ -383,6 +429,7 @@ NEVER_IN_STORE: Final = frozenset(
 GROUP_ORDER: Final = (
     "curve",
     "room",
+    "grid",
     "feedback",
     "limits",
     "behaviour",
@@ -390,10 +437,12 @@ GROUP_ORDER: Final = (
     "cycling",
     "pump_duty",
     "pump",
+    "pump_pro",
     "stove",
     "dayshift",
     "summer",
     "manual",
+    "schedule",
     "quiet",
     "emitter",
     "monitors",
@@ -609,6 +658,8 @@ def _dynamic(settings: Settings, name: str, entry: dict[str, Any]) -> None:
             entry |= {"max_items": MAX_QUIET_WINDOWS, "level_min": 1, "level_max": 3}
         case "mqtt_inputs":
             entry["max_items"] = MAX_MQTT_INPUTS
+        case "control_schedule_entries":
+            entry["max_items"] = MAX_ENTRIES
 
 
 def field_schema(settings: Settings, name: str) -> dict[str, Any]:

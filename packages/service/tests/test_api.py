@@ -25,7 +25,7 @@ from ovenbird.api.auth import (
 )
 from ovenbird.api.ws import Broadcaster, Channel
 from ovenbird.config import Settings
-from ovenbird.history import HistoryDatabase, Sample, SampleKind, open_history
+from ovenbird.history import HistoryDatabase, Sample, SampleKind, TextSample, open_history
 from ovenbird.runtime import Runtime
 from ovenbird.testing import FakeClock
 from ovenbird_core import Heartbeat, LwtNotice, Reading, SourceKind
@@ -49,7 +49,7 @@ SIGNAL_KEYS = {
 class OkHistory:
     """History stub that accepts samples and reports itself healthy."""
 
-    def offer(self, sample: Sample) -> None:
+    def offer(self, sample: Sample | TextSample) -> None:
         """Discard the sample."""
         return
 
@@ -184,6 +184,46 @@ def test_snapshot_shape(client: TestClient, runtime: Runtime, clock: FakeClock) 
     }
     assert derived["heat_delivered_w"]["value"] is None
     assert derived["heat_delivered_w"]["reason"].startswith("missing")
+
+
+RECORD_ONLY = ("main/Fan1_Motor_Speed", "extra/Heat_Power_Consumption_Extra", "1wire/28ff01")
+
+
+def feed_record_only(runtime: Runtime, clock: FakeClock) -> None:
+    """Feed the runtime HeishaMon signals the controller never reads, and a plain input."""
+    for signal in RECORD_ONLY:
+        runtime.apply(reading(clock, signal, 12.5))
+    runtime.apply(Reading("s0/Watt/1", 300.0, "W", clock(), SourceKind.MQTT))
+
+
+def test_snapshot_leaves_out_record_only_signals(
+    client: TestClient, runtime: Runtime, clock: FakeClock
+) -> None:
+    """The snapshot holds the control signals; ``all=true`` adds the record-only ones."""
+    feed_pump(runtime, clock)
+    feed_record_only(runtime, clock)
+    trimmed = client.get("/api/v1/snapshot").json()["signals"]
+    assert "main/Outside_Temp" in trimmed
+    assert "s0/Watt/1" in trimmed
+    assert not set(RECORD_ONLY) & set(trimmed)
+    full = client.get("/api/v1/snapshot", params={"all": "true"}).json()["signals"]
+    assert set(RECORD_ONLY) | set(trimmed) == set(full)
+    assert client.get("/api/v1/snapshot", params={"all": "false"}).json()["signals"] == trimmed
+
+
+def test_websocket_snapshot_leaves_out_record_only_signals(
+    runtime: Runtime, settings: Settings, clock: FakeClock
+) -> None:
+    """The pushed snapshot carries no record-only signal."""
+    feed_pump(runtime, clock)
+    feed_record_only(runtime, clock)
+    with (
+        TestClient(create_app(runtime, settings)) as test_client,
+        test_client.websocket_connect("/api/v1/ws") as ws,
+    ):
+        signals = next_of_type(ws, "snapshot")["data"]["signals"]
+    assert "main/Outside_Temp" in signals
+    assert not set(RECORD_ONLY) & set(signals)
 
 
 def write_history(path: Path, base: float) -> None:

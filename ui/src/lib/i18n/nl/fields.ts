@@ -36,6 +36,20 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_room_crosscheck_signal.label': 'Controlesensor',
   'cfg.control_room_crosscheck_signal.help':
     'Een tweede temperatuur die ongeveer met de kamersensor moet overeenkomen. Zo niet, dan wordt de ruimtecorrectie gepauzeerd.',
+  'cfg.control_room_fallback_enabled.label': 'Terugvallen op de thermostaat van de pomp',
+  'cfg.control_room_fallback_enabled.help':
+    'Als de kamersensor urenlang geen vertrouwde waarde gaf, gebruik dan de eigen kamerthermostaat van de warmtepomp (de temperatuur van de bediening) voor de ruimtecorrectie, zoals HeishaMoNR doet. Alleen zolang de thermostaat een plausibele waarde meldt die verandert, en nooit om de houtkachel te herkennen of de pomp uit te zetten. De kamersensor neemt het weer over zodra hij meldt.',
+  'cfg.control_room_fallback_after_s.label': 'Terugvallen na',
+  'cfg.control_room_fallback_after_s.help':
+    'Hoe lang de kamersensor stil of onbetrouwbaar moet zijn voordat de thermostaat wordt gebruikt.',
+  'cfg.control_room_fallback_min_c.label': 'Laagste plausibele thermostaatwaarde',
+  'cfg.control_room_fallback_min_c.help':
+    'Een thermostaatwaarde hieronder wordt niet gebruikt. Een zone zonder thermostaat meldt een vaste waarde zoals −128.',
+  'cfg.control_room_fallback_max_c.label': 'Hoogste plausibele thermostaatwaarde',
+  'cfg.control_room_fallback_max_c.help': 'Een thermostaatwaarde hierboven wordt niet gebruikt.',
+  'cfg.control_room_fallback_max_held_s.label': 'Thermostaat mag gelijk blijven',
+  'cfg.control_room_fallback_max_held_s.help':
+    'Een thermostaatwaarde die langer dan dit niet veranderde wordt niet gebruikt: waarschijnlijk een vaste standaardwaarde, geen meting.',
   'cfg.control_comfort_c.label': 'Comfortdoel',
   'cfg.control_comfort_c.help': 'De kamertemperatuur waar de regelaar naartoe werkt.',
   'cfg.control_weather_compensation.label': 'Weersafhankelijke regeling',
@@ -55,7 +69,10 @@ export const fields: Record<keyof typeof en, string> = {
     'Hoe langzaam de correctie opbouwt om een blijvende kamerafwijking weg te werken. 0 schakelt het integrerende deel uit.',
   'cfg.control_feedback_output_limit_k.label': 'Correctiegrens',
   'cfg.control_feedback_output_limit_k.help':
-    'Het meeste dat de ruimtecorrectie bij de stooklijn mag optellen of aftrekken, in K.',
+    'Het meeste dat de ruimtecorrectie van de stooklijn mag aftrekken, in K, en ook het meeste dat ze mag optellen zolang er geen grens omhoog is ingesteld.',
+  'cfg.control_feedback_upper_limit_k.label': 'Correctiegrens omhoog',
+  'cfg.control_feedback_upper_limit_k.help':
+    'Het meeste dat de ruimtecorrectie bij de stooklijn mag optellen als de kamer te koud is, in K (tot 15). Leeg gebruikt de correctiegrens. HeishaMoNR verhoogt het water tot ongeveer 15 K als een kamer veel te koud is; boven 5 K is de pro-modus voor pompinstellingen nodig (Instellingen → Bescherming) en wordt om bevestiging gevraagd. De pro-modus kan niet uit zolang deze grens boven 5 K staat. De maximale aanvoertemperatuur en de veiligheidsband blijven gelden.',
   'cfg.control_feedback_integral_limit_k.label': 'Integratiegrens',
   'cfg.control_feedback_integral_limit_k.help':
     'Het meeste dat het integrerende deel mag bijdragen, in K. Het kan niet boven de correctiegrens uitkomen.',
@@ -96,6 +113,24 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_ramp_release_k_per_h.label': 'Vrijgavesnelheid zachte start',
   'cfg.control_ramp_release_k_per_h.help':
     'Hoe snel de aanvoertemperatuur terugklimt naar de stooklijn, in K per uur.',
+  'cfg.control_ramp_restart.label': 'Wachten tot de compressor terugschakelt',
+  'cfg.control_ramp_restart.help':
+    'Als de aanhoudtijd afloopt terwijl de compressor nog hoog toert, begint de aanhoudtijd opnieuw, zoals de zachte start van HeishaMoNR. De aanvoertemperatuur blijft dan net onder de uitlaat tot de compressor tot rust is gekomen.',
+  'cfg.control_ramp_relaxed_hz.label': 'Tot rust onder',
+  'cfg.control_ramp_relaxed_hz.help':
+    'De compressor geldt als tot rust gekomen op of onder deze frequentie (21 Hz voor de meeste units).',
+  'cfg.control_ramp_tcap.label': 'T-CAP-warmtepomp',
+  'cfg.control_ramp_tcap.help':
+    'Een T-CAP-unit met groot vermogen komt bij kou buiten pas bij een hogere frequentie tot rust.',
+  'cfg.control_ramp_tcap_hz.label': 'T-CAP tot rust onder',
+  'cfg.control_ramp_tcap_hz.help':
+    'De rustfrequentie van een T-CAP-unit onder de T-CAP-buitentemperatuur (36 Hz).',
+  'cfg.control_ramp_tcap_below_c.label': 'T-CAP onder buitentemperatuur',
+  'cfg.control_ramp_tcap_below_c.help':
+    'Onder deze buitentemperatuur gebruikt een T-CAP-unit zijn eigen rustfrequentie.',
+  'cfg.control_ramp_max_restarts.label': 'Meeste herstarts van de aanhoudtijd',
+  'cfg.control_ramp_max_restarts.help':
+    'Hoe vaak de aanhoudtijd in één run opnieuw mag beginnen voordat de aanvoertemperatuur toch wordt vrijgegeven.',
   'cfg.control_cycling_enabled.label': 'Pendelbeveiliging',
   'cfg.control_cycling_enabled.help':
     'Houdt de aanvoertemperatuur vroeg in een run hoog genoeg zodat de pomp niet stopt en herstart. Uitzetten geeft een waarschuwing.',
@@ -156,6 +191,9 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.command_pump_duty_min.help': 'Harde ondergrens voor het opgedragen pompvermogen.',
   'cfg.command_pump_duty_max.label': 'Hoogst toegestane pompvermogen',
   'cfg.command_pump_duty_max.help': 'Harde bovengrens voor het opgedragen pompvermogen.',
+  'cfg.pump_pro_enabled.label': 'Pro-modus voor pompinstellingen',
+  'cfg.pump_pro_enabled.help':
+    'Maakt het wijzigen mogelijk van de prioriteit van de stille modus, de krachtige modus, de vakantiemodus en de instellingen van de bijverwarming op de pomp, en de eenmalige acties ontdooien forceren en foutreset. Standaard uit.',
   'cfg.hot_water.label': 'Tapwater',
   'cfg.hot_water.help':
     'Of de app tapwater toont: de pomp die een boiler opwarmt. Automatisch volgt wat de pomp meldt. Verborgen blijft een tapwaterrun zichtbaar, als “Pomp elders bezig”. Het verandert niets aan hoe ovenbird de pomp regelt.',
@@ -236,6 +274,7 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.mqtt_tls.label': 'MQTT via TLS',
   'cfg.mqtt_username.label': 'MQTT-gebruikersnaam',
   'cfg.operate_token.label': 'Bedieningstoken',
+  'cfg.read_token.label': 'Alleen-lezen-token',
   'cfg.safety_defrost_max_s.label': 'Langste ontdooiing',
   'cfg.safety_flow_sustain_s.label': 'Duur van te lage doorstroming',
   'cfg.safety_interval_s.label': 'Interval van de veiligheidscontrole',
@@ -318,6 +357,12 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.house_window_orientation.opt.south': 'Zuid',
   'cfg.house_window_orientation.opt.west': 'West',
   'cfg.house_window_orientation.opt.mixed': 'Gemengd',
+  'cfg.insight_hdd_base_c.label': 'Basistemperatuur graaddagen',
+  'cfg.insight_hdd_base_c.help':
+    'Een daggemiddelde buiten onder deze temperatuur telt mee als stookbehoefte in de graaddagen bij Inzichten → Energie (standaard 18 °C). Een wijziging geldt voor de hele geschiedenis.',
+  'cfg.insight_hdd_weighted.label': 'Gewogen graaddagen (Nederlands)',
+  'cfg.insight_hdd_weighted.help':
+    'Weeg de graaddagen van elke dag naar seizoen: 0,8 van april tot en met september, 1,0 in maart en oktober, 1,1 van november tot en met februari.',
   'cfg.house_occupants.label': 'Bewoners',
   'cfg.house_occupants.help':
     'Hoeveel mensen er in het huis wonen. Mensen geven warmte af; dat is een beginpunt voor de schatting van het warmteverlies.',
@@ -353,4 +398,57 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_outside_max_deviation_k.label': 'Buitensensor mag van de pomp afwijken met',
   'cfg.control_outside_max_deviation_k.help':
     'Hoe ver de gekozen sensor van de eigen buitensensor van de pomp mag liggen. Liggen ze verder uit elkaar, dan klopt een van beide niet en gebruikt de stooklijn de sensor van de pomp tot ze weer overeenkomen.',
+  'cfg.grid_import_energy_signals.label': 'Tellers netafname',
+  'cfg.grid_import_energy_signals.help':
+    'Meterstanden (Wh of kWh) van de energie die het huis van het net afneemt. Kies beide tarieven (1 en 2) als je meter ze heeft; ze worden opgeteld.',
+  'cfg.grid_export_energy_signals.label': 'Tellers netlevering',
+  'cfg.grid_export_energy_signals.help':
+    'Meterstanden (Wh of kWh) van de energie die het huis aan het net teruglevert. Kies beide tarieven als je meter ze heeft.',
+  'cfg.grid_import_power_signal.label': 'Afnamevermogen van het net',
+  'cfg.grid_import_power_signal.help':
+    'Actueel vermogen (W of kW) dat van het net wordt afgenomen. Kies het samen met het leveringsvermogen, of gebruik hieronder één nettovermogen.',
+  'cfg.grid_export_power_signal.label': 'Leveringsvermogen aan het net',
+  'cfg.grid_export_power_signal.help':
+    'Actueel vermogen (W of kW) dat aan het net wordt teruggeleverd. Kies het samen met het afnamevermogen.',
+  'cfg.grid_net_power_signal.label': 'Nettovermogen van het net',
+  'cfg.grid_net_power_signal.help':
+    'Eén vermogen met teken (W of kW) in plaats van het paar afname en levering. Geef hieronder aan welke richting een positieve waarde heeft.',
+  'cfg.grid_net_positive.label': 'Positief nettovermogen betekent',
+  'cfg.grid_net_positive.help':
+    'De meeste meters tellen afname van het net als positief. Kies Levering als die van jou andersom werkt.',
+  'cfg.grid_net_positive.opt.import': 'Afname (van het net)',
+  'cfg.grid_net_positive.opt.export': 'Levering (aan het net)',
+  'cfg.pv_power_signal.label': 'Zonnevermogen',
+  'cfg.pv_power_signal.help': 'Actueel vermogen (W of kW) van de zonnepanelen.',
+  'cfg.pv_energy_signal.label': 'Zonne-energieteller',
+  'cfg.pv_energy_signal.help': 'Teller (Wh of kWh) van de energie die de zonnepanelen opwekten.',
+  'cfg.control_stove_power_off.label': 'Pomp uitzetten tijdens een houtkachelperiode',
+  'cfg.control_stove_power_off.help':
+    'Zolang de kachel de kamer tot de uitschakelwaarde of hoger verwarmt, zet ovenbird de pomp uit en onder de inschakelwaarde weer aan. Standaard uit. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
+  'cfg.control_stove_power_mode.label': 'Drempels zijn',
+  'cfg.control_stove_power_mode.help':
+    'Absoluut: vaste kamertemperaturen. Relatief: een marge boven het geldende kamerdoel (comfort plus boost of afwezig), zodat de drempels meebewegen.',
+  'cfg.control_stove_power_mode.opt.absolute': 'Absoluut (°C)',
+  'cfg.control_stove_power_mode.opt.relative': 'Relatief aan het kamerdoel (K)',
+  'cfg.control_stove_power_off_c.label': 'Uitzetten vanaf',
+  'cfg.control_stove_power_off_c.help':
+    'De pomp gaat uit zolang de kamer warmer is dan deze temperatuur.',
+  'cfg.control_stove_power_on_c.label': 'Weer aanzetten onder',
+  'cfg.control_stove_power_on_c.help':
+    'De pomp gaat weer aan als de kamer kouder is dan deze temperatuur. Houd haar onder de uitschakelwaarde.',
+  'cfg.control_stove_power_off_k.label': 'Uitzetten boven het doel met',
+  'cfg.control_stove_power_off_k.help':
+    'De pomp gaat uit als de kamer zoveel K boven het geldende kamerdoel zit.',
+  'cfg.control_stove_power_on_k.label': 'Weer aanzetten boven het doel met',
+  'cfg.control_stove_power_on_k.help':
+    'De pomp gaat weer aan als de kamer minder dan zoveel K boven het kamerdoel zit. Houd haar onder de uitschakelmarge.',
+  'cfg.control_stove_power_min_off_s.label': 'Kortste tijd uit',
+  'cfg.control_stove_power_min_off_s.help':
+    'Eenmaal uitgezet blijft de pomp minstens zo lang uit. Geldt ook voor de zomerschakelaar.',
+  'cfg.control_stove_power_min_on_s.label': 'Kortste tijd aan',
+  'cfg.control_stove_power_min_on_s.help':
+    'Eenmaal aangezet blijft de pomp minstens zo lang aan voordat ovenbird haar weer mag uitzetten. Geldt ook voor de zomerschakelaar.',
+  'cfg.control_summer_power_off.label': 'Pomp uitzetten in de zomer',
+  'cfg.control_summer_power_off.help':
+    'Zolang de zomerschakelaar aan staat zet ovenbird de pomp uit en weer aan als hij eindigt. Gebruikt de kortste tijden van het houtkachelblok. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
 };

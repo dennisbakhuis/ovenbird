@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { poll, pollDelay, Poller } from './poll.svelte';
+import { signalWake } from './wake';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -107,6 +108,43 @@ describe('Poller', () => {
     finish();
     await vi.advanceTimersByTimeAsync(0);
     poller.refresh();
+    expect(task).toHaveBeenCalledTimes(2);
+    stop();
+  });
+});
+
+describe('Poller on wake', () => {
+  it('runs a going loop at once when the page wakes', async () => {
+    const task = vi.fn(() => Promise.resolve());
+    const stop = poll(task, { intervalMs: 600_000 });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(task).toHaveBeenCalledTimes(1);
+    signalWake();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(task).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('leaves a stopped loop and a finished one alone', async () => {
+    const stopped = vi.fn(() => Promise.resolve());
+    const finished = vi.fn(() => Promise.resolve('stop' as const));
+    poll(stopped, { intervalMs: 1000 })();
+    const stopFinished = poll(finished, { intervalMs: 1000 });
+    await vi.advanceTimersByTimeAsync(10);
+    signalWake();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(finished).toHaveBeenCalledTimes(1);
+    stopFinished();
+  });
+
+  it('still lets a manual refresh restart a finished loop', async () => {
+    const task = vi.fn(() => Promise.resolve('stop' as const));
+    const poller = new Poller(task, { intervalMs: 1000 });
+    const stop = poller.start();
+    await vi.advanceTimersByTimeAsync(10);
+    poller.refresh();
+    await vi.advanceTimersByTimeAsync(10);
     expect(task).toHaveBeenCalledTimes(2);
     stop();
   });

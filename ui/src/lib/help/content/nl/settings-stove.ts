@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'what',
       kind: 'know',
       title: 'Waar het voor is',
-      body: 'Een kachel in de kamer met je [[room-sensor|kamersensor]] maakt die kamer veel warmer dan de rest. De [[room-feedback|ruimtecorrectie]] zou dan de watertemperatuur voor alle kamers verlagen, en de hal en slaapkamers koelen af.\n\n[[wood-stove|Houtkachelmodus]] verlaagt in plaats daarvan de [[heating-curve|stooklijn]] met **Terugschakelen**, standaard 3 K, of met **Terug tot het minimum** helemaal tot het veiligheidsminimum. De ruimtecorrectie pauzeert en bewaart wat ze geleerd heeft. De pomp stopt nooit.',
+      body: 'Een kachel in de kamer met je [[room-sensor|kamersensor]] maakt die kamer veel warmer dan de rest. De [[room-feedback|ruimtecorrectie]] zou dan de watertemperatuur voor alle kamers verlagen, en de hal en slaapkamers koelen af.\n\n[[wood-stove|Houtkachelmodus]] verlaagt in plaats daarvan de [[heating-curve|stooklijn]] met **Terugschakelen**, standaard 3 K, of met **Terug tot het minimum** helemaal tot het veiligheidsminimum. De ruimtecorrectie pauzeert en bewaart wat ze geleerd heeft. De pomp blijft draaien, tenzij je kiest haar uit te laten zetten (zie **De pomp uitzetten**).',
     },
     {
       id: 'status',
@@ -45,6 +45,13 @@ export const topic: HelpTopic = {
       body: 'Kachel aangestoken? Tik op **Kachel aan…** op de kamerkaart van Thuis of in het modusvenster en kies 2, 4 of 8 uur. Zolang de houtkachelmodus aan staat, zegt een balk op [Thuis](#/home) dat, met **Stoppen**.\n\nNa **Stoppen** wacht de automatische herkenning tot de kamer onder de stopdrempel is afgekoeld, zodat hij niet meteen weer start.',
     },
     {
+      id: 'power',
+      kind: 'do',
+      title: 'De pomp uitzetten',
+      body: 'Standaard uit. Met **Pomp uitzetten tijdens een houtkachelperiode** aan zet ovenbird de pomp uit zolang de kachel brandt en de kamer op of boven **Uitzetten vanaf** zit, en weer aan onder **Weer aanzetten onder**. Kies **Absoluut** voor vaste temperaturen (23 en 22,5 °C), of **Relatief** voor marges boven het geldende kamerdoel, zodat ze meebewegen met een boost of afwezig.\n\nDe tijden onder **Meer opties** voorkomen heen-en-weer schakelen: **Kortste tijd uit** en **Kortste tijd aan**. De zomerschakelaar gebruikt dezelfde tijden. Tijdens een ontdooicyclus wordt niets uitgezet, en in Shadow legt ovenbird alleen vast dat hij het zou doen.\n\nHet bedieningspaneel gaat altijd voor. Staat de pomp daar uit, dan telt het hele systeem als uit en stuurt ovenbird niets. Zet je de pomp op het bedieningspaneel aan tijdens de uitperiode van ovenbird, dan laat ovenbird hem aan tot die periode voorbij is. Zet je ovenbird op Uit, pauzeer je hem of stop je hem terwijl hij de pomp uit heeft, dan blijft de pomp uit tot ovenbird weer draait of jij hem op het bedieningspaneel aanzet. De pomp zorgt zelf voor vorstbeveiliging zolang ze stroom heeft, ook als ze uit staat.',
+      target: 'settings/stove.settings',
+    },
+    {
       id: 'waiting',
       kind: 'know',
       title: 'Als de herkenning wacht',
@@ -55,10 +62,10 @@ export const topic: HelpTopic = {
     {
       id: 'pump-off',
       q: 'Zet ovenbird de pomp uit als de kachel brandt?',
-      a: 'Nee. De pomp blijft draaien op een lagere watertemperatuur, dus de andere kamers krijgen warmte. Ontdooien, warm water, de zachte start en de veiligheidsgrenzen werken zoals altijd.',
+      a: 'Alleen als je dat wilt: zie **De pomp uitzetten**. Standaard blijft de pomp draaien op een lagere watertemperatuur, dus de andere kamers krijgen warmte. Ontdooien, warm water, de zachte start en de veiligheidsgrenzen werken zoals altijd.',
       without: {
         hotWater: {
-          a: 'Nee. De pomp blijft draaien op een lagere watertemperatuur, dus de andere kamers krijgen warmte. Ontdooien, de zachte start en de veiligheidsgrenzen werken zoals altijd.',
+          a: 'Alleen als je dat wilt: zie **De pomp uitzetten**. Standaard blijft de pomp draaien op een lagere watertemperatuur, dus de andere kamers krijgen warmte. Ontdooien, de zachte start en de veiligheidsgrenzen werken zoals altijd.',
         },
       },
     },

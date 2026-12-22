@@ -29,11 +29,18 @@ from typing import Final
 from ovenbird_core.control.config import RoomSensorProfile
 from ovenbird_core.control.ovenbird import STATS_SIGNAL
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue
-from ovenbird_core.control.state import OvenbirdState, RampPhase, StoveSource, StoveTrigger
+from ovenbird_core.control.state import (
+    OvenbirdState,
+    PowerCause,
+    RampPhase,
+    StoveSource,
+    StoveTrigger,
+)
 from ovenbird_core.control.types import (
     ActualValue,
     ControlInputs,
     Mode,
+    PowerCommand,
     PumpActual,
     RoomInput,
 )
@@ -52,6 +59,7 @@ STATE_TIME_FIELDS: Final = frozenset(
         "stopped_at",
         "crosscheck_since",
         "room_lost_at",
+        "room_untrusted_since",
         "stove_since",
         "stove_low_at",
         "stove_trusted_since",
@@ -59,6 +67,9 @@ STATE_TIME_FIELDS: Final = frozenset(
         "stove_step_low_at",
         "summer_mean_at",
         "summer_mean_from",
+        "power_off_at",
+        "power_on_at",
+        "schedule_checked_at",
     }
 )
 FLAT_NAMES: Final = MappingProxyType(
@@ -75,6 +86,7 @@ ACTUAL_SIGNALS: Final = MappingProxyType(
         "main/Quiet_Mode_Level": "quiet_mode",
         "main/Heating_Mode": "heating_mode",
         "main/Operating_Mode_State": "operating_mode",
+        "main/Heatpump_State": "heatpump_state",
     }
 )
 
@@ -120,6 +132,8 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             values[item.name] = None if raw is None else StoveSource(str(raw))
         elif item.name == "stove_trigger":
             values[item.name] = None if raw is None else StoveTrigger(str(raw))
+        elif item.name == "power_owner":
+            values[item.name] = None if raw is None else PowerCause(str(raw))
         elif item.name == "running":
             values[item.name] = None if raw is None else bool(raw)
         elif item.name in (
@@ -128,9 +142,17 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             "stove_reentry_wait",
             "stove_fault",
             "summer_active",
+            "power_sent",
+            "power_verified",
+            "power_off_seen",
+            "power_wall_override",
+            "power_on_wanted",
+            "power_panel_off",
         ):
             values[item.name] = bool(raw)
-        elif item.name in ("setpoint", "pump_duty", "quiet_level"):
+        elif item.name in ("ramp_restarts", "schedule_met"):
+            values[item.name] = _int(raw) or 0
+        elif item.name == "schedule_sig" or item.name in ("setpoint", "pump_duty", "quiet_level"):
             values[item.name] = _int(raw)
         elif isinstance(default, float):
             number = _float(raw)
@@ -280,6 +302,7 @@ def replay_inputs(
             actual[ACTUAL_SIGNALS[ref.signal]] = _actual(ref)
         elif ref.source is not None:
             signals[ref.signal] = _view(ref, now)
+    _restore_fallback_held(signals, record.controller_state)
     snapshot = Snapshot(
         now=now,
         signals=MappingProxyType(signals),
@@ -300,5 +323,29 @@ def replay_inputs(
             quiet_mode=actual.get("quiet_mode"),
             heating_mode=actual.get("heating_mode"),
             operating_mode=actual.get("operating_mode"),
+            heatpump_state=actual.get("heatpump_state"),
         ),
+        power_command=_power_command(record.controller_state.get("power_command")),
     )
+
+
+def _restore_fallback_held(
+    signals: dict[SignalId, SignalView], state: Mapping[str, StateValue]
+) -> None:
+    """Give the fallback thermostat's view the change age kept in ``room_fallback_held_s``.
+
+    An input reference carries no change age, and the room-sensor fallback only uses a
+    thermostat value whose change age is known.
+    """
+    signal = state.get("room_fallback_signal")
+    view = signals.get(signal) if isinstance(signal, str) else None
+    if view is not None:
+        signals[view.signal] = replace(view, held=_float(state.get("room_fallback_held_s")))
+
+
+def _power_command(value: StateValue) -> PowerCommand:
+    """Return the recorded state of ovenbird's switch-off command (``none`` when absent)."""
+    try:
+        return PowerCommand(str(value)) if value is not None else PowerCommand.NONE
+    except ValueError:
+        return PowerCommand.NONE

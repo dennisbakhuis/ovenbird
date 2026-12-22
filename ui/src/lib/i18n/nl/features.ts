@@ -131,6 +131,18 @@ export const features: Record<keyof typeof en, string> = {
   group_dayshift: 'Zonnige dagverschuiving',
   group_summer: 'Zomerstand',
   group_manual: 'Boost en afwezig',
+  group_schedule: 'Tijdschema',
+  check_schedule_value:
+    'Een regel van het schema heeft een waarde die niet bij de actie past: comfort en verlaging hebben er geen, een kamerdoel 10 tot 25 °C, stil een stand 0 tot 3, een schakelaar uit of aan.',
+  check_schedule_condition:
+    'De voorwaarden van een regel van het schema laten geen ruimte: “boven” moet lager zijn dan “onder” voor dezelfde temperatuur.',
+  check_schedule_id_repeated: 'Regel {id} van het schema staat er twee keer in.',
+  check_schedule_clash:
+    'Regels {other} en {id} van het schema zetten hetzelfde op hetzelfde tijdstip op een gemeenschappelijke dag. Verplaats of verwijder er een.',
+  check_schedule_power_off:
+    'Regel {id} van het schema zet de pomp aan of uit. Sta het schema eerst toe de pomp te schakelen, of zet die regel uit.',
+  check_schedule_power_never_on:
+    'Regel {id} van het schema zet de pomp uit en geen regel zet hem weer aan: de pomp blijft uit tot je het schema wijzigt. Voeg een regel toe die de pomp aanzet, of bevestig dat je dit wilt.',
   check_dayshift_windows:
     'De tijden kloppen niet: de dag moet beginnen voordat hij eindigt, en de nacht moet eindigen voordat de kamer weer warm moet zijn, met genoeg tijd om op te warmen.',
   check_dayshift_on_needs_ack:
@@ -148,6 +160,12 @@ export const features: Record<keyof typeof en, string> = {
   explain_reason_summer:
     'De zomerstand houdt het water op het minimum omdat het al een tijd warm is buiten.',
   term_room_target: 'Boost of afwezig',
+  term_schedule: 'Tijdschema',
+  reason_schedule: 'Tijdschema',
+  explain_reason_schedule:
+    'Het tijdschema zet nu een ander kamerdoel dan comfort (een verlaging of een eigen doel), dus het water volgt dat doel.',
+  alarm_schedule: 'Tijdschema',
+  alarmText_schedule: 'Een regel van het tijdschema is ingegaan.',
   term_summer: 'Zomerstand',
   alarm_compressor_starts: 'Veel compressorstarts',
   alarmText_compressor_starts: 'De compressor startte vaker dan de grens toestaat.',
@@ -239,13 +257,18 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.control_quiet_start_minutes.help': 'Hoe lang de warmtepomp na een start stil blijft.',
   'cfg.control_quiet_start_level.label': 'Stilteniveau na een start',
   'cfg.control_quiet_start_level.help':
-    'Van 1 tot 3. Een hoger niveau is stiller en remt de compressor meer af. Tijdens ontdooien blijft het niveau zoals het was.',
+    'Van 1 tot 3. Een hoger niveau is stiller en remt de compressor meer af. Voor ontdooien zie de volgende instelling.',
   'cfg.control_quiet_start_arm.label': 'Instellen vóór de start',
   'cfg.control_quiet_start_arm.help':
     'Zet de stille modus aan zodra een run stopt, zodat de volgende start al stil is. Zonder dit volgt de stille modus de start een minuut of meer later en mist hij een deel van het eerste piekje.',
   'cfg.control_quiet_start_min_outside_c.label': 'Niet onder buitentemperatuur',
   'cfg.control_quiet_start_min_outside_c.help':
     'Onder deze buitentemperatuur gebruikt ovenbird geen stille modus rond een start, zodat een start in een koude nacht vol vermogen krijgt.',
+  'cfg.control_quiet_start_defrost.label': 'Stilteniveau tijdens ontdooien',
+  'cfg.control_quiet_start_defrost.help':
+    'Houd het niveau zoals het was, of ga terug naar het geplande niveau (0 buiten de stille tijdvakken) zolang de warmtepomp ontdooit, zoals HeishaMoNR doet, zodat het ontdooien vol vermogen heeft. Het niveau wordt verstuurd als het ontdooien begint.',
+  'cfg.control_quiet_start_defrost.opt.keep': 'Niveau houden',
+  'cfg.control_quiet_start_defrost.opt.default_level': 'Gepland niveau (zoals HeishaMoNR)',
   'cfg.control_cycling_max_raise_k.label': 'Grootste verhoging tegen pendelen',
   'cfg.control_cycling_max_raise_k.help':
     'Hoeveel K boven de stooklijn de watertemperatuur mag komen om te voorkomen dat de compressor te vroeg stopt.',
@@ -257,4 +280,19 @@ export const features: Record<keyof typeof en, string> = {
   'cfg.safety_starts_per_day_max.label': 'Meeste starts per dag',
   'cfg.safety_starts_per_day_max.help':
     'De melding gaat af als dit binnen 24 uur wordt overschreden (standaard 30). Een herstart na het ontdooien telt niet mee.',
+  'cfg.control_schedule_enabled.label': 'Tijdschema',
+  'cfg.control_schedule_enabled.help':
+    'Wekelijkse regels die op vaste tijden het kamerdoel (comfort, verlaging of een temperatuur), het stilteniveau of de stroom van de pomp zetten, of functies aan en uit zetten. Wat een regel zet, blijft tot de volgende regel van dezelfde soort.',
+  'cfg.control_schedule_entries.label': 'Regels van het schema',
+  'cfg.control_schedule_entries.help':
+    'Tot 16 regels, elk met weekdagen, een tijd, een actie en eventueel voorwaarden op de buiten- of kamertemperatuur. De tijden volgen de tijdzone, ook rond zomer- en wintertijd.',
+  'cfg.control_schedule_power.label': 'Schema mag de pomp schakelen',
+  'cfg.control_schedule_power.help':
+    'Sta regels toe die de pomp uit- en aanzetten. Het bedieningspaneel blijft de baas: een pomp die op het bedieningspaneel is aangezet, blijft aan tot de geplande uit-periode voorbij is. Gebruikt de kortste tijden van het houtkachelblok.',
+  'cfg.control_schedule_setback_k.label': 'Verlaging',
+  'cfg.control_schedule_setback_k.help':
+    'Hoeveel een verlagingsregel het comfortdoel verlaagt (standaard 2 K).',
+  'cfg.control_schedule_recheck_s.label': 'Voorwaarden controleren elke',
+  'cfg.control_schedule_recheck_s.help':
+    'Een regel met voorwaarden wordt gecontroleerd als hij ingaat en daarna met deze tussenpoos (standaard 30 min), zodat een temperatuur rond de grens hem niet heen en weer laat springen.',
 };

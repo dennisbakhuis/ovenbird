@@ -19,6 +19,14 @@ import {
   type ConfigAt,
   type StoveMock,
 } from './decisions.ts';
+import { makeBoardHistory, makeBoardSettings, makeHeishamon, withBoardAlarms } from './board.ts';
+import { powerStatus, withPowerAlarms, withPumpOff } from './power.ts';
+import {
+  schedulePreview,
+  scheduleStatus,
+  scheduleStored,
+  withScheduleDecision,
+} from './schedule.ts';
 import {
   apply,
   configDoc,
@@ -39,7 +47,7 @@ import {
   versionsList,
   withNotifyEnv,
 } from './config.ts';
-import { health, makeHistory, makeSnapshot } from './fixtures.ts';
+import { health, makeHistory, makeSnapshot, withRecordOnly } from './fixtures.ts';
 import {
   initialMqtt,
   integrationAlarms,
@@ -56,8 +64,9 @@ import {
 import { framePage } from './frame.ts';
 import { makeBasics } from './basics.ts';
 import { makeInsightDaily } from './insight.ts';
-import { parseScenario, scenarioKey, scenarioNow, type Scenario } from './scenario.ts';
-import { initialPumpState, pumpSettings, writeSetting } from './pump.ts';
+import { makePeriods } from './periods.ts';
+import { notAdmin, parseScenario, scenarioKey, scenarioNow, type Scenario } from './scenario.ts';
+import { initialPumpState, pumpSettings, triggerAction, writeSetting } from './pump.ts';
 import { makeWeather } from './weather.ts';
 import { sendCsv } from './csv.ts';
 import {
@@ -130,6 +139,7 @@ const HOUR = 3_600_000;
  * Endpoints added in UI wave 3; `newapi:missing` answers 404 on all of them (an older service).
  */
 const WAVE3_PATHS = [
+  '/auth/me',
   '/shadow/divergence',
   '/trial/status',
   '/insight/runs',
@@ -140,6 +150,8 @@ const WAVE3_PATHS = [
   '/shadow/episodes/explain',
   '/trial/envelope-proof',
   '/system/about',
+  '/system/heishamon',
+  '/system/heishamon/settings',
   '/diagnostics',
   '/history/signals',
   '/history/storage',
@@ -731,12 +743,25 @@ export function mockApi(): Plugin {
           : {}),
         ...(scenario.dayshift === 'on' ? { control_dayshift_experimental_ok: true } : {}),
         ...(scenario.summer ? { control_summer_enabled: true } : {}),
+        ...scheduleStored(scenario),
+        ...(scenario.pro ? { pump_pro_enabled: true } : {}),
       });
       configStates.set(scenarioCookie, found);
     }
     return found;
   };
-  const pump = initialPumpState();
+  const pumps = new Map<string, ReturnType<typeof initialPumpState>>();
+  const pumpFor = (scenarioCookie: string, scenario: Scenario) => {
+    let found = pumps.get(scenarioCookie);
+    if (!found) {
+      found = initialPumpState(Date.now(), {
+        jSeries: scenario.pro !== undefined,
+        error: scenario.pro === 'error' ? 'H76' : scenario.pro ? 'No error' : null,
+      });
+      pumps.set(scenarioCookie, found);
+    }
+    return found;
+  };
   const pausedKeys = new Set<string>();
   const stoveRequests = new Map<string, StoveRequestState>();
   const boostRequests = new Map<string, BoostRequestState | null>();
@@ -829,15 +854,23 @@ export function mockApi(): Plugin {
         ? stored
         : null;
     const decisionAt = (ms: number) =>
-      withOutsideDecision(
-        scenarioDecision(
-          makeDecision(ms, now, mode(), decisionOptions),
+      withScheduleDecision(
+        withPumpOff(
+          withOutsideDecision(
+            scenarioDecision(
+              makeDecision(ms, now, mode(), decisionOptions),
+              scenario,
+              holdActive(),
+              paused(),
+            ),
+            outsideSignal,
+            scenario.outside === 'stale',
+          ),
           scenario,
-          holdActive(),
-          paused(),
+          ms,
+          now,
         ),
-        outsideSignal,
-        scenario.outside === 'stale',
+        scheduleStatus(doc(), scenario, now, stoveOn()),
       );
     const pumpWater = () => pumpWaterOf(decisionAt, now);
     const envelopeFacts = () =>
@@ -855,13 +888,19 @@ export function mockApi(): Plugin {
             boost: manual().boost,
             away: manual().away,
             summer: manual().summer,
+            schedule: scheduleStatus(doc(), scenario, now, stoveOn()),
           },
           stoveOn(),
         ),
         release() === 'releasing',
       );
       const extra = scenario.alarms === 'none' ? [] : integrationAlarms(mqtt(), scenario, now);
-      return extra.length > 0 ? { ...current, alarms: [...current.alarms, ...extra] } : current;
+      const withExtra =
+        extra.length > 0 ? { ...current, alarms: [...current.alarms, ...extra] } : current;
+      return {
+        ...withBoardAlarms(withPowerAlarms(withExtra, scenario, now), scenario, now),
+        power: powerStatus(scenario, doc(), now),
+      };
     };
 
     if (
@@ -906,8 +945,7 @@ export function mockApi(): Plugin {
           return send(withScenarioDoc(result.body, scenario, integrations), result.status);
         }
         if (path.endsWith('/api/v1/config/mqtt/test') || path.endsWith('/api/v1/config/mqtt')) {
-          if (scenario.role === 'viewer')
-            return send({ detail: 'this action needs the admin role' }, 403);
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
           if (path.endsWith('/test')) {
             const result = mqttTest(mqtt(), body, scenario, now);
             return send(result.body, result.status);
@@ -942,7 +980,26 @@ export function mockApi(): Plugin {
           return send({ detail: 'no configuration reset is pending' }, 409);
         const pumpMatch = /\/pump\/settings\/([a-z_]+)$/.exec(path);
         if (pumpMatch) {
-          const result = writeSetting(pump, pumpMatch[1] as string, body, now, paused());
+          const result = writeSetting(
+            pumpFor(key, scenario),
+            pumpMatch[1] as string,
+            body,
+            now,
+            paused(),
+            doc().fields['pump_pro_enabled']?.value === true,
+          );
+          return send(result.body, result.status);
+        }
+        const actionMatch = /\/pump\/actions\/([a-z_]+)$/.exec(path);
+        if (actionMatch) {
+          const result = triggerAction(
+            pumpFor(key, scenario),
+            actionMatch[1] as string,
+            body,
+            now,
+            paused(),
+            doc().fields['pump_pro_enabled']?.value === true,
+          );
           return send(result.body, result.status);
         }
         if (path.endsWith('/control/release-hold')) {
@@ -975,8 +1032,7 @@ export function mockApi(): Plugin {
           return send(result.body, result.status);
         }
         if (req.method === 'PUT' && path.endsWith('/api/v1/config/notify')) {
-          if (scenario.role === 'viewer')
-            return send({ detail: 'this action needs the admin role' }, 403);
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
           const result = setNotify(configState, body, paused(), scenario.notify === 'env');
           if (result.status === 200) forgetNotifyTest(key);
           return send(withScenarioDoc(result.body, scenario, integrations), result.status);
@@ -999,8 +1055,7 @@ export function mockApi(): Plugin {
           return send(result.body, result.status);
         }
         if (path.endsWith('/api/v1/history/compact')) {
-          if (scenario.role === 'viewer')
-            return send({ detail: 'this action needs the admin role' }, 403);
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
           return send(compact(now, key), 202);
         }
         if (path.endsWith('/control/stove')) {
@@ -1073,8 +1128,21 @@ export function mockApi(): Plugin {
       return send({ detail: 'format must be json or csv' }, 422);
 
     if (path.endsWith('/api/v1/health')) return send(health);
-    if (path.endsWith('/api/v1/snapshot'))
-      return send(withWaterTarget(stoveRoom(makeSnapshot(now, scenario), stoveOn()), pumpWater()));
+    if (path.endsWith('/api/v1/auth/me')) {
+      if (scenario.role === 'viewer') return send({ detail: 'not found' }, 404);
+      return send(
+        scenario.role === undefined
+          ? { role: 'admin', via: 'basic', admin_configured: true }
+          : { role: scenario.role, via: 'token', admin_configured: true },
+      );
+    }
+    if (path.endsWith('/api/v1/snapshot')) {
+      const snapshot = withWaterTarget(
+        stoveRoom(makeSnapshot(now, scenario), stoveOn()),
+        pumpWater(),
+      );
+      return send(param('all') === 'true' ? withRecordOnly(snapshot) : snapshot);
+    }
     if (path.endsWith('/api/v1/history')) {
       const ids = (param('signals') ?? '').split(',').filter(Boolean);
       const step = param('step');
@@ -1088,6 +1156,15 @@ export function mockApi(): Plugin {
         scenario,
         now,
       );
+      const board = makeBoardHistory(
+        ids,
+        from,
+        Math.min(to, now),
+        step === null ? null : Number(step),
+        now,
+        scenario,
+      );
+      Object.assign(history.series, board);
       if (csv)
         return sendCsv(
           res,
@@ -1173,6 +1250,12 @@ export function mockApi(): Plugin {
       if (csv) return sendCsv(res, 'alarms', from, windowed.events);
       return send(windowed);
     }
+    if (path.endsWith('/api/v1/control/schedule/preview')) {
+      const days = Number(param('days') ?? 7);
+      if (!Number.isInteger(days) || days < 1 || days > 14)
+        return send({ detail: 'days must be a whole number from 1 to 14' }, 422);
+      return send(schedulePreview(doc(), now, days));
+    }
     if (path.endsWith('/api/v1/control/features')) return send(featuresReport(manual()));
     if (path.endsWith('/api/v1/control/dayshift')) return send(dayshiftOf(manual()));
     if (path.endsWith('/api/v1/control/boost')) return send(manual().boost);
@@ -1230,12 +1313,27 @@ export function mockApi(): Plugin {
     if (path.endsWith('/api/v1/pump/settings'))
       return scenario.pumpsettings === 'missing'
         ? send({ detail: 'Not Found' }, 404)
-        : send(pumpSettings(pump, now, paused(), scenario.deice !== undefined));
+        : send(
+            pumpSettings(
+              pumpFor(key, scenario),
+              now,
+              paused(),
+              scenario.deice !== undefined,
+              doc().fields['pump_pro_enabled']?.value === true,
+            ),
+          );
     if (path.endsWith('/api/v1/insight/daily')) {
       const days = Number(param('days') ?? 7);
       if (!Number.isInteger(days) || days < 1 || days > 90)
         return send({ detail: 'days must be an integer from 1 to 90' }, 422);
       return send(makeInsightDaily(days, now));
+    }
+    if (path.endsWith('/api/v1/insight/periods')) {
+      if (scenario.periods === 'missing') return send({ detail: 'Not Found' }, 404);
+      const by = param('by') ?? 'month';
+      if (by !== 'month' && by !== 'year' && by !== 'season')
+        return send({ detail: 'by must be month, year or season' }, 422);
+      return send(makePeriods(by, now, scenario.periods === 'grid'));
     }
     if (path.endsWith('/api/v1/insight/basics')) {
       if (scenario.basics === 'error') return send({ detail: 'internal error' }, 500);
@@ -1313,6 +1411,11 @@ export function mockApi(): Plugin {
       return send(makeNotifications(now, scenario, key, notifyInputs(configState, scenario)));
     if (path.endsWith('/api/v1/system/about'))
       return send(makeAbout(now, scenario, doc(), paused(), release() === 'releasing', key));
+    if (path.endsWith('/api/v1/system/heishamon/settings')) {
+      if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
+      return send(makeBoardSettings(scenario));
+    }
+    if (path.endsWith('/api/v1/system/heishamon')) return send(makeHeishamon(now, scenario));
     if (path.endsWith('/api/v1/diagnostics')) {
       const format = param('format') ?? 'json';
       if (format !== 'json') return send({ detail: 'the mock serves format=json only' }, 422);

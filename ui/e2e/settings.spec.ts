@@ -60,7 +60,12 @@ const SECTIONS = [
  * Fields a section shows only in some states of the mock: the fixed water temperature while
  * weather compensation is off, and the report interval of a periodic room sensor.
  */
-const CONDITIONAL = new Set(['control_fixed_water_c', 'control_room_report_interval_s']);
+const CONDITIONAL = new Set([
+  'control_fixed_water_c',
+  'control_room_report_interval_s',
+  'control_stove_power_off_k',
+  'control_stove_power_on_k',
+]);
 
 test.describe('settings search', () => {
   test('a synonym finds the away target and opens it highlighted', async ({
@@ -263,7 +268,7 @@ test.describe('quick save', () => {
     context,
     baseURL,
   }) => {
-    await scenario(context, baseURL);
+    await scenario(context, baseURL, '.role:operate');
     await language(page);
     await page.route('**/api/v1/config/signals', (route) =>
       route.fulfill({ status: 403, contentType: 'application/json', body: '{"detail":"admin"}' }),

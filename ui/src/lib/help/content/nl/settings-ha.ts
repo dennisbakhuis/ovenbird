@@ -33,6 +33,13 @@ export const topic: HelpTopic = {
       target: 'settings/ha.sensors',
     },
     {
+      id: 'grid',
+      kind: 'know',
+      title: 'Net en zon',
+      body: 'Onder Sensoren kies je de elektriciteitsmeter en de zonnepanelen uit Home Assistant: de energietellers (beide tarieven worden opgeteld) en het actuele vermogen, als paar afname en levering of als één nettovermogen met teken. Watt en kilowatt, wattuur en kilowattuur worden allebei geaccepteerd.\n\novenbird bewaart ze bij de geschiedenis en berekent het actuele overschot (levering min afname). De regeling gebruikt ze nog nergens voor en alles is optioneel.',
+      target: 'settings/ha.grid',
+    },
+    {
       id: 'units',
       kind: 'know',
       title: 'Eenheden',

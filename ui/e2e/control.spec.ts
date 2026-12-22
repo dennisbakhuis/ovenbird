@@ -173,3 +173,57 @@ test.describe('who controls the pump', () => {
     expect(strip?.height ?? 0).toBeLessThanOrEqual(60);
   });
 });
+
+test.describe('pump off by ovenbird while paused', () => {
+  test.skip(Boolean(process.env['BASE_URL']), 'scenarios run against the mock only');
+  test.use({ viewport: { width: 1400, height: 1000 } });
+
+  async function open(
+    page: Page,
+    context: BrowserContext,
+    baseURL: string | undefined,
+    value: string,
+  ) {
+    await scenario(context, value, baseURL);
+    await english(page);
+    await page.goto('./#/home');
+  }
+
+  test('paused on a stove evening still says the pump is off and stays off', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await open(page, context, baseURL, 'mode:paused.pump:off-stove');
+    await expect(page.getByTestId('mode-chip')).toHaveAttribute('data-control', 'paused');
+    await expect(page.getByTestId('pump-off-line')).toContainText(
+      'The pump is off (ovenbird, wood stove) and stays off until ovenbird controls again or you switch it on at the wall panel',
+    );
+  });
+
+  test('the control line under the strip is never an empty bar', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await open(page, context, baseURL, 'pump:off-stove');
+    const line = page.getByTestId('control-line');
+    await expect(line).toHaveAttribute('data-control', 'pump_off');
+    await expect(line).toContainText('stays off until ovenbird controls again');
+  });
+
+  test('the pause dialog warns that the pump stays off', async ({ page, context, baseURL }) => {
+    await open(page, context, baseURL, 'pump:off-stove');
+    await page.getByTestId('mode-chip').click();
+    await expect(page.getByTestId('pump-off-warn')).toContainText(
+      'ovenbird switched the pump off; it stays off after this. Switch it on at the wall panel if you want heat.',
+    );
+  });
+
+  test('no warning while the pump is on', async ({ page, context, baseURL }) => {
+    await open(page, context, baseURL, 'pump:heating');
+    await page.getByTestId('mode-chip').click();
+    await expect(page.getByTestId('pump-off-warn')).toHaveCount(0);
+    await expect(page.getByTestId('pump-off-line')).toHaveCount(0);
+  });
+});

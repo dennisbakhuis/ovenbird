@@ -31,7 +31,7 @@ from ovenbird.runtime import Runtime
 from ovenbird.service import build_control
 from ovenbird.testing import FakeClock, pump_messages
 from ovenbird_core import Instant
-from ovenbird_core.control import OvenbirdState, RampPhase
+from ovenbird_core.control import OvenbirdState, PowerCause, RampPhase
 
 T0 = datetime(2026, 1, 14, 12, tzinfo=UTC).timestamp()
 PUBLISH: dict[str, Any] = {
@@ -336,3 +336,74 @@ def test_every_tick_saves_the_state_and_a_restart_continues_from_it(
     assert restored.setpoint == loop.state.setpoint
     assert restored.outside_filtered == loop.state.outside_filtered
     assert restored.last_tick_at == pytest.approx(loop.state.last_tick_at or 0.0)
+
+
+def test_ovenbird_power_off_survives_a_restart() -> None:
+    """Who switched the pump off and when is restored with the rest of the state."""
+    saved_at = FakeClock(T0)
+    now = saved_at()
+    owned = replace(
+        state(saved_at),
+        power_owner=PowerCause.STOVE,
+        power_sent=True,
+        power_verified=True,
+        power_off_seen=True,
+        power_off_at=now.monotonic - 300.0,
+    )
+    later = FakeClock(T0 + 60.0)
+    restored, _ = decode_state(encode_state(owned, now), Instant(1_000.0, later().wall), 900.0)
+    assert restored is not None
+    assert restored.power_owner is PowerCause.STOVE
+    assert restored.power_sent
+    assert restored.power_verified
+    assert restored.power_off_seen
+    assert restored.power_off_at == pytest.approx(1_000.0 - 360.0)
+
+
+def test_a_stale_state_keeps_only_ovenbirds_power_off() -> None:
+    """After a long downtime the pump ovenbird switched off is still ovenbird's to switch on."""
+    saved_at = FakeClock(T0)
+    owned = replace(
+        state(saved_at),
+        power_owner=PowerCause.SUMMER,
+        power_sent=True,
+        power_verified=True,
+        power_off_seen=True,
+        power_off_at=saved_at.t,
+    )
+    later = FakeClock(T0 + 86_400.0)
+    restored, why = decode_state(encode_state(owned, saved_at()), later(), 900.0)
+    assert restored is not None
+    assert "kept only ovenbird's pump power-off" in why
+    assert restored.power_owner is PowerCause.SUMMER
+    assert restored.power_verified
+    assert restored.summer_mean_c is None
+    assert restored.integral_k == OvenbirdState().integral_k
+    assert restored.setpoint is None
+
+
+def test_the_power_fields_are_left_out_at_their_defaults() -> None:
+    """A state without ovenbird's power-off stores what it did before."""
+    clock = FakeClock(T0)
+    body = json.loads(encode_state(state(clock), clock()))
+    assert not any(key.startswith("power_") for key in body["state"])
+
+
+def test_the_option_fields_are_left_out_at_their_defaults() -> None:
+    """Without a hold restart or a lost room sensor neither field is stored."""
+    clock = FakeClock(T0)
+    body = json.loads(encode_state(state(clock), clock()))
+    assert "ramp_restarts" not in body["state"]
+    assert "room_untrusted_since" not in body["state"]
+
+
+def test_the_option_fields_survive_a_restart() -> None:
+    """The restart count and the untrusted time (as an age) are restored."""
+    saved_at = FakeClock(T0)
+    now = saved_at()
+    busy = replace(state(saved_at), ramp_restarts=3, room_untrusted_since=now.monotonic - 1_800.0)
+    later = FakeClock(T0 + 60.0)
+    restored, _ = decode_state(encode_state(busy, now), Instant(1_000.0, later().wall), 900.0)
+    assert restored is not None
+    assert restored.ramp_restarts == 3
+    assert restored.room_untrusted_since == pytest.approx(1_000.0 - 1_860.0)

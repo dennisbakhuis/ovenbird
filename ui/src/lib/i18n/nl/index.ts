@@ -1,4 +1,5 @@
 import type { Dictionary } from '$lib/i18n';
+import { board as nlBoard } from './board';
 import { activity as nlActivity } from './activity';
 import { setup as nlSetup } from './setup';
 import { status as nlStatus } from './status';
@@ -23,6 +24,7 @@ import { shadow as nlShadow } from './shadow';
 import { trial as nlTrial } from './trial';
 import { house as nlHouse } from './house';
 import { weather as nlWeather } from './weather';
+import { schedule as nlSchedule } from './schedule';
 
 export const nl: Dictionary = {
   ...nlShell,
@@ -49,4 +51,6 @@ export const nl: Dictionary = {
   ...nlHotwater,
   ...nlIntegrations,
   ...nlNotify,
+  ...nlBoard,
+  ...nlSchedule,
 };

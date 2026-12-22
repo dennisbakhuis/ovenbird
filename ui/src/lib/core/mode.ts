@@ -1,4 +1,4 @@
-import type { ConfigDoc, ControlStatus, Decision, Mode } from './types';
+import type { ConfigDoc, ControlStatus, Decision, Mode, PowerOwner } from './types';
 
 export type ModeKey = 'auto' | 'shadow' | 'paused' | 'off' | 'manual' | 'unknown';
 export type ModeTone = 'good' | 'info' | 'warn' | 'neutral';
@@ -41,7 +41,24 @@ export function modeView(
 }
 
 export type ControlKind =
-  'controlling' | 'simulated' | 'watching' | 'held' | 'paused' | 'refused' | 'off' | 'unknown';
+  | 'controlling'
+  | 'simulated'
+  | 'watching'
+  | 'held'
+  | 'paused'
+  | 'refused'
+  | 'pump_off'
+  | 'off'
+  | 'unknown';
+
+export type PumpOffBy = 'panel' | 'ovenbird';
+
+export interface PowerFact {
+  by: PumpOffBy | null;
+  owner: PowerOwner | null;
+  switching: 'off' | 'on' | null;
+  wallOverride: boolean;
+}
 
 export interface PumpPair {
   kind: string;
@@ -60,6 +77,7 @@ export interface ControlFact {
   refusals: string[];
   safetyHold: string[];
   water: PumpPair;
+  power: PowerFact;
 }
 
 export interface ControlInputs {
@@ -76,6 +94,7 @@ const CONTROL_TONE: Record<ControlKind, ModeTone> = {
   held: 'warn',
   paused: 'warn',
   refused: 'warn',
+  pump_off: 'info',
   off: 'neutral',
   unknown: 'neutral',
 };
@@ -96,6 +115,21 @@ function waterPair(decision: Decision | null, pumpTarget: number | null): PumpPa
   };
 }
 
+/**
+ * Who has the pump switched off, if anyone: the wall panel (the latest decision refused for it,
+ * or the status says so) or ovenbird's own power-off rule.
+ */
+export function pumpOffBy(
+  control: ControlStatus | null,
+  decision: Decision | null,
+): PumpOffBy | null {
+  const pump = control?.power?.pump;
+  if (pump === 'off_panel') return 'panel';
+  if (pump === 'off_ovenbird') return 'ovenbird';
+  if (pump === undefined && decision?.reason === 'pump_off_panel') return 'panel';
+  return null;
+}
+
 function kindOf(
   control: ControlStatus | null,
   decision: Decision | null,
@@ -108,6 +142,7 @@ function kindOf(
   if (control?.reset_pending ?? config?.reset_pending ?? false) return 'refused';
   const configured = control?.configured_mode ?? config?.mode.configured ?? null;
   if (configured === 'shadow' || (configured === null && effective === 'shadow')) return 'watching';
+  if (pumpOffBy(control, decision) !== null) return 'pump_off';
   if (!control) return 'unknown';
   if (!control.publishing) return 'refused';
   if (control.adapter?.hold) return 'held';
@@ -140,6 +175,12 @@ export function controlFact({
     refusals,
     safetyHold: adapter?.safety_hold ?? [],
     water: waterPair(decision, pumpTarget),
+    power: {
+      by: pumpOffBy(control, decision),
+      owner: control?.power?.owner ?? null,
+      switching: control?.power?.switching ?? null,
+      wallOverride: control?.power?.wall_override ?? false,
+    },
   };
 }
 
@@ -205,6 +246,11 @@ export function controlSentence(fact: ControlFact, parts: SentenceParts): string
     case 'controlling':
     case 'simulated': {
       const key = fact.kind === 'simulated' ? 'control_simulated' : 'control_controlling';
+      if (fact.power.wallOverride)
+        return text('control_wallOverride', {
+          cause: text(`powerEnd_${fact.power.owner ?? 'unknown'}`),
+        });
+      if (fact.power.switching) return text(`control_switching_${fact.power.switching}`);
       if (fact.safetyHold.length === 0) return text(key);
       return text('control_safety', { sentence: text(key) });
     }
@@ -225,6 +271,11 @@ export function controlSentence(fact: ControlFact, parts: SentenceParts): string
       });
     case 'paused':
       return text(brief ? 'control_pausedBrief' : 'control_paused');
+    case 'pump_off':
+      if (fact.power.by === 'panel') return text('control_pump_off_panel');
+      return text('control_pump_off_ovenbird', {
+        cause: text(`powerCause_${fact.power.owner ?? 'unknown'}`),
+      });
     default:
       return text(`control_${fact.kind}`);
   }

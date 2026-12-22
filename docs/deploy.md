@@ -133,12 +133,13 @@ Two kinds of settings:
 | `OVENBIRD_LOG_LEVEL` | `INFO` |
 
 Secrets (`mqtt_password`, `ha_token`, `admin_password`, `operate_token`,
-`notify_ntfy_topic`, `notify_ntfy_token`, `notify_telegram_token`, `notify_deadman_url`)
+`read_token`, `notify_ntfy_topic`, `notify_ntfy_token`, `notify_telegram_token`, `notify_deadman_url`)
 are never logged and appear as `set`/`unset` in the API. Only the Home Assistant token,
 the broker password and the Telegram bot token can be stored, and only when they are
 entered in the app (below); the others are never stored. Keep them in an env file of mode `0600`
 outside the data directory. Leave `OVENBIRD_OPERATE_TOKEN` unset until the HA
-integration needs it.
+integration needs it. `OVENBIRD_READ_TOKEN` (at least 32 characters, different from the other
+credentials) is the token for a scheduled job that only pulls data (`docs/data-export.md`).
 
 ### Host check and the admin password
 
@@ -458,10 +459,13 @@ controllers on: ovenbird holds when it sees another writer, but that is a safety
    directory while the container is stopped, or rely on file-system snapshots that
    include those two files.
 3. Pin the new tag and digest, pull, recreate the container. Database migrations run on
-   start and are forward-only: an older image refuses a newer `history.db` or `config.db`.
+   start and are forward-only. An older image does not run on a newer `config.db` (0.6.x refuses it); on a newer `history.db` it keeps running with the history off. Restore the copy from step 2 to go back.
 
 The config store moves to schema 3 (the audit prune trigger). A 0.6.x image refuses a
 `config.db` of schema 3, so a downgrade needs the copy from step 2 as well.
+
+Upgrading to 0.9: see [upgrading-0.9.md](upgrading-0.9.md) (schema 7 to 10, new alarms, the
+Open-Meteo archive, checking the wall-panel detection in Shadow).
 
 Rollback: pin the previous image. If the newer one migrated a database, restore the copy
 from step 2 (decisions recorded meanwhile are lost; the pump is unaffected in shadow).

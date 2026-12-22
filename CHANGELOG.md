@@ -6,6 +6,150 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-19
+
+Parity with the HeishaMoNR flow that ovenbird replaces: ovenbird now knows the pump's power
+state and can switch the pump off for a wood stove or the summer, records everything the
+HeishaMon publishes, shows degree days and COP per month, year and season, watches the board,
+offers pump settings in a pro mode and follows time schedules. Nothing in the control changes
+until the matching option is switched on, apart from the wall-panel awareness below.
+
+### Added
+
+- **Pump power.** ovenbird reads `main/Heatpump_State`. A pump switched off at the wall panel
+  (not by ovenbird) counts as the whole system being off: no intents, no stove detection, no
+  room alarms, the room integrator is frozen, and an info alarm `pump_off_panel` says so. When
+  the pump comes back, the start ramp applies and the integrator keeps its earlier value.
+- **Optional power-off** for a wood-stove episode and for the summer switch
+  (`control_stove_power_off`, `control_summer_power_off`), with hysteresis either absolute
+  (off at 23.0 °C, on below 22.5 °C) or relative to the room target in effect (off at
+  target + 2.0 K, on below target + 1.5 K), and shortest times off (20 min) and on (30 min).
+  Ownership starts only after the pump has reported the off command verified. A wall-panel "on"
+  during such an off period holds until the episode ends. Pause, Off and stop leave the pump
+  off. Shadow records what it would do. The compressor minimum run and a defrost are respected.
+- **Full HeishaMon recording.** All 144 `main/*` topics, text values, the complete `stats`
+  message, `1wire/*`, `s0/*` and `opentherm/*` are stored. Only the 56 control signals feed the
+  controller. The live snapshot stays small; `GET snapshot?all=true` adds the rest.
+- **Daily table.** One row per local day, kept forever, built nightly and on migration from the
+  rollups and the monthly archives.
+- **Export for a pulling job.** `GET export/capture` streams the capture format (`{"t","k","p"}`
+  lines) with a repeat of unchanged values every 300 s, so replay and the simulator work from
+  ovenbird data. `export/series` takes `carry=false` so a daily pull has no carried-in first value.
+- **Grid and solar inputs** (Settings → Sensors): import and export energy counters (several
+  tariffs are summed), grid power or one net-power signal with a sign option, PV power and PV
+  energy. Grid import and export, PV, the self-consumption and the share of the heat pump's
+  electricity from PV are kept per day. `derived/grid_surplus_w` is available as a signal.
+- **Degree days** from the daily table, with the base temperature (default 18 °C) and an option for
+  the Dutch weighted variant. Days before ovenbird started are filled from the Open-Meteo
+  archive, together with 30-year normals per month.
+- **Month, year and season views** under Insights → Energy (`GET insight/periods?by=month|year|season`):
+  COP, kWh per degree day, starts, defrosts, grid and PV, the degree days against the normal, a
+  scatter with a fit, and the season against the last one. A heating season runs August to July;
+  SCOP is season heat divided by season electricity.
+- **HeishaMon health card** on Status: Wi-Fi, voltage, free heap, MQTT reconnects, read errors per
+  kind, offline notices per day, uptime, firmware and 30-day charts; lifetime counters (starts,
+  defrosts, run hours, highest compressor frequency) from the daily table; the board's own
+  settings (listen only, 1-wire, S0, OpenTherm) read from `http://<host>/getsettings` when
+  `heishamon_host` is set (`GET system/heishamon`, `GET system/heishamon/settings`).
+- **Board alarms** for the read-error rate, a reconnect burst, low free heap and a weak Wi-Fi signal,
+  each with a threshold, and one switch (`board_alarms_enabled`).
+- **Pro mode for pump settings** (`pump_pro_enabled`, administrators only, off by default): quiet
+  mode priority, powerful mode, holiday mode and the backup heater's outdoor temperature, delay,
+  start delta and stop delta, plus the one-time actions force defrost and reset the pump error
+  (`POST pump/actions/{id}`). Out-of-range values are refused, never clamped; writes are
+  verified, spaced and journalled like the existing three pump settings.
+- **HeishaMoNR control options**, all off by default: an upward room-correction limit of up to
+  15 K (above 5 K needs pro mode and a confirmation), a frequency-based soft start (restart the
+  hold while the compressor runs above 21 Hz, or 36 Hz for a T-CAP pump below 5 °C, at most 7
+  times), the scheduled quiet level during a defrost, and a fall-back to the pump's own room
+  thermostat after hours of silence from the room sensor.
+- **Schedules** (Settings → Comfort): up to 16 entries with weekdays, a time and optional
+  conditions that set the room target, the quiet level, pump power, or switch wood-stove
+  detection, the summer switch and the day shift. The latest entry in effect applies, so a
+  restart changes nothing. Away and boost win over a schedule, and the plan term stays on top.
+  `GET control/schedule/preview` lists the coming changes, and Home shows the next one.
+  A schedule that switches the pump off and never on again is applied only after you confirm
+  the warning `schedule_power_never_on`.
+- `GET api/v1/auth/me` returns the role of the caller; the UI knows it at start.
+- `OVENBIRD_READ_TOKEN`: a bearer token of the read role only, for a job that pulls the export
+  and insight endpoints. It is an environment variable only (Docker deployment); the Home
+  Assistant app has no option for it.
+- New validation codes for grid units and signals, schedule entries and the correction limit,
+  and new alarm and reason codes; they are listed in `docs/api-v1.md`.
+
+### Changed
+
+- The daily and rollup storage no longer keeps 1 min rollups for record-only and `heishamon/*`
+  signals; step 60 is rebuilt from the raw samples.
+- The live snapshot no longer carries the record-only signals: about 9.7 kB instead of about 25 kB.
+- A pump setting change that cannot go out within 2 minutes is dropped, and a one-time action
+  whose publish failed is not retried.
+- ovenbird no longer promises never to switch the pump off. It can, only for a wood-stove episode
+  or the summer switch (or a schedule) and only when the option is on. The pump keeps its own
+  frost protection while it has mains power. `docs/design.md` and `docs/control-interface.md` say so.
+
+### Fixed
+
+- A browser tab that slept for days reconnects and reloads at once when it wakes; it no longer
+  shows a stale Service time.
+- Gate fixes found while building this release: power ownership is never claimed without a
+  verified off; a room dip cannot clear a wall-panel "on"; the UI shows ovenbird's own off also
+  while paused, Off or in Shadow; a stale restart does not leave the summer state wrong; a
+  counter glitch to 0 or a reset is not read as consumption (and more than 600 kWh a day is
+  refused); an unchanged value is not read as a gap; a refill of the archive keeps existing
+  values; uptime wrap after a board restart no longer starts a false alarm; the board's host
+  is checked when it is fetched.
+- Final-gate fixes: an episode that only "would switch the pump off" (Shadow or paused) and is
+  then handed to Auto or resumed waits for the compressor minimum run, the minimum on time, a
+  defrost and a hot-water run before it switches the pump off; a hold no longer repeats a
+  switch-off whose cause was switched off meanwhile (the next tick switches the pump on); a cold
+  room while ovenbird has the pump off (schedule, summer switch, wood stove) still raises
+  `room_below_floor`, and the alarm now names that cause (message, `detail` `pump_off_by`,
+  advice in the notification and the UI).
+
+### Security
+
+- The HeishaMon host is never contacted at a loopback, link-local or multicast address. The check
+  covers every address the name resolves to and is made at the time of the request.
+- The read token cannot write and cannot fetch the nine admin-only reads (configuration export,
+  signals list, audit, diagnostics, archive export, the month, year and season archives and the
+  HeishaMon board settings).
+- **Bearer lockout per token.** A failing bearer token is locked out under a keyed fingerprint
+  of that token (never the token itself), so a job retrying a stale token no longer locks out a
+  valid operate or read token from the same address. A valid token is refused only while the
+  address has failed with more than 32 different names or tokens (guessing), which locks the
+  address's overflow key for up to 300 s. Wrong tokens of one value still lock out that value.
+- An operate or read token that starts or ends with whitespace is refused at startup (a header
+  value is stripped, so it could never match).
+- Pro settings are refused on the server when pro mode is off, whatever the UI shows.
+
+### Upgrade notes
+
+See also [docs/upgrading-0.9.md](docs/upgrading-0.9.md).
+
+- **Database.** Schema versions 7 to 10 run at the first start: text samples and the daily table
+  (7), a daily basis and coarser record-only rollups (8), per-day weather and grid columns (9)
+  and the weather location (10). Measured at about 1 to 1.5 s on databases of 150 to 400 MB. Make
+  a backup first as usual. An older image does not corrupt the migrated database: 0.8.7 keeps
+  running on a schema 10 `history.db` with the history off and retries, and drops the
+  `control_schedule_*` settings at its next configuration save. To go back, restore the
+  pre-upgrade backup (or import the configuration export) and do not save settings on 0.8.7;
+  see [docs/upgrading-0.9.md](docs/upgrading-0.9.md#going-back-to-087).
+- **More data.** Recording every topic adds samples. Expect the database to grow noticeably
+  faster; the "long" retention preset (31 days raw) keeps it bounded.
+- **New alarms are on by default.** The board alarms are on; the pump-off alarm `pump_off_panel` is
+  info only. Switch the board alarms off with `board_alarms_enabled` (Settings → Alerts).
+- **Open-Meteo archive.** With the weather forecast on, ovenbird asks the Open-Meteo archive for
+  the days before its first day and for the normals. The first fill is bounded, then one request
+  a day. Switch the weather off to avoid them.
+- **Control.** Nothing changes unless an option is switched on, except that a pump switched off
+  at the wall panel is now recognised and treated as the system being off.
+- **First deploy in Shadow.** Check on the decision log that a wall-panel off and on is
+  recognised and, on a stove evening, that it says what it would switch off and on, before handing
+  control over with the power-off rules on.
+- **Prefect.** A pulling job can use `OVENBIRD_READ_TOKEN` instead of the admin login; see
+  `docs/data-export.md`.
+
 ## [0.8.7] - 2026-12-16
 
 The published image with the 0.8.5 changes. 0.8.6 was tagged, but its image build stopped on

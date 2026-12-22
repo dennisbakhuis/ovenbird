@@ -23,6 +23,7 @@ from ovenbird_core import (
     HeishaSignal,
     Instant,
 )
+from ovenbird_core.heishamon import uptime_went_back
 
 SIM_VERSION_SUFFIX: Final = "-sim"
 UPTIME_TOLERANCE_S: Final = 1.0
@@ -104,7 +105,7 @@ class LinkMixin(HoldsMixin):
         if (
             board.uptime_s is not None
             and state.uptime_s is not None
-            and board.uptime_s + UPTIME_TOLERANCE_S < state.uptime_s
+            and uptime_went_back(state.uptime_s, board.uptime_s, UPTIME_TOLERANCE_S)
         ):
             why.append("uptime reset")
         if state.lwt_online is False and board.lwt_online is True:

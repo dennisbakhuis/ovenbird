@@ -38,6 +38,7 @@
   } from '$lib/trial/trial';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
+  import PumpOffNotice from '$components/shell/PumpOffNotice.svelte';
   import Pill from '$ui/Pill.svelte';
 
   interface Props {
@@ -463,6 +464,7 @@
             : t('trialConfirmAfterRelease')}
         </p>
         {#if confirming === 'release'}
+          <PumpOffNotice control={ctl.control} decision={ctl.decision} variant="warn" />
           <label>
             <span>{t('trialConfirmType', { word })}</span>
             <TextInput

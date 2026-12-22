@@ -18,6 +18,9 @@ export const settings: Record<keyof typeof en, string> = {
   group_cycling: 'Pendelbeveiliging',
   group_pump: 'Pompfuncties',
   group_pump_duty: 'Pompvermogen',
+  group_pump_pro: 'Pro-modus',
+  proModeWarning:
+    'Met de pro-modus kan een beheerder op de pagina Warmtepomp (in de expertweergave) nog zeven eigen instellingen van de pomp wijzigen, en een ontdooiing forceren of een pompfout resetten. Die veranderen hoe de pomp zelf werkt, buiten de regeling van ovenbird om. Elke wijziging wordt nog steeds gecontroleerd, gespreid, geteld en vastgelegd.',
   group_stove: 'Houtkachel',
   group_quiet: 'Stille modus',
   group_emitter: 'Soort verwarming',
@@ -114,6 +117,11 @@ export const settings: Record<keyof typeof en, string> = {
   check_liveness_is_room: 'De kamersensor kan niet zijn eigen levensteken-signaal zijn.',
   check_crosscheck_is_room: 'De kruiscontrole-sensor moet verschillen van de kamersensor.',
   check_signal_not_temperature: 'Het signaal {signal} is geen temperatuur in °C.',
+  check_grid_power_ambiguous:
+    'Gebruik of één netto netvermogen, of het paar import en export, niet beide.',
+  check_grid_power_incomplete: 'Netvermogen voor import en export horen bij elkaar: kies beide.',
+  check_grid_unit:
+    'De MQTT-invoer {signal} wordt gelezen als {quantity}: geef een eenheid die ovenbird kan omrekenen (W, kW, MW of Wh, kWh, MWh).',
   check_signal_unknown: 'De service kent het signaal {signal} niet.',
   check_stove_hysteresis:
     'De hysterese bij stoppen mag niet groter zijn dan de startdrempel boven comfort: de houtkachelmodus zou pas onder de comforttemperatuur stoppen.',
@@ -126,6 +134,8 @@ export const settings: Record<keyof typeof en, string> = {
   check_curve_range:
     'Watertemperaturen van de stooklijn moeten tussen het minimale setpoint ({min} °C) en de maximale aanvoer ({max} °C) liggen.',
   check_integral_above_output: 'De integraalgrens mag de uitgangsgrens niet overschrijden.',
+  check_upper_limit_needs_pro:
+    'Een correctiegrens omhoog boven {max} K vraagt de pro-modus voor pompinstellingen (Instellingen → Bescherming). Zet de pro-modus aan, of verlaag de grens tot {max} K of minder voordat je de pro-modus uitzet.',
   check_ramp_below_envelope:
     'De zachte start mag niet meer dan {max} K onder de stooklijn komen (de veiligheidsband).',
   check_location_pair: 'Vul zowel breedtegraad als lengtegraad in, of geen van beide.',
@@ -311,6 +321,10 @@ export const settings: Record<keyof typeof en, string> = {
   roomStatusPlausibleNo: 'niet aannemelijk',
   roomNowValue: 'Kamer nu {value} °C',
   roomNowLabel: 'Kamer nu',
+  gridSolarTitle: 'Net & zon',
+  gridSolarIntro:
+    'Optioneel: de elektriciteitsmeter en de zonnepanelen, uit Home Assistant. ovenbird bewaart ze bij de rest van de geschiedenis; de regeling gebruikt ze nog nergens voor.',
+  group_grid: 'Net & zon',
   roomSensorBehaviour: 'Gedrag van de sensor',
   curveReadPoint: 'Punt {n}: {water} °C water bij {outside} °C buiten',
   curveReadNow: 'Vandaag bij {outside} °C buiten geeft de stooklijn',
@@ -563,4 +577,7 @@ export const settings: Record<keyof typeof en, string> = {
   quickResumeStale:
     'Een snelle wijziging van eerder wacht met je niet-opgeslagen wijzigingen op controleren en toepassen.',
   previewOpenReplay: 'Openen in Naspelen',
+  appliedBut_pump_off: 'Maar de pomp staat uit, dus er gaat nu niets naar de pomp.',
+  check_power_hysteresis:
+    'De inschakeldrempel moet onder de uitschakeldrempel liggen, anders schakelt de pomp heen en weer.',
 };

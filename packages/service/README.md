@@ -20,12 +20,14 @@ pump's value is unknown or stale (never write blind) or the adapter holds; `send
 otherwise. In `shadow` a `send` only records what would have been sent.
 
 The **HeishaMon command adapter** (`ovenbird/control/adapter/`; its link in `publish.py`) is the only code that
-can publish. It accepts a closed allowlist of three settings: the water setpoint (via
+can publish. It accepts a closed allowlist of four controller intents: the water setpoint (via
 `SetCurves` `zone1.heat.target.high` or `SetZ1HeatRequestTemperature`, see
-`OVENBIRD_COMMAND_SETPOINT_REGISTER`), `SetMaxPumpDuty` and `SetQuietMode`. It clamps to
-integers within the safety limits (setpoint within the emitter preset's minimum
-setpoint and maximum supply temperature, pump duty within the configured range, quiet
-0..3), publishes only while a fresh `Heating_Mode` is Direct and `Operating_Mode_State`
+`OVENBIRD_COMMAND_SETPOINT_REGISTER`), `SetMaxPumpDuty`, `SetQuietMode` and, only with the
+power-off rule or a schedule switched on, `SetHeatpump` (0 or 1, verified against
+`Heatpump_State`; a power change ovenbird did not make is the wall-panel override, not a
+foreign writer). It clamps to integers within the safety limits (setpoint within the
+emitter preset's minimum setpoint and maximum supply temperature, pump duty within the
+configured range, quiet 0..3), publishes only while a fresh `Heating_Mode` is Direct and `Operating_Mode_State`
 is heat (a change raises `mode_mismatch` and drops the queue), keeps one command in
 flight with the newest value per setting queued and at least 7 s between commands,
 verifies each command against the pump's read-back within 30 s with up to 3 retries
@@ -39,7 +41,7 @@ Every event goes to the `command` table (`GET api/v1/commands`).
 
 ### Operator pump settings (the second allowlist)
 
-Besides the controller's three intents, an admin may write exactly three pump
+Besides the controller's intents, an admin may write exactly three pump
 settings (`POST api/v1/pump/settings/{id}`): the heating delta-T (`SetFloorHeatDelta`,
 read back on `main/Heat_Delta`, 3–10 K), the pump flow-rate mode (`SetPumpFlowrateMode`,
 `main/Pump_Flowrate_Mode`, 0 DeltaT / 1 Max flow) and the heating-off outdoor
@@ -47,8 +49,7 @@ temperature (`SetHeatingOffOutdoorTemp`, `main/Heating_Off_Outdoor_Temp`, 10–3
 HeishaMon reads these as integers and passes them to the pump without a range
 check, so only decimal integers inside the clamp are ever sent. The
 write is a one-shot request into the same adapter: the same publish guard, a second
-closed allowlist (`PumpSetting`, so the adapter's topic allowlist is exactly six
-topics), spacing, verification against the read-back topic with retries, daily
+closed allowlist (`PumpSetting`), spacing, verification against the read-back topic with retries, daily
 budget and journal (every event's `detail` starts with `operator: <actor>`). It
 differs from a controller intent in that a value outside the clamp or not an integer is
 **refused** (never clamped), it is written only when the operator's `expect` equals the
@@ -62,6 +63,22 @@ did not make (the Panasonic remote) raises `pump_setting_changed` (info), not a
 foreign-writer hold. The controller's own path can never reach these settings, and
 every other HeishaMon command (operating mode, DHW, zones, backup heater, ...) has no
 code path at all. Each accepted write is audited (`pump_setting`).
+
+**Pro mode** (`OVENBIRD_PUMP_PRO_ENABLED`, a stored setting, off by default) adds seven
+pump settings under the same rules — quiet mode priority (`SetQuietModePriority`, 0–1),
+powerful mode (`SetPowerfulMode`, 0–3), holiday mode (`SetHolidayMode`, 0–1), the backup
+heater's outdoor temperature (`SetHeaterOnOutdoorTemp`, −15 to 20 °C), delay
+(`SetHeaterDelayTime`, 0–60 min), start delta (`SetHeaterStartDelta`, −10 to −2 K) and
+stop delta (`SetHeaterStopDelta`, −8 to 0 K) — and two confirmed one-shot actions
+(`POST api/v1/pump/actions/{id}`, audited `pump_action`): force defrost
+(`SetForceDefrost`, only while the compressor runs, verified by `Defrosting_State` 1
+within 10 min) and error reset (`SetReset`, only while `Error` reports a code, verified
+by "No error" within 5 min). An action leaves the in-flight slot at its publish and is
+never retried, not even after a publish that raised (it ends `failed`). An operator
+request not sent within 2 min (`OPERATOR_EXPIRY_S`, for example during a broker outage)
+is dropped as expired. The adapter's topic allowlist is the closed set of sixteen topics; while
+pro mode is off every pro request is refused (`pro_disabled`) and the harness fails any
+pro publish.
 
 ### Holds, escalation and release
 
@@ -224,7 +241,7 @@ the alarm journal as informational `stove_mode` events (not alarms).
 the service stopped (it says which settings were not confirmed); it clears when a
 release finishes ok or ovenbird controls again. `notify_failing` (warning) is raised
 after 3 failed push sends in a row on one channel (it names the channel) and clears once
-no channel is at that streak; it is never pushed itself. The yearly archive raises `archive_failing` (warning) after 4 failed steps
+no channel is at that streak; it is never pushed itself. The HeishaMon board raises `heishamon_read_errors`, `heishamon_reconnects`, `heishamon_low_heap` (warnings) and `heishamon_weak_wifi` (info) from its `stats` counters (limits `board_*`, off with `board_alarms_enabled`; `GET api/v1/system/heishamon`). The yearly archive raises `archive_failing` (warning) after 4 failed steps
 in a row (history retention waits for it at most 3 days) and `archive_rebuilt` (warning,
 24 h) when it moved a damaged working copy aside and rebuilt it (`docs/api-v1.md`,
 Yearly archive).
@@ -447,7 +464,22 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_CONTROL_STOVE_ENABLED` | `false` | wood-stove mode (`docs/control-interface.md`): room feedback paused with its integrator held and the curve lowered while a stove heats the sensor's room; manual start/stop through `POST api/v1/control/stove` |
 | `OVENBIRD_CONTROL_STOVE_AUTO` / `_ENTER_ABOVE_K` / `_EXIT_HYSTERESIS_K` | `true` / `1.5` / `1.0` | automatic detection (needs a room signal): enter at comfort + 1.5 K, leave 1 K lower |
 | `OVENBIRD_CONTROL_STOVE_RISE_ENABLED` / `_RISE_K` / `_RISE_WINDOW_S` | `true` / `1.0` / `1800` | also enter on a fast rise above comfort |
-| `OVENBIRD_CONTROL_STOVE_BACKOFF_K` / `_TO_MINIMUM` | `3.0` / `false` | how far the curve is lowered (or down to the safety minimum); the pump is never switched off |
+| `OVENBIRD_CONTROL_STOVE_BACKOFF_K` / `_TO_MINIMUM` | `3.0` / `false` | how far the curve is lowered (or down to the safety minimum); the pump stays on unless the power-off rule below is on |
+| `OVENBIRD_CONTROL_STOVE_POWER_OFF` / `_POWER_MODE` | `false` / `absolute` | switch the pump off (`SetHeatpump` 0) during an episode while the room is at or above the off threshold, and on again below the on threshold; thresholds `absolute` or `relative` to the room target in effect |
+| `OVENBIRD_CONTROL_STOVE_POWER_OFF_C` / `_POWER_ON_C` | `23.0` / `22.5` | absolute thresholds (°C) |
+| `OVENBIRD_CONTROL_STOVE_POWER_OFF_K` / `_POWER_ON_K` | `2.0` / `1.5` | relative thresholds (K above the room target) |
+| `OVENBIRD_CONTROL_STOVE_POWER_MIN_OFF_S` / `_POWER_MIN_ON_S` | `1200` / `1800` | shortest off and on time of the power-off rule (also for the summer switch's power-off) |
+| `OVENBIRD_CONTROL_SUMMER_POWER_OFF` | `false` | switch the pump off while the summer switch is on, and on again when it ends |
+| `OVENBIRD_CONTROL_SCHEDULE_ENABLED` / `_SCHEDULE_POWER` / `_SCHEDULE_SETBACK_K` / `_SCHEDULE_RECHECK_S` | `false` / `false` / `2.0` / `1800` | time schedules (`control_schedule_entries`, up to 16, edited in Settings → Comfort; `GET api/v1/control/schedule/preview`); `_POWER` lets an entry switch the pump off and on; the setback of a "setback" target; how often conditions are re-checked |
+| `OVENBIRD_CONTROL_FEEDBACK_UPPER_LIMIT_K` | unset | upward room-correction limit in K (up to 15); empty uses the normal limit, above 5 K needs `OVENBIRD_PUMP_PRO_ENABLED` |
+| `OVENBIRD_CONTROL_RAMP_RESTART` / `_RAMP_RELAXED_HZ` / `_RAMP_TCAP` / `_RAMP_TCAP_HZ` / `_RAMP_TCAP_BELOW_C` / `_RAMP_MAX_RESTARTS` | `false` / `21` / `false` / `36` / `5` / `7` | frequency-based soft start: restart the hold while the compressor runs above the frequency |
+| `OVENBIRD_CONTROL_QUIET_START_DEFROST` | `keep` | quiet level during a defrost: `keep` or `default_level` (the level the windows or the start rule ask for) |
+| `OVENBIRD_CONTROL_ROOM_FALLBACK_ENABLED` / `_FALLBACK_AFTER_S` / `_FALLBACK_MIN_C` / `_FALLBACK_MAX_C` / `_FALLBACK_MAX_HELD_S` | `false` / `18000` / `5` / `35` / `86400` | use `main/Room_Thermostat_Temp` for the room correction after the room sensor was silent that long, while the pump value is plausible and changes |
+| `OVENBIRD_PUMP_PRO_ENABLED` | `false` | pro mode: seven more pump settings and the force-defrost and error-reset actions (admin only) |
+| `OVENBIRD_BOARD_ALARMS_ENABLED` / `_BOARD_READ_ERROR_PCT_MAX` / `_BOARD_RECONNECTS_PER_HOUR_MAX` / `_BOARD_FREE_HEAP_MIN_BYTES` / `_BOARD_WIFI_MIN_PCT` | `true` / `5` / `6` / `6000` / `25` | HeishaMon board alarms and their limits |
+| `OVENBIRD_HEISHAMON_HOST` | unset | host of the board's web interface, to read its settings (`GET api/v1/system/heishamon/settings`) |
+| `OVENBIRD_GRID_*`, `OVENBIRD_PV_*` | unset | grid import and export energy counters or power, one net-power signal (`_GRID_NET_POSITIVE` `import`/`export`), PV power and energy; see `docs/data-export.md` |
+| `OVENBIRD_INSIGHT_HDD_BASE_C` / `_HDD_WEIGHTED` | `18` / `false` | degree day base temperature and the Dutch weighting |
 | `OVENBIRD_CONTROL_STOVE_MIN_ACTIVE_S` / `_MAX_ACTIVE_S` | `3600` / `28800` | shortest automatic episode / hard cap (an automatic episode lasts while the room stays above the exit threshold; after the cap only a new fast rise enters until the room has cooled) |
 | `OVENBIRD_CONTROL_STOVE_REENTRY_HOLD_S` | `900` | after an episode ended on an untrusted room value, how long the value must be trusted again before the detection re-enters |
 | `OVENBIRD_CONTROL_STOVE_REFERENCE_SIGNAL` / `_REFERENCE_FLOOR_C` / `_REFERENCE_BAND_K` | unset / `19` / `1.0` | a second room (e.g. the hall): below its floor the back-off shrinks, to none at floor − band; stale: the full back-off |
@@ -465,6 +497,7 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_WEATHER_ENABLED` / `_LATITUDE` / `_LONGITUDE` / `_LOCATION_SOURCE` | `false` / unset / unset / `ha_zone_home` | forecast (opt-in; Open-Meteo, no key; location rounded to 0.01°, else HA's `zone.home`); see Weather |
 | `OVENBIRD_WEATHER_SIM_FILE` | unset | simulation only: the simulator's Open-Meteo cache the simulated forecast derives from (synthetic winter when unset) |
 | `OVENBIRD_OPERATE_TOKEN` | unset | environment only: bearer token (≥ 32 characters) of the operate role (validate, switch off and on) |
+| `OVENBIRD_READ_TOKEN` | unset | environment only: bearer token (≥ 32 characters, different from the operate token and the admin password) of the read role only, for a job that pulls `export/*` and `insight/*`; it can never operate or change configuration |
 | `OVENBIRD_CONFIG_SEED` | unset | export file that becomes version 1 of an empty configuration store |
 | `OVENBIRD_ALLOW_COMMANDS` | `false` | publish guard, environment only |
 | `OVENBIRD_COMMAND_BROKERS` | empty | publish guard, environment only (`host` or `host:port`, comma-separated) |
@@ -482,6 +515,7 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_NOTIFY_DEADMAN_ALLOW_HTTP` | `false` | allow a plain `http` dead-man URL (a local checker) |
 | `OVENBIRD_NOTIFY_LANGUAGE` | `en` | language of the push titles and bodies (`en`, `nl`; store field, group `notify`) |
 | `OVENBIRD_ENVELOPE_RULE_INSTALLED` | `false` | the owner declares the HeishaMon envelope fallback rule installed (trial checklist, `system/about`); the rule text is on the System page and in `system/about`, see `docs/deploy.md` |
+| `OVENBIRD_PUMP_PRO_ENABLED` | `false` | pro mode for the pump settings (Settings → Pump protection, admin): seven more pump settings (quiet priority, powerful and holiday mode, the backup heater's outdoor temperature, delay and start/stop deltas) and the confirmed one-shot actions force defrost and error reset; these change how the pump itself behaves |
 | `OVENBIRD_SAFETY_*` | see Safety monitors | monitor thresholds and interval |
 | `OVENBIRD_SIMULATION` | `false` | environment only: the broker is a simulator (see Publish guard) |
 | `OVENBIRD_CLOCK_SPEED` / `_START` | `1` / now | simulation only: scaled service clock (the dev stack runs 60x from the simulator's start); publishing needs `OVENBIRD_SIMULATION=true` |
@@ -496,7 +530,7 @@ forgotten first. WebSocket handshakes from browsers must come from the service's
 origin (same scheme, host and port as the request) or one in
 `OVENBIRD_HTTP_ALLOWED_ORIGINS`. Roles: `read` (any authenticated request; without an
 admin password a loopback-only service serves requests without credentials as `read`),
-`operate` (`Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>`, same lockout as Basic) and
+`operate` (`Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>`, same lockout as Basic; a request with `Authorization: Bearer <OVENBIRD_READ_TOKEN>` is served as `read`) and
 `admin` (Basic admin, or the ingress source). Every state-changing request needs
 `Content-Type: application/json`, the header `X-Ovenbird-Request: 1`, an own or allowed
 `Origin` when sent, `Sec-Fetch-Site: same-origin` when sent, and a body of at most

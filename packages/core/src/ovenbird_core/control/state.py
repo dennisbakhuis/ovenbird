@@ -37,6 +37,18 @@ class StoveTrigger(StrEnum):
     HANDOVER = "handover"
 
 
+class PowerCause(StrEnum):
+    """Why ovenbird has the pump switched off (its own power-off episode).
+
+    ``schedule``: a ``pump_power`` entry of the time schedule
+    (:mod:`ovenbird_core.control.schedule`) asks the pump off.
+    """
+
+    STOVE = "stove"
+    SUMMER = "summer"
+    SCHEDULE = "schedule"
+
+
 @dataclass(frozen=True, slots=True)
 class OvenbirdState:
     """Controller state carried from tick to tick (monotonic seconds for times).
@@ -67,6 +79,8 @@ class OvenbirdState:
         Non-defrost run time since the ramp started.
     ramp_cap
         Current ramp cap in °C.
+    ramp_restarts
+        Restarts of the ramp's hold phase in the current run (frequency-based restart).
     pump_duty
         Last desired max pump duty.
     quiet_level
@@ -81,6 +95,9 @@ class OvenbirdState:
     room_lost_at
         When the room value went stale or implausible (the held offset fades
         from then).
+    room_untrusted_since
+        Since when the room sensor has given no trusted value (tracked only with the
+        room-sensor fallback; ``None`` while it is trusted).
     integral_at_life_k
         Integrator at the room sensor's last proof of life (``on_change``), kept
         while the value is lost; a device silent beyond ``alive_decay_start_s``,
@@ -125,6 +142,38 @@ class OvenbirdState:
         When the slow mean took its first sample (the switch waits one time constant).
     summer_active
         The summer switch is on.
+    power_owner
+        ovenbird switches (or has switched) the pump off for this cause; ``None``
+        outside such an episode. Kept until the pump reports on again after ovenbird
+        asked for it, or until the episode ends after a wall override.
+    power_sent
+        The off intent of the episode was issued in a sending mode (not in shadow):
+        ovenbird asks the pump off. This alone claims nothing.
+    power_verified
+        The command adapter verified ovenbird's own ``SetHeatpump 0`` of the episode
+        (the pump read back off after it): from here on the off is ovenbird's.
+    power_off_seen
+        The pump reported off as ovenbird's own off during the episode.
+    power_wall_override
+        The pump was switched on at the panel during the episode; ovenbird leaves it on
+        until the episode ends.
+    power_on_wanted
+        The episode is over and ovenbird asks the pump on again.
+    power_off_at
+        When ovenbird decided to switch the pump off, and once verified, when the pump
+        confirmed it (the minimum off time counts from there).
+    power_on_at
+        When the pump was last seen switching on (the minimum on time counts from here).
+    power_panel_off
+        The pump was off at the panel at the last tick.
+    schedule_met
+        The time schedule's latched condition verdicts (bit ``i``: the conditions of
+        entry ``i`` held at the last check).
+    schedule_checked_at
+        When the schedule's conditions were last checked (``None``: not yet, or the
+        schedule has no conditions).
+    schedule_sig
+        Signature of the schedule the verdicts belong to (``None`` without a schedule).
     """
 
     setpoint: int | None = None
@@ -139,12 +188,14 @@ class OvenbirdState:
     ramp_phase: RampPhase = RampPhase.IDLE
     ramp_elapsed_s: float = 0.0
     ramp_cap: float | None = None
+    ramp_restarts: int = 0
     pump_duty: int | None = None
     quiet_level: int | None = None
     crosscheck_offset_k: float | None = None
     crosscheck_since: float | None = None
     crosscheck_latched: float | None = None
     room_lost_at: float | None = None
+    room_untrusted_since: float | None = None
     integral_at_life_k: float | None = None
     stove_source: StoveSource | None = None
     stove_trigger: StoveTrigger | None = None
@@ -167,11 +218,38 @@ class OvenbirdState:
     summer_mean_at: float | None = None
     summer_mean_from: float | None = None
     summer_active: bool = False
+    power_owner: PowerCause | None = None
+    power_sent: bool = False
+    power_verified: bool = False
+    power_off_seen: bool = False
+    power_wall_override: bool = False
+    power_on_wanted: bool = False
+    power_off_at: float | None = None
+    power_on_at: float | None = None
+    power_panel_off: bool = False
+    schedule_met: int = 0
+    schedule_checked_at: float | None = None
+    schedule_sig: int | None = None
 
     @property
     def stove_active(self) -> bool:
         """Whether a wood-stove episode is active."""
         return self.stove_source is not None
+
+    @property
+    def power_tracked(self) -> bool:
+        """Whether any pump power entry differs from its default."""
+        return (
+            self.power_owner is not None
+            or self.power_sent
+            or self.power_verified
+            or self.power_off_seen
+            or self.power_wall_override
+            or self.power_on_wanted
+            or self.power_off_at is not None
+            or self.power_on_at is not None
+            or self.power_panel_off
+        )
 
     @property
     def held_integral_k(self) -> float:
@@ -181,8 +259,13 @@ class OvenbirdState:
     def as_flat(self) -> dict[str, StateValue]:
         """Return the state as a flat, JSON-friendly mapping.
 
-        The summer switch's entries are present only once its slow mean has a value,
-        so a configuration without the switch records exactly what it did before.
+        The ramp's restart count is present only while it is above zero, the room
+        sensor's untrusted time only while the fallback tracks it, the summer switch's
+        entries only once its slow mean has a value,
+        and the pump power entries only once one of them left its default
+        (``power_verified`` only during an episode of ovenbird's), the time schedule's
+        only with a schedule, so a configuration without these features records exactly
+        what it did before.
         """
         flat: dict[str, StateValue] = {
             "setpoint": self.setpoint,
@@ -222,11 +305,34 @@ class OvenbirdState:
             "stove_step_low_at": self.stove_step_low_at,
             "stove_fault": self.stove_fault,
         }
+        if self.ramp_restarts:
+            flat["ramp_restarts"] = self.ramp_restarts
+        if self.room_untrusted_since is not None:
+            flat["room_untrusted_since"] = self.room_untrusted_since
         if self.summer_mean_c is not None or self.summer_active:
             flat |= {
                 "summer_mean_c": self.summer_mean_c,
                 "summer_mean_at": self.summer_mean_at,
                 "summer_mean_from": self.summer_mean_from,
                 "summer_active": self.summer_active,
+            }
+        if self.power_tracked:
+            flat |= {
+                "power_owner": None if self.power_owner is None else self.power_owner.value,
+                "power_sent": self.power_sent,
+                "power_off_seen": self.power_off_seen,
+                "power_wall_override": self.power_wall_override,
+                "power_on_wanted": self.power_on_wanted,
+                "power_off_at": self.power_off_at,
+                "power_on_at": self.power_on_at,
+                "power_panel_off": self.power_panel_off,
+            }
+            if self.power_owner is not None or self.power_verified:
+                flat["power_verified"] = self.power_verified
+        if self.schedule_sig is not None:
+            flat |= {
+                "schedule_met": self.schedule_met,
+                "schedule_checked_at": self.schedule_checked_at,
+                "schedule_sig": self.schedule_sig,
             }
         return flat

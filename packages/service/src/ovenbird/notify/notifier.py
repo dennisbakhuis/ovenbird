@@ -444,13 +444,20 @@ class Notifier:
             if code in SILENT_CODES or not self._qualifies(alarm.severity):
                 continue
             if code not in self._notified and code not in self.pending:
-                self._put(self._raised(code, alarm.severity, alarm.message, now))
+                self._put(self._raised(code, alarm.severity, alarm.message, now, alarm.detail))
 
     def _qualifies(self, severity: Severity) -> bool:
         """Return whether a severity reaches the minimum to notify."""
         return SEVERITY_RANK[severity] >= SEVERITY_RANK[self.min_severity]
 
-    def _raised(self, code: str, severity: Severity, detail: str, now: float) -> Message:
+    def _raised(
+        self,
+        code: str,
+        severity: Severity,
+        detail: str,
+        now: float,
+        extras: Mapping[str, Any] | None = None,
+    ) -> Message:
         """Return the message telling that an alarm is raised.
 
         Parameters
@@ -463,9 +470,12 @@ class Notifier:
             Detail text of the alarm.
         now
             Current Unix time.
+        extras
+            The alarm's structured detail (picks the advice, see
+            :func:`~ovenbird.notify.text.alarm_text`).
         """
         lang = self.language
-        text = alarm_text(code, lang)
+        text = alarm_text(code, lang, extras)
         lines = [f"{word(severity.value, lang)}."]
         if text.you:
             lines.append(f"{word('you', lang)} {text.you}")
@@ -579,7 +589,7 @@ class Notifier:
         now = self._monotonic()
         if event.event is AlarmEventKind.RAISED:
             if self._qualifies(event.severity):
-                self._put(self._raised(code, event.severity, event.message, now))
+                self._put(self._raised(code, event.severity, event.message, now, event.detail))
             return
         if event.event is not AlarmEventKind.CLEARED:
             return

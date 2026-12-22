@@ -11,6 +11,7 @@ export const TERM_FIELD: Readonly<Record<string, string>> = {
   cycling_floor: 'control_cycling_enabled',
   stove: 'control_stove_backoff_k',
   safety: 'control_min_setpoint_c',
+  schedule: 'control_schedule_entries',
 };
 
 /**

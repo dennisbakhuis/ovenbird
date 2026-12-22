@@ -29,6 +29,7 @@
   import Why from '$ui/Why.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
   import { modeView } from '$lib/core/mode';
+  import { role } from '$lib/core/role.svelte';
   import ActivityTimeline from '$components/activity/ActivityTimeline.svelte';
   import {
     groupCommands,
@@ -47,13 +48,20 @@
   import Health from './Health.svelte';
   import Details from '$ui/Details.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
+  import HeishaMonCard from '$components/status/HeishaMonCard.svelte';
   import ProblemCard from '$components/status/ProblemCard.svelte';
   import RollbackDialog from '$components/settings/RollbackDialog.svelte';
   import { cfg } from '$lib/core/cfg.svelte';
   import { fieldHash } from '$lib/settings/sections';
   import { notifyHealth } from '$lib/notify/notifyHealth.svelte';
   import { setupProgress } from '$lib/setup/progress.svelte';
-  import { deriveProblems, headline, holdFact, undoTarget } from '$lib/status/problems';
+  import {
+    countedProblems,
+    deriveProblems,
+    headline,
+    holdFact,
+    undoTarget,
+  } from '$lib/status/problems';
   import { problemTitle } from '$lib/status/problemTitle';
   import { buildHash } from '$lib/core/router.svelte';
 
@@ -89,17 +97,18 @@
     }),
   );
   const headlineKind = $derived(headline(problems, mode));
+  const counted = $derived(countedProblems(problems));
   const headlineText = $derived(
     headlineKind === 'one'
-      ? t('statusHeadOne', { what: problemTitle(problems[0]!) })
+      ? t('statusHeadOne', { what: problemTitle(counted[0]!) })
       : headlineKind === 'many'
-        ? t('statusHeadMany', { n: problems.length })
+        ? t('statusHeadMany', { n: counted.length })
         : t(`statusHead_${headlineKind}` as 'statusHead_allGood'),
   );
   const headlineTone = $derived(
-    problems.some((problem) => problem.severity === 'critical')
+    counted.some((problem) => problem.severity === 'critical')
       ? 'stopped'
-      : problems.length > 0
+      : counted.length > 0
         ? 'limited'
         : headlineKind === 'allGood'
           ? 'ok'
@@ -278,6 +287,11 @@
 
   $effect(() => {
     void live.decisionSeq;
+    if (role.admin === false) {
+      audit = [];
+      auditState = 'forbidden';
+      return;
+    }
     const from = new Date(windowFrom);
     const to = new Date(windowTo);
     const controller = new AbortController();
@@ -442,6 +456,10 @@
 
 <div class="grid top">
   <div class="span-12" data-help="status.mode"><ModeCard {ctl} {live} /></div>
+</div>
+
+<div class="grid top">
+  <div class="span-12"><HeishaMonCard {live} /></div>
 </div>
 
 <Details summary={t('statusHealthDetails')} id="status-health" testid="status-health-details">

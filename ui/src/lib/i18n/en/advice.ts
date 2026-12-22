@@ -66,6 +66,18 @@ export const advice = {
     'Room correction, if on, keeps raising the water temperature within its limit; the alarm itself changes nothing.',
   alarmYou_room_below_floor:
     'Check for open windows or closed valves. If the house is cold in all weather, raise the heating curve.',
+  alarmNow_room_below_floor_off_schedule:
+    'The pump stays switched off: a pump-off entry of the time schedule is in effect, until a pump-on entry switches it on again.',
+  alarmYou_room_below_floor_off_schedule:
+    'If the house should not get this cold, add or move a pump-on entry in the time schedule (Settings → Comfort & away), or remove the pump-off entry.',
+  alarmNow_room_below_floor_off_summer:
+    'The pump stays switched off for the summer switch, until the summer switch ends.',
+  alarmYou_room_below_floor_off_summer:
+    'If it is too cold for summer, switch off the summer pump power-off or raise the summer switch temperatures (Settings → Comfort & away).',
+  alarmNow_room_below_floor_off_stove:
+    'ovenbird has the pump switched off for the wood stove; it switches it on again when the room drops below the on temperature or the stove episode ends.',
+  alarmYou_room_below_floor_off_stove:
+    'Check the room sensor and the stove. ovenbird switches the pump on again by itself.',
   alarmNow_room_sensor_silent:
     'Room correction is paused: it runs on the heating curve, and a warming correction fades out over 24 hours.',
   alarmYou_room_sensor_silent:
@@ -137,4 +149,8 @@ export const advice = {
   alarmNow_mqtt_connection_reverted: 'Keeps running on the previous broker, as before the change.',
   alarmYou_mqtt_connection_reverted:
     "Check the new broker's address, port, user name and HeishaMon base, test it again under MQTT and save it once the test finds HeishaMon data.",
+  alarmNow_pump_off_panel:
+    'The pump is switched off at the wall panel; ovenbird sends nothing until it is on again. Reading and recording go on.',
+  alarmYou_pump_off_panel:
+    'Switch the pump on at the wall panel when you want heating again. The pump keeps its own frost protection while it has power.',
 };

@@ -1,7 +1,8 @@
 """The command adapter: queue, de-duplication, release, verification and retries.
 
 :class:`CommandAdapter` (pure state machine, no I/O) turns arbiter requests into
-commands: a closed allowlist of three settings, integer clamps to the safety limits,
+commands: a closed allowlist of four settings (the pump's power only as ``0``/``1``, and
+``0`` only with the power-off rule configured), integer clamps to the safety limits,
 a serial queue (one command in flight, the newest value per setting queued, values
 the controller no longer wants dropped) with a minimum spacing, effect verification
 with retries and an alarm plus hold when they run out, a per-day write budget, and
@@ -21,15 +22,17 @@ from ovenbird.control.adapter.base import (
     _Pending,
 )
 from ovenbird.control.adapter.model import (
+    CONTROLLER_KINDS,
     LOGGER,
+    POWER_SIGNAL,
     SAFETY_REASON,
-    VERIFY_SIGNALS,
     Command,
     CommandEvent,
     CommandKind,
     CommandStatus,
     Reader,
     reported_int,
+    reported_value,
     verify_signal,
 )
 from ovenbird.control.adapter.settings import SettingsMixin
@@ -40,6 +43,7 @@ from ovenbird_core import (
     HeishaMonStatus,
     HeishaSignal,
     Instant,
+    PumpAction,
     PumpSetting,
 )
 from ovenbird_core.control import CommandIntent, IntentKind, SafetyLimits
@@ -86,10 +90,15 @@ class CommandAdapter(SettingsMixin):
         tuple
             The command (``None`` when refused) and a note (clamp or refusal reason).
         """
-        if intent.kind not in VERIFY_SIGNALS:
+        if intent.kind not in CONTROLLER_KINDS:
             return None, f"{intent.kind!r} is not an allowed setting"
         if type(intent.value) is not int:
             return None, f"value {intent.value!r} is not an integer"
+        if intent.kind is IntentKind.PUMP_POWER:
+            if intent.value not in (0, 1):
+                return None, f"pump power {intent.value} is neither 0 (off) nor 1 (on)"
+            if intent.value == 0 and not self.config.power_off:
+                return None, "switching the pump off is not configured"
         low, high = self.config.clamp_range(intent.kind)
         value = min(max(intent.value, low), high)
         note = "" if value == intent.value else f"clamped from {intent.value} to [{low}, {high}]"
@@ -259,11 +268,11 @@ class CommandAdapter(SettingsMixin):
             Signal reader.
         """
         flying = self._in_flight
-        if flying is None:
+        if flying is None or flying.command.action:
             return
         command = flying.command
         view = read(verify_signal(command.kind))
-        reported = reported_int(view)
+        reported = reported_value(command.kind, view)
         took = now.monotonic - flying.sent_at.monotonic
         timed_out = took >= self.config.verify_timeout_s
         shown = view is not None and reported == command.value and flying.sent_at < view.observed
@@ -283,6 +292,8 @@ class CommandAdapter(SettingsMixin):
             if isinstance(command.kind, PumpSetting):
                 self._known[command.kind] = command.value
                 self._confirm_setting(now, command.kind, why)
+                return
+            if isinstance(command.kind, PumpAction):
                 return
             self._verified[command.kind] = command.value
             self._own[command.kind] = command.value
@@ -469,6 +480,48 @@ class CommandAdapter(SettingsMixin):
         self._emit(now, command, CommandStatus.QUEUED, 0, detail)
         return self._release(now, command, 1)
 
+    def set_power_off(self, allowed: bool) -> None:
+        """Follow a new configuration's power-off rule (whether ``SetHeatpump`` 0 may go out)."""
+        self.config = replace(self.config, power_off=allowed)
+
+    def _drop_while_pump_off(self, now: Instant, read: Reader) -> None:
+        """Drop queued duty and quiet commands while the pump reports itself switched off."""
+        if reported_int(read(POWER_SIGNAL)) != 0:
+            return
+        for kind in (IntentKind.MAX_PUMP_DUTY, IntentKind.QUIET_MODE):
+            pending = self._queue.pop(kind, None)
+            if pending is None:
+                continue
+            self.counters.superseded += 1
+            self._emit(
+                now,
+                pending.command,
+                CommandStatus.DROPPED,
+                pending.attempt - 1,
+                "the pump is switched off; not sent",
+            )
+
+    def _drop_switch_off_when_off(self, now: Instant, read: Reader) -> None:
+        """Drop a queued switch-off while the pump already reports itself off.
+
+        The off is not ovenbird's to claim (the panel or another controller switched it
+        off first); the controller sees the panel's off and asks nothing more.
+        """
+        pending = self._queue.get(IntentKind.PUMP_POWER)
+        if pending is None or pending.command.value != 0:
+            return
+        if reported_int(read(POWER_SIGNAL)) != 0:
+            return
+        del self._queue[IntentKind.PUMP_POWER]
+        self.counters.superseded += 1
+        self._emit(
+            now,
+            pending.command,
+            CommandStatus.DROPPED,
+            pending.attempt - 1,
+            "the pump already reports off (switched off at the panel); not sent",
+        )
+
     def _drop_duty_in_defrost(self, now: Instant, read: Reader) -> None:
         """Drop a queued maximum-duty command while the pump defrosts and sets its own duty."""
         pending = self._queue.get(IntentKind.MAX_PUMP_DUTY)
@@ -487,10 +540,16 @@ class CommandAdapter(SettingsMixin):
     def _next(self, read: Reader) -> CommandKind | None:
         """Return the kind of the next queued command that may be sent now.
 
-        During a safety hold only a lowered water setpoint may go out.
+        During a safety hold only a lowered water setpoint may go out; a switch-off waits
+        in the queue while the pump defrosts or does not freshly report itself on.
         """
         held = self.safety_hold
+        defrosting = reported_int(read(HeishaSignal.DEFROSTING_STATE)) == 1
+        powered = reported_int(read(POWER_SIGNAL)) == 1
         for kind, pending in self._queue.items():
+            switch_off = kind is IntentKind.PUMP_POWER and pending.command.value == 0
+            if switch_off and (defrosting or not powered):
+                continue
             if not held:
                 return kind
             if kind is not IntentKind.WATER_SETPOINT:
@@ -530,7 +589,12 @@ class CommandAdapter(SettingsMixin):
            instead (no hold, see :meth:`_rule_correction`);
         3. nothing during a mode problem or a foreign-writer/verification hold; a
            queued maximum pump duty is dropped while ``Defrosting_State`` reads 1
-           (the pump drives its own duty during a defrost and ignores the setting);
+           (the pump drives its own duty during a defrost and ignores the setting),
+           queued duty and quiet commands and a queued switch-off while
+           ``Heatpump_State`` reads 0 (the pump is switched off; an off ovenbird did not
+           publish is not its own), and a switch-off waits while the pump defrosts or
+           does not freshly report itself on (so a later read-back of 0 is a change
+           after ovenbird's publish, never an off that was already there);
         4. during the **safety hold** (any other critical alarm) only queued water
            setpoint decreases (below the reported value) are released;
         5. otherwise the oldest queued command, subject to spacing and budget.
@@ -551,9 +615,11 @@ class CommandAdapter(SettingsMixin):
             :meth:`published` or :meth:`publish_failed`.
         """
         self._roll_day(now)
+        self.expire_operator(now)
         self._watch_board(now, board)
         self._expire_hold(now)
         self._watch_settings(now, read)
+        self._watch_action(now, read)
         if self.guard.hold.active:
             self._verify(now, read)
             self._verified.clear()
@@ -573,6 +639,8 @@ class CommandAdapter(SettingsMixin):
         if correction is not None:
             return correction
         self._drop_duty_in_defrost(now, read)
+        self._drop_while_pump_off(now, read)
+        self._drop_switch_off_when_off(now, read)
         self._drop_operator(now, read)
         if self.hold_reason is not None or self._in_flight is not None or not self._queue:
             return None
@@ -606,16 +674,32 @@ class CommandAdapter(SettingsMixin):
         attempt = flying.attempt if flying is not None and flying.command == command else 1
         self._emit(now, command, CommandStatus.SENT, attempt, f"published to {command.topic}")
         LOGGER.info("command %s=%d sent (attempt %d)", command.kind.value, command.value, attempt)
+        self._start_watch(command, now)
 
     def publish_failed(self, command: Command, now: Instant, error: str) -> None:
-        """Put ``command`` back at the head of the queue after a failed publish."""
+        """Put ``command`` back at the head of the queue after a failed publish.
+
+        A one-shot action is not put back: the publish may have reached the pump (a
+        PUBACK timeout), so it concludes as ``failed`` and is never sent again. An
+        operator's setting goes back with a new request time, so it expires when the
+        link stays down.
+        """
         flying = self._in_flight
         if flying is None or flying.command != command:
             return
         self._in_flight = None
-        if not command.corrective and command.kind not in self._queue:
-            self._queue = {command.kind: _Pending(command, flying.attempt), **self._queue}
         LOGGER.warning("publishing %s failed: %s", command.topic, error)
+        if command.action:
+            self.counters.failed += 1
+            detail = (
+                f"publishing to {command.topic} failed ({error}); it may have reached the "
+                "pump; not retried"
+            )
+            self._emit(now, command, CommandStatus.FAILED, flying.attempt, detail)
+            return
+        if not command.corrective and command.kind not in self._queue:
+            since = now.monotonic if command.operator else None
+            self._queue = {command.kind: _Pending(command, flying.attempt, since), **self._queue}
 
     def status(self, now: Instant | None = None) -> dict[str, Any]:
         """Return the API form of the adapter state."""

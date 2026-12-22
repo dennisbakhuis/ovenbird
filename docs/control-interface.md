@@ -35,9 +35,13 @@ class ControlInputs:
     mode: Mode                       # off | shadow | auto | manual
     override: Override | None        # manual setpoint/boost/stove request with expiry
     actual: PumpActual               # what the pump currently reports as applied (Z1 water target,
-                                     # max pump duty, quiet mode, heating mode), with freshness
+                                     # max pump duty, quiet mode, heating mode, Heatpump_State),
+                                     # with freshness
     room_override: Override | None = None  # temporary room target (room_target or away),
                                      # next to `override` so a stove request can coexist
+    power_command: PowerCommand = PowerCommand.NONE  # what became of ovenbird's own
+                                     # SetHeatpump 0 of its power-off episode, as the command
+                                     # adapter reports it: none | queued | sent | verified
 ```
 
 The caller resolves the room sensor into a `RoomInput`, so the controller does not need to
@@ -217,7 +221,8 @@ the integrator for afterwards.
   neither the full back-off nor none; the service raises `stove_reference_missing`).
   Start ramp, cycling
   floor, rounding/deadband/dwell, the defrost and DHW rules and the safety clamps apply as
-  always: the pump never switches off, "off" is the low setpoint. The reason is `stove`
+  always: by default the pump stays on and "off" is the low setpoint; only with
+  the opt-in power-off rule (below) ovenbird switches the pump off. The reason is `stove`
   unless a binding (a hold, the start ramp, the cycling floor, a safety clamp) decides.
 - **Exit** (automatic): an automatic episode stays active while the trusted room value is
   above the exit threshold `comfort + enter_above_k − exit_hysteresis_k`. It ends below
@@ -254,6 +259,202 @@ the integrator for afterwards.
   `stove` term with a note; the decision note starts with "Wood-stove mode (auto, level at
   23.4 °C, 1 h 20 m): room PI paused with the integrator held at +0.4 K; …".
 
+## Pump power
+
+`PumpActual.heatpump_state` carries `main/Heatpump_State` (1 on, 0 off).
+
+- **Wall panel** (always): a pump that reports 0 while ovenbird did not switch it off
+  refuses the tick with `pump_off_panel`: no intents at all, the integrator frozen
+  (`frozen_by` `pump_off_panel`), the stove detection held, and an episode of ovenbird's
+  whose switch-off was not verified yet is dropped (ovenbird never switches that pump
+  on). Switched on again, control resumes with the start ramp and the kept integrator.
+  While ovenbird has the pump off itself the controller keeps deciding (`frozen_by`
+  `pump_off`).
+- **Power-off rule** (opt-in, `OvenbirdConfig.power`, a `PowerConfig`; `None` or both
+  causes off disables it): intent `pump_power` (0 off with reason `stove`, `summer` or
+  `schedule`, 1 on with `pump_power_on`). Off during a stove episode with a trusted room
+  at or above the off threshold (`stove`), while the summer switch is on (`summer`), or
+  while a `pump_power` 0 entry of the time schedule is in effect (`schedule`, see Time
+  schedules). Thresholds:
+  `mode` `absolute` (`off_c` 23.0 °C, `on_c` 22.5 °C) or `relative` to the room target
+  in effect, comfort plus a boost or away shift (`off_k` 2.0 K, `on_k` 1.5 K). Dwell:
+  `min_off_s` 20 min from the verified switch-off (not for an immediate switch-on),
+  `min_on_s` 30 min. The switch-off waits for a defrost, a DHW run, a known pump power
+  and the compressor's minimum-run window (`CyclingConfig.min_run_s` after a start ovenbird
+  saw). On again when the episode or summer ends, the room drops below the on threshold
+  or loses trust; at once when the rule is removed or the mode is manual. A summer
+  switch whose slow mean was reset (a stale restart) does not end a summer off while
+  the mean warms up, unless the young mean already lies below the switch's on
+  threshold. Shadow records "would switch …" and never claims ownership; in `off`
+  (refused) and shadow no power intent goes out while ovenbird owns the off, so the
+  pump stays off. A "would switch off" episode handed to a sending mode (Shadow to Auto,
+  a resume) passes the same checks as a new switch-off first (defrost, DHW, known power,
+  the compressor's minimum run, `min_on_s`): until then the note says "… asks the pump
+  off, but not yet: …" and no intent goes out. A holding tick repeats ovenbird's
+  switch-off only while the rule still allows its cause; once the cause was switched off
+  it repeats nothing and the next controlled tick switches the pump on at once.
+- **Ownership** (`OvenbirdState`): `power_owner` (`stove` | `summer` | `schedule`;
+  set while ovenbird asks the pump off; it passes between causes without a switch-on,
+  see Time schedules), `power_sent` (asked in a sending
+  mode; claims nothing), `power_verified` (the adapter verified ovenbird's own
+  `SetHeatpump 0`: only now is the off ovenbird's), `power_off_seen`,
+  `power_wall_override` (switched on at the panel during ovenbird's own off: it stays on
+  until no cause holds the episode any more (the stove episode, the summer switch and
+  the scheduled off period ended) or the cause is no longer configured;
+  room threshold, room trust and manual mode do not end it), `power_on_wanted`,
+  `power_off_at` (the verification time once verified), `power_on_at`,
+  `power_panel_off`. An off seen while ovenbird's switch-off is `sent` counts as
+  ovenbird's pending the verification; an off seen while it is `none` or `queued` is
+  the panel's. An episode that ends before the verification switches nothing on (one
+  still `sent` is awaited first). Residual race: a wall "off" within the seconds
+  between ovenbird's publish and the read-back is indistinguishable from ovenbird's own
+  and counts as ovenbird's; a restart in that window loses the in-flight state and
+  counts the off as the panel's. A hold repeats the episode's off intent, and its on
+  intent only after a verified off.
+- **Record**: with the rule configured, the pump reporting off or ownership kept, every
+  decision adds `pump_power` (`on` | `off_ovenbird` | `off_panel` | `unknown`) and, with
+  the rule or during an episode, `power_command`; with the rule also `power_mode`,
+  `power_off_c`, `power_on_c`; the `power_*` state keys appear only while not at their
+  defaults; the note ends with a "Pump power: …" sentence ("asking the pump off",
+  "switching the pump off …: nothing sent yet / the command waits in the queue / sent,
+  waiting for the pump to confirm", "off by ovenbird", "switching the pump on again").
+  Records without the rule and with the pump on are unchanged.
+
+## Time schedules
+
+`OvenbirdConfig.schedule` (a `ScheduleConfig`, `ovenbird_core.control.schedule`; `None`
+disables it, the service sets it from `control_schedule_*`) holds up to 16 weekly
+entries: an id (1 to 99, unique), weekdays, a local time `HH:MM` in `timezone`
+(`control_timezone`), an action with its value, optional conditions and an enabled flag.
+
+| Action | Slot | Value |
+|---|---|---|
+| `room_comfort` | `room` | none: `comfort_room_c` |
+| `room_setback` | `room` | none: comfort − `setback_k` (2 K; 0.5 to 6 K) |
+| `room_target` | `room` | °C, 10 to 25 |
+| `quiet` | `quiet` | level 0 to 3 |
+| `pump_power` | `power` | 0 off, 1 on; only with `power` (`control_schedule_power`); an enabled 0 entry without an enabled 1 entry keeps the pump off until the schedule changes (warning `schedule_power_never_on`) |
+| `stove_detection` | `stove` | 0 off, 1 on: the automatic wood-stove detection |
+| `summer_switch` | `summer` | 0 off, 1 on: the summer switch may act |
+| `day_shift` | `day_shift` | 0 off, 1 on: a `rule` plan slice (the sun day shift) applies |
+
+- **State-based**: per slot the entry in effect is the one whose latest occurrence
+  (looking back up to 8 days) is the most recent at or before now. Nothing fires on an
+  edge: a restart, a configuration change or an outage lands in the state the schedule
+  describes, and a slot without an entry leaves its feature as configured.
+- **Clock**: an entry at a time that does not exist (daylight saving time starts)
+  occurs at the next valid minute (02:30 becomes 03:00); a time that exists twice
+  occurs once, at its first instance. Two entries of one slot at one instant: the later
+  clock time wins, then the later one in the list (the service refuses two enabled
+  entries of one slot at the same time on a common day, `schedule_clash`).
+- **Conditions** (`outside_above_c`, `outside_below_c`, `room_above_c`, `room_below_c`):
+  positive "applies only while" conditions on the curve's outside value and the trusted
+  room value (HeishaMoNR's scheduler uses blocking conditions instead). An entry whose
+  conditions fail is skipped: its slot falls back to the entry in effect before it.
+  **Latched**: the verdict is taken when the entry takes effect (its occurrence passes,
+  or the first tick after a start or a schedule change) and re-checked at most every
+  `recheck_s` (30 min; 5 min to 2 h) with 0.5 K of hysteresis once it holds; a value
+  unknown at a check keeps the previous verdict. Continuous conditions would flip the
+  room target, the quiet level or the pump's power on a value hovering around the
+  limit; a verdict latched for good would not follow a night that turned frosty or
+  survive a restart. `OvenbirdState.schedule_met` (bit per entry position),
+  `schedule_checked_at` and `schedule_sig` (the schedule's checksum; another one drops
+  the verdicts) keep them; they appear in the flat state only with a schedule.
+- **Precedence** per slot (higher rows win; "plan" is the plan slice, which always
+  stays on top of the room target in effect):
+
+| Slot | Order |
+|---|---|
+| room target | away > boost (`room_override`) > schedule > comfort; a stove episode or the summer switch pauses a scheduled target (`schedule_room_paused` `stove` / `summer` / `room_target`); the plan's room offset adds to the target in effect; the stove's relative thresholds (entry shift, `relative` power thresholds) use the target in effect |
+| quiet level | the higher of the quiet windows' level and a `quiet` entry; the start level and the defrost choice act on that as before |
+| pump power | the wall panel (off: refusal, nothing sent; on during ovenbird's off: wins until no cause holds) > the owner causes schedule > summer > stove; a `pump_power` 1 entry only ends the schedule's own off |
+| stove detection | a manual stove request > the `stove_detection` entry > `StoveConfig.auto` (an entry 0 also ends an automatic episode) |
+| summer switch | the `summer_switch` entry 0 keeps the switch from acting (no minimum, no summer power-off); the slow mean keeps running |
+| day shift | the `day_shift` entry 0 pauses `rule` slices (`PlanPause` `schedule`); optimiser slices are not affected |
+
+- **Power ownership**: a new episode takes the highest cause that asks the pump off
+  (schedule, summer, stove). During an episode a higher cause that asks takes over, and
+  when the owner's cause ends a lower one that still asks does, without switching the
+  pump on in between: the off stays verified and ovenbird's, `power_off_at` (the
+  minimum off time) keeps running from the first switch-off, a wall override stays, and
+  the episode ends only when no cause holds. A scheduled off obeys the same rules as
+  the others: the minimum on time and the compressor's minimum run before the
+  switch-off, no switch-off in a defrost or a DHW run, the minimum off time before the
+  switch-on, a panel off blocks it (ovenbird never switches a panel's off on), a wall
+  on holds until the scheduled off period ends, and ovenbird owns the off only after
+  its own `SetHeatpump 0` is verified. Without `ScheduleConfig.power` (and
+  `PowerConfig.schedule`) a power entry is ignored and no power intent is ever made for
+  the schedule.
+- **Record**: reason `schedule` while the scheduled room target is not comfort and no
+  stronger reason applies; term `schedule` (K; with a PI room the shift moves the room
+  target and the term is 0, without one it maps to water through the curve slope,
+  clamped to `plan_max_water_k`); per slot in effect `schedule_<slot>_entry` and
+  `schedule_<slot>` (°C for the room, the level, 0/1 for a switch), and
+  `schedule_room_paused`. The note gets a clause before the plan's
+  ("schedule: setback 18.0 °C since 23:00 (Mon-Fri entry 3)") and a sentence for the
+  other slots ("Schedule: quiet level 2 since 22:00 (daily entry 5)"). Shadow records
+  what a scheduled power entry would do ("would switch …"); `off` and pause behave as
+  for every other intent.
+
+## HeishaMoNR control options
+
+Four opt-in choices that HeishaMoNR makes differently. Each default keeps the behaviour
+above, and a record made with the defaults is byte for byte the one made before they
+existed.
+
+- **Room correction cap** (`RoomFeedbackConfig.upper_limit_k`, unset by default, 0 to
+  15 K). The room feedback is clamped to `[−output_limit_k, upper_limit_k]` instead of
+  `±output_limit_k`: `output_limit_k` (0 to 5 K, 3 K) stays the cooling limit and the
+  default of the heating one. HeishaMoNR's "incremental setpoints" raise the water by up
+  to a custom maximum (around +15 K) when the room is far too cold. The integrator's
+  upper clamp scales in the same ratio (`integral_limit_k · upper / output`), so the
+  larger correction can also be held at rest; its lower clamp stays `integral_limit_k`,
+  and anti-windup stops it at either limit. The held offset of a lost room value is at
+  most the upper limit. The safety envelope and the maximum supply still clamp the sum
+  afterwards. In the service a cap above 5 K needs pro mode (`pump_pro_enabled`): the
+  validation error `upper_limit_needs_pro` refuses it without pro mode, and refuses
+  switching pro mode off while the cap is above 5 K, so the cap in effect is always the
+  one configured (never clamped behind the operator's back).
+- **Frequency-based soft start** (`StartRampConfig.restart`, off). When the start ramp's
+  hold phase ends (its non-defrost run time reaches `hold_s`) while the compressor still
+  runs above its relaxed frequency, the hold starts again (`ramp_elapsed_s` back to 0,
+  `ramp_restarts` + 1), at most `max_restarts` (7) times per run; a new run starts the
+  count again. The relaxed frequency is `relaxed_hz` (21 Hz), or `tcap_hz` (36 Hz) for a
+  T-CAP unit (`tcap`) below `tcap_below_c` (5 °C) of the pump's outside temperature or
+  without one. The restart is checked once, at the end of each hold, as HeishaMoNR's
+  SoftStart (v2) checks once when its phase 1 ends; the cap keeps tracking the outlet
+  and never drops. The `start_ramp` note says "hold restarted 1 of 7 times"; the record
+  adds `ramp_relaxed_hz` and, while above zero, `ramp_restarts`.
+- **Quiet level during a defrost** (`QuietStartConfig.defrost`: `keep` | `default_level`,
+  `keep`). With quiet mode around a start, `keep` repeats the level of the tick before the
+  defrost. `default_level` asks for the scheduled level (level 0 outside the quiet
+  windows) from the first tick that sees `Defrosting_State` 1, as HeishaMoNR's quiet-mode
+  add-on and quiet mode manager send their default level at the defrost start; after the
+  defrost the usual rule applies again (the start window if it still runs, the armed
+  level while the compressor is off, else the schedule). The command adapter sends quiet
+  commands during a defrost (it drops only the pump duty there), so the level goes out at
+  the defrost start, spacing and budget permitting. The record adds `quiet_start_defrost`
+  and the note "defrost: quiet level 0 (the scheduled level)".
+- **Room-sensor fallback** (`OvenbirdConfig.room_fallback`, a `RoomFallbackConfig`;
+  `None`, off). Once the room sensor has given no trusted value (fresh and plausible) for
+  `after_s` (5 h; after a restart counted from its last proof of life), the room feedback
+  uses `signal` (`main/Room_Thermostat_Temp`) while that value is fresh, a number inside
+  `plausible_min_c` … `plausible_max_c` (5 … 35 °C: a zone without a thermostat reports
+  a constant such as −128 or −78) and changed within `max_held_s` (24 h; a change time
+  must be known). With the cross-check on the same signal its learned offset is taken
+  off. The fallback input has the thermostat's step (`step_k`, 1 K) and drives the PI and
+  its integrator like the room sensor: the lost sensor's rollback and its at-life mark do
+  not apply while the fallback is used, so the integrator follows the thermostat and
+  stays where the fallback left it when the fallback stops. It counts as reduced trust:
+  the wood-stove detection, the stove term and the pump power-off still see no trusted
+  room value, and a plan slice stays paused (`room_untrusted`). The room sensor takes
+  over at its first trusted value. The reason is `room_fallback`; the record adds `room_fallback`
+  (true while used), `room_fallback_signal`, `room_fallback_c`, `room_untrusted_s`,
+  `room_fallback_reason` (why the thermostat is not used although due),
+  `room_fallback_held_s` and `room_fallback_offset_k`, and the state
+  `room_untrusted_since`; the `room_feedback` term and the note start with "fallback room
+  input main/Room_Thermostat_Temp (no trusted room sensor value for 5.2 h)".
+
 ## Plan slices
 
 A `PlanSlice` is the hook by which a planner reaches the controller: a room-temperature
@@ -289,7 +490,10 @@ What a planner may rely on, and what it must do, when it hands the controller a 
   exactly as without a rule, so `off` and `shadow` decide byte for byte like no rule.
 - **Comfort floor.** The safety monitor's `room_below_floor` alarm follows the applied
   room-target shift downward (the effective target minus comfort), by at most
-  `plan_rule_max_k`; a raised target never lifts the floor.
+  `plan_rule_max_k`; a raised target never lifts the floor. It stays `ok` while the
+  pump is off at the panel; while ovenbird has the pump off itself (verified; schedule,
+  summer switch or wood stove) it still applies, and the alarm names the cause (message
+  suffix, `detail` `pump_off_by`, cause-specific advice in the notification and the UI).
 
 The sun day shift (the pure rule `ovenbird_core.control.dayshift`, re-exported by
 `ovenbird.control.dayshift`; runner `ovenbird.control.dayshiftrun`; switch
@@ -348,7 +552,7 @@ the journal entries.
 `IntentKind`:
 
 ```text
-water_setpoint, max_pump_duty, quiet_mode
+water_setpoint, max_pump_duty, quiet_mode, pump_power
 ```
 
 `LadderLevel`, from the richest to the most defensive behaviour:
@@ -364,7 +568,7 @@ curve, room_feedback, start_ramp, cycling_protect, defrost_freeze, dhw_freeze, r
 room_implausible, heishamon_dead, mode_mismatch, mode_unknown, mode_off, inputs_missing,
 safety_clamp, deadband_hold, dwell_hold, override, override_missing, plan_preheat,
 plan_setback, pump_duty_heat, pump_duty_idle, quiet_schedule, quiet_start, stove,
-room_target, away, summer
+room_target, away, summer, pump_off_panel, pump_power_on, room_fallback, schedule
 ```
 
 `RoomProfile`:
@@ -372,6 +576,39 @@ room_target, away, summer
 ```text
 periodic, on_change
 ```
+
+## Operator settings and pro mode (outside the controller)
+
+The controller's intents are its only output; pump settings an operator writes never
+pass through it. The service's command adapter keeps a second closed allowlist for those
+(`ovenbird_core.PumpSetting`, `PUMP_SETTINGS`): three always (`heat_delta`,
+`pump_flowrate_mode`, `heating_off_outdoor`), seven more only in **pro mode**
+(`pump_pro_enabled`, off by default; `PRO_SETTINGS`), and two pro one-shot actions
+(`PumpAction`: `force_defrost` → `SetForceDefrost`, `error_reset` → `SetReset`). The
+pump's power, the water setpoint, the maximum duty and the quiet level stay controller
+intents and are never on that list.
+
+| setting | command | range | read back on | HeishaMon source |
+| --- | --- | --- | --- | --- |
+| `quiet_mode_priority` | `SetQuietModePriority` | 0–1 | `Quiet_Mode_Priority` (TOP141) | `commands.cpp` `set_quiet_mode_priority`, byte 11 |
+| `powerful_mode_time` | `SetPowerfulMode` | 0–3 (× 30 min) | `Powerful_Mode_Time` (TOP17) | `set_powerful_mode`, byte 7 |
+| `holiday_mode` | `SetHolidayMode` | 0–1 | `Holiday_Mode_State` (TOP19; 1 and 2 = on) | `set_holiday_mode`, byte 5 |
+| `heater_on_outdoor` | `SetHeaterOnOutdoorTemp` | −15 to 20 °C | `Heater_On_Outdoor_Temp` (TOP78) | `set_heater_on_outdoor_temp`, byte 85; `MQTT-Topics.md` SET46 |
+| `heater_delay_time` | `SetHeaterDelayTime` | 0–60 min | `Heater_Delay_Time` (TOP96) | `set_heater_delay_time`, byte 104; range from HeishaMoNR |
+| `heater_start_delta` | `SetHeaterStartDelta` | −10 to −2 K | `Heater_Start_Delta` (TOP97) | `set_heater_start_delta`, byte 105; range from HeishaMoNR |
+| `heater_stop_delta` | `SetHeaterStopDelta` | −8 to 0 K | `Heater_Stop_Delta` (TOP98) | `set_heater_stop_delta`, byte 106; range from HeishaMoNR |
+
+Every pro request follows the operator rules: refused (never clamped) outside its range,
+compare-and-set on the fresh reported value, refused during a defrost, a DHW run or any
+hold, one operator request at a time, verified on the read-back topic, journalled,
+counted against the budget and the rate limits. An action is verified by its effect
+(`Defrosting_State` 1 within 10 min, `Error` "No error" within 5 min) and never retried,
+also not after a publish that raised (it may have reached the pump: `failed`, the budget
+counts it once). An operator request not sent within `OPERATOR_EXPIRY_S` (2 min) of the
+request is dropped as expired (`expired: ...`), also while the command link is down (the
+control loop expires it then), so it never goes out after a broker outage.
+The harness invariants (`pro_setting`) fail any pro topic, queue or publish while pro
+mode is off.
 
 ## Safety envelope
 

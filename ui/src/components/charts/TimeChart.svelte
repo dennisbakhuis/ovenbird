@@ -150,7 +150,22 @@
   const legacy = $derived(panels === undefined);
   const specs = $derived<PanelSpec[]>(panels ?? [{ id: 'main', unit, rightUnit, lines, bands }]);
   const allLanes = $derived(specs.flatMap((p) => p.lanes ?? []));
-  const gutter = $derived(allLanes.length > 0 && !compact ? 96 : 38);
+  const widestTick = $derived(
+    Math.max(
+      0,
+      ...specs.flatMap((p) =>
+        (p.lines ?? [])
+          .filter((l) => l.axis !== 'right' && visible(l.id))
+          .flatMap((l) => l.points.map(([, v]) => Math.abs(v))),
+      ),
+    ),
+  );
+  const tickGutter = $derived(
+    Math.ceil(formatNum(Math.round(widestTick), 0, lang).length * 6.4 + 14),
+  );
+  const gutter = $derived(
+    Math.max(allLanes.length > 0 && !compact ? 96 : 38, widestTick >= 1000 ? tickGutter : 0),
+  );
   const hasRight = $derived(
     specs.some((p) => (p.lines ?? []).some((l) => l.axis === 'right' && visible(l.id))),
   );
@@ -266,8 +281,11 @@
 
   const xTicks = $derived(timeTicks(from, to, compact ? 4 : 6));
 
+  const monthAxis = $derived(to - from > 120 * 86_400_000);
+
   function xTickLabel(t: number): string {
     const date = new Date(t);
+    if (monthAxis) return date.toLocaleDateString(timeLocale(lang), { month: 'short' });
     if (multiDay && date.getHours() === 0 && date.getMinutes() === 0)
       return date.toLocaleDateString(timeLocale(lang), { weekday: 'short', day: 'numeric' });
     return formatClockTime(t, lang);

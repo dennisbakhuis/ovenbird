@@ -1,4 +1,5 @@
 import { poll } from './poll.svelte';
+import { role } from './role.svelte';
 import {
   failureKind,
   type FailureKind,
@@ -53,7 +54,8 @@ export function actionKey(kind: ActionError): MessageKey {
 
 /**
  * Control-loop state: latest decision, control status and config document, with the actions that
- * change the mode or release a hold. `admin` is learned from responses: null until an admin
+ * change the mode or release a hold. `admin` is the role the service reports (`GET auth/me`);
+ * for an older service, or until it answered, it is learned from responses: null until an admin
  * action succeeded or was refused.
  */
 export class ControlStore {
@@ -63,7 +65,16 @@ export class ControlStore {
   configMissing = $state(false);
   loaded = $state(false);
   failed = $state(false);
-  admin = $state<boolean | null>(null);
+  #learnedAdmin = $state<boolean | null>(null);
+
+  get admin(): boolean | null {
+    return role.admin ?? this.#learnedAdmin;
+  }
+
+  set admin(value: boolean | null) {
+    this.#learnedAdmin = value;
+    if (value === false) void role.refresh();
+  }
 
   #stopPoll: (() => void) | null = null;
   #busy = false;

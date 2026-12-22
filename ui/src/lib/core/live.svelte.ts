@@ -3,6 +3,10 @@ import { fetchHealth, fetchLiveTicket, fetchSnapshot } from './api';
 import { backoffDelay, wsUrl } from './backoff';
 import { TicketSocket } from './ticketSocket';
 import type { Health, ServerMessage, Snapshot } from './types';
+import { signalWake } from './wake';
+
+/** Silence after which an open stream counts as dead: the service sends every few seconds. */
+export const STALE_MS = 60_000;
 
 export interface SocketLike {
   onopen: ((event: unknown) => void) | null;
@@ -19,6 +23,10 @@ export interface LiveDeps {
   clearTimer: (id: number) => void;
   random: () => number;
   now: () => number;
+  /** Whether the page is visible; a hidden tab is left alone. */
+  visible: () => boolean;
+  /** Call `onShow` when the page is shown again or the network returns; returns the unsubscribe. */
+  watchPage: (onShow: () => void) => () => void;
 }
 
 /**
@@ -42,6 +50,10 @@ export function parseMessage(raw: unknown): ServerMessage | null {
  * Reactive live state: latest snapshot and health, WebSocket connectivity and a 1 s clock.
  * `connected` is false until the first open; `lost` is true only once a connection attempt has
  * ended without a stream, so a page still opening its first socket shows no outage.
+ *
+ * A visible page that has heard nothing for `STALE_MS` (the device slept, the tab was frozen, or
+ * the connection died without a close) drops its socket, connects again at once and wakes every
+ * poller, so the page shows the present instead of the moment it went to sleep.
  */
 export class LiveStore {
   snapshot = $state<Snapshot | null>(null);
@@ -52,6 +64,8 @@ export class LiveStore {
   decisionSeq = $state(0);
   configVersion = $state<number | null>(null);
   now = $state(0);
+  /** Whether the service runs a simulation, whose clock may run faster than real time. */
+  simulation = $state(false);
   attempt = 0;
 
   #deps: LiveDeps;
@@ -59,6 +73,8 @@ export class LiveStore {
   #retryTimer: number | null = null;
   #clockTimer: number | null = null;
   #running = false;
+  #heardAt = 0;
+  #unwatch: (() => void) | null = null;
   #anchorAt = 0;
   #anchorReceived = 0;
   #rate = 1;
@@ -72,22 +88,20 @@ export class LiveStore {
   start(): void {
     if (this.#running) return;
     this.#running = true;
+    this.#unwatch = this.#deps.watchPage(() => this.#onShow());
     this.#tickClock();
     this.#connect();
   }
 
   stop(): void {
     this.#running = false;
+    this.#unwatch?.();
+    this.#unwatch = null;
     if (this.#retryTimer !== null) this.#deps.clearTimer(this.#retryTimer);
     if (this.#clockTimer !== null) this.#deps.clearTimer(this.#clockTimer);
     this.#retryTimer = null;
     this.#clockTimer = null;
-    const socket = this.#socket;
-    this.#socket = null;
-    if (socket) {
-      socket.onclose = null;
-      socket.close();
-    }
+    this.#dropSocket();
     this.connected = false;
     this.lost = false;
   }
@@ -102,7 +116,9 @@ export class LiveStore {
   /**
    * Estimate how fast the service clock runs (a simulation runs faster than real time).
    * A rate other than 1 is only adopted when two measurements in a row agree: a single
-   * jump in snapshot time, as after a tab slept for hours, is not a faster clock.
+   * jump in snapshot time, as after a tab slept for hours, is not a faster clock. Only a
+   * simulation uses the estimate: a real installation runs in real time, and a throttled
+   * background tab that receives its messages late must not slow its clock down.
    */
   #observeRate(at: number, received: number): void {
     if (Number.isNaN(at)) return;
@@ -132,7 +148,8 @@ export class LiveStore {
 
   /**
    * The service's current time in epoch ms: the latest snapshot time plus the real time elapsed
-   * since it arrived, scaled by the observed clock rate. Falls back to the browser clock.
+   * since it arrived, scaled by the observed clock rate in a simulation. Falls back to the
+   * browser clock.
    * Not reactive; read `now` alongside it where the value must refresh.
    */
   serviceNow(): number {
@@ -141,7 +158,7 @@ export class LiveStore {
       const real = this.#deps.now();
       if (Number.isNaN(at)) return real;
       const elapsed = Math.max(0, real - this.receivedAt);
-      return at + elapsed * this.#rate;
+      return at + elapsed * (this.simulation ? this.#rate : 1);
     });
   }
 
@@ -155,7 +172,47 @@ export class LiveStore {
 
   #tickClock(): void {
     this.now = this.#deps.now();
+    this.#checkStale();
     this.#clockTimer = this.#deps.setTimer(() => this.#tickClock(), 1000);
+  }
+
+  /**
+   * The page was shown again or the network returned: retry a waiting reconnect at once, or
+   * check whether the open stream went quiet while the page was away.
+   */
+  #onShow(): void {
+    if (!this.#running || !this.#deps.visible()) return;
+    this.now = this.#deps.now();
+    if (this.#retryTimer !== null) {
+      this.#deps.clearTimer(this.#retryTimer);
+      this.#retryTimer = null;
+      this.#connect();
+      signalWake();
+      return;
+    }
+    this.#checkStale();
+  }
+
+  #checkStale(): void {
+    if (!this.#running || this.#socket === null || !this.#deps.visible()) return;
+    if (this.#deps.now() - this.#heardAt < STALE_MS) return;
+    this.#dropSocket();
+    this.attempt = 0;
+    this.#anchorReceived = 0;
+    this.#candidate = null;
+    this.#rate = 1;
+    this.#connect();
+    signalWake();
+  }
+
+  #dropSocket(): void {
+    const socket = this.#socket;
+    this.#socket = null;
+    if (!socket) return;
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.close();
   }
 
   async #refresh(): Promise<void> {
@@ -169,17 +226,21 @@ export class LiveStore {
   }
 
   #connect(): void {
+    this.#retryTimer = null;
     if (!this.#running) return;
     void this.#refresh();
     const socket = this.#deps.createSocket();
     this.#socket = socket;
+    this.#heardAt = this.#deps.now();
     socket.onopen = () => {
+      this.#heardAt = this.#deps.now();
       this.attempt = 0;
       this.connected = true;
       this.lost = false;
       void this.#refresh();
     };
     socket.onmessage = (event) => {
+      this.#heardAt = this.#deps.now();
       const message = parseMessage(event.data);
       if (!message) return;
       if (message.type === 'snapshot') this.applySnapshot(message.data);
@@ -224,5 +285,19 @@ export async function browserDeps(): Promise<LiveDeps> {
     clearTimer: (id) => window.clearTimeout(id),
     random: Math.random,
     now: () => Date.now(),
+    visible: () => document.visibilityState === 'visible',
+    watchPage: (onShow) => {
+      const onVisibility = () => {
+        if (document.visibilityState === 'visible') onShow();
+      };
+      document.addEventListener('visibilitychange', onVisibility);
+      window.addEventListener('pageshow', onShow);
+      window.addEventListener('online', onShow);
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibility);
+        window.removeEventListener('pageshow', onShow);
+        window.removeEventListener('online', onShow);
+      };
+    },
   };
 }

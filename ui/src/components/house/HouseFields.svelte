@@ -12,7 +12,7 @@
   import { fieldsOf } from '$lib/core/schema';
   import { settings, t, tOpt } from '$lib/core/settings.svelte';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
-  import { FACTS_GROUP, FACT_FIELDS } from '$lib/house/settings';
+  import { DEGREE_DAY_FIELDS, FACTS_GROUP, FACT_FIELDS } from '$lib/house/settings';
   import Details from '$ui/Details.svelte';
   import Field from '$components/settings/Field.svelte';
 
@@ -25,7 +25,7 @@
   let { schema, config, flat = false }: Props = $props();
 
   const group = FACTS_GROUP;
-  const facts: readonly string[] = FACT_FIELDS;
+  const facts: readonly string[] = [...FACT_FIELDS, ...DEGREE_DAY_FIELDS];
   const basic = $derived(fieldsOf(schema, [group], ['basic']).filter((id) => facts.includes(id)));
   const advanced = $derived(
     fieldsOf(schema, [group], ['advanced']).filter((id) => facts.includes(id)),

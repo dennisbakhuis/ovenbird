@@ -33,6 +33,7 @@ class PlanPause(StrEnum):
     SUMMER = "summer"
     ROOM_TARGET = "room_target"
     ROOM_UNTRUSTED = "room_untrusted"
+    SCHEDULE = "schedule"
 
 
 PLAN_PAUSE_NOTES: Final = {
@@ -44,6 +45,7 @@ PLAN_PAUSE_NOTES: Final = {
     PlanPause.SUMMER: "paused by the summer switch",
     PlanPause.ROOM_TARGET: "paused: a manual room target or away is active",
     PlanPause.ROOM_UNTRUSTED: "paused: room value not trusted",
+    PlanPause.SCHEDULE: "paused: the schedule has the day shift off",
 }
 ROOM_KINDS: Final = frozenset({OverrideKind.ROOM_TARGET, OverrideKind.AWAY})
 ROOM_LABELS: Final = {OverrideKind.ROOM_TARGET: "manual room target", OverrideKind.AWAY: "away"}
@@ -109,6 +111,7 @@ def plan_shift(
     room: RoomInput | None,
     summer: bool = False,
     room_target: bool = False,
+    day_shift_off: bool = False,
 ) -> PlanShift | None:
     """Return the tick's active plan slice after its bound, paused where it may not act.
 
@@ -131,14 +134,17 @@ def plan_shift(
         The summer switch is on.
     room_target
         A manual room target or away applies this tick (it replaces the plan).
+    day_shift_off
+        The time schedule has the day shift off (a ``rule`` slice is paused).
 
     Returns
     -------
     PlanShift or None
         ``None`` without an active slice. A slice is paused during an episode, in its
-        tail, while the summer switch is on, while a manual room target applies and
-        while a room sensor exists but its value is not trusted; without a room sensor
-        it applies (mapped to water by :func:`plan_term`).
+        tail, while the summer switch is on, while a manual room target applies, while
+        the schedule has the day shift off (a rule slice) and while a room sensor exists
+        but its value is not trusted; without a room sensor it applies (mapped to water
+        by :func:`plan_term`).
     """
     if plan is None:
         return None
@@ -152,6 +158,8 @@ def plan_shift(
         paused = PlanPause.SUMMER
     elif room_target:
         paused = PlanPause.ROOM_TARGET
+    elif day_shift_off and plan.source is PlanSource.RULE:
+        paused = PlanPause.SCHEDULE
     elif seen is not None and room is None:
         paused = PlanPause.ROOM_UNTRUSTED
     return PlanShift(plan, offset, limit, paused)
@@ -257,7 +265,7 @@ def held_offset(cfg: OvenbirdConfig, state: OvenbirdState, room: RoomInput) -> f
     """Return the offset over the curve kept while the room value is not trusted.
 
     The positive integrator plus the proportional part of one sensor step, the
-    latter at most ``held_step_max_k`` and the sum at most the feedback clamp.
+    latter at most ``held_step_max_k`` and the sum at most the feedback's upper limit.
     Inside the integrator's dead zone the P part carries the room by up to
     ``kp * quantum_k``, which the integrator alone misses; without a room value
     the loop is open and cannot see the room drifting low, so the estimate takes
@@ -268,7 +276,7 @@ def held_offset(cfg: OvenbirdConfig, state: OvenbirdState, room: RoomInput) -> f
     """
     fb = cfg.feedback
     step = min(fb.held_step_max_k, fb.kp * room.quantum_k)
-    return min(fb.output_limit_k, state.held_integral_k + step)
+    return min(fb.high_k, state.held_integral_k + step)
 
 
 def room_feedback(
@@ -285,6 +293,7 @@ def room_feedback(
     fade: float,
     lost_for: float,
     summer: bool = False,
+    fallback: str | None = None,
 ) -> Feedback:
     """Return the room feedback (PI) of one tick (see the room value guards).
 
@@ -318,6 +327,9 @@ def room_feedback(
         Time the room value has been unusable, in s.
     summer
         The summer switch is on.
+    fallback
+        Clause naming the fallback room input when ``room`` is the pump's thermostat
+        (``None``: the room sensor's own value).
     """
     fb = cfg.feedback
     error: float | None = None
@@ -341,7 +353,7 @@ def room_feedback(
         e_int = math.copysign(max(0.0, abs(error) - room.quantum_k), error)
         authority = cfg.room.authority(room.held_s, room.age)
         u_raw = fb.kp * error + state.integral_k
-        u_lim = clamp(u_raw, fb.output_limit_k)
+        u_lim = fb.clamp_output(u_raw)
         if u_lim < 0.0:
             u = u_lim * authority + (1.0 - authority) * held_offset(cfg, state, room)
         else:
@@ -351,6 +363,8 @@ def room_feedback(
             f"room {room.value:.2f} °C vs target {target:.2f} °C: "
             f"P {signed(fb.kp * error)} K + I {signed(state.integral_k)} K; {status}"
         )
+        if fallback is not None:
+            fb_note = f"{fallback}: {fb_note}"
     elif implausible and fresh_room is not None:
         held = held_offset(cfg, state, fresh_room) * fade
         u_raw = u_lim = u = held
@@ -515,6 +529,87 @@ def room_target_clause(shift: RoomShift | None, water: float) -> str | None:
     return f"{shift.label} {signed(shift.offset_k)} K room"
 
 
+@dataclass(frozen=True, slots=True)
+class ScheduleShift:
+    """The room target the time schedule sets this tick, and whether it applies.
+
+    Parameters
+    ----------
+    target_c
+        The scheduled room target in °C.
+    offset_k
+        Its shift of the comfort target in K.
+    text
+        What the decision note calls it (``schedule: setback 18.0 °C since 23:00 (Mon-Fri
+        entry 3)``).
+    paused
+        Why it has no effect this tick (``None``: it applies): a wood-stove episode, the
+        summer switch, or a manual room target or away, which win over the schedule.
+    """
+
+    target_c: float
+    offset_k: float
+    text: str
+    paused: PlanPause | None = None
+
+    @property
+    def applied(self) -> bool:
+        """Whether the scheduled target applies this tick."""
+        return self.paused is None
+
+
+def schedule_term(
+    cfg: OvenbirdConfig,
+    shift: ScheduleShift | None,
+    outside_f: float,
+    *,
+    pi_room: RoomInput | None,
+) -> tuple[float, float, Term | None]:
+    """Return the scheduled room target's water offset before and after its clamp, and its term.
+
+    With an active room PI the schedule moves the room target (no water offset); a paused
+    one has no effect; without a trusted room value its shift of the comfort target maps
+    to water through the curve slope, clamped to ``plan_max_water_k`` (as a plan slice).
+
+    Parameters
+    ----------
+    cfg
+        Controller configuration.
+    shift
+        The scheduled room target, ``None`` without one.
+    outside_f
+        Filtered outside temperature, in °C.
+    pi_room
+        Room value driving the feedback, ``None`` without one.
+    """
+    if shift is None:
+        return 0.0, 0.0, None
+    raw = water = 0.0
+    if shift.paused is not None:
+        note = f"{shift.text} {PLAN_PAUSE_NOTES[shift.paused]}"
+    elif pi_room is not None:
+        note = f"{shift.text}: room target {signed(shift.offset_k)} K from comfort"
+    else:
+        raw = room_offset_to_water(cfg.curve, outside_f, shift.offset_k)
+        water = clamp(raw, cfg.plan_max_water_k)
+        note = (
+            f"{shift.text}: {signed(shift.offset_k)} K room mapped via curve slope "
+            f"{cfg.curve.sensitivity(outside_f):.2f}"
+        )
+    return raw, water, Term("schedule", raw, water, "K", note)
+
+
+def schedule_clause(shift: ScheduleShift | None, water: float) -> str | None:
+    """Return the scheduled room target's clause of the decision note (``None`` without one)."""
+    if shift is None:
+        return None
+    if shift.paused is not None:
+        return f"{shift.text} {PLAN_PAUSE_NOTES[shift.paused]}"
+    if water:
+        return f"{shift.text} ({signed(water)} K water)"
+    return shift.text
+
+
 def summer_term(
     summer: SummerConfig | None,
     active: bool,
@@ -576,7 +671,9 @@ def start_ramp(
 ) -> Ramp:
     """Return the start ramp (≤ 0): a cap tracking the outlet after a compressor start.
 
-    The cap holds for ``hold_s`` and then rises at ``release_k_per_h``; it never
+    The cap holds for ``hold_s`` (restarted by the tracking while the compressor has
+    not relaxed, see :class:`~ovenbird_core.control.config.StartRampConfig`) and then
+    rises at ``release_k_per_h``; it never
     falls below the outlet minus ``below_outlet_k`` or the curve minus
     ``max_below_curve_k``, and is frozen during defrost and DHW. The ramp ends once
     the cap is no longer below ``base``.
@@ -627,6 +724,11 @@ def start_ramp(
             ramp_note = (
                 f"{phase.value} phase, cap {cap:.2f} °C ({state.ramp_elapsed_s / 60:.0f} min run)"
             )
+            if state.ramp_restarts:
+                ramp_note += (
+                    f"; hold restarted {state.ramp_restarts} of {rc.max_restarts} times, the "
+                    "compressor had not relaxed (minutes count from the last restart)"
+                )
     term = Term("start_ramp", ramp_raw, ramp, "K", ramp_note)
     return Ramp(phase, cap, ramp_raw, ramp, term)
 

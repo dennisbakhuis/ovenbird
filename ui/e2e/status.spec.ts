@@ -267,15 +267,10 @@ test.describe('Status problems', () => {
     context,
     baseURL,
   }) => {
-    await scenario(context, 'alarms:critical', baseURL);
+    await scenario(context, 'alarms:critical.role:operate', baseURL);
     await english(page);
-    await page.route('**/api/v1/control/pause', (route) =>
-      route.fulfill({ status: 403, json: { detail: 'forbidden' } }),
-    );
     await page.goto('./#/status');
     const card = page.locator('[data-problem="alarm:outlet_overshoot"]');
-    await expect(card.getByTestId('problem-undo')).toBeEnabled();
-    await card.getByTestId('problem-pause').click();
     await expect(card.getByTestId('problem-undo')).toBeDisabled();
     await expect(card.getByTestId('problem-diagnostics')).toBeDisabled();
     await expect(card.getByTestId('problem-admin-only')).toHaveText(
@@ -459,6 +454,87 @@ test.describe('phone layout', () => {
     await page.goto('./#/setup');
     await expect(page.getByTestId('setup-steps')).toBeVisible();
     await expect(page.getByTestId('setup-phases')).toBeVisible();
+    await noHorizontalScroll(page);
+  });
+});
+
+test.describe('HeishaMon board card', () => {
+  test.use({ viewport: { width: 1400, height: 1000 } });
+
+  test('a healthy wired board shows its numbers and the lifetime counters', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'alarms:none', baseURL);
+    await english(page);
+    await page.goto('./#/status');
+    const card = page.getByTestId('heishamon-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId('heishamon-network')).toHaveText('Wired (no Wi-Fi)');
+    await expect(card.getByTestId('heishamon-summary')).toContainText('v4.2.1');
+    await expect(card.getByTestId('heishamon-reads')).toHaveAttribute('data-tone', 'good');
+    await expect(card.getByTestId('heishamon-life')).toBeHidden();
+    await card.getByTestId('heishamon-details').locator('summary').click();
+    await expect(card.getByTestId('heishamon-life')).toContainText('5,120');
+    await expect(card.getByTestId('heishamon-options')).toHaveCount(0);
+  });
+
+  test('heishamon:warn shows the failed reads, the alarms and the 30-day graphs', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'heishamon:warn', baseURL);
+    await english(page);
+    await page.goto('./#/status');
+    const card = page.getByTestId('heishamon-card');
+    await expect(card.getByTestId('heishamon-reads')).toHaveAttribute('data-tone', 'warn');
+    await expect(card.getByTestId('heishamon-reads')).toContainText('9.4 %');
+    await card.getByTestId('heishamon-details').locator('summary').click();
+    await expect(card.getByTestId('heishamon-kinds')).toContainText('Bad checksum');
+    await expect(card.getByTestId('heishamon-lwt')).toContainText('Today 2');
+    await expect(page.locator('[data-problem="alarm:heishamon_read_errors"]')).toBeVisible();
+    await expect(page.locator('[data-problem="alarm:heishamon_reconnects"]')).toBeVisible();
+    await expect(card.getByTestId('heishamon-graphs').locator('svg').first()).toBeVisible();
+    await expect(card.getByTestId('heishamon-graphs')).not.toContainText('°C');
+  });
+
+  test('before the first statistics the card says so', async ({ page, context, baseURL }) => {
+    await scenario(context, 'heishamon:unknown', baseURL);
+    await english(page);
+    await page.goto('./#/status');
+    await expect(page.getByTestId('heishamon-waiting')).toBeVisible();
+  });
+
+  test('expert view lists the board options; an unreachable board is explained', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'alarms:none', baseURL);
+    await english(page);
+    await page.addInitScript(() => localStorage.setItem('ovenbird.expert', 'on'));
+    await page.goto('./#/status');
+    await page.getByTestId('heishamon-details').locator('summary').click();
+    const options = page.getByTestId('heishamon-options');
+    await expect(options).toContainText('Listen only');
+    await expect(options).toContainText('OpenTherm');
+    await context.clearCookies();
+    await scenario(context, 'heishamon:unknown.alarms:none', baseURL);
+    await page.reload();
+    await expect(page.getByTestId('heishamon-options-error')).toContainText('could not be reached');
+  });
+});
+
+test.describe('HeishaMon board card on a phone', () => {
+  test.use({ viewport: { width: 400, height: 860 } });
+
+  test('the card fits', async ({ page, context, baseURL }) => {
+    await scenario(context, 'heishamon:warn', baseURL);
+    await english(page);
+    await page.goto('./#/status');
+    await expect(page.getByTestId('heishamon-card')).toBeVisible();
     await noHorizontalScroll(page);
   });
 });

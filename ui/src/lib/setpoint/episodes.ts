@@ -48,6 +48,7 @@ const STEADY_GROUPS = new Set([
   'room_feedback',
   'curve',
   'room_stale',
+  'room_fallback',
   'room_implausible',
   'plan_preheat',
   'plan_setback',

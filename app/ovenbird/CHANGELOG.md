@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 - 2026-12-19
+
+- Knows when the pump is switched off at the wall panel and then sends nothing.
+- Optional: switch the pump off for a wood stove or the summer, and time schedules.
+- Records everything the HeishaMon publishes, with a daily table, and shows degree days and
+  COP per month, year and season, grid and solar figures and a HeishaMon health card.
+- Pro mode for more pump settings, board alarms, and options borrowed from HeishaMoNR.
+- A read-only token for a job that pulls the data. See docs/upgrading-0.9.md.
+
 ## 0.8.7 - 2026-12-16
 
 - The published version with the 0.8.5 changes below (0.8.5 and 0.8.6 were not published).

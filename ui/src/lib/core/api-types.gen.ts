@@ -142,6 +142,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Auth Me
+     * @description Return the role of the caller and how it was granted.
+     */
+    get: operations['auth_me_api_v1_auth_me_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/commands': {
     parameters: {
       query?: never;
@@ -650,6 +670,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/control/schedule/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Schedule Preview Get
+     * @description ``GET control/schedule/preview?days=7``: the time schedule's changes of the coming days.
+     */
+    get: operations['schedule_preview_get_api_v1_control_schedule_preview_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/control/snapshot': {
     parameters: {
       query?: never;
@@ -786,6 +826,26 @@ export interface paths {
      * @description ``GET export/archive``: a fresh copy of ``history.db``, the configuration and a manifest.
      */
     get: operations['export_archive_api_v1_export_archive_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/export/capture': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Export Capture
+     * @description ``GET export/capture``: the stored changes as capture-format JSONL, streamed.
+     */
+    get: operations['export_capture_api_v1_export_capture_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -974,6 +1034,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/insight/periods': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Periods
+     * @description ``GET insight/periods``: energy, COP and degree days per month, year or season.
+     */
+    get: operations['periods_api_v1_insight_periods_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/insight/runs': {
     parameters: {
       query?: never;
@@ -1048,6 +1128,26 @@ export interface paths {
      * @description ``POST notifications/test``: send a test notification at once.
      */
     post: operations['notifications_test_api_v1_notifications_test_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pump/actions/{action_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Act
+     * @description Trigger a one-shot pump action (pro mode, ``confirm`` required), or say why not.
+     */
+    post: operations['act_api_v1_pump_actions__action_id__post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1225,7 +1325,7 @@ export interface paths {
     };
     /**
      * Snapshot
-     * @description Return the latest value of every signal.
+     * @description Return the latest value of the signals; ``all=true`` adds the record-only ones.
      */
     get: operations['snapshot_api_v1_snapshot_get'];
     put?: never;
@@ -1248,6 +1348,46 @@ export interface paths {
      * @description ``GET system/about``: version, uptime, connections and the control state.
      */
     get: operations['about_api_v1_system_about_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/system/heishamon': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Heishamon
+     * @description ``GET system/heishamon``: the board's health and the pump's lifetime counters.
+     */
+    get: operations['heishamon_api_v1_system_heishamon_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/system/heishamon/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Board Settings
+     * @description ``GET system/heishamon/settings``: the board's own options (admin).
+     */
+    get: operations['board_settings_api_v1_system_heishamon_settings_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1472,6 +1612,14 @@ export interface components {
       limit: number;
       to: string;
     };
+    /** @description ``GET auth/me``: the role of the caller and how it was granted; no secrets. */
+    AuthMe: {
+      admin_configured: boolean;
+      /** @enum {string} */
+      role: 'read' | 'operate' | 'admin';
+      /** @enum {string} */
+      via: 'ingress' | 'basic' | 'token' | 'anonymous';
+    };
     /** @enum {string} */
     AutoVacuumName: 'none' | 'full' | 'incremental';
     /** @enum {string} */
@@ -1505,6 +1653,48 @@ export interface components {
     };
     /** @enum {string} */
     BasicsStatusName: 'collecting' | 'provisional' | 'credible';
+    /** @description The HeishaMon board: latest ``stats`` numbers, read-error rates and LWT cycles. */
+    BoardHealth: {
+      age_s: number | null;
+      board: string | null;
+      firmware: string | null;
+      free_heap_bytes: number | null;
+      free_memory_pct: number | null;
+      known: boolean;
+      limits: components['schemas']['BoardLimits'];
+      lwt_offline_days: components['schemas']['BoardLwtDay'][];
+      mqtt_reconnects: number | null;
+      reads: components['schemas']['BoardReads'] | null;
+      reconnects_hour: number | null;
+      restarts_seen: number;
+      rules_active: number | null;
+      uptime_s: number | null;
+      voltage_v: number | null;
+      wifi_pct: number | null;
+      wired: boolean;
+    };
+    /** @description The thresholds of the board alarms. */
+    BoardLimits: {
+      enabled: boolean;
+      free_heap_min_bytes: number;
+      read_error_pct_max: number;
+      reconnects_per_hour_max: number;
+      wifi_min_pct: number;
+    };
+    /** @description Offline notices of one local day. */
+    BoardLwtDay: {
+      count: number;
+      date: string;
+    };
+    /** @description Failed pump reads over the last hour, from counter differences. */
+    BoardReads: {
+      error_pct: number;
+      kinds: {
+        [key: string]: number;
+      };
+      reads: number;
+      window_s: number;
+    };
     /** @description A manual boost: an offset to comfort or an absolute room target, until a time. */
     BoostRequest: {
       actor: string;
@@ -1691,8 +1881,10 @@ export interface components {
     /** @description ``GET config/signals``: the signal picker's candidates. */
     ConfigSignals: {
       crosscheck: components['schemas']['SignalCandidate'][];
+      energy: components['schemas']['SignalCandidate'][];
       ha: components['schemas']['HaLinkState'];
       liveness: components['schemas']['SignalCandidate'][];
+      power: components['schemas']['SignalCandidate'][];
       room: components['schemas']['SignalCandidate'][];
     };
     /** @description A stored configuration version; ``values`` only from ``config/versions/{number}``. */
@@ -1730,6 +1922,7 @@ export interface components {
       interval_s: number;
       mode: components['schemas']['ModeName'];
       paused: boolean;
+      power: components['schemas']['PowerStatus'];
       publishing: boolean;
       refusals: string[];
       releasing: boolean;
@@ -1737,6 +1930,7 @@ export interface components {
       restored_state: boolean;
       room: components['schemas']['RoomStatus'] | null;
       safety: components['schemas']['Safety'] | null;
+      schedule: components['schemas']['ScheduleStatus'];
       stove: components['schemas']['StoveStatus'];
       summer: components['schemas']['SummerStatus'];
       ticks: number;
@@ -2225,6 +2419,7 @@ export interface components {
       | 'enum'
       | 'curve'
       | 'windows'
+      | 'schedule'
       | 'list'
       | 'secret'
       | 'signal'
@@ -2246,6 +2441,8 @@ export interface components {
     };
     /** @enum {string} */
     Format: 'json' | 'csv';
+    /** @enum {string} */
+    Grouping: 'month' | 'year' | 'season';
     /** @description The Home Assistant link (``connected`` ``null`` when not configured). */
     HaConnection: {
       configured: boolean;
@@ -2503,6 +2700,49 @@ export interface components {
       to: string;
       writes: number;
     };
+    /** @description One month, year or heating season: energy, COP, degree days, grid and solar. */
+    InsightPeriod: {
+      archive_days: number;
+      cop: number | null;
+      coverage: number;
+      data_days: number;
+      days: number;
+      defrosts: number | null;
+      electric_kwh: number | null;
+      from: string;
+      grid_estimated: boolean;
+      grid_export_kwh: number | null;
+      grid_import_kwh: number | null;
+      hdd: number | null;
+      hdd_days: number;
+      hdd_normal: number | null;
+      heat_kwh: number | null;
+      hp_pv_kwh: number | null;
+      hp_pv_share: number | null;
+      id: string;
+      kwh_per_hdd: number | null;
+      label: string;
+      outside_mean_c: number | null;
+      partial: boolean;
+      pv_kwh: number | null;
+      scop: number | null;
+      self_consumed_kwh: number | null;
+      self_consumption_share: number | null;
+      starts: number | null;
+      to: string;
+    };
+    /** @description ``GET insight/periods``: periods oldest first, the scatter points and the season curves. */
+    InsightPeriods: {
+      archive: components['schemas']['WeatherArchiveState'];
+      /** @enum {string} */
+      by: 'month' | 'year' | 'season';
+      curves: components['schemas']['SeasonCurve'][];
+      hdd_base_c: number;
+      hdd_weighted: boolean;
+      periods: components['schemas']['InsightPeriod'][];
+      points: components['schemas']['PeriodPoint'][];
+      timezone: string;
+    };
     /** @description ``GET insight/runs``: compressor runs per local day and in total. */
     InsightRuns: {
       days: components['schemas']['RunDay'][];
@@ -2757,10 +2997,45 @@ export interface components {
       lead_h: number;
       points: components['schemas']['WeatherPoint'][];
     };
+    /** @description One day with heat and degree days (a point of the heat against degree days scatter). */
+    PeriodPoint: {
+      date: string;
+      electric_kwh: number | null;
+      hdd: number;
+      heat_kwh: number;
+      outside_mean_c: number;
+      season: string;
+    };
     /** @enum {string} */
     PlanGuardName: 'forecast_stale' | 'room_untrusted' | 'stove_active' | 'stove_tail' | 'away';
     /** @enum {string} */
     PointUseName: 'used' | 'outlier' | 'near_balance';
+    /** @enum {string} */
+    PowerCauseName: 'stove' | 'summer' | 'schedule';
+    /** @enum {string} */
+    PowerModeName: 'absolute' | 'relative';
+    /** @description The pump's power: the wall panel, ovenbird's power-off rule and its episode. */
+    PowerStatus: {
+      enabled: boolean;
+      min_off_s: number;
+      min_on_s: number;
+      mode: components['schemas']['PowerModeName'];
+      off_c: number;
+      off_k: number;
+      on_c: number;
+      on_k: number;
+      owner: components['schemas']['PowerCauseName'] | null;
+      pump: components['schemas']['PumpPowerName'];
+      schedule: boolean;
+      shadow: boolean;
+      since: string | null;
+      stove: boolean;
+      summer: boolean;
+      switching: components['schemas']['PowerSwitchName'] | null;
+      wall_override: boolean;
+    };
+    /** @enum {string} */
+    PowerSwitchName: 'off' | 'on';
     /** @enum {string} */
     PresetName: 'short' | 'standard' | 'long' | 'unlimited';
     /** @description The current tick decided with the active and the candidate configuration. */
@@ -2784,12 +3059,46 @@ export interface components {
       valid: boolean;
       warnings: components['schemas']['ValidationIssue'][];
     };
+    /** @description One one-shot action: its command, the report that verifies it, whether it is possible. */
+    PumpActionInfo: {
+      available: boolean;
+      command: string;
+      done: number | string;
+      /** @enum {string} */
+      id: 'force_defrost' | 'error_reset';
+      last: components['schemas']['PumpWrite'] | null;
+      refusal: components['schemas']['PumpActionRefusal'] | null;
+      signal: string;
+      timeout_s: number;
+    };
+    /** @description Why a one-shot action cannot be requested now (a refusal code and its message). */
+    PumpActionRefusal: {
+      code: string;
+      message: string;
+    };
+    /** @description Lifetime counters of the heat pump summed over the ``daily`` table. */
+    PumpLifetime: {
+      days: number;
+      defrosts: number;
+      first_day: string | null;
+      last_day: string | null;
+      max_compressor_hz: number | null;
+      max_compressor_hz_day: string | null;
+      run_hours: number;
+      starts: number;
+    };
+    /** @enum {string} */
+    PumpPowerName: 'on' | 'off_ovenbird' | 'off_panel' | 'unknown';
     /** @description The model profile matched by ``Heat_Pump_Model``. */
     PumpProfileInfo: {
       name: string;
       source: string;
     };
-    /** @description One row of the pump settings; only the writable rows carry the write keys. */
+    /**
+     * @description One row of the pump settings; only the writable rows carry the write keys.
+     *
+     *     A pro setting carries ``"pro": true``; it is writable only in pro mode.
+     */
     PumpSetting: {
       /** @enum {string} */
       access: 'read' | 'write';
@@ -2802,14 +3111,17 @@ export interface components {
       max?: number;
       min?: number;
       owner: components['schemas']['OwnerName'];
+      pro?: boolean;
       signal: string;
       supported: boolean;
       unit: string | null;
       value: number | string | boolean | null;
     };
-    /** @description ``GET pump/settings``: whether writes are possible, the model and its profile, every row. */
+    /** @description ``GET pump/settings``: writability, the model and its profile, pro mode, rows, actions. */
     PumpSettingsPage: {
+      actions: components['schemas']['PumpActionInfo'][];
       model: number | string | boolean | null;
+      pro: boolean;
       profile: components['schemas']['PumpProfileInfo'] | null;
       refusals: string[];
       settings: components['schemas']['PumpSetting'][];
@@ -2842,7 +3154,7 @@ export interface components {
       status: string | null;
       to: number | null;
     };
-    /** @description ``202`` of ``POST pump/settings/{id}``: the queued command event. */
+    /** @description ``202`` of ``POST pump/settings/{id}`` and ``POST pump/actions/{id}``: the queued event. */
     PumpWriteResult: {
       command: components['schemas']['CommandEvent'];
     };
@@ -3163,10 +3475,73 @@ export interface components {
       ovenbird_corrections: components['schemas']['EnvelopeCorrections'] | null;
       rule_text: string | null;
     };
+    /** @enum {string} */
+    ScheduleActionName:
+      | 'room_comfort'
+      | 'room_setback'
+      | 'room_target'
+      | 'quiet'
+      | 'pump_power'
+      | 'stove_detection'
+      | 'summer_switch'
+      | 'day_shift';
+    /** @description The entry in effect for one slot: since when, and why a room entry has no effect. */
+    ScheduleActive: {
+      action: components['schemas']['ScheduleActionName'];
+      conditional: boolean;
+      entry_id: number;
+      paused: components['schemas']['SchedulePauseName'] | null;
+      since: string;
+      slot: components['schemas']['ScheduleSlotName'];
+      target_c: number | null;
+      value: number | null;
+    };
+    /** @description A coming change of the time schedule (``at`` UTC, ``local`` the zone's clock time). */
+    ScheduleChange: {
+      action: components['schemas']['ScheduleActionName'];
+      at: string;
+      conditional: boolean;
+      entry_id: number;
+      local: string;
+      slot: components['schemas']['ScheduleSlotName'];
+      target_c: number | null;
+      value: number | null;
+    };
+    /** @enum {string} */
+    SchedulePauseName: 'stove' | 'summer' | 'room_target';
+    /** @description The time schedule's changes over the coming days (``GET control/schedule/preview``). */
+    SchedulePreview: {
+      changes: components['schemas']['ScheduleChange'][];
+      from: string;
+      timezone: string | null;
+      to: string;
+    };
+    /** @enum {string} */
+    ScheduleSlotName: 'room' | 'quiet' | 'power' | 'stove' | 'summer' | 'day_shift';
+    /** @description The time schedule: settings, the entries in effect and the next change. */
+    ScheduleStatus: {
+      active: components['schemas']['ScheduleActive'][];
+      enabled: boolean;
+      next: components['schemas']['ScheduleChange'] | null;
+      power: boolean;
+      setback_k: number | null;
+      timezone: string | null;
+    };
     /** @description A settings group and its fields, in display order. */
     SchemaGroup: {
       fields: string[];
       id: string;
+    };
+    /**
+     * @description The cumulative degree days and heat of one season.
+     *
+     *     ``points`` are ``[day of the season, cumulative degree days, cumulative heat kWh]``.
+     */
+    SeasonCurve: {
+      has_heat: boolean;
+      id: string;
+      label: string;
+      points: number[][];
     };
     ServerMessage:
       | components['schemas']['SnapshotMessage']
@@ -3212,7 +3587,7 @@ export interface components {
       value: number | null;
     };
     /** @enum {string} */
-    SignalKindName: 'number' | 'enum' | 'bool';
+    SignalKindName: 'number' | 'enum' | 'bool' | 'text';
     /** @description The stored range of one signal at one resolution (``step`` 0 is raw). */
     SignalRange: {
       first: string;
@@ -3367,6 +3742,21 @@ export interface components {
       uptime_s: number;
       version: string;
     };
+    /** @description ``GET system/heishamon``: the board's health and the pump's lifetime counters. */
+    SystemHeishamon: {
+      board: components['schemas']['BoardHealth'];
+      lifetime: components['schemas']['PumpLifetime'];
+    };
+    /** @description ``GET system/heishamon/settings``: the board's own on/off options, read-only. */
+    SystemHeishamonSettings: {
+      configured: boolean;
+      error: ('timeout' | 'unreachable' | 'too_large' | 'bad_response') | null;
+      host: string | null;
+      ok: boolean;
+      options: {
+        [key: string]: boolean;
+      };
+    };
     /** @description One named contribution to the water setpoint. */
     Term: {
       name: string;
@@ -3478,6 +3868,14 @@ export interface components {
       mismatches: number;
       ticks: number;
       version: number | null;
+    };
+    /** @description The stored weather archive: switched on, its days and whether it has normals. */
+    WeatherArchiveState: {
+      days: number;
+      enabled: boolean;
+      first: string | null;
+      last: string | null;
+      normals: boolean;
     };
     /** @description Heat production in one 2 K bin of the daily outside mean. */
     WeatherBinRow: {
@@ -3735,6 +4133,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  auth_me_api_v1_auth_me_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AuthMe'];
         };
       };
     };
@@ -4404,6 +4822,37 @@ export interface operations {
       };
     };
   };
+  schedule_preview_get_api_v1_control_schedule_preview_get: {
+    parameters: {
+      query?: {
+        days?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SchedulePreview'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   snapshot_api_v1_control_snapshot_get: {
     parameters: {
       query?: never;
@@ -4603,6 +5052,39 @@ export interface operations {
       };
     };
   };
+  export_capture_api_v1_export_capture_get: {
+    parameters: {
+      query?: {
+        carry?: boolean;
+        from?: string | null;
+        to?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   export_journal_api_v1_export_journal__kind__get: {
     parameters: {
       query?: {
@@ -4641,6 +5123,7 @@ export interface operations {
   export_series_api_v1_export_series_get: {
     parameters: {
       query?: {
+        carry?: boolean;
         format?: components['schemas']['StreamFormat'];
         from?: string | null;
         layout?: components['schemas']['LayoutName'];
@@ -4840,6 +5323,37 @@ export interface operations {
       };
     };
   };
+  periods_api_v1_insight_periods_get: {
+    parameters: {
+      query?: {
+        by?: components['schemas']['Grouping'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightPeriods'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   runs_api_v1_insight_runs_get: {
     parameters: {
       query?: {
@@ -4927,6 +5441,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['NotifyTestResult'];
+        };
+      };
+    };
+  };
+  act_api_v1_pump_actions__action_id__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        action_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PumpWriteResult'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };
@@ -5152,7 +5697,9 @@ export interface operations {
   };
   snapshot_api_v1_snapshot_get: {
     parameters: {
-      query?: never;
+      query?: {
+        all?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -5166,6 +5713,15 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Snapshot'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };
@@ -5186,6 +5742,46 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SystemAbout'];
+        };
+      };
+    };
+  };
+  heishamon_api_v1_system_heishamon_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SystemHeishamon'];
+        };
+      };
+    };
+  };
+  board_settings_api_v1_system_heishamon_settings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SystemHeishamonSettings'];
         };
       };
     };

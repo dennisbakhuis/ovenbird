@@ -26,7 +26,9 @@ rounded, sampled once a minute.
 
 Test hooks (simulator only, nothing a real board has): :meth:`SimulatedHeishaMon.reboot`
 restarts the firmware's publishing (uptime 0, a full dump); :attr:`SimulatedHeishaMon.dhw`
-reports a DHW run (``ThreeWay_Valve_State`` 1; the plant is not affected);
+reports a DHW run (``ThreeWay_Valve_State`` 1; the plant is not affected); the injection
+``register/heatpump_state`` ``0`` / ``1`` is the wall panel switching the pump off or on
+(as ``SetHeatpump`` does: a pump switched off runs no compressor and no circulation);
 :attr:`SimulatedHeishaMon.silenced` names ``main/*`` topics that are not published.
 
 Commands are never echoed. The room sensor (an MQTT input for the service, not a
@@ -465,7 +467,14 @@ class SimulatedHeishaMon:
         exogenous = self.weather.at(begin, self._hour(begin))
         if self.extra_heat_w > 0.0:
             exogenous = replace(exogenous, extra_heat_w=exogenous.extra_heat_w + self.extra_heat_w)
-        self.state, observation = step(self.state, self.params, self._target, exogenous, dt)
+        self.state, observation = step(
+            self.state,
+            self.params,
+            self._target,
+            exogenous,
+            dt,
+            powered=self.registers.heatpump_state == 1,
+        )
         self._stove_zone(dt)
         if self.stove_zone_k != 0.0:
             observation = replace(observation, room_temp=round(self.room_c, 1))

@@ -25,19 +25,24 @@ and holds retention back while the archive is catching up, freezing a month or f
 (:meth:`~ovenbird.history.archive.MonthArchiver.holds_retention`), so retention never
 removes data the archive has not copied yet; a failing archive holds it back for at most
 :data:`~ovenbird.history.archive.MAX_WAIT_S`.
+
+With a daily book (:class:`~ovenbird.history.days.DailyBook`) the writer also keeps the
+``daily`` table filled between batches: at once after opening (the backfill, a chunk
+of days per batch) and then every :data:`DAILY_INTERVAL_S`.
 """
 
 from __future__ import annotations
 
 import logging
 import shutil
+import sqlite3
 import threading
 import time
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol
 
 from ovenbird.history.archive import INTERVAL_S as ARCHIVE_INTERVAL_S
 from ovenbird.history.archive import MonthArchiver
@@ -47,6 +52,7 @@ from ovenbird.history.database import (
     HistoryDatabase,
     Retention,
     Sample,
+    TextSample,
 )
 from ovenbird.history.forecast import ForecastRow, delete_forecast_before, write_forecast
 from ovenbird.history.journal import (
@@ -60,6 +66,7 @@ from ovenbird.history.journal import (
 from ovenbird.history.packing import DecisionPacker
 from ovenbird.history.schema import open_history
 from ovenbird.history.snapshot import discard_temp, restore_snapshot
+from ovenbird.history.weatherdays import WeatherDayRow, write_weather_days
 
 LOGGER = logging.getLogger("ovenbird.history")
 FLUSH_INTERVAL_S: Final = 1.0
@@ -71,11 +78,14 @@ SNAPSHOT_INTERVAL_S: Final = 6 * 3600.0
 RESUME_FACTOR: Final = 1.1
 JOURNAL_QUEUE_SIZE: Final = 20_000
 
+DAILY_INTERVAL_S: Final = 900.0
+
 COMPACT_FREE_SHARE: Final = 0.25
 COMPACT_MIN_FREE_BYTES: Final = 1024 * 1024
 
-type JournalItem = DecisionRow | CommandRow | AlarmRow | StateRow | ForecastRow
-type Item = Sample | JournalItem
+type JournalItem = DecisionRow | CommandRow | AlarmRow | StateRow | ForecastRow | WeatherDayRow
+type SampleItem = Sample | TextSample
+type Item = SampleItem | JournalItem
 
 
 class HistoryQueue[S, J]:
@@ -152,6 +162,14 @@ class HistoryQueue[S, J]:
         """Return the number of queued items in both lanes."""
         with self._cond:
             return len(self._samples) + len(self._journal)
+
+
+class DailySteps(Protocol):
+    """What the writer needs from the keeper of the ``daily`` table."""
+
+    def step(self, conn: sqlite3.Connection, now: float) -> bool:
+        """Store the next missing days; return whether more are missing."""
+        ...
 
 
 def disk_free_bytes(path: Path) -> int:
@@ -261,6 +279,8 @@ class HistoryWriter:
         Builds the monthly archive between batches; ``None`` keeps no archive.
     archive_interval
         Seconds between archive steps once it has caught up.
+    daily
+        Keeps the ``daily`` table filled between batches; ``None`` keeps none.
     """
 
     def __init__(
@@ -282,6 +302,7 @@ class HistoryWriter:
         journal_days: float | None = None,
         archiver: MonthArchiver | None = None,
         archive_interval: float = ARCHIVE_INTERVAL_S,
+        daily: DailySteps | None = None,
     ) -> None:
         self.path = path
         self.retention = retention
@@ -299,7 +320,9 @@ class HistoryWriter:
         self.archiver = archiver
         self.archive_interval = archive_interval
         self._next_archive = 0.0
-        self._queue: HistoryQueue[Sample, JournalItem] = HistoryQueue(
+        self.daily = daily
+        self._next_daily = 0.0
+        self._queue: HistoryQueue[SampleItem, JournalItem] = HistoryQueue(
             queue_size, journal_queue_size
         )
         self._thread: threading.Thread | None = None
@@ -357,8 +380,8 @@ class HistoryWriter:
         """Items waiting to be written."""
         return len(self._queue)
 
-    def offer(self, sample: Sample) -> None:
-        """Queue a sample; never blocks the caller for long."""
+    def offer(self, sample: SampleItem) -> None:
+        """Queue a sample or text sample; never blocks the caller for long."""
         self._queue.put_sample(sample)
 
     def offer_decision(self, row: DecisionRow) -> None:
@@ -379,6 +402,11 @@ class HistoryWriter:
 
     def offer_forecast(self, rows: Sequence[ForecastRow]) -> None:
         """Queue the rows of one forecast issue."""
+        for row in rows:
+            self._queue.put_journal(row)
+
+    def offer_weather_days(self, rows: Sequence[WeatherDayRow]) -> None:
+        """Queue archive days (daily mean temperatures)."""
         for row in rows:
             self._queue.put_journal(row)
 
@@ -450,6 +478,7 @@ class HistoryWriter:
         if batch:
             self._write(batch)
         behind = self._archive(now)
+        self._daily(now)
         if (now >= self._next_retention or self._retention_due) and not behind:
             self._retention_due = False
             self._apply_retention()
@@ -473,6 +502,17 @@ class HistoryWriter:
             again = archiver.step(self._wall())
             self._next_archive = now if again else now + self.archive_interval
         return archiver.holds_retention()
+
+    def _daily(self, now: float) -> None:
+        """Advance the daily table when it is due; a failure is logged and retried later."""
+        if self.daily is None or self._db is None or now < self._next_daily:
+            return
+        try:
+            again = self.daily.step(self._db.conn, self._wall())
+        except Exception:
+            LOGGER.exception("updating the daily table failed")
+            again = False
+        self._next_daily = now if again else now + DAILY_INTERVAL_S
 
     def _open(self, now: float) -> None:
         """Open the database, restoring a snapshot first, or schedule a retry.
@@ -647,17 +687,20 @@ class HistoryWriter:
         if self._db is None:
             return
         samples = [item for item in batch if isinstance(item, Sample)]
+        texts = [item for item in batch if isinstance(item, TextSample)]
         decisions = [item for item in batch if isinstance(item, DecisionRow)]
         commands = [item for item in batch if isinstance(item, CommandRow)]
         alarms = [item for item in batch if isinstance(item, AlarmRow)]
         states = [item for item in batch if isinstance(item, StateRow)]
         forecasts = [item for item in batch if isinstance(item, ForecastRow)]
+        weather_days = [item for item in batch if isinstance(item, WeatherDayRow)]
         try:
-            result = self._db.write_batch(samples)
+            result = self._db.write_batch(samples, texts)
             self.stats.journal_written += write_journal(
                 self._db.conn, decisions, commands, alarms, states, self._packer
             )
             self.stats.journal_written += write_forecast(self._db.conn, forecasts)
+            self.stats.journal_written += write_weather_days(self._db.conn, weather_days)
         except Exception as exc:
             self.stats.dropped_failed += len(batch)
             self.stats.error = f"{type(exc).__name__}: {exc}"

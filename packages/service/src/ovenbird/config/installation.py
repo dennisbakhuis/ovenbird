@@ -21,7 +21,7 @@ from ovenbird.config.sources import (
     DEFAULT_UI_DIR,
     split_list,
 )
-from ovenbird.config.validation.access import check_operate_token
+from ovenbird.config.validation.access import check_operate_token, check_read_token
 from ovenbird.config.validation.ha import check_entities, check_ha_url
 from ovenbird.config.values import MAX_CLOCK_SPEED, MAX_MQTT_INPUTS, LogLevel, MqttInput
 from ovenbird_core import DEFAULT_BASE
@@ -117,12 +117,13 @@ class InstallationSettings(FeatureSettings):
 
 
 class AccessSettings(FeatureSettings):
-    """Operate token and the configuration seed."""
+    """Operate and read tokens and the configuration seed."""
 
     operate_token: SecretStr | None = None
+    read_token: SecretStr | None = None
     config_seed: Path | None = None
 
-    @field_validator("operate_token", mode="before")
+    @field_validator("operate_token", "read_token", mode="before")
     @classmethod
     def _empty_token_is_unset(cls, value: Any) -> Any:
         """Treat an empty operate token as unset."""
@@ -135,6 +136,12 @@ class AccessSettings(FeatureSettings):
     def _long_token(cls, value: SecretStr | None) -> SecretStr | None:
         """Check the operate token is long enough."""
         return check_operate_token(value)
+
+    @field_validator("read_token")
+    @classmethod
+    def _long_read_token(cls, value: SecretStr | None) -> SecretStr | None:
+        """Check the read token is long enough."""
+        return check_read_token(value)
 
 
 class SimulationSettings(FeatureSettings):

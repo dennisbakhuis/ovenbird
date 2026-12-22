@@ -14,12 +14,19 @@ from ovenbird.clock import Clock, system_clock
 from ovenbird.history.database import (
     HEAT_INPUTS,
     Sample,
+    TextSample,
     gap_sample,
+    grid_surplus_sample,
+    heartbeat_samples,
     heat_sample,
     sample_from_reading,
+    text_from_reading,
 )
 from ovenbird.payloads import Json, health_payload, snapshot_payload
+from ovenbird.system.board import BoardLimits, BoardWatch
 from ovenbird_core import (
+    GridPower,
+    Heartbeat,
     Instant,
     ParseError,
     ParseResult,
@@ -28,16 +35,18 @@ from ovenbird_core import (
     SourceKind,
     StateStore,
 )
+from ovenbird_core.heishamon import uptime_went_back
 
 LOGGER = logging.getLogger("ovenbird.runtime")
 CRASH_LIMIT: Final = 5
+STATS_SAMPLE_S: Final = 60.0
 
 
 class HistorySink(Protocol):
     """What the runtime needs from the history writer."""
 
-    def offer(self, sample: Sample) -> None:
-        """Queue a sample."""
+    def offer(self, sample: Sample | TextSample) -> None:
+        """Queue a sample or text sample."""
         ...
 
     def healthy(self) -> bool:
@@ -62,6 +71,11 @@ class Runtime:
         History writer; ``None`` disables history.
     ha_enabled
         Whether the Home Assistant input is configured.
+
+    Attributes
+    ----------
+    grid
+        The configured grid power inputs; a live reading of one stores the derived surplus.
     """
 
     def __init__(
@@ -76,6 +90,7 @@ class Runtime:
         self.clock = clock
         self.history = history
         self.ha_enabled = ha_enabled
+        self.grid = GridPower()
         self.version = 0
         self.mqtt_connected = False
         self.ha_connected = False
@@ -83,23 +98,41 @@ class Runtime:
         self.alarm_level: str | None = None
         self.weather_check: Callable[[Instant], str] | None = None
         self.defrost: Callable[[Snapshot], Json] | None = None
+        self.board = BoardWatch()
+        self.board_hook: Callable[[BoardLimits | None], None] | None = None
+        self._stats_sampled: tuple[float, float | None] | None = None
 
     def apply(self, item: ParseResult) -> None:
         """Apply one parse result to the store and pass it on to history.
 
-        Live readings become samples; a parse error that invalidated a value ends
-        the value's held interval in history (a gap instead of a plateau). Every
-        live reading of a loop-heat input also stores the derived loop heat
-        (:func:`ovenbird.history.database.heat_sample`).
+        Live readings become samples (text readings text samples); a parse error that
+        invalidated a value ends the value's held interval in history (a gap instead
+        of a plateau). Every live reading of a loop-heat input also stores the
+        derived loop heat (:func:`ovenbird.history.database.heat_sample`). The numbers
+        of a live HeishaMon ``stats`` message are stored once every
+        :data:`STATS_SAMPLE_S`, and at once after a board restart.
+
+        Parameters
+        ----------
+        item
+            A parse result from an input.
         """
         changed = self.store.apply(item)
         if changed:
             self.version += 1
+        if self.board.observe(item) and self.board_hook is not None:
+            try:
+                self.board_hook(None)
+            except Exception:
+                LOGGER.exception("board alarm check failed")
         if self.history is None:
             return
-        sample: Sample | None = None
+        if isinstance(item, Heartbeat):
+            self._record_stats(item)
+            return
+        sample: Sample | TextSample | None = None
         if isinstance(item, Reading):
-            sample = sample_from_reading(item, self.store.policy)
+            sample = sample_from_reading(item, self.store.policy) or text_from_reading(item)
         elif isinstance(item, ParseError) and changed:
             sample = gap_sample(item)
         if sample is not None:
@@ -107,6 +140,33 @@ class Runtime:
         if isinstance(item, Reading) and not item.retained and item.signal in HEAT_INPUTS:
             snapshot = self.store.snapshot(item.observed)
             self.history.offer(heat_sample(snapshot, self.store.policy))
+        if isinstance(item, Reading) and not item.retained and item.signal in self.grid.inputs:
+            snapshot = self.store.snapshot(item.observed)
+            self.history.offer(grid_surplus_sample(snapshot, self.grid, self.store.policy))
+
+    def _record_stats(self, heartbeat: Heartbeat) -> None:
+        """Offer the stats numbers of a live heartbeat when a minute passed or the board restarted.
+
+        Parameters
+        ----------
+        heartbeat
+            A parsed ``stats`` message.
+        """
+        if self.history is None or heartbeat.retained:
+            return
+        ts = heartbeat.observed.wall.timestamp()
+        last = self._stats_sampled
+        restarted = (
+            last is not None
+            and last[1] is not None
+            and heartbeat.uptime_s is not None
+            and uptime_went_back(last[1], heartbeat.uptime_s)
+        )
+        if last is not None and not restarted and 0.0 <= ts - last[0] < STATS_SAMPLE_S:
+            return
+        self._stats_sampled = (ts, heartbeat.uptime_s)
+        for sample in heartbeat_samples(heartbeat):
+            self.history.offer(sample)
 
     def refuse(self, reading: Reading, error: ParseError) -> None:
         """Show a refused reading with its reason, without using or recording its value.
@@ -168,8 +228,16 @@ class Runtime:
             weather=self.weather_check(moment) if self.weather_check is not None else "disabled",
         )
 
-    def snapshot(self, now: Instant | None = None) -> Json:
-        """Return the snapshot body at ``now``, with the safety monitor's defrost when set."""
+    def snapshot(self, now: Instant | None = None, *, full: bool = False) -> Json:
+        """Return the snapshot body at ``now``, with the safety monitor's defrost when set.
+
+        Parameters
+        ----------
+        now
+            Time of the snapshot; the clock's time when omitted.
+        full
+            Include the record-only HeishaMon signals; the live snapshot leaves them out.
+        """
         snapshot = self.store.snapshot(now or self.clock())
         defrost = self.defrost(snapshot) if self.defrost is not None else None
-        return snapshot_payload(snapshot, defrost)
+        return snapshot_payload(snapshot, defrost, full=full)

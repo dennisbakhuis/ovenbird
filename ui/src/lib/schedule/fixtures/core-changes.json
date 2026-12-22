@@ -1,0 +1,1961 @@
+{
+  "dst": {
+    "from": "2026-03-26T12:00:00Z",
+    "changes": [
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-26T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-03-26T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-03-27T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-27T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-03-27T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-27T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-03-27T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-03-28T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-28T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-03-28T07:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-28T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-03-28T22:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-03-29T00:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 7,
+        "action": "room_target",
+        "value": 17.0,
+        "target_c": 17.0,
+        "conditional": false,
+        "at": "2026-03-29T01:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-29T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-03-29T06:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-29T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-03-29T21:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-03-29T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-30T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-03-30T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-30T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-03-30T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-03-30T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-31T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-03-31T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-03-31T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-03-31T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-03-31T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-01T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-01T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-01T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-04-01T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-04-01T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-02T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-02T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-02T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-04-02T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-04-02T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-03T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-03T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-03T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-04-03T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-04-03T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-04T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-04T06:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-04T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-04-04T21:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-04-04T23:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 7,
+        "action": "room_target",
+        "value": 17.0,
+        "target_c": 17.0,
+        "conditional": false,
+        "at": "2026-04-05T00:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-05T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-05T06:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-05T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-04-05T21:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-04-05T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-06T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-06T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-06T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-04-06T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-04-06T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-07T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-07T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-07T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-04-07T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-04-07T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-08T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-08T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-08T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-04-08T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-04-08T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-04-09T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-04-09T04:30:00Z"
+      }
+    ]
+  },
+  "winter": {
+    "from": "2026-12-14T21:30:00Z",
+    "changes": [
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-14T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-15T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-15T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-15T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-15T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-15T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-16T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-16T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-16T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-16T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-16T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-17T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-17T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-17T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-17T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-17T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-18T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-18T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-18T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-18T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-18T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-19T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-19T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-19T07:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-19T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-19T22:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-20T00:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 7,
+        "action": "room_target",
+        "value": 17.0,
+        "target_c": 17.0,
+        "conditional": false,
+        "at": "2026-12-20T01:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-20T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-20T07:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-20T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-20T22:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-21T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-21T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-21T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-21T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-21T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-22T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-22T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-22T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-22T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-22T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-23T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-23T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-23T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-23T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-23T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-24T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-24T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-24T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-24T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-24T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-25T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-25T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-25T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-25T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-25T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-26T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-26T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-26T07:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-26T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-26T22:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-27T00:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 7,
+        "action": "room_target",
+        "value": 17.0,
+        "target_c": 17.0,
+        "conditional": false,
+        "at": "2026-12-27T01:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-27T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-27T07:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-27T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-12-27T22:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-12-28T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-28T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-12-28T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-12-28T21:00:00Z"
+      }
+    ]
+  },
+  "fall": {
+    "from": "2026-10-22T12:00:00Z",
+    "changes": [
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-22T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-22T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-22T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-23T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-23T04:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-23T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-23T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-23T23:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-24T04:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-24T06:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-24T20:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-24T21:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-24T23:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 7,
+        "action": "room_target",
+        "value": 17.0,
+        "target_c": 17.0,
+        "conditional": false,
+        "at": "2026-10-25T00:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-25T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-25T07:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-25T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-25T22:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-26T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-26T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-26T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-26T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-26T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-27T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-27T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-27T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-27T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-27T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-28T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-28T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-28T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-28T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-28T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-29T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-29T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-29T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-29T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-29T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-30T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-30T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-30T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-30T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-30T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-10-31T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-31T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-10-31T07:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-10-31T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-10-31T22:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-11-01T00:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 7,
+        "action": "room_target",
+        "value": 17.0,
+        "target_c": 17.0,
+        "conditional": false,
+        "at": "2026-11-01T01:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-01T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 3,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-11-01T07:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-01T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 4,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-11-01T22:30:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-11-02T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-02T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-11-02T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-02T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-11-02T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-11-03T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-03T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-11-03T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-03T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-11-03T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-11-04T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-04T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-11-04T05:30:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 5,
+        "action": "quiet",
+        "value": 2,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-04T21:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 2,
+        "action": "room_setback",
+        "value": null,
+        "target_c": 19.0,
+        "conditional": false,
+        "at": "2026-11-04T22:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 8,
+        "action": "room_target",
+        "value": 16.0,
+        "target_c": 16.0,
+        "conditional": true,
+        "at": "2026-11-05T00:00:00Z"
+      },
+      {
+        "slot": "quiet",
+        "entry_id": 6,
+        "action": "quiet",
+        "value": 0,
+        "target_c": null,
+        "conditional": false,
+        "at": "2026-11-05T05:00:00Z"
+      },
+      {
+        "slot": "room",
+        "entry_id": 1,
+        "action": "room_comfort",
+        "value": null,
+        "target_c": 21.0,
+        "conditional": false,
+        "at": "2026-11-05T05:30:00Z"
+      }
+    ]
+  }
+}

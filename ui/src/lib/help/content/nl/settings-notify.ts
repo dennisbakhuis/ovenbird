@@ -52,6 +52,12 @@ export const topic: HelpTopic = {
       title: 'Ingesteld door de installatie',
       body: 'Komt een waarde uit een omgevingsvariabele of het opties-bestand, dan is ze hier vergrendeld en wint ze van een opgeslagen waarde. De pagina toont de variabele.',
     },
+    {
+      id: 'board',
+      kind: 'know',
+      title: 'Alarmen van het HeishaMon-bord',
+      body: 'Standaard aan. **Alarmen van het HeishaMon-bord** bewaakt de statistieken van het bord dat met de pomp praat. Het geeft een waarschuwing als het aandeel mislukte metingen boven **Meeste mislukte metingen** (5 %) komt, als het bord vaker met MQTT herverbindt dan **Meeste herverbindingen per uur** (6), als het vrije geheugen onder **Laagste vrije heap** (6000 bytes, drie metingen achter elkaar) blijft of als het wifi-signaal onder **Zwakste wifi-signaal** (25 %) zakt. Een herstart van het bord wordt altijd gemeld. De alarmen verdwijnen als de waarden herstellen of als het bord stil blijft, en staan onder [Status](#/status).\n\nZet **Alarmen van het HeishaMon-bord** uit als je geen van deze alarmen wilt. De waarden blijven zichtbaar op Status.',
+    },
   ],
   questions: [
     {

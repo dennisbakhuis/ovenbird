@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'what',
       kind: 'know',
       title: 'What it is for',
-      body: 'A stove in the room with your [[room-sensor|room sensor]] makes that room far warmer than the rest. [[room-feedback|Room correction]] would then cut the water temperature for every room, and the hall and bedrooms go cold.\n\n[[wood-stove|Wood-stove mode]] instead lowers the [[heating-curve|heating curve]] by the **Back-off**, 3 K by default, or with **Back off to the minimum** down to the safety minimum. Room correction pauses and keeps what it learned. The pump never stops.',
+      body: 'A stove in the room with your [[room-sensor|room sensor]] makes that room far warmer than the rest. [[room-feedback|Room correction]] would then cut the water temperature for every room, and the hall and bedrooms go cold.\n\n[[wood-stove|Wood-stove mode]] instead lowers the [[heating-curve|heating curve]] by the **Back-off**, 3 K by default, or with **Back off to the minimum** down to the safety minimum. Room correction pauses and keeps what it learned. The pump keeps running, unless you choose to have it switched off (see **Switch the pump off**).',
     },
     {
       id: 'status',
@@ -45,6 +45,13 @@ export const topic: HelpTopic = {
       body: 'Lit the stove? Tap **Stove on…** on Home’s room card or in the mode sheet and choose 2 h, 4 h or 8 h. While wood-stove mode is on, a banner on [Home](#/home) says so, with **Stop**.\n\nAfter **Stop** the automatic detection waits until the room has cooled below the stop threshold, so it does not start again right away.',
     },
     {
+      id: 'power',
+      kind: 'do',
+      title: 'Switch the pump off',
+      body: 'Off by default. With **Switch the pump off during a wood-stove episode** on, ovenbird switches the pump off while the stove burns and the room is at or above **Switch off at or above**, and on again below **Switch on again below**. Choose **Absolute** for fixed temperatures (23 and 22.5 °C), or **Relative** for margins above the room target in effect, so they move along with a boost or away.\n\nThe times under **More options** keep it from switching back and forth: **Shortest time off** and **Shortest time on**. The summer switch uses the same times. Nothing is switched off during a defrost, and in Shadow ovenbird only records that it would.\n\nThe wall panel always wins. If the pump is off at the panel, ovenbird counts the whole system as off and sends nothing. If you switch the pump on at the panel during ovenbird’s off period, ovenbird leaves it on until that period ends. If you set ovenbird to Off, pause it or stop it while it has the pump off, the pump stays off until ovenbird runs again or you switch it on at the panel. The pump does its own frost protection as long as it has power, also when it is off.',
+      target: 'settings/stove.settings',
+    },
+    {
       id: 'waiting',
       kind: 'know',
       title: 'When detection waits',
@@ -55,10 +62,10 @@ export const topic: HelpTopic = {
     {
       id: 'pump-off',
       q: 'Does ovenbird switch the pump off while the stove burns?',
-      a: 'No. The pump keeps running on a lower water temperature, so the other rooms keep getting heat. Defrosts, hot water, the start ramp and the safety limits work as always.',
+      a: 'Not unless you want it: see **Switch the pump off**. By default the pump keeps running on a lower water temperature, so the other rooms keep getting heat. Defrosts, hot water, the start ramp and the safety limits work as always.',
       without: {
         hotWater: {
-          a: 'No. The pump keeps running on a lower water temperature, so the other rooms keep getting heat. Defrosts, the start ramp and the safety limits work as always.',
+          a: 'Not unless you want it: see **Switch the pump off**. By default the pump keeps running on a lower water temperature, so the other rooms keep getting heat. Defrosts, the start ramp and the safety limits work as always.',
         },
       },
     },

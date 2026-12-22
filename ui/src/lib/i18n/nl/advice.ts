@@ -66,6 +66,18 @@ export const advice = {
     'De ruimtecorrectie, als die aan staat, verhoogt de watertemperatuur binnen haar grens; het alarm zelf verandert niets.',
   alarmYou_room_below_floor:
     'Kijk of er ramen openstaan of kranen dicht zijn. Is het huis bij elk weer te koud, zet de stooklijn dan hoger.',
+  alarmNow_room_below_floor_off_schedule:
+    'De pomp blijft uit: er geldt een regel van het tijdschema die de pomp uitzet, tot een regel hem weer aanzet.',
+  alarmYou_room_below_floor_off_schedule:
+    'Hoort het huis niet zo koud te worden, voeg dan in het tijdschema een regel toe die de pomp aanzet of verschuif die (Instellingen → Comfort & afwezig), of verwijder de regel die hem uitzet.',
+  alarmNow_room_below_floor_off_summer:
+    'De pomp blijft uit voor de zomerstand, tot de zomerstand eindigt.',
+  alarmYou_room_below_floor_off_summer:
+    'Is het te koud voor de zomerstand, zet dan het uitzetten van de pomp in de zomerstand uit of verhoog de temperaturen van de zomerstand (Instellingen → Comfort & afwezig).',
+  alarmNow_room_below_floor_off_stove:
+    'ovenbird heeft de pomp uitgezet voor de houtkachel; hij zet hem weer aan als de kamer onder de aan-temperatuur zakt of de houtkachelperiode eindigt.',
+  alarmYou_room_below_floor_off_stove:
+    'Controleer de kamersensor en de kachel. ovenbird zet de pomp vanzelf weer aan.',
   alarmNow_room_sensor_silent:
     'De ruimtecorrectie pauzeert: hij regelt op de stooklijn, en een correctie die verwarmt zwakt in 24 uur af.',
   alarmYou_room_sensor_silent:
@@ -137,4 +149,8 @@ export const advice = {
   alarmNow_mqtt_connection_reverted: 'Draait door op de vorige broker, zoals voor de wijziging.',
   alarmYou_mqtt_connection_reverted:
     'Controleer adres, poort, gebruikersnaam en HeishaMon-basis van de nieuwe broker, test opnieuw bij MQTT en sla op zodra de test HeishaMon-gegevens vindt.',
+  alarmNow_pump_off_panel:
+    'De pomp is uitgezet op het bedieningspaneel; ovenbird stuurt niets tot ze weer aan staat. Meelezen en opslaan gaan door.',
+  alarmYou_pump_off_panel:
+    'Zet de pomp op het bedieningspaneel weer aan als je weer wilt verwarmen. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
 };

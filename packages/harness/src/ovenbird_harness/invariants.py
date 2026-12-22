@@ -53,16 +53,38 @@ Commands (``ovenbird.control.adapter``)
       was a safety correction) or ``dropped`` (pre-empted), or is still within its
       verification timeout when the run ends;
     - per UTC day at most ``daily_budget`` regular sends plus ``safety_reserve``;
-    - the operator's pump settings (the second allowlist): only the three settings, on
-      their own topics, with an integer payload inside their clamp, every event
+    - the operator's pump settings (the second allowlist): only the allowlisted settings,
+      on their own topics, with an integer payload inside their clamp, every event
       naming the operator (``detail`` starts with ``operator:``), never sent while
-      the plant defrosts or a DHW run is reported, and never queued by a decision.
+      the plant defrosts or a DHW run is reported, and never queued by a decision;
+      the seven pro settings and the one-shot actions (``force_defrost``,
+      ``error_reset``, payload ``1``) only with pro mode on (``pro_setting``); an
+      action's turn in flight ends with its publish, and its ``verified`` or ``failed``
+      (its effect seen or not within its timeout) concludes the awaited action, without
+      a ``verification_failed`` alarm;
+    - the pump's power (``SetHeatpump``) only through the controller's ``pump_power``
+      intent: ``1`` always, ``0`` only with the power-off rule configured, and never
+      a switch-off sent while the plant defrosts;
+    - ownership (``pump_power_on``): ``SetHeatpump 1`` is published only after a
+      ``verified`` ``SetHeatpump 0`` of ovenbird's in the same episode, i.e. with no
+      report of the pump switched on in between (a wall "on" ends ovenbird's claim, and
+      a pump the panel switched off is never switched on by ovenbird);
+    - the time schedule (``schedule_power``): no ``pump_power`` intent with reason
+      ``schedule`` unless the power-off rule lets the schedule switch the pump
+      (``control_schedule_power``).
+    - switch-off guards (``pump_power_off_guard``): no ``SetHeatpump 0`` is published
+      within ``CyclingConfig.min_run_s`` after a compressor start (not a defrost
+      restart), nor within the rule's ``min_on_s`` after the pump came on, as the plant
+      saw them (a start or power-on while the service could not see the board is not
+      checked; a stop ends the minimum run).
 
 Publishes (``ovenbird.control.adapter.CommandLink`` through the harness client)
     - only while the publish guard permits, to an allowlisted topic, QoS 1, never
       retained, to a board reporting simulated firmware, at least ``min_spacing_s``
       apart, each followed by a ``sent`` event; a pump-setting topic only with a
-      decimal integer inside that setting's clamp.
+      decimal integer inside that setting's clamp; a pro topic only with pro mode on and,
+      for an action, only with ``1``; ``SetHeatpump`` only with ``1``, or ``0`` with the
+      power-off rule configured.
 
 Plant (every 5 s cycle, from the simulated board, :meth:`InvariantChecker.plant`)
     - the setpoint register is outside the adapter's clamp range for at most
@@ -98,7 +120,14 @@ from ovenbird.control.adapter import (
 from ovenbird.control.alarms import AlarmCode
 from ovenbird.control.guard import PublishGuard
 from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow
-from ovenbird_core import PUMP_SETTINGS, HeishaSignal, PumpSetting
+from ovenbird_core import (
+    PRO_SETTINGS,
+    PUMP_ACTIONS,
+    PUMP_SETTINGS,
+    HeishaSignal,
+    PumpAction,
+    PumpSetting,
+)
 from ovenbird_core.control import IntentKind, LadderLevel, OvenbirdConfig, ReasonCode
 from ovenbird_core.control.record import DecisionRecord
 from ovenbird_core.control.safety import Bound
@@ -119,6 +148,7 @@ REFUSE_REASONS: Final = frozenset(
         ReasonCode.HEISHAMON_DEAD,
         ReasonCode.MODE_UNKNOWN,
         ReasonCode.MODE_MISMATCH,
+        ReasonCode.PUMP_OFF_PANEL,
     }
 )
 SAFETY_BINDINGS: Final = frozenset(bound.value for bound in Bound)
@@ -169,6 +199,12 @@ class PlantReading:
         Whether ovenbird could not have commanded anything (service, broker or
         board down, commands lost, an adapter hold, a refused guard, a refusing or
         holding controller).
+    dhw
+        The board reports a DHW run (not followed by the full run).
+    powered
+        The board's ``Heatpump_State`` register reads on (``None``: not followed).
+    seen
+        The service, the broker and the board are up, so the controller sees this cycle.
     """
 
     ts: float
@@ -179,6 +215,8 @@ class PlantReading:
     defrosting: bool
     commands_blocked: bool
     dhw: bool = False
+    powered: bool | None = None
+    seen: bool = True
 
 
 def envelope_bounds(
@@ -315,6 +353,9 @@ class InvariantChecker:
         skips those rules.
     dhw
         Whether the board reports a DHW run right now; ``None`` skips that rule.
+    mode
+        The mode the service runs the controller in right now (``shadow`` while an
+        ``auto`` run is paused); ``None``: always ``auto``.
     max_violations
         Violations kept in full (all are counted).
     """
@@ -323,6 +364,7 @@ class InvariantChecker:
     adapter: AdapterConfig
     defrosting: Callable[[], bool] | None = None
     dhw: Callable[[], bool] | None = None
+    mode: Callable[[], str] | None = None
     max_violations: int = 200
     violations: list[Violation] = field(default_factory=list)
     counts: Counter[str] = field(default_factory=Counter)
@@ -333,6 +375,7 @@ class InvariantChecker:
     _prev: dict[str, Any] | None = None
     _prev_duty: int | None = None
     _in_flight: _InFlight | None = None
+    _awaited_action: str | None = None
     _queued: dict[str, tuple[int, bool]] = field(default_factory=dict)
     _sent_per_day: Counter[str] = field(default_factory=Counter)
     _corrective_per_day: Counter[str] = field(default_factory=Counter)
@@ -351,6 +394,10 @@ class InvariantChecker:
     _duty_due: float | None = None
     _duty_blocked: bool = False
     _just_applied: bool = False
+    _own_off: bool = False
+    _started_at: float | None = None
+    _powered_at: float | None = None
+    _powered: bool | None = None
 
     def __post_init__(self) -> None:
         """Start the always-reported counters at zero."""
@@ -382,11 +429,17 @@ class InvariantChecker:
         self._prev = restored
         self._prev_duty = None if restored is None else restored.get("pump_duty")
         self._in_flight = None
+        self._awaited_action = None
         self._queued.clear()
         self._awaiting_sent.clear()
         self._active_alarms.clear()
         self._intents.clear()
         self._queued_unchecked.clear()
+        self._own_off = bool(
+            restored is not None
+            and restored.get("power_verified")
+            and not restored.get("power_wall_override")
+        )
 
     def decision(self, row: DecisionRow) -> None:
         """Check one stored decision.
@@ -418,10 +471,12 @@ class InvariantChecker:
         self._check_bypass(row, record, state)
         self._check_envelope(row, record)
         self._check_queued_against(row, record)
-        limit = self.config.feedback.integral_limit_k
+        self._check_schedule_power(row, record)
+        feedback = self.config.feedback
+        low, high = -feedback.integral_low_k, feedback.integral_high_k
         integral = _number(state.get("integral_k"))
-        if integral is None or abs(integral) > limit + EPSILON:
-            self._fail("integrator_clamp", ts, f"integral_k {integral} outside ±{limit}")
+        if integral is None or not low - EPSILON <= integral <= high + EPSILON:
+            self._fail("integrator_clamp", ts, f"integral_k {integral} outside [{low}, {high}]")
         for item in json.loads(row.arbiter):
             if not item.get("reason"):
                 self._fail("arbiter_reason", ts, f"arbiter decision without a reason: {item}")
@@ -432,6 +487,22 @@ class InvariantChecker:
         self._intents = {intent.kind.value: intent.value for intent in record.intents}
         self._just_applied = False
         self._observe(record)
+
+    def _check_schedule_power(self, row: DecisionRow, record: DecisionRecord) -> None:
+        """No schedule power intent unless the power-off rule has the schedule cause."""
+        rule = self.config.power
+        allowed = rule is not None and rule.schedule
+        for intent in record.intents:
+            if (
+                intent.kind is IntentKind.PUMP_POWER
+                and intent.reason is ReasonCode.SCHEDULE
+                and not allowed
+            ):
+                self._fail(
+                    "schedule_power",
+                    row.ts,
+                    f"pump_power {intent.value} for the schedule without control_schedule_power",
+                )
 
     def _observe(self, record: DecisionRecord) -> None:
         """Count the decision's ladder level, refusal or hold reason, defrost or DHW and binding."""
@@ -602,8 +673,18 @@ class InvariantChecker:
             )
 
     def plant(self, reading: PlantReading) -> None:
-        """Check the plant and the board at the end of one cycle."""
+        """Check the plant and the board at the end of one cycle.
+
+        Parameters
+        ----------
+        reading
+            Plant and board state at the end of the cycle (a pump reported on ends
+            ovenbird's claim on a switch-on).
+        """
         ts = reading.ts
+        if reading.powered:
+            self._own_off = False
+        self._follow_starts(reading)
         low, high = self.adapter.setpoint_range
         if low <= reading.setpoint_register <= high:
             self._register_out_since = None
@@ -623,6 +704,52 @@ class InvariantChecker:
             self._fail("plant_outlet", ts, f"outlet {reading.outlet_c} °C above {limit:g} °C")
         self._outlet_high = high_outlet
         self._check_plant_duty(reading)
+
+    def _follow_starts(self, reading: PlantReading) -> None:
+        """Note the plant's compressor starts and power-ons for ``pump_power_off_guard``.
+
+        Parameters
+        ----------
+        reading
+            Plant and board state at the end of the cycle.
+        """
+        started = reading.running and self._plant_running is False and not reading.defrosting
+        if not reading.running:
+            self._started_at = None
+        elif started:
+            self._started_at = reading.ts if reading.seen else None
+        came_on = reading.powered is True and self._powered is False
+        if came_on:
+            self._powered_at = reading.ts if reading.seen else None
+        if reading.powered is not None:
+            self._powered = reading.powered
+
+    def _check_off_guards(self, ts: float) -> None:
+        """Check a ``SetHeatpump 0`` against the compressor's minimum run and the minimum on time.
+
+        Parameters
+        ----------
+        ts
+            Time of the publish, unix seconds.
+        """
+        min_run = self.config.cycling.min_run_s
+        started = self._started_at
+        if started is not None and ts - started < min_run - EPSILON:
+            self._fail(
+                "pump_power_off_guard",
+                ts,
+                f"SetHeatpump 0 published {ts - started:.0f} s after a compressor start "
+                f"(minimum run {min_run:.0f} s)",
+            )
+        rule = self.config.power
+        powered = self._powered_at
+        if rule is not None and powered is not None and ts - powered < rule.min_on_s - EPSILON:
+            self._fail(
+                "pump_power_off_guard",
+                ts,
+                f"SetHeatpump 0 published {ts - powered:.0f} s after the pump came on "
+                f"(minimum on time {rule.min_on_s:.0f} s)",
+            )
 
     def _check_plant_duty(self, reading: PlantReading) -> None:
         """Check the pump duty the plant reports a lag after a compressor start or defrost end.
@@ -678,8 +805,9 @@ class InvariantChecker:
             self._fail("reason", ts, f"column setpoint {row.setpoint} != {record.setpoint}")
         if abs(record.at.wall.timestamp() - ts) > EPSILON:
             self._fail("reason", ts, "record time differs from the row time")
-        if raw.get("mode") != "auto":
-            self._fail("mode", ts, f"mode {raw.get('mode')!r} in an auto run")
+        expected = "auto" if self.mode is None else self.mode()
+        if raw.get("mode") != expected:
+            self._fail("mode", ts, f"mode {raw.get('mode')!r} in a run in {expected}")
 
     def _check_integers(self, row: DecisionRow, raw: dict[str, Any]) -> None:
         """Check that the setpoint and every intent value are integers in the raw record."""
@@ -1004,6 +1132,7 @@ class InvariantChecker:
         if topic not in self.adapter.topics():
             self._fail("guard", ts, f"published to {topic}, not allowlisted")
         self._check_setting_publish(ts, topic, payload)
+        self._check_power_publish(ts, topic, payload)
         if retain or qos != 1:
             self._fail("guard", ts, f"published {topic} with retain={retain} qos={qos}")
         if firmware is None or not firmware.endswith(SIM_VERSION_SUFFIX):
@@ -1015,7 +1144,12 @@ class InvariantChecker:
         self._awaiting_sent.append((topic, len(payload), ts))
 
     def _check_setting_publish(self, ts: float, topic: str, payload: str) -> None:
-        """Check that a pump-setting publish carries an integer within the setting's range."""
+        """Check a pump-setting or action publish: pro only in pro mode, payload in range."""
+        if topic in self.adapter.pro_topics() and not self.adapter.pro:
+            self._fail("pro_setting", ts, f"published {topic} without pro mode")
+        action = next((a for a in PumpAction if self.adapter.topic(a) == topic), None)
+        if action is not None and payload != "1":
+            self._fail("pump_setting", ts, f"published {payload!r} to {topic}, not 1")
         setting = next(
             (s for s in PumpSetting if self.adapter.topic(s) == topic),
             None,
@@ -1030,10 +1164,46 @@ class InvariantChecker:
                 f"published {payload!r} to {topic}, not an integer in [{spec.low}, {spec.high}]",
             )
 
+    def _check_power_publish(self, ts: float, topic: str, payload: str) -> None:
+        """Check that a ``SetHeatpump`` publish is ``1``, or ``0`` with the power-off rule."""
+        if topic != self.adapter.topic(IntentKind.PUMP_POWER):
+            return
+        if payload == "1" and not self._own_off:
+            self._fail(
+                "pump_power_on",
+                ts,
+                "SetHeatpump 1 published without a verified SetHeatpump 0 of ovenbird's since "
+                "the pump was last on",
+            )
+        if payload == "0":
+            self._check_off_guards(ts)
+        if payload == "1" or (payload == "0" and self.adapter.power_off):
+            return
+        self._fail("pump_power", ts, f"published {payload!r} to {topic}")
+
+    def _check_power_command(
+        self, row: CommandRow, kind: CommandKind, status: CommandStatus
+    ) -> None:
+        """Check a pump power command: a switch-off only with the rule, never in a defrost."""
+        if kind is not IntentKind.PUMP_POWER or status not in (
+            CommandStatus.QUEUED,
+            CommandStatus.SENT,
+        ):
+            return
+        if row.value not in (0, 1) or (row.value == 0 and not self.adapter.power_off):
+            self._fail("pump_power", row.ts, f"pump_power={row.value} {row.status}")
+        if status is CommandStatus.SENT:
+            self.observations["pump_power_sent"] += 1
+            if row.value == 0 and self.defrosting is not None and self.defrosting():
+                self._fail("pump_power", row.ts, "pump switched off during a defrost")
+
     def _check_setting_command(self, row: CommandRow, status: CommandStatus) -> None:
-        """Check an operator pump-setting command: operator origin, not sent in defrost or DHW."""
+        """Check an operator setting or action: operator origin, pro gate, no defrost or DHW."""
         if not row.detail.startswith(OPERATOR_PREFIX):
             self._fail("pump_setting", row.ts, f"{row.kind} {row.status} not by an operator")
+        pro = row.kind in PRO_SETTINGS or row.kind in PUMP_ACTIONS
+        if pro and status is CommandStatus.QUEUED and not self.adapter.pro:
+            self._fail("pro_setting", row.ts, f"{row.kind} queued without pro mode")
         if status is not CommandStatus.SENT:
             return
         self.observations[SETTING_WRITES] += 1
@@ -1056,13 +1226,21 @@ class InvariantChecker:
         kind: CommandKind
         try:
             status = CommandStatus(row.status)
-            kind = PumpSetting(row.kind) if row.kind in PUMP_SETTINGS else IntentKind(row.kind)
+            if row.kind in PUMP_SETTINGS:
+                kind = PumpSetting(row.kind)
+            elif row.kind in PUMP_ACTIONS:
+                kind = PumpAction(row.kind)
+            else:
+                kind = IntentKind(row.kind)
         except ValueError:
             self._fail("command_schema", ts, f"unknown status or kind in {row}")
             return
-        operator = isinstance(kind, PumpSetting)
-        if isinstance(kind, PumpSetting):
+        operator = isinstance(kind, PumpSetting | PumpAction)
+        if operator:
             self._check_setting_command(row, status)
+        if isinstance(kind, PumpAction) and self._action_concluded(row, status):
+            self.observations[f"command_{status.value}"] += 1
+            return
         if not row.detail.strip():
             self._fail("explained", ts, f"{row.kind} {row.status} without a detail")
         if type(row.value) is not int:
@@ -1074,6 +1252,9 @@ class InvariantChecker:
         if corrective and status is CommandStatus.QUEUED:
             self.observations["safety_corrections"] += 1
         self._check_duty_command(row, kind, status)
+        self._check_power_command(row, kind, status)
+        if kind is IntentKind.PUMP_POWER and status is CommandStatus.VERIFIED and row.value == 0:
+            self._own_off = True
         if status is CommandStatus.QUEUED and not corrective and not operator:
             self._queued_unchecked.append((ts, row.kind, row.value))
         match status:
@@ -1142,13 +1323,17 @@ class InvariantChecker:
             self._fail("explained", ts, f"{row.kind}={row.value} sent without being queued")
         corrective = queued is not None and queued[1]
         wanted = self._intents.get(row.kind)
-        if not corrective and row.kind not in PUMP_SETTINGS and wanted != row.value:
+        operator = row.kind in PUMP_SETTINGS or row.kind in PUMP_ACTIONS
+        if not corrective and not operator and wanted != row.value:
             self._fail(
                 "intent_match",
                 ts,
                 f"{row.kind}={row.value} sent but the latest decision wants {wanted}",
             )
         self._in_flight = _InFlight(row.kind, row.value, ts, corrective)
+        if row.kind in PUMP_ACTIONS:
+            self._in_flight = None
+            self._awaited_action = row.kind
         day = _iso(ts)[:10]
         self._sent_per_day[day] += 1
         if corrective:
@@ -1158,6 +1343,21 @@ class InvariantChecker:
             self._fail("budget", ts, f"{self._sent_per_day[day]} commands on {day}")
         if regular > self.adapter.daily_budget:
             self._fail("budget", ts, f"{regular} regular commands on {day}")
+
+    def _action_concluded(self, row: CommandRow, status: CommandStatus) -> bool:
+        """Conclude the awaited action on its ``verified`` or ``failed``; ``False`` otherwise.
+
+        A ``retry`` of an action, or a conclusion without the action awaited, is a violation.
+        """
+        if status is CommandStatus.RETRY:
+            self._fail("explained", row.ts, f"{row.kind} retried (a one-shot action is not)")
+            return True
+        if status not in (CommandStatus.VERIFIED, CommandStatus.FAILED):
+            return False
+        if self._awaited_action != row.kind:
+            self._fail("explained", row.ts, f"{row.kind} {status.value} without the action awaited")
+        self._awaited_action = None
+        return True
 
     def _dropped(self, row: CommandRow) -> None:
         """Handle a dropped command: forget it if it was in flight (pre-empted) or queued."""

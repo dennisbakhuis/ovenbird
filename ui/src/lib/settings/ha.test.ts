@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ConfigDoc, HaTestResult, SignalCandidate } from '$lib/core/types';
-import { haHost, haSignals, haUrlProblem, haVerdict, sameDeviceFirst } from './ha';
+import {
+  ENERGY_FIELDS,
+  POWER_FIELDS,
+  haHost,
+  haSignals,
+  haUrlProblem,
+  haVerdict,
+  sameDeviceFirst,
+} from './ha';
 
 const candidate = (signal: string, device?: string): SignalCandidate => ({
   signal,
@@ -111,5 +119,24 @@ describe('haHost', () => {
     expect(haHost('https://ha.example.org/x')).toBe('ha.example.org');
     expect(haHost(null)).toBeNull();
     expect(haHost('not a url')).toBe('not a url');
+  });
+});
+
+describe('grid and solar signals', () => {
+  it('are part of the Home Assistant signals the configuration reads', () => {
+    const config = {
+      fields: {
+        grid_import_energy_signals: field(['ha/sensor.t1', 'ha/sensor.t2']),
+        grid_net_power_signal: field('ha/sensor.p1'),
+        pv_power_signal: field(null),
+      },
+    } as unknown as ConfigDoc;
+    expect(haSignals(config)).toEqual(['ha/sensor.t1', 'ha/sensor.t2', 'ha/sensor.p1']);
+  });
+
+  it('are split into power and energy pickers', () => {
+    expect(POWER_FIELDS.has('pv_power_signal')).toBe(true);
+    expect(ENERGY_FIELDS.has('grid_export_energy_signals')).toBe(true);
+    expect(POWER_FIELDS.has('pv_energy_signal')).toBe(false);
   });
 });

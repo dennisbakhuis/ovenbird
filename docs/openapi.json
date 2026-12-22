@@ -706,6 +706,37 @@
         ],
         "type": "object"
       },
+      "AuthMe": {
+        "description": "``GET auth/me``: the role of the caller and how it was granted; no secrets.",
+        "properties": {
+          "admin_configured": {
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "read",
+              "operate",
+              "admin"
+            ],
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "ingress",
+              "basic",
+              "token",
+              "anonymous"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "via",
+          "admin_configured"
+        ],
+        "type": "object"
+      },
       "AutoVacuumName": {
         "enum": [
           "none",
@@ -873,6 +904,240 @@
           "credible"
         ],
         "type": "string"
+      },
+      "BoardHealth": {
+        "description": "The HeishaMon board: latest ``stats`` numbers, read-error rates and LWT cycles.",
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "board": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firmware": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "free_heap_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "free_memory_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/BoardLimits"
+          },
+          "lwt_offline_days": {
+            "items": {
+              "$ref": "#/components/schemas/BoardLwtDay"
+            },
+            "type": "array"
+          },
+          "mqtt_reconnects": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardReads"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reconnects_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restarts_seen": {
+            "type": "integer"
+          },
+          "rules_active": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uptime_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voltage_v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wifi_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wired": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "known",
+          "age_s",
+          "firmware",
+          "board",
+          "uptime_s",
+          "wired",
+          "wifi_pct",
+          "voltage_v",
+          "free_memory_pct",
+          "free_heap_bytes",
+          "mqtt_reconnects",
+          "rules_active",
+          "restarts_seen",
+          "reads",
+          "reconnects_hour",
+          "lwt_offline_days",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "BoardLimits": {
+        "description": "The thresholds of the board alarms.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "free_heap_min_bytes": {
+            "type": "integer"
+          },
+          "read_error_pct_max": {
+            "type": "number"
+          },
+          "reconnects_per_hour_max": {
+            "type": "integer"
+          },
+          "wifi_min_pct": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "read_error_pct_max",
+          "reconnects_per_hour_max",
+          "free_heap_min_bytes",
+          "wifi_min_pct"
+        ],
+        "type": "object"
+      },
+      "BoardLwtDay": {
+        "description": "Offline notices of one local day.",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "count"
+        ],
+        "type": "object"
+      },
+      "BoardReads": {
+        "description": "Failed pump reads over the last hour, from counter differences.",
+        "properties": {
+          "error_pct": {
+            "type": "number"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "reads": {
+            "type": "integer"
+          },
+          "window_s": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "window_s",
+          "reads",
+          "error_pct",
+          "kinds"
+        ],
+        "type": "object"
       },
       "BoostRequest": {
         "description": "A manual boost: an offset to comfort or an absolute room target, until a time.",
@@ -1649,10 +1914,22 @@
             },
             "type": "array"
           },
+          "energy": {
+            "items": {
+              "$ref": "#/components/schemas/SignalCandidate"
+            },
+            "type": "array"
+          },
           "ha": {
             "$ref": "#/components/schemas/HaLinkState"
           },
           "liveness": {
+            "items": {
+              "$ref": "#/components/schemas/SignalCandidate"
+            },
+            "type": "array"
+          },
+          "power": {
             "items": {
               "$ref": "#/components/schemas/SignalCandidate"
             },
@@ -1669,7 +1946,9 @@
           "ha",
           "room",
           "liveness",
-          "crosscheck"
+          "crosscheck",
+          "power",
+          "energy"
         ],
         "type": "object"
       },
@@ -1815,6 +2094,9 @@
           "paused": {
             "type": "boolean"
           },
+          "power": {
+            "$ref": "#/components/schemas/PowerStatus"
+          },
           "publishing": {
             "type": "boolean"
           },
@@ -1853,6 +2135,9 @@
               }
             ]
           },
+          "schedule": {
+            "$ref": "#/components/schemas/ScheduleStatus"
+          },
           "stove": {
             "$ref": "#/components/schemas/StoveStatus"
           },
@@ -1883,7 +2168,9 @@
           "stove",
           "boost",
           "away",
-          "summer"
+          "summer",
+          "power",
+          "schedule"
         ],
         "type": "object"
       },
@@ -4292,6 +4579,7 @@
           "enum",
           "curve",
           "windows",
+          "schedule",
           "list",
           "secret",
           "signal",
@@ -4424,6 +4712,14 @@
         "enum": [
           "json",
           "csv"
+        ],
+        "type": "string"
+      },
+      "Grouping": {
+        "enum": [
+          "month",
+          "year",
+          "season"
         ],
         "type": "string"
       },
@@ -5814,6 +6110,299 @@
         ],
         "type": "object"
       },
+      "InsightPeriod": {
+        "description": "One month, year or heating season: energy, COP, degree days, grid and solar.",
+        "properties": {
+          "archive_days": {
+            "type": "integer"
+          },
+          "cop": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "type": "number"
+          },
+          "data_days": {
+            "type": "integer"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "defrosts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "electric_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "grid_estimated": {
+            "type": "boolean"
+          },
+          "grid_export_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grid_import_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hdd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hdd_days": {
+            "type": "integer"
+          },
+          "hdd_normal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heat_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hp_pv_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hp_pv_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kwh_per_hdd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "outside_mean_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "pv_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scop": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "self_consumed_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "self_consumption_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "from",
+          "to",
+          "days",
+          "data_days",
+          "coverage",
+          "partial",
+          "heat_kwh",
+          "electric_kwh",
+          "cop",
+          "scop",
+          "outside_mean_c",
+          "hdd",
+          "hdd_days",
+          "archive_days",
+          "hdd_normal",
+          "kwh_per_hdd",
+          "starts",
+          "defrosts",
+          "grid_import_kwh",
+          "grid_export_kwh",
+          "pv_kwh",
+          "hp_pv_kwh",
+          "hp_pv_share",
+          "self_consumed_kwh",
+          "self_consumption_share",
+          "grid_estimated"
+        ],
+        "type": "object"
+      },
+      "InsightPeriods": {
+        "description": "``GET insight/periods``: periods oldest first, the scatter points and the season curves.",
+        "properties": {
+          "archive": {
+            "$ref": "#/components/schemas/WeatherArchiveState"
+          },
+          "by": {
+            "enum": [
+              "month",
+              "year",
+              "season"
+            ],
+            "type": "string"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/SeasonCurve"
+            },
+            "type": "array"
+          },
+          "hdd_base_c": {
+            "type": "number"
+          },
+          "hdd_weighted": {
+            "type": "boolean"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/InsightPeriod"
+            },
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodPoint"
+            },
+            "type": "array"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "timezone",
+          "hdd_base_c",
+          "hdd_weighted",
+          "periods",
+          "points",
+          "curves",
+          "archive"
+        ],
+        "type": "object"
+      },
       "InsightRuns": {
         "description": "``GET insight/runs``: compressor runs per local day and in total.",
         "properties": {
@@ -6852,6 +7441,45 @@
         ],
         "type": "object"
       },
+      "PeriodPoint": {
+        "description": "One day with heat and degree days (a point of the heat against degree days scatter).",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "electric_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hdd": {
+            "type": "number"
+          },
+          "heat_kwh": {
+            "type": "number"
+          },
+          "outside_mean_c": {
+            "type": "number"
+          },
+          "season": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "season",
+          "hdd",
+          "heat_kwh",
+          "electric_kwh",
+          "outside_mean_c"
+        ],
+        "type": "object"
+      },
       "PlanGuardName": {
         "enum": [
           "forecast_stale",
@@ -6867,6 +7495,125 @@
           "used",
           "outlier",
           "near_balance"
+        ],
+        "type": "string"
+      },
+      "PowerCauseName": {
+        "enum": [
+          "stove",
+          "summer",
+          "schedule"
+        ],
+        "type": "string"
+      },
+      "PowerModeName": {
+        "enum": [
+          "absolute",
+          "relative"
+        ],
+        "type": "string"
+      },
+      "PowerStatus": {
+        "description": "The pump's power: the wall panel, ovenbird's power-off rule and its episode.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "min_off_s": {
+            "type": "number"
+          },
+          "min_on_s": {
+            "type": "number"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PowerModeName"
+          },
+          "off_c": {
+            "type": "number"
+          },
+          "off_k": {
+            "type": "number"
+          },
+          "on_c": {
+            "type": "number"
+          },
+          "on_k": {
+            "type": "number"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PowerCauseName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pump": {
+            "$ref": "#/components/schemas/PumpPowerName"
+          },
+          "schedule": {
+            "type": "boolean"
+          },
+          "shadow": {
+            "type": "boolean"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stove": {
+            "type": "boolean"
+          },
+          "summer": {
+            "type": "boolean"
+          },
+          "switching": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PowerSwitchName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wall_override": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "stove",
+          "summer",
+          "schedule",
+          "mode",
+          "off_c",
+          "on_c",
+          "off_k",
+          "on_k",
+          "min_off_s",
+          "min_on_s",
+          "pump",
+          "owner",
+          "shadow",
+          "wall_override",
+          "switching",
+          "since"
+        ],
+        "type": "object"
+      },
+      "PowerSwitchName": {
+        "enum": [
+          "off",
+          "on"
         ],
         "type": "string"
       },
@@ -6950,6 +7697,164 @@
         ],
         "type": "object"
       },
+      "PumpActionInfo": {
+        "description": "One one-shot action: its command, the report that verifies it, whether it is possible.",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "id": {
+            "enum": [
+              "force_defrost",
+              "error_reset"
+            ],
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PumpWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PumpActionRefusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signal": {
+            "type": "string"
+          },
+          "timeout_s": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "command",
+          "signal",
+          "done",
+          "timeout_s",
+          "available",
+          "refusal",
+          "last"
+        ],
+        "type": "object"
+      },
+      "PumpActionRefusal": {
+        "description": "Why a one-shot action cannot be requested now (a refusal code and its message).",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "PumpLifetime": {
+        "description": "Lifetime counters of the heat pump summed over the ``daily`` table.",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "defrosts": {
+            "type": "integer"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_compressor_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_compressor_hz_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_hours": {
+            "type": "number"
+          },
+          "starts": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "first_day",
+          "last_day",
+          "starts",
+          "defrosts",
+          "run_hours",
+          "max_compressor_hz",
+          "max_compressor_hz_day"
+        ],
+        "type": "object"
+      },
+      "PumpPowerName": {
+        "enum": [
+          "on",
+          "off_ovenbird",
+          "off_panel",
+          "unknown"
+        ],
+        "type": "string"
+      },
       "PumpProfileInfo": {
         "description": "The model profile matched by ``Heat_Pump_Model``.",
         "properties": {
@@ -6967,7 +7872,7 @@
         "type": "object"
       },
       "PumpSetting": {
-        "description": "One row of the pump settings; only the writable rows carry the write keys.",
+        "description": "One row of the pump settings; only the writable rows carry the write keys.\n\nA pro setting carries ``\"pro\": true``; it is writable only in pro mode.",
         "properties": {
           "access": {
             "enum": [
@@ -7024,6 +7929,9 @@
           "owner": {
             "$ref": "#/components/schemas/OwnerName"
           },
+          "pro": {
+            "type": "boolean"
+          },
           "signal": {
             "type": "string"
           },
@@ -7072,8 +7980,14 @@
         "type": "object"
       },
       "PumpSettingsPage": {
-        "description": "``GET pump/settings``: whether writes are possible, the model and its profile, every row.",
+        "description": "``GET pump/settings``: writability, the model and its profile, pro mode, rows, actions.",
         "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/PumpActionInfo"
+            },
+            "type": "array"
+          },
           "model": {
             "anyOf": [
               {
@@ -7089,6 +8003,9 @@
                 "type": "null"
               }
             ]
+          },
+          "pro": {
+            "type": "boolean"
           },
           "profile": {
             "anyOf": [
@@ -7121,7 +8038,9 @@
           "refusals",
           "model",
           "profile",
-          "settings"
+          "pro",
+          "settings",
+          "actions"
         ],
         "type": "object"
       },
@@ -7314,7 +8233,7 @@
         "type": "object"
       },
       "PumpWriteResult": {
-        "description": "``202`` of ``POST pump/settings/{id}``: the queued command event.",
+        "description": "``202`` of ``POST pump/settings/{id}`` and ``POST pump/actions/{id}``: the queued event.",
         "properties": {
           "command": {
             "$ref": "#/components/schemas/CommandEvent"
@@ -8982,6 +9901,243 @@
         ],
         "type": "object"
       },
+      "ScheduleActionName": {
+        "enum": [
+          "room_comfort",
+          "room_setback",
+          "room_target",
+          "quiet",
+          "pump_power",
+          "stove_detection",
+          "summer_switch",
+          "day_shift"
+        ],
+        "type": "string"
+      },
+      "ScheduleActive": {
+        "description": "The entry in effect for one slot: since when, and why a room entry has no effect.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ScheduleActionName"
+          },
+          "conditional": {
+            "type": "boolean"
+          },
+          "entry_id": {
+            "type": "integer"
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchedulePauseName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since": {
+            "type": "string"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/ScheduleSlotName"
+          },
+          "target_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "entry_id",
+          "action",
+          "value",
+          "target_c",
+          "conditional",
+          "since",
+          "paused"
+        ],
+        "type": "object"
+      },
+      "ScheduleChange": {
+        "description": "A coming change of the time schedule (``at`` UTC, ``local`` the zone's clock time).",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ScheduleActionName"
+          },
+          "at": {
+            "type": "string"
+          },
+          "conditional": {
+            "type": "boolean"
+          },
+          "entry_id": {
+            "type": "integer"
+          },
+          "local": {
+            "type": "string"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/ScheduleSlotName"
+          },
+          "target_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "entry_id",
+          "action",
+          "value",
+          "target_c",
+          "conditional",
+          "at",
+          "local"
+        ],
+        "type": "object"
+      },
+      "SchedulePauseName": {
+        "enum": [
+          "stove",
+          "summer",
+          "room_target"
+        ],
+        "type": "string"
+      },
+      "SchedulePreview": {
+        "description": "The time schedule's changes over the coming days (``GET control/schedule/preview``).",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleChange"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timezone",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "ScheduleSlotName": {
+        "enum": [
+          "room",
+          "quiet",
+          "power",
+          "stove",
+          "summer",
+          "day_shift"
+        ],
+        "type": "string"
+      },
+      "ScheduleStatus": {
+        "description": "The time schedule: settings, the entries in effect and the next change.",
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleActive"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "power": {
+            "type": "boolean"
+          },
+          "setback_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "power",
+          "setback_k",
+          "timezone",
+          "active",
+          "next"
+        ],
+        "type": "object"
+      },
       "SchemaGroup": {
         "description": "A settings group and its fields, in display order.",
         "properties": {
@@ -8998,6 +10154,36 @@
         "required": [
           "id",
           "fields"
+        ],
+        "type": "object"
+      },
+      "SeasonCurve": {
+        "description": "The cumulative degree days and heat of one season.\n\n``points`` are ``[day of the season, cumulative degree days, cumulative heat kWh]``.",
+        "properties": {
+          "has_heat": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "has_heat",
+          "points"
         ],
         "type": "object"
       },
@@ -9249,7 +10435,8 @@
         "enum": [
           "number",
           "enum",
-          "bool"
+          "bool",
+          "text"
         ],
         "type": "string"
       },
@@ -10009,6 +11196,73 @@
         ],
         "type": "object"
       },
+      "SystemHeishamon": {
+        "description": "``GET system/heishamon``: the board's health and the pump's lifetime counters.",
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/BoardHealth"
+          },
+          "lifetime": {
+            "$ref": "#/components/schemas/PumpLifetime"
+          }
+        },
+        "required": [
+          "board",
+          "lifetime"
+        ],
+        "type": "object"
+      },
+      "SystemHeishamonSettings": {
+        "description": "``GET system/heishamon/settings``: the board's own on/off options, read-only.",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timeout",
+                  "unreachable",
+                  "too_large",
+                  "bad_response"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "configured",
+          "host",
+          "ok",
+          "error",
+          "options"
+        ],
+        "type": "object"
+      },
       "Term": {
         "description": "One named contribution to the water setpoint.",
         "properties": {
@@ -10547,6 +11801,48 @@
           "ticks",
           "mismatches",
           "first_mismatch"
+        ],
+        "type": "object"
+      },
+      "WeatherArchiveState": {
+        "description": "The stored weather archive: switched on, its days and whether it has normals.",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "normals": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "days",
+          "first",
+          "last",
+          "normals"
         ],
         "type": "object"
       },
@@ -11140,6 +12436,25 @@
           }
         },
         "summary": "Audit Events"
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Return the role of the caller and how it was granted.",
+        "operationId": "auth_me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Me"
       }
     },
     "/api/v1/commands": {
@@ -11832,6 +13147,48 @@
         "summary": "Resume"
       }
     },
+    "/api/v1/control/schedule/preview": {
+      "get": {
+        "description": "``GET control/schedule/preview?days=7``: the time schedule's changes of the coming days.",
+        "operationId": "schedule_preview_get_api_v1_control_schedule_preview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 14,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Schedule Preview Get"
+      }
+    },
     "/api/v1/control/snapshot": {
       "get": {
         "description": "``GET control/snapshot``: the go-live snapshot and whether one can be captured.",
@@ -12133,6 +13490,74 @@
         "summary": "Export Archive"
       }
     },
+    "/api/v1/export/capture": {
+      "get": {
+        "description": "``GET export/capture``: the stored changes as capture-format JSONL, streamed.",
+        "operationId": "export_capture_api_v1_export_capture_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "carry",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Capture"
+      }
+    },
     "/api/v1/export/journal/{kind}": {
       "get": {
         "description": "``GET export/journal/{kind}``: decisions, commands, alarms or forecasts, streamed.",
@@ -12284,6 +13709,15 @@
             "schema": {
               "$ref": "#/components/schemas/StreamFormat",
               "default": "csv"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carry",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
             }
           }
         ],
@@ -12540,6 +13974,46 @@
         "summary": "Daily"
       }
     },
+    "/api/v1/insight/periods": {
+      "get": {
+        "description": "``GET insight/periods``: energy, COP and degree days per month, year or season.",
+        "operationId": "periods_api_v1_insight_periods_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Grouping",
+              "default": "month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightPeriods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Periods"
+      }
+    },
     "/api/v1/insight/runs": {
       "get": {
         "description": "``GET insight/runs``: compressor runs per local day.",
@@ -12637,6 +14111,45 @@
           }
         },
         "summary": "Notifications Test"
+      }
+    },
+    "/api/v1/pump/actions/{action_id}": {
+      "post": {
+        "description": "Trigger a one-shot pump action (pro mode, ``confirm`` required), or say why not.",
+        "operationId": "act_api_v1_pump_actions__action_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PumpWriteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Act"
       }
     },
     "/api/v1/pump/settings": {
@@ -12963,8 +14476,19 @@
     },
     "/api/v1/snapshot": {
       "get": {
-        "description": "Return the latest value of every signal.",
+        "description": "Return the latest value of the signals; ``all=true`` adds the record-only ones.",
         "operationId": "snapshot_api_v1_snapshot_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12975,6 +14499,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Snapshot"
@@ -12997,6 +14531,44 @@
           }
         },
         "summary": "About"
+      }
+    },
+    "/api/v1/system/heishamon": {
+      "get": {
+        "description": "``GET system/heishamon``: the board's health and the pump's lifetime counters.",
+        "operationId": "heishamon_api_v1_system_heishamon_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHeishamon"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Heishamon"
+      }
+    },
+    "/api/v1/system/heishamon/settings": {
+      "get": {
+        "description": "``GET system/heishamon/settings``: the board's own options (admin).",
+        "operationId": "board_settings_api_v1_system_heishamon_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHeishamonSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Board Settings"
       }
     },
     "/api/v1/trial/envelope-proof": {

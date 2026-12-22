@@ -5,7 +5,8 @@ Home Assistant candidates come from the entity index the HA input refreshes at e
 or a temperature unit) and thermostats (``climate.*`` read through their
 ``current_temperature``, as ``ha/climate.x#current_temperature``, in HA's temperature
 unit) for the room, cross-check and stove reference signals, every sensor for the
-liveness signals. Each carries its entity id and, when HA's registry was read, its
+liveness signals; sensors with device class or unit power (W, kW) and energy (Wh, kWh)
+for the grid and solar pickers. Each carries its entity id and, when HA's registry was read, its
 area and device. MQTT inputs come from the settings, HeishaMon's
 ``main/Room_Thermostat_Temp`` from the catalogue; their values from the state store.
 
@@ -27,12 +28,14 @@ from typing import TYPE_CHECKING, Any, Final
 
 from ovenbird.config import Settings
 from ovenbird.runtime import Runtime
-from ovenbird_core import HeishaSignal, Instant, Snapshot, SourceKind
+from ovenbird_core import CONTROL_SIGNALS, HeishaSignal, Instant, Snapshot, SourceKind
 from ovenbird_core.control.observe import as_number
 from ovenbird_core.inputs import (
     CLIMATE_DOMAIN,
     CURRENT_TEMPERATURE,
+    ENERGY_FACTORS,
     HA_SIGNAL_PREFIX,
+    POWER_FACTORS,
     ha_attribute_signal,
 )
 
@@ -41,8 +44,11 @@ if TYPE_CHECKING:
 
 TEMPERATURE_UNITS: Final = frozenset({"°C", "°F", "K"})
 TEMPERATURE_CLASS: Final = "temperature"
+POWER_UNITS: Final = frozenset(POWER_FACTORS)
+ENERGY_UNITS: Final = frozenset(ENERGY_FACTORS)
+POWER_CLASS: Final = "power"
+ENERGY_CLASS: Final = "energy"
 CROSSCHECK_SIGNALS: Final = (HeishaSignal.ROOM_THERMOSTAT_TEMP,)
-HEISHAMON_MAIN_PREFIX: Final = "main/"
 MIRROR_MIN_SIGNALS: Final = 3
 MIRROR_TOLERANCE: Final = 0.05
 MIRROR_MAX_SHARED: Final = 3
@@ -65,6 +71,12 @@ def _is_temperature(state: EntityState) -> bool:
     return (
         state.attributes.get("device_class") == TEMPERATURE_CLASS or state.unit in TEMPERATURE_UNITS
     )
+
+
+def _is_quantity(state: EntityState, device_class: str, units: frozenset[str]) -> bool:
+    """Return whether an HA entity is a power or an energy by device class or unit."""
+    unit = None if state.unit is None else state.unit.strip()
+    return state.attributes.get("device_class") == device_class or unit in units
 
 
 def _ha_entry(
@@ -152,7 +164,10 @@ def _entity_number(entity_id: str, state: EntityState) -> float | None:
 
 
 def pump_values(snapshot: Snapshot) -> PumpValues:
-    """Return the usable numeric HeishaMon ``main/*`` values, sorted, with their signals.
+    """Return the usable numeric HeishaMon control values, sorted, with their signals.
+
+    Only the control catalogue counts (:data:`ovenbird_core.CONTROL_SIGNALS`); the
+    topics catalogued for recording only never take part in the mirror check.
 
     Parameters
     ----------
@@ -167,7 +182,7 @@ def pump_values(snapshot: Snapshot) -> PumpValues:
     pairs = sorted(
         (number, signal)
         for signal, view in snapshot.signals.items()
-        if signal.startswith(HEISHAMON_MAIN_PREFIX)
+        if signal in CONTROL_SIGNALS
         and view.reason is None
         and (number := as_number(view.value)) is not None
     )
@@ -305,7 +320,7 @@ def signal_candidates(
     -------
     dict
         ``ha`` (enabled, link up, HA's temperature unit) and the ``room``,
-        ``liveness`` and ``crosscheck`` candidates.
+        ``liveness``, ``crosscheck``, ``power`` and ``energy`` candidates.
     """
     moment = now or runtime.clock()
     index = ha.index if ha is not None else {}
@@ -317,6 +332,8 @@ def signal_candidates(
     room: list[dict[str, Any]] = []
     liveness: list[dict[str, Any]] = []
     crosscheck: list[dict[str, Any]] = []
+    power: list[dict[str, Any]] = []
+    energy: list[dict[str, Any]] = []
     for entity_id in sorted(index):
         state = index[entity_id]
         if entity_id.startswith(f"{CLIMATE_DOMAIN}."):
@@ -330,6 +347,10 @@ def signal_candidates(
         if _is_temperature(state):
             room.append(entry)
             crosscheck.append(entry)
+        if _is_quantity(state, POWER_CLASS, POWER_UNITS):
+            power.append(entry)
+        if _is_quantity(state, ENERGY_CLASS, ENERGY_UNITS):
+            energy.append(entry)
     for item in settings.mqtt_inputs:
         entry = _store_entry(
             runtime, item.signal_id, item.topic, item.unit, SourceKind.MQTT.value, moment
@@ -338,6 +359,10 @@ def signal_candidates(
         if item.unit in TEMPERATURE_UNITS:
             room.append(entry)
             crosscheck.append(entry)
+        if item.unit in POWER_UNITS:
+            power.append(entry)
+        if item.unit in ENERGY_UNITS:
+            energy.append(entry)
     for signal in CROSSCHECK_SIGNALS:
         crosscheck.append(
             _store_entry(runtime, signal, None, None, SourceKind.HEISHAMON.value, moment)
@@ -353,4 +378,6 @@ def signal_candidates(
         "room": room,
         "liveness": liveness,
         "crosscheck": crosscheck,
+        "power": power,
+        "energy": energy,
     }

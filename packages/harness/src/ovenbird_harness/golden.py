@@ -207,9 +207,12 @@ def stream_of(config: RunConfig, drill: str | None = None) -> list[str]:
 
 
 def attach_drill(run: FullRun, name: str) -> Drill:
-    """Start the drill ``name`` at :data:`SWEEP_AT` in ``run``; its actions run every cycle."""
+    """Start the drill ``name`` in ``run`` (at :data:`SWEEP_AT` unless it has its own start).
+
+    Its actions run every cycle.
+    """
     scenario = DRILLS[name]()
-    scenario.start = SWEEP_AT.timestamp()
+    scenario.start = (scenario.begins or SWEEP_AT).timestamp()
     scenario.attach(run)
     run.on_cycle.append(lambda t: scenario.before(run, t))
     return scenario
@@ -217,9 +220,10 @@ def attach_drill(run: FullRun, name: str) -> Drill:
 
 def drill_config(work: Path, name: str) -> RunConfig:
     """Return the run of drill ``name`` alone: the sweep's warm-up, its window and a tail."""
-    window = DRILLS[name]().window_s
-    start = SWEEP_AT - timedelta(seconds=SWEEP_WARMUP_S)
-    end = SWEEP_AT + timedelta(seconds=window + TAIL_S)
+    drill = DRILLS[name]()
+    at = drill.begins or SWEEP_AT
+    start = at - timedelta(seconds=SWEEP_WARMUP_S)
+    end = at + timedelta(seconds=drill.window_s + TAIL_S)
     return reference_config(work / DRILL_DIR / name, 0.0, start=start, end=end)
 
 

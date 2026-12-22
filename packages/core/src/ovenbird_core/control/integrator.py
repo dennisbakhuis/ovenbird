@@ -2,9 +2,9 @@
 
 The integrator integrates only when nothing saturates in the direction of the error
 (feedback clamp, safety clamp, start ramp, cycling floor) and nothing freezes it
-(defrost, DHW, stale or implausible room, wood stove, the summer switch, override,
-reduced cooling authority). Once an ``on_change`` room sensor has been silent beyond
-``alive_decay_start_s``, or its value went stale or implausible, the cooling
+(defrost, DHW, stale or implausible room, wood stove, the summer switch, a pump
+switched off, override, reduced cooling authority). Once an ``on_change`` room sensor
+has been silent beyond ``alive_decay_start_s``, or its value went stale or implausible, the cooling
 integrated since its last proof of life is undone.
 """
 
@@ -15,7 +15,7 @@ from ovenbird_core.control.notes import HARD_HIGH
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
 from ovenbird_core.control.stages import round_half_up
 from ovenbird_core.control.state import OvenbirdState
-from ovenbird_core.control.terms import Feedback, clamp
+from ovenbird_core.control.terms import Feedback
 from ovenbird_core.control.types import RoomInput
 
 
@@ -29,6 +29,7 @@ def freezes(
     stove: bool,
     manual: bool,
     summer: bool = False,
+    pump_off: bool = False,
 ) -> list[str]:
     """Return what freezes the integrator this tick, in the order the record lists it.
 
@@ -50,6 +51,8 @@ def freezes(
         A manual setpoint override is active.
     summer
         The summer switch is on.
+    pump_off
+        The pump is switched off (by ovenbird; an off at the panel refuses control).
     """
     frozen_by: list[str] = []
     if defrost:
@@ -64,6 +67,8 @@ def freezes(
         frozen_by.append("stove")
     if summer:
         frozen_by.append("summer")
+    if pump_off:
+        frozen_by.append("pump_off")
     if manual:
         frozen_by.append("override")
     return frozen_by
@@ -125,8 +130,8 @@ def integrate(
     frozen = list(frozen_by)
     if error is not None and not frozen:
         saturated = (
-            (u_raw > fb.output_limit_k and error > 0.0)
-            or (u_raw < -fb.output_limit_k and error < 0.0)
+            (u_raw > fb.high_k and error > 0.0)
+            or (u_raw < -fb.low_k and error < 0.0)
             or (pre_clamp > bounds.high + EPSILON and error > 0.0)
             or (pre_clamp < bounds.low - EPSILON and error < 0.0)
             or (final < round_half_up(pre_round) and binding in HARD_HIGH and error > 0.0)
@@ -139,7 +144,7 @@ def integrate(
             frozen.append("room_authority")
         else:
             step_s = min(dt, fb.max_integration_step_s)
-            integral = clamp(integral + fb.ki_per_s * feedback.e_int * step_s, fb.integral_limit_k)
+            integral = fb.clamp_integral(integral + fb.ki_per_s * feedback.e_int * step_s)
     return integral, frozen
 
 
@@ -227,7 +232,7 @@ def rollback(
     """
     if defrost or dhw or stove or at_life is None or integral >= at_life:
         return integral, frozen_by
-    at_life = clamp(at_life, cfg.feedback.integral_limit_k)
+    at_life = cfg.feedback.clamp_integral(at_life)
     if integral >= at_life:
         return integral, frozen_by
     if lost:

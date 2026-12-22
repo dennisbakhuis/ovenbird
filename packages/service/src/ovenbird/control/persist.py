@@ -7,7 +7,8 @@
   ages relative to the tick's wall time and re-anchored on load; the gap since the
   save counts as elapsed time. A state older than the staleness limit (or from the
   future, e.g. a simulated clock that restarted) is ignored and the controller starts
-  fresh.
+  fresh, except for ovenbird's own pump power-off (``power_*``): a pump ovenbird
+  switched off stays ovenbird's to switch on again, however long the service was down.
 - **Adapter state** is rebuilt from the journal: the ``sent`` command events since
   UTC midnight give the daily write budget used, the ``command_hold`` events give
   the escalation count (holds since the last operator release) and the hold that was
@@ -34,8 +35,14 @@ from ovenbird.control.adapter import (
 )
 from ovenbird.control.alarms import HOLD_JOURNAL_CODE, AlarmEventKind
 from ovenbird.history.journal import alarms_since, command_events_of, count_sent, read_state
-from ovenbird_core import Instant, PumpSetting
-from ovenbird_core.control import OvenbirdState, RampPhase, StoveSource, StoveTrigger
+from ovenbird_core import PUMP_SETTINGS, Instant, PumpAction, PumpSetting
+from ovenbird_core.control import (
+    OvenbirdState,
+    PowerCause,
+    RampPhase,
+    StoveSource,
+    StoveTrigger,
+)
 
 LOGGER = logging.getLogger("ovenbird.control.persist")
 STATE_KEY: Final = "controller"
@@ -56,15 +63,46 @@ TIME_FIELDS: Final = frozenset(
         "stove_step_low_at",
         "summer_mean_at",
         "summer_mean_from",
+        "power_off_at",
+        "power_on_at",
+        "room_untrusted_since",
+        "schedule_checked_at",
     }
 )
-OPTIONAL_FIELDS: Final = frozenset(
-    {"summer_mean_c", "summer_mean_at", "summer_mean_from", "summer_active"}
+POWER_FIELDS: Final = frozenset(
+    {
+        "power_owner",
+        "power_sent",
+        "power_verified",
+        "power_off_seen",
+        "power_wall_override",
+        "power_on_wanted",
+        "power_off_at",
+        "power_on_at",
+        "power_panel_off",
+    }
+)
+OPTIONAL_FIELDS: Final = (
+    frozenset(
+        {
+            "summer_mean_c",
+            "summer_mean_at",
+            "summer_mean_from",
+            "summer_active",
+            "ramp_restarts",
+            "room_untrusted_since",
+            "schedule_met",
+            "schedule_checked_at",
+            "schedule_sig",
+        }
+    )
+    | POWER_FIELDS
 )
 ENUM_FIELDS: Final = {
     "ramp_phase": RampPhase,
     "stove_source": StoveSource,
     "stove_trigger": StoveTrigger,
+    "power_owner": PowerCause,
 }
 
 
@@ -82,8 +120,10 @@ def encode_state(state: OvenbirdState, now: Instant) -> str:
     -------
     str
         ``{"schema", "wall", "state"}`` with times as ages in seconds; the summer
-        switch's fields are left out while at their defaults (a missing field loads as
-        its default), so a configuration without the switch stores what it did before.
+        switch's, the pump power's, the soft-start restart count's, the room-sensor
+        fallback's and the time schedule's fields are left out while at their defaults
+        (a missing field loads as its default), so a configuration without them stores
+        what it did before.
     """
     values: dict[str, Any] = {}
     defaults = OvenbirdState()
@@ -131,13 +171,14 @@ def decode_state(text: str, now: Instant, max_age_s: float) -> tuple[OvenbirdSta
         gap = now.wall.timestamp() - _number(body["wall"])
         if gap < 0:
             return None, "saved state is from the future (clock restarted)"
-        if gap > max_age_s:
-            return None, f"saved state is {gap:.0f} s old (limit {max_age_s:.0f} s)"
         stored = body["state"]
+        stale = gap > max_age_s
+        if stale and stored.get("power_owner") is None:
+            return None, f"saved state is {gap:.0f} s old (limit {max_age_s:.0f} s)"
         defaults = OvenbirdState()
         values: dict[str, Any] = {}
         for item in fields(defaults):
-            if item.name not in stored:
+            if item.name not in stored or (stale and item.name not in POWER_FIELDS):
                 continue
             value = stored[item.name]
             if value is None:
@@ -148,6 +189,11 @@ def decode_state(text: str, now: Instant, max_age_s: float) -> tuple[OvenbirdSta
                 values[item.name] = ENUM_FIELDS[item.name](value)
             else:
                 values[item.name] = _check(getattr(defaults, item.name), value)
+        if stale:
+            return OvenbirdState(**values), (
+                f"saved state is {gap:.0f} s old (limit {max_age_s:.0f} s); kept only "
+                "ovenbird's pump power-off"
+            )
         return OvenbirdState(**values), f"restored state saved {gap:.0f} s ago"
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         return None, f"saved state unreadable ({type(exc).__name__})"
@@ -217,7 +263,7 @@ def restore_adapter(path: Path, now: Instant) -> RestoredAdapter:
         rows = alarms_since(path, HOLD_JOURNAL_CODE, 0.0)
         requests = command_events_of(
             path,
-            [setting.value for setting in PumpSetting],
+            [kind.value for kind in (*PumpSetting, *PumpAction)],
             stamp - OPERATOR_WINDOW_S,
             stamp + 1.0,
             status="queued",
@@ -243,7 +289,7 @@ def restore_adapter(path: Path, now: Instant) -> RestoredAdapter:
             hold = None
             incidents.clear()
     operator = tuple(
-        (row.ts, PumpSetting(row.kind))
+        (row.ts, PumpSetting(row.kind) if row.kind in PUMP_SETTINGS else PumpAction(row.kind))
         for row in requests
         if row.detail.startswith(OPERATOR_PREFIX)
     )

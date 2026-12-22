@@ -21,6 +21,7 @@ type FieldTypeName = Literal[
     "enum",
     "curve",
     "windows",
+    "schedule",
     "list",
     "secret",
     "signal",
@@ -285,6 +286,8 @@ class ConfigSignals(ApiModel):
     room: list[SignalCandidate]
     liveness: list[SignalCandidate]
     crosscheck: list[SignalCandidate]
+    power: list[SignalCandidate]
+    energy: list[SignalCandidate]
 
 
 class HaConnectionResult(ApiModel):

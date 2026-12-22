@@ -17,6 +17,7 @@ import type {
   SummerStatus,
   Term,
 } from '../src/lib/core/types';
+import { POWER_OFF_RULE } from './power.ts';
 
 const MINUTE = 60_000;
 const CYCLE_MIN = 360;
@@ -857,6 +858,21 @@ const NO_SUMMER: SummerStatus = {
 
 export type MockControl = ControlStatus & { safety: NonNullable<ControlStatus['safety']> };
 
+/**
+ * The control status' `schedule` block: the mock has no time schedule. Spread in, so the status
+ * also type-checks against API types generated before the schedule existed.
+ */
+const NO_SCHEDULE = {
+  schedule: {
+    enabled: false,
+    power: false,
+    setback_k: null,
+    timezone: null,
+    active: [],
+    next: null,
+  },
+};
+
 export function makeControl(nowMs: number, state: MockState, pumpWaterC = 29): MockControl {
   const holdActive = !state.holdReleased;
   const alarms: Alarm[] = [
@@ -878,6 +894,8 @@ export function makeControl(nowMs: number, state: MockState, pumpWaterC = 29): M
     });
   }
   return {
+    ...NO_SCHEDULE,
+    power: POWER_OFF_RULE,
     mode: state.paused ? 'shadow' : 'auto',
     configured_mode: 'auto',
     paused: state.paused,

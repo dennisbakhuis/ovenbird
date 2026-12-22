@@ -2,7 +2,7 @@
   "status": 409,
   "detail": {
     "code": "in_flight",
-    "message": "a write of heat_delta is still in progress",
+    "message": "a request of heat_delta is still in progress",
     "params": {}
   }
 }

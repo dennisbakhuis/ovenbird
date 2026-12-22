@@ -120,6 +120,10 @@
   });
 
   $effect(() => {
+    live.simulation = simulation;
+  });
+
+  $effect(() => {
     cfg.schedule(draft.changes);
   });
 

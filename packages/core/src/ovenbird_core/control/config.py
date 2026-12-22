@@ -38,23 +38,29 @@ default, range, unit and description live on the field, ``__post_init__`` enforc
 range (:func:`~ovenbird_core.setting.check_settings`) and the service derives its
 settings fields from the same metadata. Only the cross-field rules are written out.
 The wood-stove settings (:class:`StoveConfig`) live next to the stove logic in
-:mod:`ovenbird_core.control.stove` and are re-exported here.
+:mod:`ovenbird_core.control.stove` and the pump power-off rule (:class:`PowerConfig`) in
+:mod:`ovenbird_core.control.power`, the time schedule (:class:`ScheduleConfig`) in
+:mod:`ovenbird_core.control.schedule`; all are re-exported here.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime, time
+from enum import StrEnum
 from typing import Any, Final
 from zoneinfo import ZoneInfo
 
+from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.control.curve import HeatingCurve
+from ovenbird_core.control.power import POWER_MAX_DWELL_S, PowerConfig, PowerMode
 from ovenbird_core.control.safety import (
     ABSOLUTE_MAX_SUPPLY_C,
     ABSOLUTE_MIN_SETPOINT_C,
     EmitterType,
     SafetyLimits,
 )
+from ovenbird_core.control.schedule import ScheduleConfig
 from ovenbird_core.control.stove import (
     STOVE_MAX_BACKOFF_K,
     STOVE_MAX_CROSSCHECK_ALLOW_K,
@@ -83,13 +89,18 @@ __all__ = [
     "DECAY_START_S",
     "DEFAULT_PLAN_RULE_MAX_K",
     "DIRECT_HEATING_MODE",
+    "FALLBACK_AFTER_S",
     "HEAT_OPERATING_MODE",
+    "MAX_RAMP_RESTARTS",
     "MAX_SILENCE_LIMIT_S",
+    "MAX_UPPER_LIMIT_K",
     "MIN_DEADBAND_K",
     "ON_CHANGE_STEP_K",
     "PERIODIC_AGE_FACTOR",
     "PERIODIC_STEP_K",
     "PLAN_RULE_MAX_K",
+    "POWER_MAX_DWELL_S",
+    "RELAXED_HZ",
     "REPORT_INTERVAL_S",
     "SILENCE_LIMIT_S",
     "STOVE_MAX_BACKOFF_K",
@@ -103,14 +114,21 @@ __all__ = [
     "STOVE_MIN_MAX_ACTIVE_S",
     "STOVE_MIN_RISE_WINDOW_S",
     "STOVE_REFERENCE_MISSING_SHARE",
+    "TCAP_BELOW_C",
+    "TCAP_RELAXED_HZ",
     "CyclingConfig",
     "OvenbirdConfig",
+    "PowerConfig",
+    "PowerMode",
     "PumpDutyConfig",
+    "QuietDefrost",
     "QuietModeConfig",
     "QuietStartConfig",
     "QuietWindow",
+    "RoomFallbackConfig",
     "RoomFeedbackConfig",
     "RoomSensorProfile",
+    "ScheduleConfig",
     "SetpointStageConfig",
     "StartRampConfig",
     "StoveConfig",
@@ -138,6 +156,12 @@ DIRECT_HEATING_MODE: Final = 1
 DEFAULT_PLAN_RULE_MAX_K: Final = 1.0
 PLAN_RULE_MAX_K: Final = 1.5
 HEAT_OPERATING_MODE: Final = 0
+MAX_UPPER_LIMIT_K: Final = 15.0
+RELAXED_HZ: Final = 21.0
+TCAP_RELAXED_HZ: Final = 36.0
+TCAP_BELOW_C: Final = 5.0
+MAX_RAMP_RESTARTS: Final = 7
+FALLBACK_AFTER_S: Final = 5 * 3600.0
 _WEEK_S: Final = 604_800.0
 _DAY_S: Final = 86_400.0
 _HOUR_S: Final = 3600.0
@@ -175,7 +199,24 @@ class RoomFeedbackConfig:
         doc="Integral time (0 disables the integral part).",
     )
     output_limit_k: float = setting(
-        3.0, ge=0.0, le=5.0, unit="K", doc="Clamp of the feedback (±, K water)."
+        3.0,
+        ge=0.0,
+        le=5.0,
+        unit="K",
+        doc=(
+            "Clamp of the feedback (K water): how far it may lower the water, and how far "
+            "it may raise it while no upper limit is set."
+        ),
+    )
+    upper_limit_k: float | None = setting(
+        None,
+        ge=0.0,
+        le=MAX_UPPER_LIMIT_K,
+        unit="K",
+        doc=(
+            "How far the feedback may raise the water (K); unset takes the feedback "
+            "clamp. The integrator's upper clamp scales with it."
+        ),
     )
     integral_limit_k: float = setting(
         3.0,
@@ -217,6 +258,43 @@ class RoomFeedbackConfig:
     def ki_per_s(self) -> float:
         """Integrator gain in K water per (K room x second)."""
         return 0.0 if self.ti_s == 0.0 else self.kp / self.ti_s
+
+    @property
+    def high_k(self) -> float:
+        """How far the feedback may raise the water (the upper limit, else the clamp)."""
+        return self.output_limit_k if self.upper_limit_k is None else self.upper_limit_k
+
+    @property
+    def low_k(self) -> float:
+        """How far the feedback may lower the water (the clamp)."""
+        return self.output_limit_k
+
+    @property
+    def integral_high_k(self) -> float:
+        """Upper clamp of the integrator: the integral limit scaled by ``high_k / low_k``.
+
+        The integrator holds the steady part of the correction, so a larger upper limit
+        is only reachable at rest when its clamp grows with it; with the default
+        (no upper limit) this is ``integral_limit_k``. Zero when the clamp is zero.
+        """
+        if self.upper_limit_k is None:
+            return self.integral_limit_k
+        if self.output_limit_k == 0.0:
+            return 0.0
+        return self.integral_limit_k * self.upper_limit_k / self.output_limit_k
+
+    @property
+    def integral_low_k(self) -> float:
+        """Lower clamp of the integrator (magnitude): ``integral_limit_k``."""
+        return self.integral_limit_k
+
+    def clamp_output(self, value: float) -> float:
+        """Clamp a feedback output to ``[-low_k, high_k]``."""
+        return min(max(value, -self.low_k), self.high_k)
+
+    def clamp_integral(self, value: float) -> float:
+        """Clamp an integrator value to ``[-integral_low_k, integral_high_k]``."""
+        return min(max(value, -self.integral_low_k), self.integral_high_k)
 
 
 @dataclass(frozen=True, slots=True)
@@ -377,6 +455,67 @@ class RoomSensorProfile:
 
 
 @dataclass(frozen=True, slots=True)
+class RoomFallbackConfig:
+    """The pump's own room thermostat as the room input after a long silence (off unless set).
+
+    After HeishaMoNR's room input selector: once the room sensor has given no trusted
+    value (fresh and plausible) for ``after_s``, the room feedback uses ``signal`` (the
+    remote control's ``main/Room_Thermostat_Temp``), but only while that value is
+    fresh, a finite number inside ``plausible_min_c`` .. ``plausible_max_c`` (a zone
+    without a thermostat reports a constant such as -128 or -78) and changed within
+    ``max_held_s`` (a constant default never moves). When the cross-check watches the
+    same signal and has learned its offset to the room sensor, that offset is taken
+    off. The fallback counts as reduced trust: wood-stove detection and the pump
+    power-off never act on it, and a plan slice stays paused. The room sensor takes
+    over again at its first trusted value. The settings are described on the fields.
+    """
+
+    signal: SignalId = setting(
+        HeishaSignal.ROOM_THERMOSTAT_TEMP,
+        doc="The pump's room thermostat used as the fallback room input.",
+    )
+    after_s: float = setting(
+        FALLBACK_AFTER_S,
+        ge=3600.0,
+        le=2 * _DAY_S,
+        unit="s",
+        doc="How long the room sensor must have given no trusted value before the fallback.",
+    )
+    plausible_min_c: float = setting(
+        5.0,
+        ge=-10.0,
+        le=15.0,
+        unit="°C",
+        doc="A thermostat value below this is implausible (not used).",
+    )
+    plausible_max_c: float = setting(
+        35.0,
+        ge=25.0,
+        le=50.0,
+        unit="°C",
+        doc="A thermostat value above this is implausible (not used).",
+    )
+    max_held_s: float = setting(
+        _DAY_S,
+        ge=_HOUR_S,
+        le=_WEEK_S,
+        unit="s",
+        doc="A thermostat value unchanged for this long is not used (a constant default).",
+    )
+    step_k: float = setting(
+        1.0,
+        gt=0.0,
+        le=2.0,
+        unit="K",
+        doc="The thermostat's step (the pump reports whole degrees).",
+    )
+
+    def __post_init__(self) -> None:
+        """Validate the limits."""
+        check_settings(self)
+
+
+@dataclass(frozen=True, slots=True)
 class StartRampConfig:
     """Gentle start after a compressor start.
 
@@ -389,9 +528,57 @@ class StartRampConfig:
     down; the ramp clock pauses during defrost. The ramp's first tick ignores the
     dwell time (a start is a pump event, not a setpoint whim); later ramp changes
     wait ``ramp_dwell_s``. The settings are described on the fields.
+
+    **Frequency-based restart** (``restart``, off by default, after HeishaMoNR's
+    SoftStart): when the hold phase ends while the compressor still runs above its
+    relaxed frequency (``relaxed_hz``; a T-CAP unit below ``tcap_below_c`` outside uses
+    ``tcap_hz``), the hold starts again, at most ``max_restarts`` times per run. The
+    compressor has not settled to its minimum modulation yet, so the cap keeps
+    tracking the outlet instead of releasing.
     """
 
     enabled: bool = setting(True, doc="Start ramp after a compressor start.")
+    restart: bool = setting(
+        False,
+        doc=(
+            "Restart the hold phase while the compressor still runs above its relaxed "
+            "frequency when the hold ends (HeishaMoNR SoftStart)."
+        ),
+    )
+    relaxed_hz: float = setting(
+        RELAXED_HZ,
+        ge=10.0,
+        le=60.0,
+        unit="Hz",
+        doc="Compressor frequency above which the hold restarts.",
+    )
+    tcap: bool = setting(
+        False,
+        doc=(
+            "The pump is a high-capacity T-CAP unit: below the T-CAP outside limit it "
+            "relaxes at a higher frequency."
+        ),
+    )
+    tcap_hz: float = setting(
+        TCAP_RELAXED_HZ,
+        ge=10.0,
+        le=80.0,
+        unit="Hz",
+        doc="Relaxed frequency of a T-CAP unit below the T-CAP outside limit.",
+    )
+    tcap_below_c: float = setting(
+        TCAP_BELOW_C,
+        ge=-15.0,
+        le=15.0,
+        unit="°C",
+        doc="Outside temperature below which a T-CAP unit uses its own relaxed frequency.",
+    )
+    max_restarts: int = setting(
+        MAX_RAMP_RESTARTS,
+        ge=1,
+        le=20,
+        doc="Most restarts of the hold phase per compressor run.",
+    )
     hold_s: float = setting(
         15 * 60.0,
         ge=0.0,
@@ -412,6 +599,16 @@ class StartRampConfig:
     def __post_init__(self) -> None:
         """Validate the ramp parameters."""
         check_settings(self)
+
+    def threshold_hz(self, outside_c: float | None) -> float:
+        """Return the relaxed frequency at the pump's outside temperature ``outside_c``.
+
+        A T-CAP unit uses ``tcap_hz`` below ``tcap_below_c`` and while the outside
+        temperature is unknown (as HeishaMoNR does).
+        """
+        if self.tcap and (outside_c is None or outside_c < self.tcap_below_c):
+            return self.tcap_hz
+        return self.relaxed_hz
 
 
 @dataclass(frozen=True, slots=True)
@@ -583,6 +780,13 @@ class QuietModeConfig:
         return next((w.level for w in self.windows if w.contains(local)), 0)
 
 
+class QuietDefrost(StrEnum):
+    """What quiet mode around a start does during a defrost."""
+
+    KEEP = "keep"
+    DEFAULT_LEVEL = "default_level"
+
+
 @dataclass(frozen=True, slots=True)
 class QuietStartConfig:
     """Quiet mode around a compressor start (off unless configured).
@@ -598,8 +802,11 @@ class QuietStartConfig:
     more into the burst it is meant to cap. Arming applies only while the filtered outside
     temperature is at or above ``min_outside_c``, so a start on a cold night keeps full
     power; a start below the limit gets no quiet window either. A hot-water run releases
-    the start level; during a defrost the level is not changed. The settings are described
-    on the fields.
+    the start level. During a defrost ``defrost`` decides: ``keep`` (default) keeps the
+    level of the tick before the defrost; ``default_level`` asks for the scheduled level
+    (level 0 outside the quiet windows) from the first tick that sees the defrost, as
+    HeishaMoNR's quiet-mode add-on does, and the usual rule applies again after it. The
+    settings are described on the fields.
     """
 
     duration_s: float = setting(
@@ -621,9 +828,18 @@ class QuietStartConfig:
         unit="°C",
         doc="Below this filtered outside temperature no quiet mode is requested around a start.",
     )
+    defrost: QuietDefrost = setting(
+        QuietDefrost.KEEP,
+        doc=(
+            "Quiet level during a defrost: ``keep`` (default) keeps the level asked before "
+            "it; ``default_level`` asks for the scheduled level (0 outside the quiet "
+            "windows) while the pump defrosts."
+        ),
+    )
 
     def __post_init__(self) -> None:
         """Validate the window and the level."""
+        object.__setattr__(self, "defrost", QuietDefrost(self.defrost))
         check_settings(self)
 
 
@@ -815,6 +1031,15 @@ class OvenbirdConfig:
         Optional summer switch; ``None`` disables it.
     quiet_start
         Optional quiet mode after a compressor start; ``None`` disables it.
+    power
+        Optional pump power-off rule (wood stove, summer); ``None`` disables it. The
+        wall panel is respected without it.
+    room_fallback
+        Optional fallback to the pump's room thermostat after a long room-sensor
+        silence; ``None`` disables it.
+    schedule
+        Optional weekly time schedule (room target, quiet level, pump power, feature
+        switches); ``None`` disables it.
     """
 
     emitter: EmitterType
@@ -869,6 +1094,9 @@ class OvenbirdConfig:
     outside: OutsideSource | None = None
     summer: SummerConfig | None = None
     quiet_start: QuietStartConfig | None = None
+    power: PowerConfig | None = None
+    room_fallback: RoomFallbackConfig | None = None
+    schedule: ScheduleConfig | None = None
 
     def __post_init__(self) -> None:
         """Validate the settings and the cross-field constraints."""

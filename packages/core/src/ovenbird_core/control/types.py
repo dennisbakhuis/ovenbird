@@ -34,6 +34,7 @@ class IntentKind(StrEnum):
     WATER_SETPOINT = "water_setpoint"
     MAX_PUMP_DUTY = "max_pump_duty"
     QUIET_MODE = "quiet_mode"
+    PUMP_POWER = "pump_power"
 
 
 class LadderLevel(StrEnum):
@@ -78,6 +79,10 @@ class ReasonCode(StrEnum):
     ROOM_TARGET = "room_target"
     AWAY = "away"
     SUMMER = "summer"
+    PUMP_OFF_PANEL = "pump_off_panel"
+    PUMP_POWER_ON = "pump_power_on"
+    ROOM_FALLBACK = "room_fallback"
+    SCHEDULE = "schedule"
 
 
 class RoomProfile(StrEnum):
@@ -108,6 +113,24 @@ class PlanSource(StrEnum):
 
     OPTIMISER = "optimiser"
     RULE = "rule"
+
+
+class PowerCommand(StrEnum):
+    """What became of ovenbird's switch-off command of its current power-off episode.
+
+    The command adapter reports it (the service latches its events); ovenbird owns a
+    pump's off only once its own ``SetHeatpump 0`` is ``verified``.
+
+    ``none``: nothing is queued, in flight or verified (not submitted yet, refused,
+    dropped or failed); ``queued``: waiting in the adapter's queue; ``sent``: published
+    and awaiting the pump's read-back; ``verified``: the pump read back off after
+    ovenbird's own command.
+    """
+
+    NONE = "none"
+    QUEUED = "queued"
+    SENT = "sent"
+    VERIFIED = "verified"
 
 
 def _require_finite(name: str, value: float) -> None:
@@ -273,6 +296,8 @@ class PumpActual:
         Heating setpoint mode (0 compensation curve, 1 direct).
     operating_mode
         Operating mode (0 heat, ...).
+    heatpump_state
+        Power state (``Heatpump_State``: 0 off, 1 on).
     """
 
     water_target: ActualValue | None = None
@@ -280,6 +305,7 @@ class PumpActual:
     quiet_mode: ActualValue | None = None
     heating_mode: ActualValue | None = None
     operating_mode: ActualValue | None = None
+    heatpump_state: ActualValue | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,6 +331,9 @@ class ControlInputs:
     room_override
         A temporary room target (``room_target`` or ``away``), if any; it lives next to
         ``override`` so a wood-stove request and a room target can be active together.
+    power_command
+        What became of ovenbird's switch-off command of its current power-off episode
+        (from the command adapter; ``none`` without one).
     """
 
     now: Instant
@@ -315,6 +344,7 @@ class ControlInputs:
     override: Override | None
     actual: PumpActual
     room_override: Override | None = None
+    power_command: PowerCommand = PowerCommand.NONE
 
 
 @dataclass(frozen=True, slots=True)

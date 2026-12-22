@@ -3,6 +3,7 @@
   "refusals": [],
   "model": null,
   "profile": null,
+  "pro": false,
   "settings": [
     {
       "id": "heat_delta",
@@ -86,7 +87,8 @@
       "age": 0.0,
       "supported": true,
       "access": "read",
-      "owner": "operator"
+      "owner": "operator",
+      "pro": true
     },
     {
       "id": "powerful_mode_time",
@@ -98,7 +100,21 @@
       "age": null,
       "supported": false,
       "access": "read",
-      "owner": "operator"
+      "owner": "operator",
+      "pro": true
+    },
+    {
+      "id": "holiday_mode",
+      "signal": "main/Holiday_Mode_State",
+      "value": null,
+      "unit": null,
+      "label": null,
+      "fresh": false,
+      "age": null,
+      "supported": false,
+      "access": "read",
+      "owner": "operator",
+      "pro": true
     },
     {
       "id": "heating_control",
@@ -122,7 +138,8 @@
       "age": null,
       "supported": false,
       "access": "read",
-      "owner": "operator"
+      "owner": "operator",
+      "pro": true
     },
     {
       "id": "heater_delay_time",
@@ -134,7 +151,8 @@
       "age": null,
       "supported": false,
       "access": "read",
-      "owner": "operator"
+      "owner": "operator",
+      "pro": true
     },
     {
       "id": "heater_start_delta",
@@ -146,7 +164,8 @@
       "age": null,
       "supported": false,
       "access": "read",
-      "owner": "operator"
+      "owner": "operator",
+      "pro": true
     },
     {
       "id": "heater_stop_delta",
@@ -158,7 +177,8 @@
       "age": null,
       "supported": false,
       "access": "read",
-      "owner": "operator"
+      "owner": "operator",
+      "pro": true
     },
     {
       "id": "room_heater_state",
@@ -303,6 +323,34 @@
       "supported": false,
       "access": "read",
       "owner": "pump"
+    }
+  ],
+  "actions": [
+    {
+      "id": "force_defrost",
+      "command": "SetForceDefrost",
+      "signal": "main/Defrosting_State",
+      "done": 1,
+      "timeout_s": 600.0,
+      "available": false,
+      "refusal": {
+        "code": "pro_disabled",
+        "message": "force_defrost needs pro mode (pump_pro_enabled)"
+      },
+      "last": null
+    },
+    {
+      "id": "error_reset",
+      "command": "SetReset",
+      "signal": "main/Error",
+      "done": "No error",
+      "timeout_s": 300.0,
+      "available": false,
+      "refusal": {
+        "code": "pro_disabled",
+        "message": "error_reset needs pro mode (pump_pro_enabled)"
+      },
+      "last": null
     }
   ]
 }

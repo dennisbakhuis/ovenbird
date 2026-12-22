@@ -1,5 +1,6 @@
 import type {
   AlarmsResponse,
+  Schemas,
   AuditResponse,
   ApplyResult,
   ArchiveDeleteResult,
@@ -39,6 +40,7 @@ import type {
   Snapshot,
   StoveResult,
   ValidateResult,
+  SchedulePreview,
   WeatherResponse,
 } from './types';
 
@@ -215,9 +217,21 @@ function windowQuery(from?: Date, to?: Date, extra: Record<string, string | numb
   return text ? `?${text}` : '';
 }
 
+/** Who the service takes the caller for (`GET auth/me`). */
+export type AuthMe = Schemas['AuthMe'];
+
+/**
+ * Fetch the caller's role (`GET auth/me`); an older service answers 404.
+ */
+export const fetchAuthMe = (signal?: AbortSignal) => getJson<AuthMe>('api/v1/auth/me', signal);
+
 export const fetchHealth = (signal?: AbortSignal) => getJson<Health>('api/v1/health', signal);
 
-export const fetchSnapshot = (signal?: AbortSignal) => getJson<Snapshot>('api/v1/snapshot', signal);
+/**
+ * Fetch the snapshot; `all` adds the record-only HeishaMon signals the live snapshot leaves out.
+ */
+export const fetchSnapshot = (signal?: AbortSignal, options: { all?: boolean } = {}) =>
+  getJson<Snapshot>(options.all ? 'api/v1/snapshot?all=true' : 'api/v1/snapshot', signal);
 
 /**
  * Fetch a single-use pass for the live connection, or null when the service has none to give.
@@ -375,6 +389,9 @@ export const applyConfig = (body: {
 export const fetchWeather = (backH = 24, aheadH = 48, signal?: AbortSignal) =>
   getJson<WeatherResponse>(`api/v1/weather?back_h=${backH}&ahead_h=${aheadH}`, signal);
 
+export const fetchSchedulePreview = (days = 7, signal?: AbortSignal) =>
+  getJson<SchedulePreview>(`api/v1/control/schedule/preview?days=${days}`, signal);
+
 export const fetchPumpSettings = (signal?: AbortSignal) =>
   getJson<PumpSettingsResponse>('api/v1/pump/settings', signal);
 
@@ -382,6 +399,9 @@ export const writePumpSetting = (
   id: string,
   body: { value: number; expect: number | null; comment?: string },
 ) => postJson<PumpWriteResult>(`api/v1/pump/settings/${id}`, body);
+
+export const triggerPumpAction = (id: string, body: { confirm: true; comment?: string }) =>
+  postJson<PumpWriteResult>(`api/v1/pump/actions/${id}`, body);
 
 export const acknowledgeReset = () => postJson<ResetAckResult>('api/v1/config/reset-ack', {});
 

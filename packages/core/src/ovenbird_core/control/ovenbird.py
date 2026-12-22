@@ -3,9 +3,12 @@
 **Pipeline of one tick**
 1. **Tracking** (every tick, also when refusing): compressor start/stop detection,
    start-ramp clock (paused in defrost) and the outside-temperature filter.
-2. **Gates**: ``off`` mode, a dead HeishaMon, an unknown or wrong ``Heating_Mode``
-   (not Direct) or ``Operating_Mode_State`` (not heat) refuse: no intents at all.
-   Missing required inputs hold: the last intents are repeated.
+2. **Gates**: ``off`` mode, a dead HeishaMon, a pump switched off at the panel
+   (``Heatpump_State`` 0 that ovenbird did not cause, see
+   :mod:`ovenbird_core.control.power`), an unknown or wrong ``Heating_Mode`` (not
+   Direct) or ``Operating_Mode_State`` (not heat) refuse: no intents at all. Missing
+   required inputs hold: the last intents are repeated (a power intent of ovenbird's
+   own off episode included).
 3. **Terms**: ``curve(filtered outside)`` + ``room_feedback`` (PI) + ``plan`` (+
    ``boost``) + ``start_ramp`` (≤ 0) + ``cycling_floor`` (≥ 0), each recorded before
    and after its own clamp.
@@ -21,13 +24,16 @@
    has the last word.
 7. **Anti-windup**: the integrator integrates only when nothing saturates in the
    direction of the error (feedback clamp, safety clamp, start ramp, cycling
-   floor) and nothing freezes it (defrost, DHW, stale room, override, hold,
-   refusal). The integrator itself is clamped as well.
+   floor) and nothing freezes it (defrost, DHW, stale room, override, a pump
+   ovenbird switched off, hold, refusal). The integrator itself is clamped as well.
 8. **Pump duty** (optional): the heat duty while the compressor runs or a DHW run
    is active (never lowered then), the idle duty after the compressor has been
    stopped for ``idle_delay_s``. During a defrost the pump drives its own duty and
    ignores the setting, so no pump-duty intent is issued (the desired duty is kept
    for after the defrost).
+9. **Pump power** (:mod:`ovenbird_core.control.power`): with the power-off rule the
+   pump is switched off during a wood-stove episode above the off threshold or while
+   the summer switch is on (``pump_power`` intent), and on again afterwards.
 
 **Room value guards**
 * **Integrator dead zone**: the integrator integrates
@@ -55,7 +61,9 @@
   and the integrator stays at or above that mark until the device reports again,
   so a reading nothing confirms cannot wind down the house's learned offset.
   Defrost, DHW and a wood-stove episode (which holds the integrator itself) defer
-  the undo to their end; the mark is kept meanwhile.
+  the undo to their end; the mark is kept meanwhile. While the room-sensor
+  fallback drives the feedback there is no undo and no mark: the integrator
+  follows the pump's thermostat like a live sensor.
 * **Plausibility cross-check** (optional): when the room value and the
   cross-check signal minus their slowly learned offset disagree by more than the
   threshold (1.5 K) for the sustain time (2 h), the room input counts as
@@ -119,8 +127,9 @@ With :class:`~ovenbird_core.control.config.SummerConfig` the controller keeps a 
 mean of the curve's outside temperature (an exponential filter, 24 h by default). Once
 it is above ``off_c`` (after the filter has run for its time constant) the switch is on
 until the mean falls below ``off_c - hysteresis_k``. While on, no space heating is
-requested: the ``summer`` term takes the setpoint down to the safety minimum (ovenbird
-never switches the pump off), the room PI is paused with its integrator held and the
+requested: the ``summer`` term takes the setpoint down to the safety minimum (the pump
+is switched off only with the power-off rule's summer cause), the room PI is paused
+with its integrator held and the
 plan and a manual room target are paused. The cycling floor and the safety envelope
 still apply, so a running compressor is not cut inside its minimum-run window.
 
@@ -142,12 +151,20 @@ is what eventually moves the setpoint by one step) and bounded by its clamp.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
 from typing import Final
 
 from ovenbird_core.catalogue import HeishaSignal
+from ovenbird_core.control import power as power_mode
+from ovenbird_core.control import schedule as schedule_mode
 from ovenbird_core.control import stove as stove_mode
-from ovenbird_core.control.config import OutsideSource, OvenbirdConfig
+from ovenbird_core.control.config import (
+    OutsideSource,
+    OvenbirdConfig,
+    QuietDefrost,
+    RoomFallbackConfig,
+)
 from ovenbird_core.control.curve import filter_outside
 from ovenbird_core.control.integrator import freezes, integral_at_life, integrate, rollback
 from ovenbird_core.control.notes import (
@@ -163,6 +180,7 @@ from ovenbird_core.control.observe import as_number
 from ovenbird_core.control.protocol import StepResult
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue, Term
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
+from ovenbird_core.control.schedule import ScheduleSlot, ScheduleStep
 from ovenbird_core.control.stages import dwell_time, hard_constraints, soften
 from ovenbird_core.control.state import OvenbirdState, RampPhase
 from ovenbird_core.control.stove import (
@@ -172,9 +190,11 @@ from ovenbird_core.control.terms import (
     HELD_INTEGRAL_FADE_S,
     Feedback,
     Floor,
+    PlanPause,
     PlanShift,
     Ramp,
     RoomShift,
+    ScheduleShift,
     active_room_override,
     boost_term,
     bounded_offset,
@@ -189,6 +209,8 @@ from ovenbird_core.control.terms import (
     room_target_clause,
     room_target_term,
     safety_term,
+    schedule_clause,
+    schedule_term,
     start_ramp,
     summer_term,
 )
@@ -203,6 +225,7 @@ from ovenbird_core.control.types import (
     OverrideKind,
     PlanSlice,
     PlanSource,
+    PowerCommand,
     ReasonCode,
     RoomInput,
     RoomProfile,
@@ -223,12 +246,16 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     The issued setpoint, its change time (dwell timer), the run and filter state
     survive, so a new configuration moves the setpoint only through deadband and
     dwell (or a hard constraint). The integrator and its mark at the room
-    sensor's last proof of life are clamped to the new limit, and reset (the mark
+    sensor's last proof of life are clamped to the new limits, and reset (the mark
     forgotten) when the new configuration has no integral part; a disabled start ramp
-    ends a running ramp; a changed cross-check signal forgets the learned offset;
-    a configuration without wood-stove mode ends an episode and forgets its state
-    (an episode otherwise continues under the new thresholds); a configuration without
-    the summer switch forgets its slow mean and turns it off.
+    ends a running ramp; a configuration without the room-sensor fallback forgets
+    since when the room sensor is untrusted; a changed cross-check signal forgets the
+    learned offset; a configuration without wood-stove mode ends an episode and
+    forgets its state (an episode otherwise continues under the new thresholds); a
+    configuration without the summer switch forgets its slow mean and turns it off; a
+    configuration without a time schedule forgets its latched condition verdicts (a
+    changed schedule drops them at its next tick, see
+    :func:`~ovenbird_core.control.schedule.advance`).
 
     Parameters
     ----------
@@ -243,15 +270,22 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
         The state to continue with under ``new``.
     """
     feedback = new.feedback
-    limit = feedback.integral_limit_k
     proportional_only = feedback.ki_per_s == 0.0
-    integral = 0.0 if proportional_only else min(max(state.integral_k, -limit), limit)
+    integral = 0.0 if proportional_only else feedback.clamp_integral(state.integral_k)
     mark = state.integral_at_life_k
     if mark is not None:
-        mark = None if proportional_only else min(max(mark, -limit), limit)
+        mark = None if proportional_only else feedback.clamp_integral(mark)
     carried = replace(state, integral_k=integral, integral_at_life_k=mark)
     if not new.ramp.enabled and carried.ramp_phase is not RampPhase.IDLE:
-        carried = replace(carried, ramp_phase=RampPhase.IDLE, ramp_elapsed_s=0.0, ramp_cap=None)
+        carried = replace(
+            carried,
+            ramp_phase=RampPhase.IDLE,
+            ramp_elapsed_s=0.0,
+            ramp_cap=None,
+            ramp_restarts=0,
+        )
+    if new.room_fallback is None:
+        carried = replace(carried, room_untrusted_since=None)
     if old.room.crosscheck != new.room.crosscheck:
         carried = replace(
             carried, crosscheck_offset_k=None, crosscheck_since=None, crosscheck_latched=None
@@ -266,6 +300,8 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
             summer_mean_from=None,
             summer_active=False,
         )
+    if new.schedule is None:
+        carried = replace(carried, schedule_met=0, schedule_checked_at=None, schedule_sig=None)
     return carried
 
 
@@ -385,12 +421,14 @@ class _Observed:
     outside: float | None
     curve: CurveOutside
     outlet: float | None
+    frequency: float | None
     running: bool | None
     defrost: bool | None
     dhw: bool | None
     heating_mode: int | None
     operating_mode: int | None
     alive: bool
+    pump: bool | None
     room: RoomInput | None
     refs: tuple[InputRef, ...]
     missing: tuple[str, ...]
@@ -434,6 +472,45 @@ def _fresh_int(actual: ActualValue | None) -> int | None:
     return actual.value if actual is not None and actual.fresh else None
 
 
+def _powered(actual: ActualValue | None) -> bool | None:
+    """Return whether the pump reports on (``Heatpump_State`` 1), off (0) or nothing fresh."""
+    value = _fresh_int(actual)
+    if value == 1:
+        return True
+    if value == 0:
+        return False
+    return None
+
+
+def _thermostat(fc: RoomFallbackConfig, view: SignalView | None) -> tuple[float | None, str]:
+    """Return the pump thermostat's usable value, or ``None`` and why it is not used.
+
+    Parameters
+    ----------
+    fc
+        Fallback configuration (plausible range, longest unchanged time).
+    view
+        Latest reading of the thermostat's signal.
+    """
+    if view is None or view.age is None:
+        return None, "has no value"
+    if view.reason is not None or not view.fresh:
+        return None, "is stale"
+    value = as_number(view.value)
+    if value is None:
+        return None, "is not a number"
+    if not fc.plausible_min_c <= value <= fc.plausible_max_c:
+        return None, (
+            f"is implausible, {value:g} °C is outside "
+            f"{fc.plausible_min_c:g}…{fc.plausible_max_c:g} °C"
+        )
+    if view.held is None:
+        return None, "has no known change time yet"
+    if view.held > fc.max_held_s:
+        return None, "has not changed for too long (a constant default)"
+    return value, ""
+
+
 @dataclass(frozen=True, slots=True)
 class _Tick:
     """What one controlled tick sees before any term is computed."""
@@ -464,6 +541,69 @@ class _Tick:
     room_lost_at: float | None
     lost_for: float
     fade: float
+    pump_off: bool = False
+    fallback: _Fallback | None = None
+    schedule: ScheduleStep | None = None
+    schedule_shift: ScheduleShift | None = None
+    stove_config: OvenbirdConfig | None = None
+
+    @property
+    def control_room(self) -> RoomInput | None:
+        """The room value the feedback works on: the trusted one, else the fallback's."""
+        if self.room is not None:
+            return self.room
+        return None if self.fallback is None else self.fallback.room
+
+    @property
+    def on_fallback(self) -> bool:
+        """Whether the pump's thermostat stands in for the room sensor this tick.
+
+        The lost sensor's rollback and its at-life mark do not apply then: the
+        integrator follows the fallback like a live sensor.
+        """
+        return self.room is None and self.fallback is not None and self.fallback.room is not None
+
+
+@dataclass(frozen=True, slots=True)
+class _Fallback:
+    """The room-sensor fallback of one tick (only with the fallback configured).
+
+    Parameters
+    ----------
+    since
+        Since when the room sensor has given no trusted value (``None``: it is trusted).
+    room
+        The fallback room input when it is used this tick.
+    reason
+        Why the thermostat is not used although the fallback is due.
+    held_s
+        Seconds since the thermostat's value last changed, if known.
+    offset_k
+        The cross-check's learned offset taken off the thermostat, if any.
+    untrusted_s
+        How long the room sensor has given no trusted value.
+    """
+
+    since: float | None
+    room: RoomInput | None = None
+    reason: str | None = None
+    held_s: float | None = None
+    offset_k: float | None = None
+    untrusted_s: float | None = None
+
+    @property
+    def clause(self) -> str | None:
+        """The note's clause naming the fallback input (``None`` while it is not used)."""
+        if self.room is None:
+            return None
+        hours = (self.untrusted_s or 0.0) / 3600.0
+        text = (
+            f"fallback room input {self.room.source} (no trusted room sensor value for "
+            f"{hours:.1f} h"
+        )
+        if self.offset_k is not None:
+            text += f"; cross-check offset {signed(self.offset_k)} K taken off"
+        return text + ")"
 
 
 @dataclass(frozen=True, slots=True)
@@ -478,6 +618,8 @@ class _Sum:
     plan_w: float
     room_raw: float
     room_w: float
+    schedule_raw: float
+    schedule_w: float
     stove_value: float
     summer_value: float
     bounds: SafetyBounds
@@ -549,8 +691,8 @@ class OvenbirdController:
             New state, intents and the decision record.
         """
         observed = self._observe(inputs)
-        tracked = self._track(state, observed, inputs.now.monotonic)
-        refusal = self._refusal(inputs, observed)
+        tracked = self._track(state, observed, inputs.now.monotonic, inputs.power_command)
+        refusal = self._refusal(inputs, observed, tracked)
         if refusal is not None:
             return self._refuse(tracked, inputs, observed, *refusal)
         if observed.missing:
@@ -608,9 +750,15 @@ class OvenbirdController:
         refs.append(_actual_ref(actual.operating_mode, HeishaSignal.OPERATING_MODE_STATE))
         refs.append(_actual_ref(actual.water_target, HeishaSignal.Z1_WATER_TARGET_TEMP))
         refs.append(_actual_ref(actual.max_pump_duty, HeishaSignal.MAX_PUMP_DUTY))
+        pump = _powered(actual.heatpump_state)
+        if self.config.power is not None or pump is False:
+            refs.append(_actual_ref(actual.heatpump_state, HeishaSignal.HEATPUMP_STATE))
         crosscheck = self.config.room.crosscheck
         if crosscheck is not None:
             refs.append(_view_ref(snapshot, crosscheck))
+        fallback = self.config.room_fallback
+        if fallback is not None and fallback.signal != crosscheck:
+            refs.append(_view_ref(snapshot, fallback.signal))
         stove = self.config.stove
         if stove is not None and stove.reference is not None:
             refs.append(_view_ref(snapshot, stove.reference))
@@ -627,18 +775,26 @@ class OvenbirdController:
             outside=outside,
             curve=curve_outside(self.config.outside, snapshot, outside),
             outlet=outlet,
+            frequency=_fresh_number(snapshot.get(HeishaSignal.COMPRESSOR_FREQ)),
             running=running.value,
             defrost=defrost.value,
             dhw=dhw.value,
             heating_mode=_fresh_int(actual.heating_mode),
             operating_mode=_fresh_int(actual.operating_mode),
             alive=heartbeat.alive,
+            pump=pump,
             room=room,
             refs=tuple(refs),
             missing=tuple(str(signal) for signal, value in required if value is None),
         )
 
-    def _track(self, state: OvenbirdState, observed: _Observed, now: float) -> OvenbirdState:
+    def _track(
+        self,
+        state: OvenbirdState,
+        observed: _Observed,
+        now: float,
+        command: PowerCommand = PowerCommand.NONE,
+    ) -> OvenbirdState:
         """Return the state after tracking the compressor run, start-ramp clock and outside filter.
 
         Parameters
@@ -649,25 +805,31 @@ class OvenbirdController:
             What this tick read from the snapshot.
         now
             Monotonic time of this tick, in s.
+        command
+            What became of ovenbird's switch-off command (pump power ownership).
         """
         dt = 0.0 if state.last_tick_at is None else max(0.0, now - state.last_tick_at)
         running, started, stopped = state.running, state.run_started_at, state.stopped_at
         phase, elapsed, cap = state.ramp_phase, state.ramp_elapsed_s, state.ramp_cap
+        restarts = state.ramp_restarts
         if observed.running is True:
             if state.running is False:
                 started = now
-                phase, elapsed, cap = RampPhase.IDLE, 0.0, None
+                phase, elapsed, cap, restarts = RampPhase.IDLE, 0.0, None, 0
                 quiet_start = observed.dhw is False and observed.defrost is False
                 if self.config.ramp.enabled and quiet_start:
                     phase = RampPhase.HOLD
             elif state.running is True and phase is not RampPhase.IDLE:
                 if observed.defrost is not True:
+                    before = elapsed
                     elapsed += dt
+                    if self._restarts_hold(before, elapsed, restarts, observed):
+                        elapsed, restarts = 0.0, restarts + 1
             running = True
         elif observed.running is False:
             if state.running is True:
                 stopped = now
-            started, phase, elapsed, cap = None, RampPhase.IDLE, 0.0, None
+            started, phase, elapsed, cap, restarts = None, RampPhase.IDLE, 0.0, None, 0
             running = False
         outside_filtered, outside_at = state.outside_filtered, state.outside_at
         if observed.curve.value is not None:
@@ -680,6 +842,14 @@ class OvenbirdController:
             )
             outside_at = now
         summer = self._track_summer(state, observed, now)
+        power = self.config.power
+        state = power_mode.track(
+            state,
+            observed.pump,
+            now,
+            command=command,
+            dwell=power is not None and power.enabled,
+        )
         return replace(
             state,
             last_tick_at=now,
@@ -689,6 +859,7 @@ class OvenbirdController:
             ramp_phase=phase,
             ramp_elapsed_s=elapsed,
             ramp_cap=cap,
+            ramp_restarts=restarts,
             outside_filtered=outside_filtered,
             outside_at=outside_at,
             summer_mean_c=summer[0],
@@ -696,6 +867,31 @@ class OvenbirdController:
             summer_mean_from=summer[2],
             summer_active=summer[3],
         )
+
+    def _restarts_hold(
+        self, before: float, elapsed: float, restarts: int, observed: _Observed
+    ) -> bool:
+        """Whether the start ramp's hold phase starts again at this tick.
+
+        With the frequency-based restart, when the hold ends at this tick (its run time
+        crosses ``hold_s``) while the compressor still runs above its relaxed frequency
+        and fewer than ``max_restarts`` restarts happened in this run.
+
+        Parameters
+        ----------
+        before, elapsed
+            Hold run time before and after this tick, in s.
+        restarts
+            Restarts so far in this run.
+        observed
+            What this tick read from the snapshot (frequency, outside temperature).
+        """
+        rc = self.config.ramp
+        if not rc.restart or restarts >= rc.max_restarts or observed.frequency is None:
+            return False
+        if not before < rc.hold_s <= elapsed:
+            return False
+        return observed.frequency > rc.threshold_hz(observed.outside)
 
     def _track_summer(
         self, state: OvenbirdState, observed: _Observed, now: float
@@ -726,7 +922,9 @@ class OvenbirdController:
             active = True
         return mean, now, since, active
 
-    def _refusal(self, inputs: ControlInputs, observed: _Observed) -> tuple[ReasonCode, str] | None:
+    def _refusal(
+        self, inputs: ControlInputs, observed: _Observed, state: OvenbirdState
+    ) -> tuple[ReasonCode, str] | None:
         """Return the reason code and detail for refusing control, ``None`` when the gates pass.
 
         Parameters
@@ -735,11 +933,20 @@ class OvenbirdController:
             Controller inputs of this tick (snapshot, applied values, mode, plan).
         observed
             What this tick read from the snapshot.
+        state
+            State after this tick's tracking (who switched the pump off).
         """
         if inputs.mode is Mode.OFF:
             return ReasonCode.MODE_OFF, "controller is off"
         if not observed.alive:
             return ReasonCode.HEISHAMON_DEAD, "no live HeishaMon heartbeat"
+        panel = power_mode.PumpPower.OFF_PANEL
+        if power_mode.pump_power(state, observed.pump, inputs.power_command) is panel:
+            return (
+                ReasonCode.PUMP_OFF_PANEL,
+                "the pump is switched off at the panel (Heatpump_State 0), not by ovenbird; "
+                "the whole system counts as off",
+            )
         if observed.heating_mode is None or observed.operating_mode is None:
             return ReasonCode.MODE_UNKNOWN, "heating or operating mode not freshly known"
         if observed.heating_mode != self.config.direct_heating_mode:
@@ -847,6 +1054,9 @@ class OvenbirdController:
             Explanation placed in the record's note.
         """
         note = f"Refusing control: {detail}; no intents, integrator frozen."
+        extra: dict[str, StateValue] = {"frozen_by": reason.value}
+        if reason is ReasonCode.PUMP_OFF_PANEL:
+            extra["pump_power"] = power_mode.PumpPower.OFF_PANEL.value
         record = self._record(
             state,
             inputs,
@@ -855,7 +1065,7 @@ class OvenbirdController:
             reason=reason,
             note=note,
             intents=(),
-            extra={"frozen_by": reason.value},
+            extra=extra,
         )
         return StepResult(state, (), record)
 
@@ -909,6 +1119,9 @@ class OvenbirdController:
         else:
             duty_reason = None if observed.defrost is True else reason
         intents = self._held_intents(state, reason, duty_reason)
+        power = power_mode.held_intent(state, self.config.power)
+        if power is not None:
+            intents = (*intents, power)
         kept = "keeping the last intents" if intents else "no previous intent to keep"
         parts = [f"Holding: {detail}; {kept}"]
         if clamp_note is not None:
@@ -983,10 +1196,22 @@ class OvenbirdController:
         setpoint = self._setpoint(previous, state, inputs, tick, total)
         integral, frozen_by, at_life = self._integrator(state, tick, total, setpoint)
         duty, duty_reason = self._pump_duty(state, inputs, observed)
-        quiet, quiet_reason = self._quiet(state, inputs, observed)
+        quiet, quiet_reason = self._quiet(state, inputs, observed, tick.schedule)
+        power = self._power(state, inputs, observed, tick)
+        scheduled = tick.schedule
+        if scheduled is not None:
+            power = replace(
+                power,
+                state=replace(
+                    power.state,
+                    schedule_met=scheduled.met,
+                    schedule_checked_at=scheduled.checked_at,
+                    schedule_sig=scheduled.signature,
+                ),
+            )
         new_state = stove_mode.with_stove(
             replace(
-                state,
+                power.state,
                 setpoint=setpoint.final,
                 last_change_at=setpoint.last_change_at,
                 integral_k=integral,
@@ -994,6 +1219,7 @@ class OvenbirdController:
                 ramp_cap=total.ramp.cap,
                 pump_duty=duty,
                 quiet_level=quiet,
+                room_untrusted_since=None if tick.fallback is None else tick.fallback.since,
                 crosscheck_offset_k=tick.check.offset,
                 crosscheck_since=tick.check.since,
                 crosscheck_latched=tick.check.latched,
@@ -1008,15 +1234,21 @@ class OvenbirdController:
             None if tick.plan is None else tick.plan.applied,
             tick.defrost,
             tick.dhw,
-            tick.room,
+            tick.control_room,
             inputs,
             tick.implausible,
             stove=tick.stove.active,
             summer=tick.summer,
+            fallback=tick.on_fallback,
             room_target=(
                 tick.room_shift.override.kind
                 if tick.room_shift is not None and tick.room_shift.applied
                 else None
+            ),
+            schedule=(
+                tick.schedule_shift is not None
+                and tick.schedule_shift.applied
+                and tick.schedule_shift.offset_k != 0.0
             ),
         )
         intents: list[CommandIntent] = [
@@ -1026,10 +1258,80 @@ class OvenbirdController:
             intents.append(CommandIntent(IntentKind.MAX_PUMP_DUTY, duty, duty_reason))
         if quiet is not None:
             intents.append(CommandIntent(IntentKind.QUIET_MODE, quiet, quiet_reason))
+        if power.intent is not None:
+            intents.append(power.intent)
         record = self._explain(
-            new_state, state, inputs, observed, tick, total, setpoint, frozen_by, reason, intents
+            new_state,
+            state,
+            inputs,
+            observed,
+            tick,
+            total,
+            setpoint,
+            frozen_by,
+            reason,
+            intents,
+            power,
         )
         return StepResult(new_state, tuple(intents), record)
+
+    def _power(
+        self, state: OvenbirdState, inputs: ControlInputs, observed: _Observed, tick: _Tick
+    ) -> power_mode.PowerStep:
+        """Decide the pump's power for this tick (see :mod:`ovenbird_core.control.power`).
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking.
+        inputs
+            Controller inputs of this tick (mode, manual room target).
+        observed
+            What this tick read from the snapshot (the pump's power).
+        tick
+            What this tick sees (stove, summer, trusted room, defrost, DHW).
+        """
+        shift = tick.room_shift
+        scheduled = tick.schedule_shift
+        offset = scheduled.offset_k if scheduled is not None else None
+        if shift is not None:
+            offset = shift.offset_k
+        started = state.run_started_at
+        schedule = tick.schedule
+        summer_allowed = schedule is None or schedule.allows(ScheduleSlot.SUMMER)
+        seen = power_mode.PowerInputs(
+            pump=observed.pump,
+            mode=inputs.mode,
+            stove=tick.stove.active,
+            summer=tick.summer,
+            room=tick.room,
+            target_c=power_mode.target_c(self.config.comfort_room_c, offset),
+            defrost=tick.defrost,
+            dhw=tick.dhw,
+            now=tick.now,
+            command=inputs.power_command,
+            run_for_s=None if not tick.running or started is None else tick.now - started,
+            min_run_s=self.config.cycling.min_run_s,
+            summer_settling=summer_allowed and self._summer_settling(state, tick.now),
+            scheduled_off=schedule is not None and schedule.power_off,
+        )
+        return power_mode.decide(self.config.power, state, seen)
+
+    def _summer_settling(self, state: OvenbirdState, now: float) -> bool:
+        """Whether the summer switch's slow mean is too young to say that summer is over.
+
+        After a reset (a restart with a stale state) the mean warms up for one time
+        constant and the switch stays off meanwhile; a summer power-off of ovenbird's
+        is kept through it unless the young mean already lies below the on threshold.
+        """
+        sc = self.config.summer
+        if sc is None:
+            return False
+        since = state.summer_mean_from
+        if since is not None and now - since >= sc.mean_tau_s:
+            return False
+        mean = state.summer_mean_c
+        return mean is None or mean >= sc.on_c - EPSILON
 
     def _tick(
         self,
@@ -1070,18 +1372,32 @@ class OvenbirdController:
         manual_setpoint = override if override and override.kind is OverrideKind.SETPOINT else None
         boost = override.value if override and override.kind is OverrideKind.BOOST else 0.0
         room_override = active_room_override(inputs.room_override, inputs.now)
-        summer = cfg.summer is not None and state.summer_active
         fresh_room = inputs.room if inputs.room is not None and inputs.room.fresh else None
         check = self._crosscheck(
             state, fresh_room, inputs.snapshot, now, dt, stove=state.stove_active
         )
         room = fresh_room if check.plausible else None
         implausible = fresh_room is not None and room is None
+        fallback = self._fallback(state, inputs, room, check, now)
+        control_room = room if room is not None or fallback is None else fallback.room
+        curve_c = observed.curve.value if observed.curve.value is not None else outside
+        schedule = self._schedule(state, inputs, curve_c, control_room)
+        summer = cfg.summer is not None and state.summer_active
+        summer = summer and (schedule is None or schedule.allows(ScheduleSlot.SUMMER))
+        day_shift_off = schedule is not None and not schedule.allows(ScheduleSlot.DAY_SHIFT)
+        target = self._scheduled_target(schedule)
         reference_c = stove_mode.reference_temperature(cfg, inputs.snapshot)
-        entry_shift = 0.0 if plan is None else max(0.0, bounded_offset(cfg, plan)[0])
+        plan_raise = 0.0
+        if plan is not None and not (day_shift_off and plan.source is PlanSource.RULE):
+            plan_raise = bounded_offset(cfg, plan)[0]
+        scheduled_k = 0.0 if target is None else target - cfg.comfort_room_c
+        entry_shift = max(0.0, scheduled_k + plan_raise)
         if room_override is not None:
             entry_shift = max(0.0, room_override.value)
-        stove = stove_mode.advance(cfg, state, room, override, now, reference_c, entry_shift)
+        stove_config = self._stove_config(schedule)
+        stove = stove_mode.advance(
+            stove_config, state, room, override, now, reference_c, entry_shift
+        )
         shift = room_shift(room_override, stove=stove.active, summer=summer)
         if stove.active and not state.stove_active:
             check = replace(check, since=None)
@@ -1111,6 +1427,7 @@ class OvenbirdController:
                 room=room,
                 summer=summer,
                 room_target=shift is not None and shift.applied,
+                day_shift_off=day_shift_off,
             ),
             override=override,
             room_shift=shift,
@@ -1124,11 +1441,187 @@ class OvenbirdController:
             implausible=implausible,
             reference_c=reference_c,
             stove=stove,
-            pi_room=None if stove.active or summer else room,
+            pi_room=None if stove.active or summer else control_room,
             room_lost_at=room_lost_at,
             lost_for=lost_for,
             fade=max(0.0, 1.0 - lost_for / HELD_INTEGRAL_FADE_S),
+            pump_off=observed.pump is False,
+            fallback=fallback,
+            schedule=schedule,
+            schedule_shift=self._schedule_shift(
+                schedule,
+                target,
+                inputs.now.wall,
+                stove=stove.active,
+                summer=summer,
+                replaced=room_override is not None,
+            ),
+            stove_config=None if stove_config is cfg else stove_config,
         )
+
+    def _schedule(
+        self,
+        state: OvenbirdState,
+        inputs: ControlInputs,
+        outside: float | None,
+        room: RoomInput | None,
+    ) -> ScheduleStep | None:
+        """Advance the time schedule (``None`` without one).
+
+        See :mod:`~ovenbird_core.control.schedule`.
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking (the latched condition verdicts).
+        inputs
+            Controller inputs of this tick (its instant).
+        outside
+            The outside temperature the curve uses this tick, °C.
+        room
+            The room value the feedback uses (trusted, or the fallback's), ``None``
+            without one.
+        """
+        sc = self.config.schedule
+        if sc is None:
+            return None
+        return schedule_mode.advance(
+            sc,
+            met=state.schedule_met,
+            checked_at=state.schedule_checked_at,
+            signature=state.schedule_sig,
+            now=inputs.now,
+            outside=outside,
+            room=None if room is None else room.value,
+        )
+
+    def _scheduled_target(self, schedule: ScheduleStep | None) -> float | None:
+        """Return the room target the schedule sets this tick (``None``: no room entry)."""
+        sc = self.config.schedule
+        entry = None if schedule is None else schedule.entry(ScheduleSlot.ROOM)
+        if sc is None or entry is None:
+            return None
+        return entry.target_c(self.config.comfort_room_c, sc.setback_k)
+
+    def _schedule_shift(
+        self,
+        schedule: ScheduleStep | None,
+        target: float | None,
+        wall: datetime,
+        *,
+        stove: bool,
+        summer: bool,
+        replaced: bool,
+    ) -> ScheduleShift | None:
+        """Return the scheduled room target of this tick and why it is paused, if it is.
+
+        Parameters
+        ----------
+        schedule
+            The schedule at this tick.
+        target
+            The room target it sets, ``None`` without a room entry in effect.
+        wall
+            Wall-clock time of the tick.
+        stove, summer
+            A wood-stove episode is active, the summer switch is on.
+        replaced
+            A manual room target or away is active (it wins over the schedule).
+        """
+        sc = self.config.schedule
+        active = None if schedule is None else schedule.active.get(ScheduleSlot.ROOM)
+        if sc is None or active is None or target is None:
+            return None
+        paused: PlanPause | None = None
+        if stove:
+            paused = PlanPause.STOVE
+        elif summer:
+            paused = PlanPause.SUMMER
+        elif replaced:
+            paused = PlanPause.ROOM_TARGET
+        comfort = self.config.comfort_room_c
+        return ScheduleShift(
+            target, target - comfort, self._schedule_text(sc, active, wall), paused
+        )
+
+    def _schedule_text(
+        self, sc: schedule_mode.ScheduleConfig, active: schedule_mode.Active, wall: datetime
+    ) -> str:
+        """Return how the note names an entry in effect (``setback 18.0 °C since 23:00 (...)``)."""
+        entry = active.entry
+        since = schedule_mode.local_text(active.since, wall, sc.zone)
+        described = entry.describe(self.config.comfort_room_c, sc.setback_k)
+        text = f"{described} since {since} ({entry.label()}"
+        if not entry.conditions.empty:
+            text += f", if {entry.conditions.text()}"
+        return f"schedule: {text})"
+
+    def _stove_config(self, schedule: ScheduleStep | None) -> OvenbirdConfig:
+        """Return the configuration the wood-stove step uses: detection off when scheduled so."""
+        cfg = self.config
+        stove = cfg.stove
+        if stove is None or not stove.auto or schedule is None:
+            return cfg
+        if schedule.allows(ScheduleSlot.STOVE):
+            return cfg
+        return replace(cfg, stove=replace(stove, auto=False))
+
+    def _fallback(
+        self,
+        state: OvenbirdState,
+        inputs: ControlInputs,
+        room: RoomInput | None,
+        check: _Check,
+        now: float,
+    ) -> _Fallback | None:
+        """Return the room-sensor fallback of this tick (``None`` without it configured).
+
+        The untrusted time starts when the room sensor's value stops being trusted (after
+        a restart, at its last proof of life when that is known); once it reaches
+        ``after_s`` the pump's thermostat is used while it is fresh, plausible and moving
+        (see :class:`~ovenbird_core.control.config.RoomFallbackConfig`).
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking.
+        inputs
+            Controller inputs of this tick (snapshot, room input).
+        room
+            The room sensor's trusted value, ``None`` when unusable.
+        check
+            Outcome of the plausibility cross-check (its learned offset).
+        now
+            Monotonic time of this tick, in s.
+        """
+        fc = self.config.room_fallback
+        if fc is None:
+            return None
+        if room is not None:
+            return _Fallback(None)
+        since = state.room_untrusted_since
+        if since is None:
+            seen = inputs.room
+            known = seen is not None and not seen.fresh and seen.age is not None
+            since = now - (seen.age or 0.0) if known and seen is not None else now
+        untrusted = now - since
+        if untrusted < fc.after_s:
+            return _Fallback(since, untrusted_s=untrusted)
+        view = inputs.snapshot.get(fc.signal)
+        held = None if view is None else view.held
+        offset = check.offset if self.config.room.crosscheck == fc.signal else None
+        value, why = _thermostat(fc, view)
+        if value is None:
+            return _Fallback(since, reason=why, held_s=held, untrusted_s=untrusted)
+        fallback_room = RoomInput(
+            value if offset is None else value - offset,
+            None if view is None else view.age,
+            True,
+            fc.signal,
+            quantum_k=fc.step_k,
+            held_s=held,
+        )
+        return _Fallback(since, fallback_room, None, held, offset, untrusted)
 
     def _sum(self, state: OvenbirdState, tick: _Tick) -> _Sum:
         """Add the terms up to the continuous, safety-clamped ``pre_round`` (stages 3-4).
@@ -1153,13 +1646,19 @@ class OvenbirdController:
             if manual is not None and manual.applied and tick.pi_room is not None
             else 0.0
         )
-        target = cfg.comfort_room_c + plan_room + manual_room
+        scheduled = tick.schedule_shift
+        scheduled_room = (
+            scheduled.offset_k
+            if scheduled is not None and scheduled.applied and tick.pi_room is not None
+            else 0.0
+        )
+        target = cfg.comfort_room_c + scheduled_room + plan_room + manual_room
         feedback = room_feedback(
             cfg,
             state,
             target,
             stove=tick.stove.active,
-            room=tick.room,
+            room=tick.control_room,
             fresh_room=tick.fresh_room,
             implausible=tick.implausible,
             deviation=tick.check.deviation,
@@ -1167,8 +1666,14 @@ class OvenbirdController:
             fade=tick.fade,
             lost_for=tick.lost_for,
             summer=tick.summer,
+            fallback=None if tick.fallback is None else tick.fallback.clause,
         )
         terms.append(feedback.term)
+        schedule_raw, schedule_w, schedule_t = schedule_term(
+            cfg, scheduled, tick.outside_f, pi_room=tick.pi_room
+        )
+        if schedule_t is not None:
+            terms.append(schedule_t)
         plan_raw, plan_w, plan_t = plan_term(cfg, shift, tick.outside_f, pi_room=tick.pi_room)
         terms.append(plan_t)
         room_raw, room_w, room_t = room_target_term(
@@ -1181,11 +1686,17 @@ class OvenbirdController:
             terms.append(boost_t)
         bounds = cfg.safety.bounds(tick.outside)
         stove_value, stove_t = stove_mode.stove_term(
-            cfg, tick.stove, tick.room, tick.reference_c, curve_sp, bounds, tick.now
+            tick.stove_config or cfg,
+            tick.stove,
+            tick.room,
+            tick.reference_c,
+            curve_sp,
+            bounds,
+            tick.now,
         )
         if stove_t is not None:
             terms.append(stove_t)
-        pre_summer = curve_sp + feedback.u + plan_w + room_w + tick.boost + stove_value
+        pre_summer = curve_sp + feedback.u + schedule_w + plan_w + room_w + tick.boost + stove_value
         summer_value, summer_t = summer_term(
             cfg.summer, tick.summer, state.summer_mean_c, pre_summer, bounds
         )
@@ -1233,6 +1744,8 @@ class OvenbirdController:
             plan_w=plan_w,
             room_raw=room_raw,
             room_w=room_w,
+            schedule_raw=schedule_raw,
+            schedule_w=schedule_w,
             stove_value=stove_value,
             summer_value=summer_value,
             bounds=bounds,
@@ -1296,8 +1809,8 @@ class OvenbirdController:
                 feedback.u,
                 feedback.u_lim,
                 feedback.u_raw,
-                total.plan_w + total.room_w,
-                total.plan_raw + total.room_raw,
+                total.plan_w + total.room_w + total.schedule_w,
+                total.plan_raw + total.room_raw + total.schedule_raw,
             )
         changed = reference is None or final != reference
         last_change_at = tick.now if changed else previous.last_change_at
@@ -1328,12 +1841,13 @@ class OvenbirdController:
         frozen_by = freezes(
             defrost=tick.defrost,
             dhw=tick.dhw,
-            implausible=tick.implausible,
-            room=tick.room,
+            implausible=tick.implausible and tick.control_room is None,
+            room=tick.control_room,
             seen=tick.seen,
             stove=tick.stove.active,
             manual=tick.manual_setpoint is not None,
             summer=tick.summer,
+            pump_off=tick.pump_off,
         )
         integral, frozen_by = integrate(
             cfg,
@@ -1349,7 +1863,7 @@ class OvenbirdController:
             cycling=total.floor.cycling,
             dt=tick.dt,
         )
-        lost = tick.room_lost_at is not None
+        lost = tick.room_lost_at is not None and not tick.on_fallback
         at_life = integral_at_life(cfg, state, tick.room, tick.dt, lost=lost)
         integral, frozen_by = rollback(
             cfg,
@@ -1376,6 +1890,7 @@ class OvenbirdController:
         frozen_by: list[str],
         reason: ReasonCode,
         intents: list[CommandIntent],
+        power: power_mode.PowerStep,
     ) -> DecisionRecord:
         """Build the decision record (flip distance, controller state, note) of the tick.
 
@@ -1401,6 +1916,8 @@ class OvenbirdController:
             Reason code of the decision.
         intents
             Intents issued by the decision.
+        power
+            The tick's pump power decision.
         """
         cfg = self.config
         feedback, bounds, ramp, floor = total.feedback, total.bounds, total.ramp, total.floor
@@ -1425,7 +1942,7 @@ class OvenbirdController:
         )
         extra: dict[str, StateValue] = {
             "frozen_by": ",".join(frozen_by) or None,
-            "room_target_c": total.target if tick.room is not None else None,
+            "room_target_c": total.target if tick.control_room is not None else None,
             "room_error_k": feedback.error,
             "dwell_remaining_s": dwell_left,
             "safety_low_c": bounds.low,
@@ -1435,13 +1952,21 @@ class OvenbirdController:
             inputs.room, feedback.authority, tick.check, tick.implausible, state.stove_active
         )
         extra |= stove_mode.stove_extra(
-            cfg, tick.stove, tick.reference_c, total.stove_value, inputs.now
+            tick.stove_config or cfg, tick.stove, tick.reference_c, total.stove_value, inputs.now
         )
         extra |= self._manual_extra(tick)
+        extra |= self._schedule_extra(tick)
         extra |= self._summer_extra(tick)
+        extra |= self._power_extra(state, inputs, observed, power)
+        quiet_defrost = self._quiet_defrost(observed, new_state)
         if cfg.quiet_start is not None:
             extra["quiet_start"] = self._quiet_window(state, inputs, observed)
             extra["quiet_start_armed"] = self._quiet_armed(state, observed)
+            if cfg.quiet_start.defrost is not QuietDefrost.KEEP:
+                extra["quiet_start_defrost"] = cfg.quiet_start.defrost.value
+        if cfg.ramp.restart:
+            extra["ramp_relaxed_hz"] = cfg.ramp.threshold_hz(observed.outside)
+        extra |= self._fallback_extra(tick)
         if not cfg.weather_compensation:
             extra["base"] = "fixed"
         if cfg.outside is not None:
@@ -1478,6 +2003,7 @@ class OvenbirdController:
                 defrost=tick.defrost,
                 dhw=tick.dhw,
                 duty_skipped=tick.defrost and cfg.pump_duty is not None,
+                schedule=schedule_clause(tick.schedule_shift, total.schedule_w),
                 plan=plan_clause(tick.plan, total.plan_w),
                 room_target=room_target_clause(tick.room_shift, total.room_w),
                 boost=tick.boost,
@@ -1487,13 +2013,20 @@ class OvenbirdController:
                 cycling_lift_k=floor.cycling,
                 integer_clamp=setpoint.integer_clamp,
                 dwell_left_s=dwell_left,
+                fallback=None if tick.fallback is None else tick.fallback.clause,
+                quiet_defrost=quiet_defrost,
             )
         )
+        others = self._schedule_sentence(tick, inputs)
+        if others is not None:
+            note = f"{note} {others}."
+        if power.sentence is not None:
+            note = f"{note} {power.sentence}."
         return self._record(
             new_state,
             inputs,
             observed,
-            ladder=_ladder(None if tick.plan is None else tick.plan.applied, tick.room),
+            ladder=_ladder(None if tick.plan is None else tick.plan.applied, tick.control_room),
             reason=reason,
             note=note,
             intents=tuple(intents),
@@ -1506,6 +2039,82 @@ class OvenbirdController:
             actor=tick.override.actor if tick.override is not None else None,
         )
 
+    def _quiet_defrost(self, observed: _Observed, new_state: OvenbirdState) -> int | None:
+        """Return the quiet level the ``default_level`` choice asks during a defrost, if any."""
+        qs = self.config.quiet_start
+        if qs is None or qs.defrost is not QuietDefrost.DEFAULT_LEVEL:
+            return None
+        return new_state.quiet_level if observed.defrost is True else None
+
+    def _fallback_extra(self, tick: _Tick) -> dict[str, StateValue]:
+        """Return the room-sensor fallback's entries of the controller state (none without it).
+
+        ``room_fallback`` says whether the pump's thermostat drives the room feedback;
+        ``room_fallback_reason`` why it does not although the fallback is due.
+        """
+        fc = self.config.room_fallback
+        fallback = tick.fallback
+        if fc is None or fallback is None:
+            return {}
+        used = fallback.room is not None
+        return {
+            "room_fallback": used,
+            "room_fallback_signal": fc.signal,
+            "room_untrusted_s": fallback.untrusted_s,
+            "room_fallback_reason": fallback.reason,
+            "room_fallback_held_s": fallback.held_s,
+            "room_fallback_offset_k": fallback.offset_k,
+            "room_fallback_c": None if fallback.room is None else fallback.room.value,
+        }
+
+    def _schedule_extra(self, tick: _Tick) -> dict[str, StateValue]:
+        """Return the time schedule's entries of the controller state (none without it).
+
+        Per slot with an entry in effect: ``schedule_<slot>_entry`` (its id) and
+        ``schedule_<slot>`` (what it sets: the room target in °C, the quiet level, 0 or 1
+        for a switch); ``schedule_room_paused`` says why a scheduled room target has no
+        effect this tick.
+
+        Parameters
+        ----------
+        tick
+            What this tick sees (the schedule and the scheduled room target).
+        """
+        schedule = tick.schedule
+        sc = self.config.schedule
+        if schedule is None or sc is None:
+            return {}
+        extra: dict[str, StateValue] = {}
+        for slot in ScheduleSlot:
+            entry = schedule.entry(slot)
+            if entry is None:
+                continue
+            key = f"schedule_{slot.value}"
+            value = entry.value
+            if slot is ScheduleSlot.ROOM:
+                value = entry.target_c(self.config.comfort_room_c, sc.setback_k)
+            extra[f"{key}_entry"] = entry.id
+            extra[key] = value
+        shift = tick.schedule_shift
+        if shift is not None:
+            extra["schedule_room_paused"] = None if shift.paused is None else shift.paused.value
+        return extra
+
+    def _schedule_sentence(self, tick: _Tick, inputs: ControlInputs) -> str | None:
+        """Return the note's sentence on the schedule's entries other than the room target."""
+        schedule = tick.schedule
+        sc = self.config.schedule
+        if schedule is None or sc is None:
+            return None
+        parts = [
+            self._schedule_text(sc, active, inputs.now.wall).removeprefix("schedule: ")
+            for slot, active in sorted(schedule.active.items(), key=lambda item: item[0].value)
+            if slot is not ScheduleSlot.ROOM
+        ]
+        if not parts:
+            return None
+        return "Schedule: " + "; ".join(parts)
+
     @staticmethod
     def _manual_extra(tick: _Tick) -> dict[str, StateValue]:
         """Return the manual room target's entries of the controller state (none without one)."""
@@ -1517,6 +2126,48 @@ class OvenbirdController:
             "room_override_k": shift.offset_k,
             "room_override_paused": None if shift.paused is None else shift.paused.value,
         }
+
+    def _power_extra(
+        self,
+        state: OvenbirdState,
+        inputs: ControlInputs,
+        observed: _Observed,
+        power: power_mode.PowerStep,
+    ) -> dict[str, StateValue]:
+        """Return the pump power entries of the controller state.
+
+        Present with the power-off rule, during ovenbird's own off episode and while the
+        pump reports off; absent otherwise, so a configuration without the rule records
+        what it did before. ``power_command`` (what became of ovenbird's switch-off
+        command) is recorded with the rule or during an episode, so a replay sees it.
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking.
+        inputs
+            Controller inputs of this tick (the switch-off command's state).
+        observed
+            What this tick read from the snapshot (the pump's power).
+        power
+            The tick's pump power decision (its thresholds).
+        """
+        cfg = self.config.power
+        if cfg is None and not state.power_tracked and observed.pump is not False:
+            return {}
+        command = inputs.power_command
+        extra: dict[str, StateValue] = {
+            "pump_power": power_mode.pump_power(state, observed.pump, command).value,
+        }
+        if cfg is not None or state.power_owner is not None:
+            extra["power_command"] = command.value
+        if cfg is not None:
+            extra |= {
+                "power_mode": cfg.mode.value,
+                "power_off_c": power.off_c,
+                "power_on_c": power.on_c,
+            }
+        return extra
 
     def _summer_extra(self, tick: _Tick) -> dict[str, StateValue]:
         """Return the summer switch's entries of the controller state (none without it)."""
@@ -1569,16 +2220,36 @@ class OvenbirdController:
         return self._quiet_allowed(state, observed)
 
     def _quiet(
-        self, state: OvenbirdState, inputs: ControlInputs, observed: _Observed
+        self,
+        state: OvenbirdState,
+        inputs: ControlInputs,
+        observed: _Observed,
+        schedule: ScheduleStep | None = None,
     ) -> tuple[int | None, ReasonCode]:
         """Return the desired quiet level and its reason (``None``: no quiet intent).
 
-        The schedule's level, or within the window after a compressor start (and, when
-        armed, while the compressor is off) the quieter of it and the start level; during
-        a defrost the previous level is kept.
+        The scheduled level (the stricter, higher one of the quiet windows and a ``quiet``
+        entry of the time schedule in effect), or within the window after a compressor
+        start (and, when armed, while the compressor is off) the quieter of it and the
+        start level; during a defrost the previous level is kept, or with ``defrost``
+        ``default_level`` the scheduled level is asked for.
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking.
+        inputs
+            Controller inputs of this tick (its wall-clock time).
+        observed
+            What this tick read from the snapshot (compressor, defrost, DHW).
+        schedule
+            The time schedule at this tick (``None``: none).
         """
         cfg = self.config
         scheduled = cfg.quiet.level_at(inputs.now.wall) if cfg.quiet is not None else None
+        entry_level = None if schedule is None else schedule.quiet_level
+        if entry_level is not None:
+            scheduled = max(scheduled or 0, entry_level)
         qs = cfg.quiet_start
         if qs is None:
             return scheduled, ReasonCode.QUIET_SCHEDULE
@@ -1587,7 +2258,9 @@ class OvenbirdController:
             state, observed
         )
         level = max(base, qs.level) if around_start else base
-        if observed.defrost is True and state.quiet_level is not None:
+        if observed.defrost is True and qs.defrost is QuietDefrost.DEFAULT_LEVEL:
+            level = base
+        elif observed.defrost is True and state.quiet_level is not None:
             level = state.quiet_level
         return level, ReasonCode.QUIET_START if level > base else ReasonCode.QUIET_SCHEDULE
 

@@ -15,9 +15,11 @@ from pydantic_core import PydanticCustomError
 import ovenbird.stove.validation as stove_validation
 from ovenbird.config.validation.dayshift import dayshift_issues
 from ovenbird.config.validation.duty import duty_issues
+from ovenbird.config.validation.grid import grid_issues
 from ovenbird.config.validation.inputs import input_issues
 from ovenbird.config.validation.limits import limit_issues
 from ovenbird.config.validation.room import outside_issues, room_issues
+from ovenbird.config.validation.schedule import schedule_issues
 from ovenbird.config.validation.weather import weather_issues
 from ovenbird.config.values import Issue
 
@@ -34,8 +36,9 @@ def control_issues(settings: Settings) -> list[Issue]:
     below the maximum supply, an explicit curve inside ``[minimum setpoint, maximum
     supply]`` and the safety envelope, the integrator limit within the output
     limit, the start ramp inside the envelope, a complete weather location, the order of
-    the day shift windows, the acknowledgement ``control_dayshift_use`` = ``on`` needs and
-    finally the controller's own checks on the merged configuration.
+    the day shift windows, the acknowledgement ``control_dayshift_use`` = ``on`` needs, the
+    time schedule's entries (:mod:`ovenbird.config.validation.schedule`) and finally the
+    controller's own checks on the merged configuration.
 
     Parameters
     ----------
@@ -51,11 +54,13 @@ def control_issues(settings: Settings) -> list[Issue]:
         *input_issues(settings),
         *room_issues(settings),
         *outside_issues(settings),
+        *grid_issues(settings),
         *duty_issues(settings),
         *stove_validation.stove_issues(settings),
         *limit_issues(settings),
         *weather_issues(settings),
         *dayshift_issues(settings),
+        *schedule_issues(settings),
     ]
     if issues:
         return issues

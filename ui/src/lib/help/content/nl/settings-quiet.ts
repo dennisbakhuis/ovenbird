@@ -48,6 +48,12 @@ export const topic: HelpTopic = {
       title: 'Wie de stille modus instelt',
       body: 'Met minstens één tijdvak, of met stil rond een start aan, stelt ovenbird de stille modus op de pomp in: het niveau van het tijdvak binnen een tijdvak, het startniveau rond een start, anders uit. Verander je hem dan op de afstandsbediening van Panasonic, dan kan dat tellen als [[foreign-writer|vreemde schrijver]] en een blokkade starten.\n\nZonder tijdvakken en met stil rond een start uit komt ovenbird niet aan de stille modus.',
     },
+    {
+      id: 'defrost',
+      kind: 'know',
+      title: 'Stilteniveau tijdens ontdooien',
+      body: 'Onder **Stil rond een start** bepaalt **Stilteniveau tijdens ontdooien** wat er gebeurt terwijl de pomp ontdooit. **Niveau houden** (standaard) laat de stille modus zoals hij is. **Gepland niveau (zoals HeishaMoNR)** zet het niveau dat de tijdvakken of de startregel vragen, ook tijdens het ontdooien.',
+    },
   ],
   questions: [
     {

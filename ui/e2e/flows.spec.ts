@@ -18,11 +18,14 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 /**
- * Keep quick save out of a flow about the review: the signal list (admin only) does not answer,
- * so the app cannot tell whether the user is an admin and a quick field waits in the draft for
+ * Keep quick save out of a flow about the review: the role and the signal list (admin only) do not
+ * answer, so the app cannot tell whether the user is an admin and a quick field waits in the draft for
  * the review like any other.
  */
 async function reviewOnly(page: Page): Promise<void> {
+  await page.route('**/api/v1/auth/me', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"busy"}' }),
+  );
   await page.route('**/api/v1/config/signals', (route) =>
     route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"busy"}' }),
   );

@@ -2,12 +2,13 @@
 
 All paths are relative (`api/v1/...`) so the UI works behind a path prefix such as Home
 Assistant ingress. JSON everywhere; timestamps are ISO 8601 UTC strings; ages are seconds.
-The only API path to the pump is an admin's write of one of three pump settings
-(`POST pump/settings/{id}`), which goes through the command adapter like every
-controller command. State-changing endpoints: the configuration (`config/validate`,
+The only API paths to the pump are an admin's write of one of three pump settings
+(`POST pump/settings/{id}`; seven more in pro mode) and, in pro mode, a confirmed
+one-shot action (`POST pump/actions/{id}`), which go through the command adapter like
+every controller command. State-changing endpoints: the configuration (`config/validate`,
 `config/preview`, `PUT config`, `config/rollback`, `config/reset-ack`), the mode
 (`control/pause`, `control/resume`), wood-stove mode (`control/stove`), boost and away
-(`control/boost`, `control/away`), `control/release-hold`, `pump/settings/{id}`, release control (`control/release`,
+(`control/boost`, `control/away`), `control/release-hold`, `pump/settings/{id}`, `pump/actions/{id}`, release control (`control/release`,
 `control/snapshot`), `shadow/episodes/explain`, `notifications/test` and starting or
 cancelling a replay (`replay`, `replay/{id}/cancel`).
 The response bodies are also described in `docs/openapi.json`, generated from the
@@ -20,7 +21,7 @@ stack runs a scaled clock) and are `[from, to)`.
 
 | Role | How | May |
 |---|---|---|
-| read | any authenticated request; without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except `config/export`, `config/signals`, `audit` and `diagnostics` |
+| read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except the nine admin-only ones: `config/export`, `config/signals`, `audit`, `diagnostics`, `export/archive`, `archive/months/{month}`, `archive/years/{year}`, `archive/seasons/{season}` and `system/heishamon/settings` |
 | operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
 | admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only) | everything |
 
@@ -32,8 +33,8 @@ with credentials, ingress requests and `health` are not checked.
 
 The lockout (`429`) counts failures per source and username: a source holds at most 32
 username keys, further usernames share one overflow key, and a locked entry is never
-evicted. The configured admin username and the operate token are always counted on their
-own.
+evicted. The configured admin username and the bearer tokens (operate and read, which share
+one key per source) are always counted on their own.
 
 Wrong credentials or a wrong token get `401` (`429` while locked out, see the service
 README); a role that is too low gets `403` (for admin actions without a configured admin
@@ -76,6 +77,19 @@ Every response carries `Content-Security-Policy: default-src 'self'; connect-src
 img-src 'self' data:; style-src 'self' 'unsafe-inline'` (plus `; frame-ancestors 'self'`
 outside ingress) and `X-Content-Type-Options: nosniff`.
 
+## `GET api/v1/auth/me` (read)
+
+```json
+{"role": "operate", "via": "token", "admin_configured": true}
+```
+
+The role of the caller (`read`, `operate`, `admin`) and how it was granted (`ingress`,
+`basic`, `token` for either bearer token, `anonymous` for a loopback service without a
+password); `admin_configured` is whether an admin login exists (or ingress). No secret
+is returned; sent with `Cache-Control: no-store`. The UI loads it at start and after a
+login to show or hide the controls a role cannot use; the service still decides every
+request.
+
 ## `POST api/v1/live/ticket` (read)
 
 ```json
@@ -88,7 +102,7 @@ A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.8.7", "api_version": 1,
+{"live": true, "ready": true, "version": "0.9.0", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -106,6 +120,14 @@ opted in or no location), `starting` (no issue yet), `ok` or `stale` (the newest
 is older than 3 h); it never affects `ready`.
 
 ## `GET api/v1/snapshot`
+
+Query `all` (`false` by default): the snapshot holds every signal except the record-only
+HeishaMon signals (the catalogued topics the controller never reads, all `extra/*` and
+`optional/*`, and the board's own `1wire/*`, `s0/*` and `opentherm/*` sensors; a plain MQTT
+input keeps its signal whatever its id). `all=true` adds them, for a page that lists every
+signal (the UI's Signals page polls it). The WebSocket snapshot is the default one: with a
+full HeishaMon board it is about 10 kB instead of 25 kB every 5 s. History, the monitors and
+the control read every signal regardless.
 
 ```json
 {
@@ -187,6 +209,14 @@ is too long for the step; a signal that does not exist gets an empty series.
 ```
 
 Numeric signals are averaged per step; enum/boolean signals take the last value per step.
+
+The record-only HeishaMon signals (catalogued topics the controller never reads, `extra/*`,
+`optional/*`, `1wire/*`, `s0/*`, `opentherm/*`) and the `heishamon/*` stats have no 1 min
+rollups, only 15 min and 1 h ones. Their `step` 60 series is rebuilt from their raw samples
+(the value held since the last change, time-weighted per minute) in the quarter hours that
+have a 15 min rollup, up to the signal's staleness limit after the quarter's last reading.
+At the edges of an outage such a minute can show a value a real 1 min rollup would not
+have; minutes older than the raw retention are empty.
 
 ## `GET api/v1/decisions?from=<iso>&to=<iso>&limit=<n>`
 
@@ -324,7 +354,9 @@ and raises it otherwise, `log` only journals it in mode 2 and for an unknown mod
 and never notified: the journal gets a `started` and a `cleared` event with severity
 `info` and `detail` `logged_only` = true, `profile`, `deice_mode`, `inlet_at_start_c`
 and `outside_at_start_c`),
-`room_below_floor`, `room_sensor_quiet` (an `on_change` room sensor without any proof of
+`room_below_floor` (while ovenbird itself has the pump switched off it is still raised:
+the message ends with the cause and `detail` `pump_off_by` is `schedule`, `summer` or
+`stove`), `room_sensor_quiet` (an `on_change` room sensor without any proof of
 life for 8 h; cooling learned since then is undone; clears on the next report),
 `room_sensor_silent` (an `on_change` room sensor without any proof of
 life beyond the silence limit), `room_unit_refused` (the HA room temperature has no
@@ -355,8 +387,23 @@ default 30, in 24 h; counted from `Compressor_Freq`, a restart after a defrost i
 start; the start times survive a restart; off with `safety_starts_alarm_enabled`)
 (warning);
 `heishamon_restarted`, `backup_heater_allowed`, `heating_off_outdoor`,
+the board alarms `heishamon_read_errors` (more than `board_read_error_pct_max`, default
+5 %, of the pump reads failed in the last hour; `detail` has the rate per kind),
+`heishamon_reconnects` (`board_reconnects_per_hour_max`, default 6, MQTT reconnects in
+the last hour) and `heishamon_low_heap` (free heap below `board_free_heap_min_bytes`,
+default 6000 since 0.8.8 so a healthy ESP8266 board, which reports roughly 10 to 25 kB,
+does not alarm; raised after three counter samples in a row below it) (warning), and `heishamon_weak_wifi` (Wi-Fi signal below
+`board_wifi_min_pct`, default 25 %; never on a board without Wi-Fi) (info); they clear
+once the number is well inside its limit, when the board has been silent for 3 minutes, and
+at once when `board_alarms_enabled` is switched off or a limit changes; see `system/heishamon`,
 `pump_setting_changed` (a writable pump setting changed without ovenbird, e.g. on the
-Panasonic remote; clears 24 h after the last such change) (info). An alarm clears only
+Panasonic remote; clears 24 h after the last such change), `pump_off_panel` (the pump
+reports `Heatpump_State` 0 without ovenbird having switched it off: switched off at the
+wall panel; the whole system counts as off, nothing is sent and `room_below_floor` stays
+ok; clears when the pump reports 1; within 30 min after an error reset was sent the
+message adds that cause and `detail` `after_error_reset` holds the seconds since, as
+`SetReset` restarts the pump's controller, which can come back switched off: still a
+panel off, ovenbird does not switch it on) (info). An alarm clears only
 when its condition is gone. `verification_failed` is also raised when an operator's
 pump-setting write is not confirmed after its retries ("not supported by this
 model?"); that does not hold setpoint control and clears once the pump reports the
@@ -392,12 +439,70 @@ resumes below `on_c` = `off_c` - `control_summer_hysteresis_k`), `warming_up` tr
 the mean has one time constant of samples (it does not switch before). The decision
 record carries `controller_state.summer_*`, the `summer` term (K, the cut to the
 safety minimum) and reason `summer` while it holds the water at the minimum; with the
-switch off none of it is present. A boost or away carries `room_override`
+switch off none of it is present. `power` is the pump's power: `enabled` (the power-off
+rule is configured), `stove` / `summer` / `schedule` (which causes may switch the pump
+off), `mode`
+(`absolute` or `relative`), `off_c` / `on_c` (absolute thresholds), `off_k` / `on_k`
+(margins above the room target in effect), `min_off_s` / `min_on_s`, `pump` (`on`,
+`off_ovenbird`, `off_panel` or `unknown`), `owner` (`stove`, `summer`, `schedule` or
+null: ovenbird's own off episode), `shadow` (the episode is only a shadow decision),
+`wall_override` (switched on at the panel during ovenbird's episode: ovenbird leaves it
+on until the episode ends), `switching` (`off`, `on` or null: asked, not yet reported)
+and `since` (when ovenbird switched it off). A pump switched off at the panel refuses
+every decision with reason `pump_off_panel` (no intents); with the rule, decisions carry
+the `pump_power` intent (0 with reason `stove`, `summer` or `schedule`, 1 with
+`pump_power_on`),
+`controller_state.pump_power`, `power_mode`, `power_off_c`, `power_on_c` and the
+`power_*` ownership keys (see `docs/control-interface.md`, Pump power). A boost or away carries `room_override`
 (`room_target` or `away`), `room_override_k` and `room_override_paused` (`stove`,
 `summer` or null), the `room_target` term and reasons `room_target` / `away`.
+`schedule` is the weekly time schedule (`control_schedule_*`, see the `schedule` group of
+`GET config/schema` and `docs/control-interface.md`, Time schedules):
+
+```json
+{"enabled": true, "power": false, "setback_k": 2.0, "timezone": "Europe/Amsterdam",
+ "active": [{"slot": "room", "entry_id": 3, "action": "room_setback", "value": null,
+             "target_c": 19.0, "conditional": false, "since": "2026-12-14T22:00:00Z",
+             "paused": null},
+            {"slot": "quiet", "entry_id": 5, "action": "quiet", "value": 2,
+             "target_c": null, "conditional": false, "since": "2026-12-14T21:00:00Z",
+             "paused": null}],
+ "next": {"slot": "room", "entry_id": 1, "action": "room_comfort", "value": null,
+          "target_c": 21.0, "conditional": false, "at": "2026-12-15T06:00:00Z",
+          "local": "Tue 07:00"}}
+```
+
+`enabled` is false (with `setback_k` and `timezone` null, `active` empty, `next` null)
+while the schedule is off or has no entries. `power`: `pump_power` entries act (needs
+`control_schedule_power` and the power rule). `active` has one item per slot (`room`,
+`quiet`, `power`, `stove`, `summer`, `day_shift`) with an entry in effect, in slot-name
+order: the entry's `entry_id`, `action` and `value`, `target_c` (the room target a room
+entry sets, null for the other slots), `conditional` (it has conditions; it is in effect
+because they held at the last check), `since` (its occurrence in effect, UTC) and `paused`
+(a room entry without effect at the latest tick: `stove`, `summer` or `room_target` for
+a boost or away; null otherwise). `next` is the next change within 8 days (a conditional
+entry counts as if its conditions will hold), with `at` (UTC) and `local` (the zone's
+clock time, with the weekday when it is not today). The decision record carries
+`controller_state.schedule_<slot>_entry` and `schedule_<slot>` (the room target in °C,
+the quiet level, 0 or 1 for a switch) per slot in effect, `schedule_room_paused`, the
+latched `schedule_met` / `schedule_checked_at` / `schedule_sig`, the `schedule` term (K:
+without a trusted room value the scheduled shift mapped to water) and reason `schedule`
+while a room target other than comfort applies; without a schedule none of it is present.
+An entry that takes effect is journalled as an informational `schedule` event in
+`GET alarms` (`started`, `detail` as an item of `active` without `since` and `paused`).
 `controller_state.quiet_start` is true inside the quiet window after a start and
 `controller_state.quiet_start_armed` while the start level is requested ahead of the next
-start (`control_quiet_start_*`; reason `quiet_start` on the quiet-mode intent in both).
+start (`control_quiet_start_*`; reason `quiet_start` on the quiet-mode intent in both);
+`quiet_start_defrost` is `default_level` when that choice is set (the note then says
+"defrost: quiet level 0 (the scheduled level)" during a defrost). With the
+frequency-based soft start (`control_ramp_restart`) decisions carry `ramp_relaxed_hz` (the
+frequency in force) and, while above zero, `ramp_restarts`; the `start_ramp` note says
+"hold restarted 1 of 7 times". With the room-sensor fallback
+(`control_room_fallback_enabled`) decisions carry `room_fallback` (true while the pump's
+thermostat drives the room feedback), `room_fallback_signal`, `room_fallback_c`,
+`room_untrusted_s`, `room_fallback_reason`, `room_fallback_held_s`,
+`room_fallback_offset_k` and `room_untrusted_since`; while it is used the reason is
+`room_fallback` (see `docs/control-interface.md`, HeishaMoNR control options).
 `control` is null when the service runs without a control loop.
 
 ## CSV exports (`?format=csv`)
@@ -434,13 +539,18 @@ The command journal (audit trail), same window and limit rules as `decisions`.
 
 `status`: `queued`, `sent`, `verified`, `retry`, `failed`, `refused` (publish guard,
 allowlist, hold or mode) or `dropped` (queue cleared by a hold or a mode change, a value
-the controller no longer wants, pre-empted by a safety correction, or an operator's
-write that a defrost, DHW run or hold overtook). Safety corrections are ordinary events
+the controller no longer wants, pre-empted by a safety correction, an operator's
+write that a defrost, DHW run or hold overtook, or an operator's request not sent within
+2 min of the request, `detail` `expired: ...`). Safety corrections are ordinary events
 whose `detail` starts with `safety correction`. `kind` is a controller intent
-(`water_setpoint`, `max_pump_duty`, `quiet_mode`) or an operator's pump setting
-(`heat_delta`, `pump_flowrate_mode`, `heating_off_outdoor`); every event of an
-operator's write has a `detail` starting with `operator: <actor>: ` and counts against
-the same daily budget.
+(`water_setpoint`, `max_pump_duty`, `quiet_mode`, `pump_power`), an operator's pump
+setting (`heat_delta`, `pump_flowrate_mode`, `heating_off_outdoor`, and in pro mode
+`quiet_mode_priority`, `powerful_mode_time`, `holiday_mode`, `heater_on_outdoor`,
+`heater_delay_time`, `heater_start_delta`, `heater_stop_delta`) or a pro one-shot action
+(`force_defrost`, `error_reset`, value `1`); every event of an operator's request has a
+`detail` starting with `operator: <actor>: ` and counts against the same daily budget.
+An action's `verified` or `failed` arrives when its effect is seen or its timeout passes
+(see `POST api/v1/pump/actions/{id}`), possibly after other commands were sent.
 
 ## `GET api/v1/alarms?from=<iso>&to=<iso>&limit=<n>`
 
@@ -484,6 +594,9 @@ Boost and away journal informational `boost` and `away_mode` entries (`started`;
 boost), a manual wood-stove start (for a boost) or switching the feature off; `detail`
 the request). The summer switch journals informational `summer_mode` entries (`started`
 when space heating stops, `expired` when it resumes; `detail`: `mean_c`, `setpoint`).
+The power-off rule journals informational `pump_power` entries (`started` when ovenbird
+switches the pump off, `recognised` when it is switched on at the panel during that
+episode, `expired` when the episode is over; `detail`: `owner`).
 `recognised` for the informational `envelope_correction` entries (the HeishaMon envelope
 rule corrected ovenbird's water setpoint and ovenbird adopted it; `detail`: `setting`,
 `signal`, `ovenbird_value`, `seen_value`, `outside_c`, `low_c`, `high_c` (the band),
@@ -642,6 +755,25 @@ it acts at the latest tick whatever the mode. `experimental` (since 0.6.0) marks
 feature shipped as an opt-in although its simulator evaluation did not pass (only
 `dayshift`); `on_available` says whether it may be switched fully on: always true for the
 others, for `dayshift` only while `control_dayshift_experimental_ok` is set. `409`
+without a control loop.
+
+## `GET api/v1/control/schedule/preview?days=7` (read)
+
+The time schedule's coming changes, `days` 1 to 14 (7 by default; `422` outside):
+
+```json
+{"from": "2026-12-14T21:30:00Z", "to": "2026-12-21T21:30:00Z", "timezone": "Europe/Amsterdam",
+ "changes": [{"slot": "room", "entry_id": 3, "action": "room_setback", "value": null,
+              "target_c": 19.0, "conditional": false, "at": "2026-12-14T22:00:00Z",
+              "local": "23:00"}]}
+```
+
+`changes` is in time order, each as `status.schedule.next`. An occurrence counts only
+when it changes its slot (a daily comfort entry while comfort is in effect is left out);
+a conditional entry always counts, as if its conditions will hold. Times follow the
+zone: an entry at a time that does not exist on a day (daylight saving time starts)
+occurs at the next valid minute, one at a time that exists twice occurs once, at the
+first instance. Empty `changes` (and `timezone` null) while the schedule is off. `409`
 without a control loop.
 
 ## `GET api/v1/control/dayshift` (read)
@@ -840,8 +972,24 @@ dynamic bounds follow the current emitter and limits).
   reserved signal id (`input_topic_reserved`, `input_signal_reserved`); the core router
   enforces the same at runtime; the signals appear in the signal picker next to the HA
   entities).
+- The `grid` group holds the optional grid and solar inputs, all unset by default (basic
+  fields, shown under Settings → Sensors → Grid & solar). Each is an `ha/<entity_id>` signal
+  (or an MQTT input's signal); they are subscribed, stored in history like any HA signal and
+  not used by the control yet. `grid_import_energy_signals` and `grid_export_energy_signals`
+  (signal lists; several counters, such as tariff 1 and 2, are added up by the consumer);
+  `grid_import_power_signal` and `grid_export_power_signal` (a pair; one without the other is
+  `grid_power_incomplete`), or instead `grid_net_power_signal` (together with the pair:
+  `grid_power_ambiguous`) with `grid_net_positive` (`import`, default, or `export`: the
+  direction a positive net value stands for); `pv_power_signal` and `pv_energy_signal`.
+  Values of these signals are converted when they arrive, from Home Assistant and from an
+  MQTT input alike: kW and MW to W, Wh and MWh to kWh (`source_unit` keeps the reported
+  unit); W and kWh pass unchanged. A value in any other unit, or without a unit, is refused
+  (a `unit` parse error, shown as the signal's reason and not stored); an MQTT input used
+  here must be configured with a fitting unit (`grid_unit`). With a configured grid
+  power the service stores `derived/grid_surplus_w` (W; export minus import, a gap while an
+  input is missing or stale) in history whenever one of its inputs reports.
 - `tier`: `basic`, `advanced` (both `editable`) or `expert` (displayed only, "fixed by
-  installation"). `groups` are ordered: `curve`, `room`, `feedback`, `limits`,
+  installation"). `groups` are ordered: `curve`, `room`, `grid`, `feedback`, `limits`,
   `behaviour`, `ramp`, `cycling`, `pump_duty`, `pump` (`hot_water`), `stove`, `dayshift`,
   `summer`, `manual`, `quiet`, `emitter`,
   `monitors`, `weather`, `house` (the facts the owner states about the house, for a rough
@@ -849,8 +997,11 @@ dynamic bounds follow the current emitter and limits).
   50 to 5000; `house_build_period`, one of `before_1945`, `1945_1974`, `1975_1991`,
   `1992_2005`, `2006_2014`, `2015_later`; `house_window_area_m2` 0 to 200;
   `house_window_orientation`, one of `north`, `east`, `south`, `west`, `mixed`;
-  `house_occupants` 0 to 12; all unset by default; and `house_basics_enabled`, on by
-  default, which switches `insight/basics` on or off; the settings of the retired house model,
+  `house_occupants` 0 to 12; all unset by default; `house_basics_enabled`, on by
+  default, which switches `insight/basics` on or off; and the degree day settings
+  `insight_hdd_base_c` (5 to 25, default 18 °C) and `insight_hdd_weighted` (default off, the
+  Dutch weighting 0.8 from April to September, 1.0 in March and October, 1.1 from November to
+  February) of `insight/periods`; the settings of the retired house model,
   `house_ua_*`, `house_time_constant_*`, `house_solar_aperture_*`, `house_internal_gain_*`,
   `house_learn_*` and `control_model_*`, and the older `house_floor_heating_share` are
   gone: a stored value is ignored with a warning in the log, a change that sets one is
@@ -882,7 +1033,34 @@ dynamic bounds follow the current emitter and limits).
   resumes below `off_c` minus it) and `control_summer_mean_s` (6 h to 3 d, 24 h: the
   time constant of the slow mean; a full day and night, so one warm afternoon does not
   stop heating). While it holds, the controller asks for the safety minimum setpoint with
-  the room feedback frozen; no other command, the pump is never switched off.
+  the room feedback frozen; no other command. `control_summer_power_off` (off by
+  default) also switches the pump off while the switch is on (`SetHeatpump` 0, on again
+  when it ends; the dwell times are the stove's). `stove` holds the power-off rule of
+  wood-stove mode: `control_stove_power_off` (off by default), `control_stove_power_mode`
+  (`absolute` default, or `relative` to the room target in effect),
+  `control_stove_power_off_c` / `_on_c` (15 to 30 °C, 23.0 and 22.5 °C),
+  `control_stove_power_off_k` / `_on_k` (0.5 to 8 K, 2.0 K; 0 to 8 K, 1.5 K) and the
+  advanced `control_stove_power_min_off_s` / `_min_on_s` (0 to 4 h, 20 and 30 min);
+  the on value must lie below the off value (`power_hysteresis`).
+  `schedule` (after `manual`) holds the weekly time schedule: `control_schedule_enabled`
+  (off by default), `control_schedule_entries` (type `schedule`, `max_items` 16; JSON
+  list, see below), `control_schedule_power` (off: `pump_power` entries are refused,
+  `schedule_power_off`), `control_schedule_setback_k` (0.5 to 6 K, 2 K: how far
+  `room_setback` lowers the comfort target) and the advanced
+  `control_schedule_recheck_s` (5 min to 2 h, 30 min: how often the entries' conditions
+  are checked again). An entry is
+  `{"id": 3, "enabled": true, "days": ["mon", "tue", "wed", "thu", "fri"], "time": "23:00",
+  "action": "room_setback", "value": null, "outside_above_c": null, "outside_below_c": null,
+  "room_above_c": null, "room_below_c": null}`: `id` 1 to 99 (unique), `days` at least
+  one of `mon` ... `sun`, `time` `HH:MM` local to `control_timezone`, `action` one of
+  `room_comfort`, `room_setback` (no value), `room_target` (°C, 10 to 25), `quiet`
+  (level 0 to 3), `pump_power`, `stove_detection`, `summer_switch`, `day_shift` (0 off,
+  1 on); the four optional conditions (°C) let the entry apply only while each holds.
+  Codes: `schedule_value`, `schedule_condition`, `schedule_id_repeated`,
+  `schedule_clash`, `schedule_power_off` and `room_signal_required` (a room condition
+  without a room signal); the warning `schedule_power_never_on` (an enabled `pump_power`
+  0 entry without an enabled `pump_power` 1 entry: the pump stays off until the schedule
+  changes).
   `manual` holds boost and away (see `POST control/boost`, `PUT control/away`):
   `control_boost_enabled` (on), `control_boost_default_s` (900 to 43200 s, 2 h),
   `control_boost_default_k` (0.5 to 2 K, 1 K), `control_away_enabled` (on),
@@ -894,9 +1072,39 @@ dynamic bounds follow the current emitter and limits).
   compressor start, the quieter of it and a window. Armed, the level is also requested
   while the compressor is off so the next run starts quiet; below the outside limit
   (filtered curve temperature) and during hot water it is not used; held through a
-  defrost (sent through the same quiet-mode path). `monitors` adds `safety_starts_alarm_enabled` (on),
+  defrost (sent through the same quiet-mode path), or with the advanced
+  `control_quiet_start_defrost` `default_level` (default `keep`) the scheduled level
+  (0 outside the windows) is asked for while the pump defrosts, as HeishaMoNR does.
+  `feedback` adds the advanced `control_feedback_upper_limit_k` (0 to 15 K, unset: the
+  correction limit `control_feedback_output_limit_k`, which stays the limit downwards;
+  soft maximum 5 K; above 5 K only with `pump_pro_enabled`, error `upper_limit_needs_pro`,
+  which also refuses switching pro mode off under such a cap): how far the room feedback
+  may raise the water, with the integrator's upper clamp scaled in the same ratio. `ramp` adds the advanced frequency-based soft
+  start: `control_ramp_restart` (off), `control_ramp_relaxed_hz` (10 to 60 Hz, 21 Hz),
+  `control_ramp_tcap` (off: a T-CAP unit), `control_ramp_tcap_hz` (10 to 80 Hz, 36 Hz),
+  `control_ramp_tcap_below_c` (−15 to 15 °C, 5 °C) and `control_ramp_max_restarts` (1 to
+  20, 7): the start ramp's hold restarts while the compressor runs above the relaxed
+  frequency when it ends. `room` adds the advanced room-sensor fallback:
+  `control_room_fallback_enabled` (off; needs `control_room_signal`,
+  `room_signal_required`), `control_room_fallback_after_s` (1 to 48 h, 5 h),
+  `control_room_fallback_min_c` (−10 to 15 °C, 5 °C), `control_room_fallback_max_c` (25 to
+  50 °C, 35 °C) and `control_room_fallback_max_held_s` (1 h to 7 d, 24 h): after that long
+  without a trusted room value the pump's `main/Room_Thermostat_Temp` drives the room
+  feedback while it is fresh, inside the range and changed within the held limit; never
+  the wood-stove detection or the pump power-off. `monitors` adds `safety_starts_alarm_enabled` (on),
   `safety_starts_per_hour_max` (1 to 20, 4) and `safety_starts_per_day_max` (1 to 200,
-  30) for `compressor_starts`. `control_cycling_max_raise_k` is an advanced field of
+  30) for `compressor_starts`, and the board alarm limits `board_alarms_enabled` (on),
+  `board_read_error_pct_max` (above 0 to 100 %, 5), `board_reconnects_per_hour_max` (1 to
+  100, 6), `board_free_heap_min_bytes` (1000 to 500000, 6000) and `board_wifi_min_pct`
+  (1 to 100, 25). `mqtt` also holds `heishamon_host`, the optional web address of the
+  board (`host`, `host:port` or an http(s) URL, kept as `scheme://host[:port]`; no
+  credentials, path or query; no loopback, link-local (169.254/16, fe80::/10), multicast or
+  unspecified address, also not as an IPv4-mapped IPv6 address, and no numeric shorthand
+  such as `2852039166` or `0xa9fea9fe`; empty is unset), used only by
+  `system/heishamon/settings`. A host name is resolved at every fetch, all its addresses
+  are checked again and the connection goes to the checked address (the name stays the
+  `Host` header and the TLS name), so a changing DNS answer cannot reach a refused
+  address; private LAN ranges are allowed. `control_cycling_max_raise_k` is an advanced field of
   `cycling`.
 - `feature`: the feature a field tunes (the ids of `GET control/features`), null for a
   general field. `read_only`: true for a field the API does not change (the expert tier),
@@ -988,13 +1196,17 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `input_topic_repeated` | error | `path`, `topic` | an MQTT input topic listed twice |
 | `input_signal_reserved` | error | `path`, `signal` | an MQTT input signal id reserved for the pump, Home Assistant or the service: a HeishaMon catalogue signal, `stats`, `LWT`, or an id starting with `main/`, `ha/`, `commands/` or `derived/` |
 | `input_signal_repeated` | error | `path`, `signal` | two MQTT inputs with the same signal id (also when a custom id equals another input's `mqtt/<topic>`) |
-| `room_signal_required` | error | - | liveness, cross-check or the automatic wood-stove detection without a room signal |
+| `room_signal_required` | error | - | liveness, cross-check, the room-sensor fallback, the automatic wood-stove detection or a room condition of a time-schedule entry without a room signal |
 | `liveness_is_room` | error | - | the room signal listed as its own liveness |
 | `crosscheck_is_room` | error | - | the room signal as its own cross-check |
 | `signal_unknown` | error | `signal` | a signal the service cannot receive |
+| `grid_power_ambiguous` | error | - | `grid_net_power_signal` together with an import or export power signal |
+| `grid_power_incomplete` | error | - | only one of `grid_import_power_signal` and `grid_export_power_signal` |
+| `grid_unit` | error | `signal`, `unit`, `quantity` | an MQTT input used as a grid or solar power without the unit `W`, `kW` or `MW`, or as an energy without `Wh`, `kWh` or `MWh` |
 | `pump_duty_order` | error | - | idle duty above heat duty |
 | `pump_duty_clamp` | error | `min`, `max` | a duty outside `command_pump_duty_min`/`_max` |
 | `stove_hysteresis` | error | `max` | wood-stove exit hysteresis above the entry threshold (it would end below comfort) |
+| `power_hysteresis` | error | `max` | pump power-off: the power-on temperature (or margin) is not below the power-off one |
 | `stove_min_above_max` | error | `max` | wood-stove minimum episode longer than the maximum |
 | `stove_reference_is_room` | error | - | the room signal as the wood-stove reference room |
 | `signal_not_temperature` | error | `signal` | the wood-stove reference room is not a temperature in °C (an HA entity outside `sensor`, `input_number`, `number`, or an MQTT input with another unit) |
@@ -1003,12 +1215,18 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `outside_envelope` | error | `at`, `by_k` | the curve leaves the safety envelope |
 | `integral_above_output` | error | - | integrator limit above the output limit |
 | `ramp_below_envelope` | error | `max` | start ramp reaching below the envelope |
+| `upper_limit_needs_pro` | error | `max` | a room correction cap (`control_feedback_upper_limit_k`) above `max` (5 K) while pro mode (`pump_pro_enabled`) is off; also refuses switching pro mode off under such a cap |
 | `fixed_range` | error | `min`, `max` | with weather-dependent control off, a fixed water temperature outside [minimum setpoint, maximum supply] |
 | `location_pair` | error | - | latitude without longitude or the reverse |
 | `location_required` | error | - | a manual or browser location without coordinates |
 | `max_supply_raise` | error | `max` | the maximum supply raised above the emitter's default |
 | `dayshift_windows` | error | - | the day shift windows out of order: the day window wraps midnight or is empty, or, going forward from its end, the night does not start, end and reach `control_dayshift_comfort_at` before the next day window |
 | `dayshift_on_needs_ack` | error | - | `control_dayshift_use` = `on` without `control_dayshift_experimental_ok`: switching on, or taking the acknowledgement back while `on` is set |
+| `schedule_value` | error | `path` | a time-schedule entry whose value does not fit its action (none for `room_comfort`/`room_setback`, 10 to 25 °C for `room_target`, 0 to 3 for `quiet`, 0 or 1 for a switch) |
+| `schedule_condition` | error | `path` | a time-schedule entry whose conditions on one value leave no band (`*_above_c` not below `*_below_c`) or lie outside −30…40 °C (outside) or 5…35 °C (room) |
+| `schedule_id_repeated` | error | `id`, `path` | two time-schedule entries with the same id |
+| `schedule_clash` | error | `id`, `other`, `path` | two enabled time-schedule entries of one slot at the same time on a common weekday |
+| `schedule_power_off` | error | `id`, `path` | an enabled `pump_power` entry while `control_schedule_power` is off |
 | `warning_not_acknowledged` | error (`PUT` only) | `warning` | a warning that was not acknowledged |
 | `no_change` | error (`PUT` only) | - | the changes leave the configuration as it is |
 | `comment_too_long` | error (`PUT` only) | - | a comment over 200 characters |
@@ -1019,6 +1237,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `emitter_changed` | warning | `from`, `to` | a different emitter preset |
 | `weather_compensation_off` | warning | - | weather-dependent control (WAR) switched off |
 | `fixed_outside_envelope` | warning | `from`, `to` | the safety envelope overrides the fixed water temperature in that outside range (°C) |
+| `schedule_power_never_on` | warning | `id` | an enabled `pump_power` 0 entry (the first is named) and no enabled `pump_power` 1 entry: the schedule switches the pump off and never on again |
 
 Warnings are reported only for the changed fields.
 
@@ -1093,12 +1312,20 @@ Candidates for the signal pickers:
                "entity_id": "sensor.living_room_humidity", "device_id": "5f0c..."}],
  "crosscheck": [{"signal": "main/Room_Thermostat_Temp", "name": null, "unit": "°C",
                  "value": 22, "held_s": 600.0, "source": "heishamon",
-                 "pump_mirror": false}]}
+                 "pump_mirror": false}],
+ "power": [{"signal": "ha/sensor.p1_power", "name": "P1 power", "unit": "W",
+            "value": 340.0, "held_s": 8.0, "source": "ha", "pump_mirror": false,
+            "entity_id": "sensor.p1_power"}],
+ "energy": [{"signal": "ha/sensor.p1_energy_import_t1", "name": "P1 import tariff 1",
+             "unit": "kWh", "value": 8412.4, "held_s": 60.0, "source": "ha",
+             "pump_mirror": false, "entity_id": "sensor.p1_energy_import_t1"}]}
 ```
 
 Home Assistant candidates come from the `get_states` result the HA input re-reads every
 5 min (read-only): temperature sensors (device class `temperature` or a temperature
-unit) and thermostats for `room` and `crosscheck`, every `sensor.*` for `liveness`. A
+unit) and thermostats for `room` and `crosscheck`, every `sensor.*` for `liveness`; `power` lists sensors with device class `power` or a unit
+W, kW or MW and `energy` those with device class `energy` or a unit Wh, kWh or MWh (MQTT inputs with such
+a unit too), for the grid and solar pickers. A
 thermostat (`climate.*`) is offered through its `current_temperature` attribute as the
 signal `ha/climate.<name>#current_temperature`, in HA's temperature unit (converted to
 °C when it arrives); only thermostats that report one are listed. `entity_id` is the
@@ -1345,7 +1572,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.8.7", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.9.0", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -1409,12 +1636,14 @@ is known).
 
 ## `GET api/v1/pump/settings` (read)
 
-What HeishaMon reports of the pump's settings, and the operator's three writable ones:
+What HeishaMon reports of the pump's settings, the operator's writable ones and the
+one-shot actions of pro mode:
 
 ```json
 {"writable": true, "refusals": [], "model": "32 D4 0B 88 84 73 90 0C 85 84",
  "profile": {"name": "WH-MXC12J9E8",
              "source": "Panasonic service manual PAPAMY2110029CE (WH-MXC09J3E8/WH-MXC12J9E8), 14.2.2 Deice Operation"},
+ "pro": false,
  "settings": [{"id": "heat_delta", "signal": "main/Heat_Delta", "value": 5, "unit": "K",
                "label": null, "fresh": true, "age": 12.0, "supported": true,
                "access": "write", "owner": "operator", "command": "SetFloorHeatDelta",
@@ -1423,19 +1652,35 @@ What HeishaMon reports of the pump's settings, and the operator's three writable
                               "to": 4, "status": "verified"}},
               {"id": "max_pump_duty", "signal": "main/Max_Pump_Duty", "value": 159,
                "unit": null, "label": null, "fresh": true, "age": 40.0,
-               "supported": true, "access": "read", "owner": "controller"}]}
+               "supported": true, "access": "read", "owner": "controller"},
+              {"id": "heater_delay_time", "signal": "main/Heater_Delay_Time", "value": 20,
+               "unit": "min", "label": null, "fresh": true, "age": 40.0,
+               "supported": true, "access": "read", "owner": "operator", "pro": true}],
+ "actions": [{"id": "force_defrost", "command": "SetForceDefrost",
+              "signal": "main/Defrosting_State", "done": 1, "timeout_s": 600.0,
+              "available": false,
+              "refusal": {"code": "pro_disabled",
+                          "message": "force_defrost needs pro mode (pump_pro_enabled)"},
+              "last": null},
+             {"id": "error_reset", "command": "SetReset", "signal": "main/Error",
+              "done": "No error", "timeout_s": 300.0, "available": false,
+              "refusal": {"code": "pro_disabled", "message": "..."}, "last": null}]}
 ```
 
 - Writable (`access: "write"`, always the first three rows): `heat_delta`
   (`SetFloorHeatDelta`, 3–10 K), `pump_flowrate_mode` (`SetPumpFlowrateMode`, 0
   DeltaT / 1 Max flow), `heating_off_outdoor` (`SetHeatingOffOutdoorTemp`, 10–35 °C).
+- Pro settings (`"pro": true`): writable only in pro mode (`pro` is the server setting
+  `pump_pro_enabled`), read-only rows otherwise; see the table under
+  `POST api/v1/pump/settings/{id}`. They are `quiet_mode_priority`,
+  `powerful_mode_time`, `holiday_mode`, `heater_on_outdoor`, `heater_delay_time`,
+  `heater_start_delta`, `heater_stop_delta`; a writable pro row carries the write keys.
 - Read-only: `max_pump_duty`, `quiet_mode_level` (owner `controller`: ovenbird's own
-  settings), `quiet_mode_priority`, `powerful_mode_time`, `heating_control`,
-  `heater_on_outdoor`, `heater_delay_time`, `heater_start_delta`,
-  `heater_stop_delta`, `room_heater_state`, `heating_mode`, `z1_curve_target_high`,
-  `z1_curve_target_low`, `z1_curve_outside_high`, `z1_curve_outside_low` (owner
-  `operator`: the remote or the installer) and `operating_mode_state`, `zones_state`,
-  `pump_duty`, `pump_flow`, `internal_heater_state`, `error` (owner `pump`: states).
+  settings), `heating_control`, `room_heater_state`, `heating_mode`,
+  `z1_curve_target_high`, `z1_curve_target_low`, `z1_curve_outside_high`,
+  `z1_curve_outside_low` (owner `operator`: the remote or the installer) and
+  `operating_mode_state`, `zones_state`, `pump_duty`, `pump_flow`,
+  `internal_heater_state`, `error` (owner `pump`: states).
 - `label` is the catalogue's enum meaning (e.g. `max_flow`, `sound`, `direct`), `null`
   otherwise. `supported` is false when this model does not report the topic or
   reports an invalid value (HeishaMon's `-1` for an unsupported enum); `value` is
@@ -1449,35 +1694,99 @@ What HeishaMon reports of the pump's settings, and the operator's three writable
 - `last_write`: the newest operator write of the setting (`status` is its latest
   command status), from memory or after a restart from the audit trail and the
   command journal; `null` when there was none.
+- `actions`: the two one-shot actions with the signal and value that verify them
+  (`signal`, `done`), how long that may take (`timeout_s`), whether one may be
+  requested now (`available`; otherwise `refusal` with a code of
+  `POST api/v1/pump/actions/{id}`) and the newest request (`last`, shaped like
+  `last_write`, `to` is `1`).
 
 ## `POST api/v1/pump/settings/{id}` (admin)
 
 Body `{"value": 4, "expect": 5, "comment"?: "<at most 200 characters>"}`, under the
 request rules above. The value goes through the command adapter like a controller
-command — the same publish guard, a **second closed allowlist** (these three settings,
+command — the same publish guard, a **second closed allowlist** (the settings below,
 their topics and clamps), serial queue and spacing, effect verification against the
 read-back topic with retries, daily write budget and journal — but is **refused, not
 clamped**, written only when `expect` equals the fresh reported value
 (compare-and-set), never during a defrost, a DHW run or any hold, one write at a time.
 A failed verification raises `verification_failed` and does **not** hold setpoint
-control. Accepted writes are audited (`pump_setting`).
+control. A write not sent within **2 min** of the request (`OPERATOR_EXPIRY_S`, for
+example while the broker is down) is dropped as expired (`dropped`, `detail`
+`expired: ...`). Accepted writes are audited (`pump_setting`).
+
+The pro settings need pro mode (`pump_pro_enabled`). Commands, payload encodings and
+read-back topics follow HeishaMon (`commands.cpp`, `decode.h`, `MQTT-Topics.md`); where
+HeishaMon gives no range, the range is what HeishaMoNR's dashboard offers:
+
+| id | command | range | read back on |
+| --- | --- | --- | --- |
+| `quiet_mode_priority` | `SetQuietModePriority` | 0 sound, 1 capacity | `Quiet_Mode_Priority` |
+| `powerful_mode_time` | `SetPowerfulMode` | 0 off, 1–3 × 30 min | `Powerful_Mode_Time` |
+| `holiday_mode` | `SetHolidayMode` | 0 off, 1 on | `Holiday_Mode_State` (1 scheduled and 2 active both mean on) |
+| `heater_on_outdoor` | `SetHeaterOnOutdoorTemp` | −15 to 20 °C | `Heater_On_Outdoor_Temp` |
+| `heater_delay_time` | `SetHeaterDelayTime` | 0–60 min (J-series) | `Heater_Delay_Time` |
+| `heater_start_delta` | `SetHeaterStartDelta` | −10 to −2 K (J-series) | `Heater_Start_Delta` |
+| `heater_stop_delta` | `SetHeaterStopDelta` | −8 to 0 K (J-series) | `Heater_Stop_Delta` |
+
+`expect` is always the raw reported value (`holiday_mode`: 0, 1 or 2). The pump ends a
+powerful or holiday run by itself; that return to 0 does not raise
+`pump_setting_changed`. The pro settings are watched for such remote changes only in
+pro mode.
 
 - `202` `{"command": <the queued command event, see commands>}`; the progress
   (`sent`, `verified`, ...) follows in `commands` and `last_write`;
 - refusals `{"detail": {"code", "message", "params"}}`:
   - `404` `unknown_setting` (any other id, the read-only ones included);
   - `400` `bad_comment`;
+  - `409` `pro_disabled` (a pro setting without pro mode);
   - `422` `not_an_integer`, `out_of_range` (params `min`, `max`), `expect_required`;
   - `409` `not_publishing` (the publish guard refuses: not `auto`, paused or shadow,
     commands not allowed), `hold` (a board, mode, foreign-writer, verification or
     safety hold), `defrost`, `dhw`, `state_unknown` (`Defrosting_State` or
     `ThreeWay_Valve_State` not fresh), `not_fresh` (the setting is not freshly
     reported, or not by this model), `value_changed` (params `reported`), `unchanged`
-    (already the reported value), `in_flight` (another write is queued or in flight);
-  - `429` `rate_limited` (one write per setting per 10 min; params `retry_after`),
-    `day_limit` (six writes per 24 h; params `limit`, `retry_after`), `write_budget`
-    (the daily command budget is used up; params `limit`). Measured on the service
-    clock and kept across restarts (from the journal).
+    (already the reported value), `in_flight` (another write or action is queued, in
+    flight or awaiting its effect);
+  - `429` `rate_limited` (one request per setting or action per 10 min; params
+    `retry_after`), `day_limit` (six writes and actions per 24 h; params `limit`,
+    `retry_after`), `write_budget` (the daily command budget is used up; params
+    `limit`). Measured on the service clock and kept across restarts (from the
+    journal).
+
+## `POST api/v1/pump/actions/{id}` (admin)
+
+Pro mode only. Body `{"confirm": true, "comment"?: "<at most 200 characters>"}`, under
+the request rules above. Triggers a one-shot action through the command adapter: the
+same publish guard, queue, spacing, daily budget, rate limits (shared with the
+settings) and journal, one operator request at a time, never during a defrost, a DHW run
+or any hold. The payload is always `1`. Accepted requests are audited (`pump_action`).
+
+| id | command | refused when | verified by | timeout |
+| --- | --- | --- | --- | --- |
+| `force_defrost` | `SetForceDefrost` | the compressor is not running (`Compressor_Freq` 0) | `Defrosting_State` reads 1 | 10 min |
+| `error_reset` | `SetReset` | the pump reports `Error` "No error" | `Error` reads "No error" | 5 min |
+
+An action has no setting to read back. Its turn in flight ends with the publish, so
+ovenbird's own commands go on meanwhile; it is **verified** when the pump reports the
+value above after the publish and within the timeout, and **failed** otherwise. A
+publish that raised (a PUBACK timeout: the frame may have reached the pump) also ends
+the action as **failed** (`detail` "... may have reached the pump; not retried"),
+counted once against the budget. A failed action raises no alarm and is never retried:
+a second defrost or reset is the operator's decision. A request, like a pump-setting
+write, expires when it is not sent within **2 min** (`OPERATOR_EXPIRY_S`; for example
+while the broker is down): it ends as `dropped` with `detail` `expired: ...`, also in
+`last`, so a force defrost asked before an outage never goes out hours later. HeishaMon has no separate force-defrost state, and `SetReset`
+is HeishaMon's "error reset (reboot)" frame: the pump restarts its controller, and an
+error whose cause remains comes back.
+
+- `202` `{"command": <the queued command event, kind force_defrost or error_reset>}`;
+- refusals `{"detail": {"code", "message", "params"}}`:
+  - `404` `unknown_action`; `400` `bad_comment`; `422` `confirm_required` (no
+    `"confirm": true`);
+  - `409` `pro_disabled`, `not_publishing`, `hold`, `defrost`, `dhw`, `state_unknown`,
+    `compressor_off`, `no_error`, `not_fresh` (`Compressor_Freq` or `Error` not
+    freshly reported), `in_flight`;
+  - `429` `rate_limited`, `day_limit`, `write_budget` as above.
 
 ## `GET api/v1/insight/daily?days=7` (read)
 
@@ -1528,6 +1837,58 @@ its source signal has no data that day.
 - `writes`: command events with status `sent` (all MQTT writes, retries and operator
   writes included); null for days starting before the command journal's retention
   (`OVENBIRD_HISTORY_DECISION_DAYS`) or without a journal.
+
+## `GET api/v1/insight/periods?by=month|year|season` (read)
+
+Energy, COP, degree days, grid and solar per month, year or heating season (August to
+July, id `2026-27`), oldest first (`by` defaults to `month`; `422` for another value). It
+sums the `daily` table (completed local days, kept forever) and the weather archive, so
+today is never part of a period and a current period is `partial`.
+
+```json
+{"by": "season", "timezone": "Europe/Amsterdam", "hdd_base_c": 18.0, "hdd_weighted": false,
+ "periods": [{"id": "2026-27", "label": "2026/27", "from": "2026-08-01", "to": "2027-07-31",
+              "days": 142, "data_days": 140, "coverage": 0.986, "partial": true,
+              "heat_kwh": 5120.4, "electric_kwh": 1480.2, "cop": 3.459, "scop": 3.459,
+              "outside_mean_c": 7.9, "hdd": 1630.5, "hdd_days": 142, "archive_days": 0,
+              "hdd_normal": 1710.2, "kwh_per_hdd": 3.21, "starts": 612, "defrosts": 88,
+              "grid_import_kwh": 6110.0, "grid_export_kwh": 900.1, "pv_kwh": 1500.0,
+              "hp_pv_kwh": 210.5, "hp_pv_share": 0.142, "self_consumed_kwh": 600.0,
+              "self_consumption_share": 0.4, "grid_estimated": false}],
+ "points": [{"date": "2027-01-10", "season": "2026-27", "hdd": 15.0, "heat_kwh": 40.0,
+             "electric_kwh": 10.0, "outside_mean_c": 3.0}],
+ "curves": [{"id": "2026-27", "label": "2026/27", "has_heat": true,
+             "points": [[0, 0.0, 0.0], [1, 8.5, 21.3]]}],
+ "archive": {"enabled": true, "days": 13520, "first": "1991-01-01", "last": "2026-12-13",
+             "normals": true}}
+```
+
+- `cop`: the period's heating heat over its heating electricity, over the days that have
+  both (hot water is not part of it); `scop` is the same figure for a season and `null`
+  otherwise. `coverage`: `data_days` over `days`. `days` counts the days elapsed.
+- `hdd`: degree days (`max(0, base - daily mean outside)`, weighted when
+  `insight_hdd_weighted`) of the days with a temperature (`hdd_days`); `hdd_normal`: the
+  1991-2020 normal of those same days, `null` until the archive holds the reference
+  period. `archive_days`: days whose mean came from the weather archive, not from the
+  pump's sensor. `kwh_per_hdd`: heat over degree days on the days with both.
+- `starts`, `defrosts`: compressor starts and defrosts. `grid_import_kwh`,
+  `grid_export_kwh`, `pv_kwh`, `hp_pv_kwh`: sums over the days that have them (`null`
+  without grid or solar signals, see `grid_*` and `pv_*`); `hp_pv_share`: the heat pump's
+  solar electricity over its electricity on those days (needs solar and grid power);
+  `grid_estimated`: a day was integrated from a power signal instead of a counter.
+  `self_consumed_kwh`: over the days with both solar energy and grid export, solar minus
+  export (not below zero); `self_consumption_share`: that over those days' solar energy.
+  A counter that dips (a reading of 0) and recovers to its earlier value within six hours
+  is a glitch and ignored; a day above 600 kWh (25 kW for 24 h) is implausible and stored
+  as `null`.
+- `points`: one per day with heat and a temperature (the scatter of heat against degree
+  days). `curves`: the current and the previous season as `[day of the season, cumulative
+  degree days, cumulative heat kWh]`.
+- `archive`: the stored weather archive. It is fetched by the weather component only with
+  `weather_enabled` and a known location (a few requests per minute at first, then once a day),
+  from Open-Meteo's archive API, rounded to 0.01°; it remembers the location it was fetched
+  for and is discarded and fetched again when the location moves more than 10 km; offline it stays empty and the periods
+  show the measured days only.
 
 ## `GET api/v1/insight/basics` (read)
 
@@ -2137,7 +2498,8 @@ exports and the yearly archive's list are open to the `read` role, like `history
 `decisions`; compaction, the archive and the yearly archive's downloads and deletion need
 `admin`.
 
-`history.db` keeps raw samples (on change), 1 min, 15 min and 1 h rollups per signal,
+`history.db` keeps raw samples (on change), 1 min, 15 min and 1 h rollups per signal
+(no 1 min rollups for record-only HeishaMon signals and `heishamon/*`, see `GET history`),
 the journals (decisions, commands, alarms) and the issued forecasts. A decision row
 keeps its JSON texts deflated in one BLOB with a per-database dictionary (an earlier
 decision; a new one each day), about an eighth of the plain text; the API returns the
@@ -2151,7 +2513,12 @@ so the data directory holds about twice the database size.
 
 Every signal with stored history and its range per resolution (`step` 0 is raw, else
 the rollup step in seconds; `points` the stored rows; resolutions without data are left
-out).
+out). `kind` is `number`, `enum`, `bool` or `text`; a `text` signal (`main/Error`, a
+1-wire alias) has raw text samples only, no rollups. Besides the catalogued HeishaMon
+topics (`main/*`, `extra/*`, `optional/*`), the board's 1-wire, S0 and OpenTherm values
+(`1wire/<id>`, `s0/Watt/<n>`, `opentherm/write/<name>`, ...) and its `stats` numbers
+(`heishamon/uptime_s`, `heishamon/wifi_pct`, ... once a minute) are stored; see
+`docs/data-export.md`.
 
 ```json
 {"signals": [{"id": "main/Outlet_Temp", "unit": "°C", "kind": "number",
@@ -2216,7 +2583,7 @@ the database plus `history_min_free_mb`, else `compaction.error` says so. Answer
 `accepted` is false while one is pending or running. Audited as `history_compact`.
 `409` when the service writes no history.
 
-### `GET api/v1/export/series?signals=<ids>|all&from=<iso>&to=<iso>&step=raw|60|900|3600&layout=long|wide&format=csv|ndjson` (read)
+### `GET api/v1/export/series?signals=<ids>|all&from=<iso>&to=<iso>&step=raw|60|900|3600&layout=long|wide&format=csv|ndjson&carry=true|false` (read)
 
 Signal history as a streamed download, read a UTC day at a time; no cap on signals,
 points or range (the range is clamped to the data present, so an open range is cheap).
@@ -2231,14 +2598,52 @@ id without stored history is `400`. `from` defaults to the beginning, `to` to no
   `at,<id>,<id>,...`; NDJSON `{"at": "...", "values": {"<id>": 21.5}}`). Raw lines are
   sparse: a cell is filled only where that signal changed.
 
-Raw values are the stored changes, the first preceded by the value each signal held at
-`from` (as in `history`); rollup values are the time-weighted mean (numbers) or last
+Raw values are the stored changes (text signals included, their values as strings), the
+first preceded by the value each signal held at `from` (as in `history`) unless
+`carry=false` (default `true`): then only the changes inside the window are exported,
+so consecutive windows (a daily pull) never repeat a value. `carry` has no effect on
+rollups. Rollup values are the time-weighted mean (numbers) or last
 value (enums, flags) of each bucket that has data, `at` its start; empty buckets are left
 out. Values are rounded to 4 decimals. Media type `text/csv; charset=utf-8` or
 `application/x-ndjson`, `Content-Disposition: attachment;
 filename="ovenbird-series-<step>-<layout>-<from>.<format>"`, `Cache-Control: no-store`;
 with `Accept-Encoding: gzip` the body is gzip-encoded (`Content-Encoding: gzip`). CSV
 cells get the formula guard of the CSV exports.
+
+### `GET api/v1/export/capture?from=<iso>&to=<iso>&carry=true|false` (read)
+
+The stored changes in the window as capture-format JSONL (the format of `capture/`, which
+the replay and simulation tools read), oldest first, streamed a UTC day at a time.
+`from` defaults to the beginning, `to` to now. The first line is a header:
+
+```json
+{"v": 1, "name": "ovenbird", "broker": null, "filters": ["panasonic_heat_pump/#"],
+ "recorder": "ovenbird 0.9.0", "started": "2027-01-15T00:00:00Z", "to": "2027-01-16T00:00:00Z"}
+```
+
+then one record per stored change, `{"t": <unix s, 3 decimals>, "k": <key>, "p": <payload>}`,
+plus the synthetic repeats described below:
+
+- HeishaMon signals (`main/*`, `extra/*`, `optional/*`, `1wire/*`, `s0/*`, `opentherm/*`)
+  under `<heishamon_base>/<signal>`, payloads as the board publishes them (integers for
+  integer and enum topics, plain decimals otherwise, `true`/`false` for OpenTherm flags,
+  text as is);
+- the stored `heishamon/*` numbers as `<base>/stats`, one HeishaMon `stats` object per
+  stored minute with every field known by then (`uptime` in ms, `voltage`, `free heap`,
+  `total reads`, ...);
+- Home Assistant signals (`ha/<entity_id>`) as `ha/<entity_id>` with
+  `{"state", "unit", "last_updated", "last_reported"}`; a thermostat attribute
+  (`ha/climate.x#current_temperature`) under that key, the attribute value as `state`;
+- plain MQTT inputs under their configured topic. Derived signals are left out.
+
+With `carry=true` (default `false`) the window starts with the value each signal held at
+`from` (within its staleness limit), each record marked `"r": true` as a broker's retained
+store delivers it. History stores changes only (stats once a minute); in place of the
+board's 300 s full dumps every HeishaMon value is repeated every 300 s after its change
+(also a change before `from`) while its rollups show it held, until a gap or the next
+change, each repeat marked `"syn": true` (see `docs/data-export.md`). Media type
+`application/x-ndjson`, `Content-Disposition: attachment;
+filename="ovenbird-capture-<from>.jsonl"`, gzip as for `export/series`.
 
 ### `GET api/v1/export/journal/{kind}?from=<iso>&to=<iso>&format=csv|ndjson` (read)
 
@@ -2399,10 +2804,71 @@ malformed period. Audited as `archive_delete`.
 
 ## System
 
+### `GET api/v1/system/heishamon` (read)
+
+The HeishaMon board's health and the heat pump's lifetime counters.
+
+```json
+{"board": {"known": true, "age_s": 4.2, "firmware": "v4.2.1", "board": "ESP32",
+           "uptime_s": 86400.0, "wired": true, "wifi_pct": null, "voltage_v": 3.3,
+           "free_memory_pct": 68.0, "free_heap_bytes": 231480, "mqtt_reconnects": 7,
+           "rules_active": 0, "restarts_seen": 0,
+           "reads": {"window_s": 3600, "reads": 1800, "error_pct": 0.222,
+                     "kinds": {"bad_crc_reads": 0.0, "bad_header_reads": 0.111,
+                               "too_short_reads": 0.0, "too_long_reads": 0.111,
+                               "timeout_reads": 0.0}},
+           "reconnects_hour": 0,
+           "lwt_offline_days": [{"date": "2026-12-19", "count": 0}],
+           "limits": {"enabled": true, "read_error_pct_max": 5.0,
+                      "reconnects_per_hour_max": 6, "free_heap_min_bytes": 6000,
+                      "wifi_min_pct": 25}},
+ "lifetime": {"days": 410, "first_day": "2025-11-01", "last_day": "2026-12-18",
+              "starts": 5120, "defrosts": 880, "run_hours": 6120.5,
+              "max_compressor_hz": 74.0, "max_compressor_hz_day": "2026-01-12"}}
+```
+
+`board` comes from the live `stats` messages (`known` false and everything else `null`
+before the first one; retained ones are ignored). `wired` is true when the board reports
+Wi-Fi `-1`; `wifi_pct` is then `null`, never a weak signal. `reads` and `reconnects_hour`
+come from differences of the board's counters over the last hour, kept once a minute; a
+board restart (uptime or a counter going back; the 32-bit uptime wrap after 49.7 days is not one) starts them again, so they are `null`
+until the new run has 50 reads (`reads`) or a second sample (`reconnects_hour`). `kinds`
+are the failed reads per kind in percent of all reads. `lwt_offline_days` lists the last
+30 local days, oldest first, with the live (not retained) `Offline` notices of the
+board's last will; kept 60 days across restarts as the fact `heishamon_lwt_days`. The
+30-day graphs use the history signals `heishamon/<field>` of `GET api/v1/history` (step 900 or 3600, no 1 min rollups).
+`lifetime` sums the `daily` table (completed local days, so today is missing): compressor
+starts, defrosts, compressor run hours and the highest compressor frequency with the day
+it was first seen; zeros and `null` without rows.
+
+### `GET api/v1/system/heishamon/settings` (admin)
+
+The board's own options, read-only, for the expert view.
+
+```json
+{"configured": true, "host": "http://192.168.1.20", "ok": true, "error": null,
+ "options": {"listenonly": false, "use_1wire": false, "use_s0": false,
+             "opentherm": false, "optionalPCB": true}}
+```
+
+ovenbird does a `GET <heishamon_host>/getsettings` and keeps only the on/off options
+(`listenonly`, `use_1wire`, `use_s0`, `optionalPCB`, `opentherm`, `proxy`, `hotspot`,
+`force_rules`, `mqtt_tls_enabled`, `logMqtt`, `logHexdump`, `logSerial1`); the board's
+passwords, SSID and user names are never read out. Only the configured `heishamon_host`
+is contacted (http or https, no credentials, redirects refused, proxies ignored,
+3 s in total for connect, headers and body, 64 KiB at most) and the answer is cached for
+30 s, failures included, and concurrent requests share one fetch, so the board is not
+hammered; the address is expected on the private network (see `heishamon_host` for the
+refused addresses). A failure is an answer, not an error: `ok` false with `error`
+`timeout`, `unreachable` (also for a refused address), `too_large` or `bad_response` (also
+a host that does not speak HTTP);
+`configured` false without a host. It runs in a worker thread and never blocks the
+service.
+
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.8.7", "api_version": 1, "service_time": "...",
+{"version": "0.9.0", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",
@@ -2486,7 +2952,8 @@ as `?ticket=` (see Roles and request rules).
 
 Server → client messages, JSON:
 
-- `{"type": "snapshot", "data": <snapshot as above>}` — on connect, then at most every 5 s
+- `{"type": "snapshot", "data": <snapshot as above>}` — the default snapshot (no record-only
+  signals); on connect, then at most every 5 s
   when something changed (coalesced; slow clients are disconnected).
 - `{"type": "health", "data": <health as above>}` — on change.
 - `{"type": "decision", "data": <decision as in api/v1/decisions>}` — after every

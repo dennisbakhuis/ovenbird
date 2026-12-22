@@ -48,6 +48,12 @@ export const topic: HelpTopic = {
       body: 'Raises a warning when the room stays too cold: by default 1.5 K below the target for 30 minutes. Leave the margin empty to switch the monitor off. It only warns; it does not change the heating.\n\n**No flow during defrost**: some heat pumps stop their water pump while defrosting. For a pump model ovenbird knows from its service manual it can tell when that is by design (deice mode 2); **Automatic** only logs that case under Status → Alarms and raises the warning otherwise. **Log only** also only logs it for an unknown pump model, **Alarm** always raises it.',
       target: 'settings/room.monitor',
     },
+    {
+      id: 'fallback',
+      kind: 'know',
+      title: 'Falling back to the pump thermostat',
+      body: 'Off by default. With **Fall back to the pump thermostat** on, ovenbird uses the room temperature of the heat pump’s own remote control when the room sensor has given no trusted value for **Fall back after** (5 h). It only does so while the thermostat reports a plausible value (between **Thermostat lowest plausible** and **Thermostat highest plausible**) that changes within **Thermostat may stay unchanged**. The fallback feeds the room correction only. It never detects the wood stove and never switches the pump off. The room sensor takes over again as soon as it reports.\n\n**Upward correction limit** (under More: Room correction) is how far the correction may raise the water above the curve. Empty uses the normal limit of 3 K. Above 5 K needs [pro mode](#/settings/protection) and a confirmation, up to 15 K like HeishaMoNR. The maximum supply temperature still applies.',
+    },
   ],
   questions: [
     {

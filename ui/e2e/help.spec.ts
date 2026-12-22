@@ -60,6 +60,7 @@ const TOPIC_HASH: Record<string, string> = {
   'settings/curve': '#/settings/heating',
   'settings/emitter': '#/settings/heating',
   'settings/room': '#/settings/comfort',
+  'settings/schedule': '#/settings/comfort',
   'settings/behaviour': '#/settings/protection',
   'settings/pump-duty': '#/settings/protection',
   'settings/notify': '#/settings/alerts',
@@ -82,6 +83,7 @@ const SECONDARY = new Set([
   'settings/ha',
   'settings/weather',
   'settings/versions',
+  'settings/schedule',
   'boost',
   'away',
   'summer',
@@ -102,6 +104,7 @@ const TARGET_HASH: Record<string, string> = {
   'settings/room.monitor': '#/settings/alerts',
   'settings/mqtt.inputs': '#/settings/sensors',
   'settings/ha.sensors': '#/settings/sensors',
+  'settings/ha.grid': '#/settings/sensors',
   'settings/pump-duty.hot-water': '#/settings/house',
 };
 

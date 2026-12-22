@@ -1,11 +1,13 @@
 """Data endpoints: what history holds, its storage and compaction, and the bulk exports.
 
-``GET history/signals``, ``GET history/storage``, the series and journal exports
-and their streams are open to every role (as the history and journal endpoints
-are); ``POST history/compact`` and ``GET export/archive`` need ``admin``. The
-exports stream CSV or newline-delimited JSON a day (series) or a few hundred rows
-(journals) at a time, gzip-encoded when the client accepts it, with no cap on the
-range. The archive is a zip of a fresh online-backup copy of ``history.db``, the
+``GET history/signals``, ``GET history/storage``, the series, capture and journal
+exports and their streams are open to every role (as the history and journal
+endpoints are); ``POST history/compact`` and ``GET export/archive`` need ``admin``.
+The exports stream CSV or newline-delimited JSON a day (series, capture) or a few
+hundred rows (journals) at a time, gzip-encoded when the client accepts it, with no
+cap on the range. ``export/capture`` writes the capture format of ``capture/`` (a
+header line, then one ``{"t", "k", "p"}`` record per stored change). The archive is a
+zip of a fresh online-backup copy of ``history.db``, the
 configuration export (secrets are never part of it) and ``manifest.json``.
 """
 
@@ -53,6 +55,7 @@ from ovenbird.history.export import (
     FORECAST_COLUMNS,
     Point,
     SignalInfo,
+    capture_records,
     data_range,
     iter_rows,
     resolve_signals,
@@ -69,6 +72,7 @@ from ovenbird.payloads import Json
 from ovenbird.runtime import Runtime
 
 STORAGE_TTL_S: Final = 30.0
+CAPTURE_FORMAT: Final = 1
 STEP_IDS: Final = {"raw": 0, "60": 60, "900": 900, "3600": 3600}
 
 type StepName = Literal["raw", "60", "900", "3600"]
@@ -264,6 +268,7 @@ def export_series(
     step: Annotated[StepName, Query()] = "900",
     layout: Annotated[LayoutName, Query()] = "long",
     output: Annotated[StreamFormat, Query(alias="format")] = "csv",
+    carry: Annotated[bool, Query()] = True,
 ) -> Response:
     """``GET export/series``: signal history as a streamed CSV or NDJSON download.
 
@@ -283,6 +288,9 @@ def export_series(
         ``long`` (one row per value) or ``wide`` (one column per signal).
     output
         ``csv`` or ``ndjson``.
+    carry
+        Start a raw export with the value each signal held at ``from``; ``false``
+        exports only the changes inside the window.
     """
     path = deps.settings.history_path
     t0, t1 = bounds(deps, start, end)
@@ -292,11 +300,78 @@ def export_series(
         data_range(path, chosen, seconds)
     except HistoryQueryError as exc:
         raise HTTPException(400, str(exc)) from None
-    chunks = series_chunks(path, chosen, t0, t1, seconds, deps.runtime.store.policy)
+    chunks = series_chunks(path, chosen, t0, t1, seconds, deps.runtime.store.policy, carry=carry)
     lines = series_lines(chosen, chunks, seconds, layout, output)
     name = download_name(f"series-{step}-{layout}", iso_from_unix(t0), output)
     return stream_response(
         lines, output, name, gzip=accepts_gzip(request.headers.get("accept-encoding"))
+    )
+
+
+def capture_lines(deps: DataDeps, start: float, end: float, carry: bool) -> Iterator[str]:
+    """Return the lines of a capture export: the header, then the records.
+
+    Parameters
+    ----------
+    deps
+        Data dependencies (topic base and plain MQTT inputs of the current settings).
+    start, end
+        Window, Unix seconds.
+    carry
+        Start with the values held at ``start`` as retained records.
+    """
+    settings = deps.config.settings if deps.config is not None else deps.settings
+    base = settings.heishamon_base
+    header = {
+        "v": CAPTURE_FORMAT,
+        "name": "ovenbird",
+        "broker": None,
+        "filters": [f"{base}/#"],
+        "recorder": f"ovenbird {__version__}",
+        "started": iso_from_unix(start),
+        "to": iso_from_unix(end),
+    }
+    yield json.dumps(header, separators=(",", ":")) + "\n"
+    topics = {item.signal_id: item.topic for item in settings.mqtt_inputs}
+    for line in capture_records(
+        settings.history_path,
+        start,
+        end,
+        base=base,
+        topics=topics,
+        staleness=deps.runtime.store.policy,
+        carry=carry,
+    ):
+        yield line.to_json() + "\n"
+
+
+def export_capture(
+    deps: DataDeps,
+    request: Request,
+    start: Annotated[str | None, Query(alias="from")] = None,
+    end: Annotated[str | None, Query(alias="to")] = None,
+    carry: Annotated[bool, Query()] = False,
+) -> Response:
+    """``GET export/capture``: the stored changes as capture-format JSONL, streamed.
+
+    Parameters
+    ----------
+    deps
+        Data dependencies.
+    request
+        Incoming request (its ``Accept-Encoding`` selects gzip).
+    start, end
+        Period bounds (ISO 8601); defaults apply when omitted.
+    carry
+        Start with the value each signal held at ``from``, as retained records.
+    """
+    t0, t1 = bounds(deps, start, end)
+    name = download_name("capture", iso_from_unix(t0), "jsonl")
+    return stream_response(
+        capture_lines(deps, t0, t1, carry),
+        "ndjson",
+        name,
+        gzip=accepts_gzip(request.headers.get("accept-encoding")),
     )
 
 
@@ -465,6 +540,7 @@ def build_data_router(deps: DataDeps) -> APIRouter:
         bound(history_compact, deps)
     )
     router.get("/export/series", response_model=None)(bound(export_series, deps))
+    router.get("/export/capture", response_model=None)(bound(export_capture, deps))
     router.get("/export/journal/{kind}", response_model=None)(bound(export_journal, deps))
     router.get("/export/archive", response_model=None)(bound(export_archive, deps))
     return router

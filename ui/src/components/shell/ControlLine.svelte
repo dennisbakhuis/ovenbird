@@ -13,13 +13,16 @@
 <script lang="ts">
   import Button from '$ui/Button.svelte';
   import type { ControlStore } from '$lib/core/control.svelte';
+  import { pumpOffBy } from '$lib/core/mode';
   import { liveFact, sentenceFor } from '$lib/core/controlText';
   import { formatDateTime } from '$lib/core/format';
+  import type { MessageKey } from '$lib/i18n';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { modeSheet } from '$lib/core/modeSheet.svelte';
   import { router } from '$lib/core/router.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
   import Icon from '$ui/Icon.svelte';
+  import PumpOffNotice from './PumpOffNotice.svelte';
   import PumpPair from './PumpPair.svelte';
 
   let { live, ctl }: { live: LiveStore; ctl: ControlStore } = $props();
@@ -31,12 +34,22 @@
     sentenceFor(fact, settings.language, live.clock, true, router.route === 'home'),
   );
   const show = $derived(ctl.loaded && !fact.sending && fact.kind !== 'unknown');
+  const offNotice = $derived(
+    ctl.loaded && fact.kind !== 'pump_off' && pumpOffBy(ctl.control, ctl.decision) !== null,
+  );
+  const staysOff = $derived.by(() => {
+    const by = pumpOffBy(ctl.control, ctl.decision);
+    if (by === 'panel') return t('pumpOffStays_panel');
+    if (by !== 'ovenbird') return '';
+    const cause = t(`powerCause_${ctl.control?.power?.owner ?? 'unknown'}` as MessageKey);
+    return t('pumpOffStays_ovenbird', { cause });
+  });
   const skewed = $derived(live.snapshot !== null && Math.abs(live.clock - live.now) > SKEW_MS);
   const serviceTime = $derived(formatDateTime(live.clock, settings.language, live.now));
   const deviceTime = $derived(formatDateTime(live.now, settings.language, live.now));
 </script>
 
-{#if show || skewed}
+{#if show || skewed || offNotice}
   <div class="lines">
     {#if show}
       <div
@@ -52,12 +65,18 @@
           onclick={() => (modeSheet.open = true)}
         >
           <Icon
-            name={fact.kind === 'paused' ? 'pause' : fact.kind === 'watching' ? 'eye' : 'lock'}
+            name={fact.kind === 'paused'
+              ? 'pause'
+              : fact.kind === 'watching'
+                ? 'eye'
+                : fact.kind === 'pump_off'
+                  ? 'power'
+                  : 'lock'}
             size={16}
           />
           <span class="sentence">{sentence}</span>
-          <span class="lead">{t('controlNotSent')}</span>
-          {#if fact.kind !== 'off'}
+          <span class="lead">{fact.kind === 'pump_off' ? staysOff : t('controlNotSent')}</span>
+          {#if fact.kind !== 'off' && fact.kind !== 'pump_off'}
             <PumpPair
               wouldSend={fact.water.wouldSend}
               pumpHas={fact.water.pumpHas}
@@ -77,6 +96,11 @@
             <span>{t('controlCompare')}</span>
           </a>
         {/if}
+      </div>
+    {/if}
+    {#if offNotice}
+      <div class="line tone-info" data-testid="pump-off-row">
+        <PumpOffNotice control={ctl.control} decision={ctl.decision} />
       </div>
     {/if}
     {#if skewed}

@@ -1,7 +1,7 @@
 import ui from '../package.json' with { type: 'json' };
 import type { DefrostState, Health, History, Signal, Snapshot } from '../src/lib/core/types';
 import { outsideAt, roomAt, roomFacts } from './decisions.ts';
-import type { PumpPhase, Scenario } from './scenario.ts';
+import { pumpPhaseOf, type PumpPhase, type Scenario } from './scenario.ts';
 
 export const health: Health = {
   live: true,
@@ -202,7 +202,7 @@ function scenarioStateAt(ms: number, nowMs: number, scenario: Scenario): PumpSta
   const forced: { phase?: PumpPhase; quiet?: boolean; tank?: boolean } = {
     tank: scenario.dhw !== 'none',
   };
-  if (recent && scenario.pump) forced.phase = scenario.pump;
+  if (recent && scenario.pump) forced.phase = pumpPhaseOf(scenario.pump);
   if (recent && scenario.quiet) forced.quiet = scenario.quiet === 'on';
   const state = pumpStateAt(ms, forced);
   if (scenario.deice === '2' && state.phase === 'defrost')
@@ -341,8 +341,6 @@ export function makeSnapshot(nowMs: number, scenario?: Scenario): Snapshot {
         label: QUIET_LABELS[s.quietLevel] ?? null,
         age: 40.1,
       }),
-      'main/DHW_Temp': signal({ value: round(s.dhwTemp), unit: '°C', age: 30 }),
-      'main/DHW_Target_Temp': signal({ value: 50, unit: '°C', age: 40.1 }),
       'main/DHW_Installed': signal({ value: scenario?.dhw === 'none' ? 0 : 1, age: 40.1 }),
       'ha/sensor.living_room_temperature': signal({
         value: room.value,
@@ -373,6 +371,23 @@ export function makeSnapshot(nowMs: number, scenario?: Scenario): Snapshot {
       },
     },
     defrost: defrostOf(nowMs, s, scenario),
+  };
+}
+
+/**
+ * The snapshot with the record-only HeishaMon signals `GET snapshot?all=true` adds: catalogued
+ * topics the controller never reads and the board's own sensors.
+ */
+export function withRecordOnly(snapshot: Snapshot): Snapshot {
+  return {
+    ...snapshot,
+    signals: {
+      ...snapshot.signals,
+      'main/DHW_Temp': signal({ value: round(REFERENCE.dhwTemp), unit: '°C', age: 30 }),
+      'main/DHW_Target_Temp': signal({ value: 50, unit: '°C', age: 40.1 }),
+      'main/Fan1_Motor_Speed': signal({ value: 520, unit: 'r/min', age: 12 }),
+      '1wire/28ff641e93acb036': signal({ value: 19.8, unit: '°C', age: 20 }),
+    },
   };
 }
 

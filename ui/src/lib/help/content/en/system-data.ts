@@ -98,6 +98,12 @@ export const topic: HelpTopic = {
         },
       },
     },
+    {
+      id: 'read-token',
+      kind: 'know',
+      title: 'Pulling the data with a read token',
+      body: 'A job that pulls the data every day does not need your administrator password. The installation can set the environment variable `OVENBIRD_READ_TOKEN` (at least 32 characters, different from the other secrets); with it as **Bearer** token the job can read the series, the capture export and the insights, and nothing else. Set it in the deployment, not here. The daily window and the endpoints are in docs/data-export.md.',
+    },
   ],
   related: ['system', 'settings'],
 };

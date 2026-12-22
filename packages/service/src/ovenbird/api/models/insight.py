@@ -269,3 +269,82 @@ class InsightBasics(ApiModel):
     loss_now: LossNow | None
     heat_pump: HeatPumpHeat | None
     by_weather: list[WeatherBinRow] | None
+
+
+class InsightPeriod(ApiModel):
+    """One month, year or heating season: energy, COP, degree days, grid and solar."""
+
+    id: str
+    label: str
+    from_: str = Field(alias="from")
+    to: str
+    days: int
+    data_days: int
+    coverage: Number
+    partial: bool
+    heat_kwh: Number | None
+    electric_kwh: Number | None
+    cop: Number | None
+    scop: Number | None
+    outside_mean_c: Number | None
+    hdd: Number | None
+    hdd_days: int
+    archive_days: int
+    hdd_normal: Number | None
+    kwh_per_hdd: Number | None
+    starts: int | None
+    defrosts: int | None
+    grid_import_kwh: Number | None
+    grid_export_kwh: Number | None
+    pv_kwh: Number | None
+    hp_pv_kwh: Number | None
+    hp_pv_share: Number | None
+    self_consumed_kwh: Number | None
+    self_consumption_share: Number | None
+    grid_estimated: bool
+
+
+class PeriodPoint(ApiModel):
+    """One day with heat and degree days (a point of the heat against degree days scatter)."""
+
+    date: str
+    season: str
+    hdd: Number
+    heat_kwh: Number
+    electric_kwh: Number | None
+    outside_mean_c: Number
+
+
+class SeasonCurve(ApiModel):
+    """The cumulative degree days and heat of one season.
+
+    ``points`` are ``[day of the season, cumulative degree days, cumulative heat kWh]``.
+    """
+
+    id: str
+    label: str
+    has_heat: bool
+    points: list[list[Number]]
+
+
+class WeatherArchiveState(ApiModel):
+    """The stored weather archive: switched on, its days and whether it has normals."""
+
+    enabled: bool
+    days: int
+    first: str | None
+    last: str | None
+    normals: bool
+
+
+class InsightPeriods(ApiModel):
+    """``GET insight/periods``: periods oldest first, the scatter points and the season curves."""
+
+    by: Literal["month", "year", "season"]
+    timezone: str
+    hdd_base_c: Number
+    hdd_weighted: bool
+    periods: list[InsightPeriod]
+    points: list[PeriodPoint]
+    curves: list[SeasonCurve]
+    archive: WeatherArchiveState

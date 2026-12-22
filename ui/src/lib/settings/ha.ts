@@ -8,7 +8,36 @@ const SIGNAL_FIELDS = [
   'control_room_crosscheck_signal',
   'control_stove_reference_signal',
   'control_outside_signal',
+  'grid_import_energy_signals',
+  'grid_export_energy_signals',
+  'grid_import_power_signal',
+  'grid_export_power_signal',
+  'grid_net_power_signal',
+  'pv_power_signal',
+  'pv_energy_signal',
 ] as const;
+
+export const POWER_FIELDS: ReadonlySet<string> = new Set([
+  'grid_import_power_signal',
+  'grid_export_power_signal',
+  'grid_net_power_signal',
+  'pv_power_signal',
+]);
+
+export const ENERGY_FIELDS: ReadonlySet<string> = new Set([
+  'grid_import_energy_signals',
+  'grid_export_energy_signals',
+  'pv_energy_signal',
+]);
+
+/**
+ * Candidate lists the service adds for grid and solar pickers (power in W or kW, energy counters
+ * in Wh or kWh); absent from an older service.
+ */
+export interface QuantityCandidates {
+  power?: SignalCandidate[];
+  energy?: SignalCandidate[];
+}
 
 const SCHEMES = new Set(['http:', 'https:', 'ws:', 'wss:']);
 

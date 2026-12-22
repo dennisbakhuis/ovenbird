@@ -31,6 +31,13 @@ or overrides the setpoint shows the expected ``mode`` or ``dwell`` violations th
     its sustain time, before the alive ramp acts. The flag undoes the cooling since
     the last proof of life (``room_lost_rollback``) and the held offset applies until
     the sensor reports again.
+``schedule_week``
+    A week of the time schedule in Europe/Amsterdam across the end of daylight saving
+    time (26 October 2025): weekday comfort at 06:30 and setback at 22:30, weekend
+    comfort at 08:00 and setback at 23:00, and a quiet entry on Sunday at 02:30, a time
+    that exists twice that night. Every change takes effect at its local time (an hour
+    later in UTC after the change), the Sunday entry once, at its first instance, and
+    the setback lowers the room target by the setback.
 """
 
 from __future__ import annotations
@@ -39,8 +46,9 @@ import json
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
+from zoneinfo import ZoneInfo
 
 from ovenbird.configstore import Actor
 from ovenbird.control.adapter import RESTORE_PREFIX
@@ -117,8 +125,15 @@ class ManualRequest(StoveRequest):
 
 @dataclass
 class Drill(Scenario):
-    """A scenario that also keeps the binding of every decision in its window."""
+    """A scenario that also keeps the binding of every decision in its window.
 
+    Parameters
+    ----------
+    begins
+        Its own start (``None``: the golden sweep's start).
+    """
+
+    begins: datetime | None = None
     bindings: list[tuple[float, str | None]] = field(default_factory=list)
     latest: dict[str, Any] = field(default_factory=dict)
 
@@ -570,10 +585,144 @@ class StuckWarmFlagged(Drill):
         return float(before[-1].state["integral_k"]) if before else self.learned_k
 
 
+SCHEDULE_ZONE: Final = "Europe/Amsterdam"
+SCHEDULE_SETBACK_K: Final = 2.0
+WEEKDAYS: Final = ("mon", "tue", "wed", "thu", "fri")
+WEEKEND: Final = ("sat", "sun")
+SCHEDULE_ENTRIES: Final = (
+    (1, WEEKDAYS, "06:30", "room_comfort", None),
+    (2, WEEKDAYS, "22:30", "room_setback", None),
+    (3, WEEKEND, "08:00", "room_comfort", None),
+    (4, WEEKEND, "23:00", "room_setback", None),
+    (5, ("sun",), "02:30", "quiet", 1),
+    (6, ("sun",), "05:00", "quiet", 0),
+)
+FOLD_AT: Final = datetime(2025, 10, 26, 0, 30, tzinfo=UTC)
+
+
+@dataclass
+class ScheduleWeek(Drill):
+    """A week of weekday and weekend setbacks across the end of daylight saving time."""
+
+    name: str = "schedule_week"
+    window_s: float = 7 * 24 * HOUR
+    begins: datetime | None = field(default=datetime(2025, 10, 21, 12, 0, tzinfo=UTC))
+
+    def plan(self, run: FullRun) -> None:
+        """Switch the schedule on in the Amsterdam zone; off again at the end."""
+        self.at(0.0, self._apply(on=True))
+        self.at(self.window_s - 120.0, self._apply(on=False))
+
+    def _apply(self, *, on: bool) -> Callable[[FullRun, float], None]:
+        """Return an action that applies the schedule (``on``) or resets it."""
+
+        def apply(run: FullRun, t: float) -> None:
+            """Apply the change through the configuration store."""
+            entries = [
+                {"id": i, "days": list(days), "time": at, "action": action, "value": value}
+                for i, days, at, action, value in SCHEDULE_ENTRIES
+            ]
+            changes: dict[str, Any] = {
+                "control_timezone": SCHEDULE_ZONE if on else None,
+                "control_schedule_enabled": True if on else None,
+                "control_schedule_setback_k": SCHEDULE_SETBACK_K if on else None,
+                "control_schedule_entries": entries if on else None,
+            }
+            manager = run.system.config
+            warnings = [w.code for w in manager.validate(changes).warnings]
+            manager.apply(
+                manager.version or 0,
+                changes,
+                Actor(DRILL_ACTOR),
+                comment=f"harness drill schedule {'on' if on else 'off'}",
+                acknowledge=warnings,
+            )
+
+        return apply
+
+    @staticmethod
+    def _local(ts: float) -> datetime:
+        """Return ``ts`` as Amsterdam wall-clock time."""
+        return datetime.fromtimestamp(ts, UTC).astimezone(ZoneInfo(SCHEDULE_ZONE))
+
+    @staticmethod
+    def _window(at: str) -> tuple[str, ...]:
+        """Return the clock times from ``at`` to two minutes after it (the next ticks)."""
+        start = datetime.strptime(at, "%H:%M")
+        return tuple((start + timedelta(minutes=m)).strftime("%H:%M") for m in range(3))
+
+    def checks(self, run: FullRun) -> list[Check]:
+        """Check the local times of every change, the Sunday entry and the setback target."""
+        events = [
+            (a.ts, json.loads(a.detail) if a.detail else {})
+            for a in self.alarms
+            if a.code == "schedule" and self.start + 120.0 < a.ts < self.end - 300.0
+        ]
+        expected = {i: at for i, _, at, _, _ in SCHEDULE_ENTRIES}
+        late = [
+            f"{d.get('entry_id')} at {self._local(ts):%a %H:%M}"
+            for ts, d in events
+            if d.get("entry_id") not in expected
+            or self._local(ts).strftime("%H:%M") not in self._window(expected[d["entry_id"]])
+        ]
+        setbacks = [ts for ts, d in events if d.get("action") == "room_setback"]
+        quiet = [ts for ts, d in events if d.get("entry_id") == 5]
+        fold = FOLD_AT.timestamp()
+        target = run.system.loop.controller.config.comfort_room_c - SCHEDULE_SETBACK_K
+        off = [
+            d
+            for d in self.decisions
+            if d.state.get("schedule_room_entry") in (2, 4)
+            and abs(float(d.state.get("schedule_room") or 0.0) - target) > 1e-6
+        ]
+        weekday = [ts for ts in setbacks if self._local(ts).weekday() < 5]
+        before = [ts for ts in weekday if ts < fold]
+        after = [ts for ts in weekday if ts > fold]
+        hour = (
+            None
+            if not before or not after
+            else (
+                datetime.fromtimestamp(before[0], UTC).hour,
+                datetime.fromtimestamp(after[-1], UTC).hour,
+            )
+        )
+        self.notes.update(
+            {
+                "changes": len(events),
+                "setbacks": [f"{self._local(ts):%a %d %H:%M %Z}" for ts in setbacks],
+                "quiet_sunday": [f"{self._local(ts):%a %d %H:%M %Z}" for ts in quiet],
+            }
+        )
+        return [
+            verdict(
+                "every change takes effect at its local time",
+                bool(events) and not late,
+                f"{len(events)} changes, late {late}",
+            ),
+            verdict("a setback every evening", len(setbacks) == 7, f"{len(setbacks)}"),
+            verdict(
+                "the weekday setback is an hour later in UTC after the change",
+                hour is not None and hour[1] == hour[0] + 1,
+                f"UTC hours {hour}",
+            ),
+            verdict(
+                "the Sunday 02:30 entry takes effect once, at its first instance",
+                len(quiet) == 1 and 0.0 <= quiet[0] - fold < 120.0,
+                f"{self.notes['quiet_sunday']}",
+            ),
+            verdict(
+                f"a setback sets the comfort target minus {SCHEDULE_SETBACK_K:g} K",
+                not off,
+                f"{len(off)} decisions off",
+            ),
+        ]
+
+
 DRILLS: Final[dict[str, Callable[[], Drill]]] = {
     "defrost_hold": DefrostHold,
     "manual_override": ManualOverride,
     "latched_hold": LatchedHold,
     "go_live_restore": GoLiveRestore,
     "stuck_warm_flagged": StuckWarmFlagged,
+    "schedule_week": ScheduleWeek,
 }

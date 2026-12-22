@@ -35,6 +35,13 @@ Other useful targets: `make lint`, `make format`, `make typecheck`, `make dev-up
 - No AI-attribution trailers (such as `Co-Authored-By`) are required or expected.
 - Fill in the pull request template.
 
+## Hot water
+
+Domestic hot water (DHW) control is an open area for contributions: the author does not use
+hot water, so ovenbird only monitors it today. If you do, a pull request is very welcome. Start
+with the DHW notes under "Supported configurations (v1)" in [docs/design.md](docs/design.md),
+and open an issue first to agree the scope.
+
 ## Safety
 
 This software controls physical equipment. Changes to anything that writes to the heat pump

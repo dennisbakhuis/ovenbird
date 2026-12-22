@@ -109,8 +109,6 @@ export const pump = {
   pumpOutOfRange: 'The value must be between {min} and {max}.',
   pumpTypeToConfirm: 'Type {value} to confirm',
   pumpWrite: 'Send to pump',
-  pumpFlowMode0: 'Delta-T',
-  pumpFlowMode1: 'Maximum flow',
   pumpRetryAfter: 'Try again in {wait}.',
   pumpErr409: 'Not possible in the current state.',
   pumpErr422: 'The pump refused this value.',
@@ -129,6 +127,7 @@ export const pump = {
   pumpSetting_heater_delay_time: 'Backup heater delay',
   pumpSetting_heater_start_delta: 'Backup heater start delta',
   pumpSetting_heater_stop_delta: 'Backup heater stop delta',
+  pumpSetting_holiday_mode: 'Holiday mode',
   pumpLabel_delta_t: 'Delta-T',
   pumpLabel_max_flow: 'Maximum flow',
   pumpLabel_off: 'Off',
@@ -147,11 +146,59 @@ export const pump = {
   pumpLabel_compensation_curve: 'Compensation curve',
   pumpLabel_direct: 'Direct',
   pumpLabel_heat: 'Heating',
+  pumpLabel_scheduled: 'Scheduled',
+  pumpLabel_active: 'Active',
   pumpEffect_heat_delta:
     'The temperature difference the pump aims for between outlet and inlet. A smaller value means more flow; the pump decides the rest.',
   pumpEffect_pump_flowrate_mode:
     'Delta-T keeps the delta-T target, Maximum flow runs the pump at maximum flow. The pump may ignore this on older models.',
   pumpEffect_heating_off_outdoor:
     'Above this outdoor temperature the pump stops heating by itself. Set it too low and the house may not be heated on mild days.',
+  pumpEffect_quiet_mode_priority:
+    'What quiet mode gives way to. Sound keeps the pump quiet even if it then heats less; Capacity lets it get louder when it needs the power.',
+  pumpEffect_powerful_mode_time:
+    'Runs the pump at extra power for 30, 60 or 90 minutes; afterwards it switches back by itself. It uses more electricity per unit of heat.',
+  pumpEffect_holiday_mode:
+    'Switches the pump’s own holiday mode on or off, with the holiday temperatures set on the pump’s remote control. ovenbird keeps sending its own setpoints.',
+  pumpEffect_heater_on_outdoor:
+    'Below this outdoor temperature the pump may switch on its electric backup heater. Set it higher and the expensive backup heater can run more often.',
+  pumpEffect_heater_delay_time:
+    'How long the pump waits before it switches on the backup heater (J-series and later).',
+  pumpEffect_heater_start_delta:
+    'How far the water may fall below its target before the backup heater starts (J-series and later).',
+  pumpEffect_heater_stop_delta:
+    'How close to its target the water must come before the backup heater stops again (J-series and later).',
+  pumpRisk_heater_on_outdoor:
+    'Changes when the backup heater may switch on; a value that is too high can make the electric heater run often and cost a lot.',
+  pumpRisk_heater_delay_time:
+    'Changes when the backup heater may switch on; a wrong value can make the electric heater run and cost a lot.',
+  pumpRisk_heater_start_delta:
+    'Changes when the backup heater starts; a wrong value can make the electric heater run and cost a lot.',
+  pumpRisk_heater_stop_delta:
+    'Changes when the backup heater stops; a wrong value can leave the electric heater running longer than needed and cost a lot.',
+  pumpRisk_quiet_mode_priority:
+    'Changes what the pump gives up in quiet mode: choosing Sound can leave the house colder, choosing Capacity makes the pump louder.',
+  pumpRisk_holiday_mode: 'The pump keeps the house at its holiday temperature until switched off.',
+  pumpProTitle: 'Pro settings',
+  pumpProWarning:
+    'These settings change how the pump itself behaves, outside ovenbird’s control. Change one only when you know what it does.',
+  pumpProOff:
+    'Pro mode is off: the pump’s own settings below are read-only. An administrator can turn it on under Settings → Protection.',
+  pumpActionsTitle: 'One-time actions',
+  pumpAction_force_defrost: 'Force a defrost',
+  pumpAction_error_reset: 'Reset the pump error',
+  pumpActionText_force_defrost:
+    'The pump starts a defrost now, even when the outdoor unit has no ice. Heating stops for several minutes while the pump takes heat from the water. Use it only when you see ice on the outdoor unit that the pump does not clear by itself.',
+  pumpActionText_error_reset:
+    'Clears the error the pump reports, now {error}. HeishaMon describes this command as an error reset that restarts the pump’s controller. Write the error code down first: if the cause is still there, the error comes back and needs an installer.',
+  pumpActionDone_force_defrost:
+    'Counted as done when the pump reports a defrost within {minutes} minutes.',
+  pumpActionDone_error_reset:
+    'Counted as done when the pump reports no error within {minutes} minutes.',
+  pumpActionRun: 'Run…',
+  pumpActionConfirmTitle: '{name}?',
+  pumpActionConfirmCheck: 'I understand this acts on the pump directly',
+  pumpActionSend: 'Do it now',
+  pumpActionLast: 'Last time: {at}, by {by} ({status})',
   copMarkHour: 'Hour',
 };

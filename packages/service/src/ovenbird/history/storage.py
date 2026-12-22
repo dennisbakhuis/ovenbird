@@ -34,7 +34,7 @@ JOURNAL_TABLES: Final = (
     "alarm",
     "alarm_ts",
 )
-RAW_TABLES: Final = ("sample", "sample_ts")
+RAW_TABLES: Final = ("sample", "sample_ts", "text_sample", "text_sample_ts")
 ROLLUP_TABLES: Final = ("rollup", "rollup_step_bucket")
 FORECAST_TABLES: Final = ("forecast", "forecast_target")
 COUNTED: Final = ("sample", "rollup", "decision", "command", "alarm", "forecast", "signal")

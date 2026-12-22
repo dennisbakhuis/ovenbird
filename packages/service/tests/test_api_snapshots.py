@@ -144,6 +144,7 @@ CASES = (
     ),
     Case("weather", "GET", "/weather", {"back_h": 4, "ahead_h": 6}),
     Case("insight_daily", "GET", "/insight/daily", {"days": 2}),
+    Case("insight_periods", "GET", "/insight/periods", {"by": "season"}),
     Case("divergence", "GET", "/shadow/divergence", WINDOW),
     Case(
         "explain",
@@ -305,6 +306,8 @@ def rig(make_settings: Callable[..., Settings], tmp_path: Path) -> Rig:
             "room": [],
             "liveness": [],
             "crosscheck": [],
+            "power": [],
+            "energy": [],
         },
         supervision=supervision,
     )

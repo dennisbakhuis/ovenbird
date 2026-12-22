@@ -76,8 +76,9 @@ As seen in the recorded data:
 
 One heating zone, heating only, Direct mode, °C, no buffer tank or mixing valves; tested on
 one Aquarea J monobloc first. Not supported in v1: zone 2, cooling, buffer tanks, bivalent/backup
-heater logic, DHW optimisation. **DHW**: the controller never writes DHW; DHW runs
-(`ThreeWay_Valve_State`) are treated like defrost (all feedback frozen). The wizard reads
+heater logic, DHW optimisation. **DHW**: DHW control is out of scope for now and open for
+contributions (the author does not use hot water). Today the controller never writes DHW
+settings; DHW runs (`ThreeWay_Valve_State`) are treated like defrost (all feedback frozen). The wizard reads
 `main/*` (`Heat_Pump_Model`, zones, operating mode, buffer) and refuses or warns on
 unsupported topology. Capabilities per model are data-driven.
 
@@ -117,7 +118,15 @@ unsupported topology. Capabilities per model are data-driven.
   mechanical floor limit thermostat.
 - Flow: alarm on `Pump_Flow` below a model-dependent minimum while the compressor runs;
   docs require at least one always-open loop (closed radiator valves → H62).
-- Never `SetHeatpump 0` as a control action (frost); "off" is a low setpoint.
+- Pump power (owner decisions 2026-12-19): the wall panel is the general override. A
+  pump switched off at the panel (`Heatpump_State` 0 that ovenbird did not cause) turns
+  the whole system off: the controller refuses (`pump_off_panel`), sends nothing, holds
+  its integrator and the stove detection, the comfort-floor alarm is suspended and the
+  info alarm `pump_off_panel` shows; switched on again, control resumes (start ramp,
+  integrator kept). ovenbird itself switches the pump off (`SetHeatpump 0`) only through
+  the opt-in power-off rule below; otherwise "off" is a low setpoint. Frost protection
+  is no reason against it: the pump runs its own frost protection while it has mains
+  power, switched off or not.
 - Defrost and DHW: freeze PI, start ramp and setpoint decreases; exclude from COP and
   energy-signature fits. Pump duty: during a defrost the pump sets its own duty and ignores
   the setting, so no pump-duty command is sent at all (neither direction; the desired duty
@@ -133,17 +142,25 @@ Setpoint = **curve(outside, time-filtered)** + **room feedback** + **plan term**
 ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
 - Curve: piecewise-linear, user-editable; initial points imported from the pump's stored
   curve.
-- Room feedback: PI on room error (target = schedule comfort + plan room offset), clamped
-  ±3 K water, anti-windup, frozen during defrost/DHW and when room temp is stale or
+- Room feedback: PI on room error (target = the room target in effect, comfort or a
+  scheduled target, + plan room offset), clamped
+  ±3 K water (opt-in: a separate upper limit up to +15 K, like HeishaMoNR's incremental
+  setpoints, with the integrator's upper clamp scaled with it), anti-windup, frozen during defrost/DHW and when room temp is stale or
   implausible: the held offset (positive integrator plus the P part of one sensor step,
   at most 0.4 K) then stays applied, fading to zero over 24 h, and cooling integrated
   since the sensor's last proof of life is undone. Integer output with rounding
-  hysteresis to avoid limit cycles.
+  hysteresis to avoid limit cycles. Opt-in room-sensor fallback (HeishaMoNR's room input
+  selector): after 5 h without a trusted room value the pump's
+  `main/Room_Thermostat_Temp` drives the PI while it is fresh, plausible (5–35 °C, not a
+  constant default) and moving, minus the cross-check's learned offset; reduced trust, so
+  the wood-stove detection, the pump power-off and plan slices never act on it.
 - Plan term: planner works in **room-temperature offsets**; with a room sensor they shift
   the PI target, without one they map to water via the curve's sensitivity.
 - Start ramp (on by default for high-mass emitters): setpoint tracks just under outlet for
   the first N min after a compressor start, bounded at curve − N K, defrost-aware,
-  model-specific (T-CAP vs others).
+  model-specific (T-CAP vs others). Opt-in frequency-based restart (HeishaMoNR's
+  SoftStart v2): when the hold ends while the compressor still runs above 21 Hz (a T-CAP
+  unit 36 Hz below 5 °C outside), the hold starts again, at most 7 times per run.
 - Cycling: never let the setpoint trigger the pump's stop rule inside a minimum-run window;
   prefer fewer, longer runs. KPI: share of runs < 20 min.
 - Optional: idle pump duty (never lowered while the compressor runs or a DHW run is active;
@@ -157,8 +174,11 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   sits ≥ 1.5 K above comfort (or rises ≥ 1 K within 30 min while above comfort), or on a
   manual request, the room PI pauses with its integrator held (it resumes from the same
   value), the cross-check is suspended (no `room_implausible`), and the setpoint is the
-  curve lowered by a fixed back-off (3 K, or down to the safety minimum). The pump is
-  never switched off; ramp, cycling, safety, defrost and DHW work as before. A reference
+  curve lowered by a fixed back-off (3 K, or down to the safety minimum). Ramp, cycling,
+  safety, defrost and DHW work as before. The pump stays on unless the power-off rule
+  (`control_stove_power_off`, off by default) is on: then ovenbird switches it off
+  while the room is at or above an off threshold and on again below an on threshold
+  (see "Pump power-off rule" below). A reference
   room (the hall) below its floor shrinks the back-off. The episode lasts while the
   room stays above the exit threshold (1 K below the entry threshold, at least 60 min)
   with an 8 h hard cap, and ends at once when the room sensor stops being trusted.
@@ -188,17 +208,69 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   day and night, so a warm afternoon or a mild night does not toggle it; it waits one
   time constant of samples before it may switch) above 18 °C stops space heating the safe
   way: the setpoint goes to the safety minimum and the room PI is frozen, exactly as the
-  stove's "to minimum"; no new command, never `SetHeatpump 0`. Below 16 °C (2 K
-  hysteresis) heating resumes. The pump's own `Heating_Off_Outdoor_Temp` stays reported
-  only.
+  stove's "to minimum"; no new command. With `control_summer_power_off` (off by
+  default) ovenbird also switches the pump off while the switch is on and on again when
+  it ends (no room threshold). Below 16 °C (2 K hysteresis) heating resumes. The pump's
+  own `Heating_Off_Outdoor_Temp` stays reported only.
+- Pump power-off rule (opt-in, owner decisions 2026-12-19): intent `pump_power` (0/1,
+  HeishaMon `SetHeatpump`, verified against `Heatpump_State`). Causes: a stove episode
+  with a trusted room at or above the off threshold, or the summer switch. Thresholds
+  `absolute` (off at 23.0 °C, on below 22.5 °C) or `relative` to the room target in
+  effect (comfort plus a boost or away: off at target + 2 K, on below target + 1.5 K);
+  minimum off 20 min (from the verified off) and minimum on 30 min; no switch-off inside
+  the compressor's minimum-run window after a start. The pump comes on again when the
+  episode or summer ends, the room falls below the on threshold, the room loses trust,
+  the rule is switched off or the mode becomes manual; a summer mean reset by a stale
+  restart does not end a summer off while it warms up. **Ownership follows the
+  adapter**: asking the pump off claims nothing; the off becomes ovenbird's only when
+  the adapter verifies its own published `SetHeatpump 0` (the pump read back 0 after
+  it; the loop hands the adapter's queued/sent/verified state to the controller as
+  `ControlInputs.power_command`). An off seen while the switch-off is still unsent -
+  queued behind the spacing, the budget or a defrost, held, refused, dropped or failed
+  - is the panel's: the request is dropped and ovenbird never switches that pump on.
+  An off while the switch-off is in flight counts as ovenbird's pending the
+  verification; a wall "off" in those seconds is indistinguishable from ovenbird's own
+  (accepted race), and a restart in that window counts the off as the panel's (the
+  safe side). The adapter releases a switch-off only while the pump freshly reports
+  on and drops it when the pump already reports off. Ownership (cause, asked,
+  verified, seen off, wall override, times) lives in the controller state and survives
+  a restart, also past the state's staleness limit. A switch-on at the panel during
+  ovenbird's own off wins until that episode ends (the stove episode or the summer
+  switch, or the rule removed); the room threshold, room trust and manual mode no
+  longer end it. Off, paused or stopped while ovenbird has the pump off: no power
+  command, the pump stays off. Shadow only records "would switch off/on" and never
+  claims the off. No switch-off during a defrost or DHW run; the adapter allows only 0
+  and 1, 0 only with the rule configured, never during any hold; duty and quiet
+  commands wait while the pump is off; a power change ovenbird did not make is never a
+  foreign writer. The journal's `pump_power` `started` event marks the verified off.
+- Time schedule (opt-in, `control_schedule_*`; HeishaMoNR's "WP Scheduler"): up to 16
+  weekly entries at local times that set the room target (comfort, a setback of
+  comfort − 2 K, or a temperature), the quiet level, the pump's power (only with
+  `control_schedule_power`, off by default) or switch the wood-stove detection, the
+  summer switch or the day shift off and on. State-based, unlike HeishaMoNR's
+  minute-edge scheduler: per slot the latest entry that has occurred is in effect, so a
+  restart or an outage resumes the right state; times follow the zone across daylight
+  saving time (a missing time fires at the next valid minute, a repeated one once).
+  Conditions on the outside or room temperature are positive ("only while") and
+  latched: checked when the entry takes effect and at most every 30 min after, with
+  0.5 K hysteresis, so a value at the limit does not toggle the pump. Precedence: away >
+  boost > schedule > comfort, with the plan offset on top and the stove's relative
+  thresholds following the target in effect; the quiet level is the higher of the
+  windows and the schedule. A scheduled off is a power-off cause like the stove and the
+  summer switch (the panel stays in charge, ownership only after a verified off, dwell
+  and minimum-run rules apply); causes hand the off over without switching the pump on.
+  The comfort-floor alarm follows a scheduled setback for 6 h after it ends. See
+  `docs/control-interface.md` (Time schedules).
 - Quiet around a start (opt-in): many units run the compressor fast for the first minutes
   of a run whatever the setpoint, and only settle later; quiet mode caps that. The start level (3 by
   default) applies for the first minutes after a detected start, the quieter of it and a
   window, through the same quiet-mode intent. Armed by default: the level is already
   requested while the compressor is off, so the next run starts quiet instead of being
   capped a tick or more into its burst. Not used below a filtered outside temperature (−5 °C by default), so a cold
-  restart keeps full power, nor during hot water; held through a defrost. It costs two
-  quiet-mode commands per run.
+  restart keeps full power, nor during hot water; held through a defrost, or (opt-in
+  `default_level`, as HeishaMoNR) dropped to the scheduled level while the pump defrosts,
+  sent at the defrost start. It costs two quiet-mode commands per run (four with a
+  defrost and `default_level`).
 - Compressor starts are counted from `Compressor_Freq` (a restart around a defrost is no
   start) and warn (`compressor_starts`) above 4 per hour in two consecutive hours or 30
   per day.
@@ -306,8 +378,8 @@ or "no change, because …", reason code, actor (planner/user/token).
 |---|---|---|
 | HeishaMon `main/*` (required) | MQTT | control, monitoring, heat delivered |
 | Room temperature | HA entity | room feedback, comfort band, pre-heat, heat-loss fit |
-| Grid power (P1) | HA entity | true solar surplus |
-| PV power | HA entity | surplus estimate, irradiance proxy, PV-forecast calibration |
+| Grid power (P1) and import/export counters | HA entity (optional `grid_*` settings; kW and Wh become W and kWh) | live `derived/grid_surplus_w` (stored, not yet used by control); daily import/export insights later |
+| PV power and energy | HA entity (optional `pv_*` settings) | surplus estimate, irradiance proxy, PV-forecast calibration |
 | Heat-pump electricity | HA entity / HeishaMon s0 | real COP and cost (pump estimates flagged) |
 | Prices (**not built**) | HA price entity / ENTSO-E | price-aware planning, cost |
 | Weather forecast | built-in Open-Meteo | forecast-aware planning |
@@ -329,12 +401,36 @@ one room sensor the figure is **apparent** (ventilation and infiltration include
 that sensor sees it) and no sun is modelled. No number is shown before about 10 qualifying
 heating days.
 
+Periods (`GET api/v1/insight/periods`, [contract](api-v1.md)): heat, electricity, COP, degree days,
+grid and solar per month, year and heating season (August to July, whose COP is the SCOP). They are
+summed from the `daily` table, which keeps one row per completed local day forever. **Degree days** are
+`max(0, base - daily mean outside)` (base 18 °C, `insight_hdd_base_c`; the optional Dutch weighting
+`insight_hdd_weighted` takes 0.8 from April to September, 1.0 in March and October, 1.1 from November
+to February). They are computed when read, never stored, so a changed base applies to the whole
+history at once. The **history** before ovenbird's first day and the **30-year normals** (1991-2020,
+monthly mean of each month's total) come from Open-Meteo's archive: with the weather switch on and a
+location known, the weather component fetches the daily means in requests of at most five years
+(two per minute, oldest first, then once a day) into the table `weather_day` of `history.db`; a day
+with a measurement of the pump's own sensor always wins over its archive day, and `archive_days` of a
+period says how many days came from the archive. Without the switch nothing leaves the house.
+**Grid and solar per day** (`grid_*`, `pv_*` signals) fill the `daily` columns: meter counters first
+(tariffs summed before the increments; a negative increment is a reset, not consumption; the baseline is
+the last value before local midnight, so a silent gap lands on the day the data resumes and is never
+zero), integrated power only without a counter (the day is then flagged estimated). The heat pump's
+solar share reads the 15 min rollups: per quarter the load is solar + import - export, solar covers
+`min(solar, load) / load` of it, and the pump's electricity is assumed to share that proportion; it
+needs solar power and grid power, and is empty with counters only.
+
 The learned three-node house model, its learner, the insulation score and the curve
 proposal of 0.5.0 were removed in 0.6.0: see the [note](notes/house-model-attempt.md).
 
 ## Security, reliability, HA presence
 
-- Security: allowlist + integer clamps in the adapter; API auth (v1: one admin login +
+- Security: allowlist + integer clamps in the adapter (the controller's four intents; an
+  operator's three pump settings; in **pro mode**, off by default and admin-only, seven
+  more pump settings and the one-shot actions force defrost and error reset, each refused
+  outside its clamp, compare-and-set, refused in a defrost, DHW run or hold, verified,
+  journalled and budgeted, see `docs/control-interface.md`); API auth (v1: one admin login +
   ingress trust in app mode + an operate-scoped token for the HA integration; finer roles later); secrets outside versioned config; hardened
   container; audit trail; ACLs as hardening guide.
 - Reliability: config.db / history.db separate, WAL, integrity checks; TaskGroup

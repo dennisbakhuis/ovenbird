@@ -23,6 +23,7 @@ from ovenbird.control.adapter.model import (
     CommandKind,
     CommandStatus,
     HoldRecord,
+    OperatorKind,
     OperatorWrite,
 )
 from ovenbird.control.adapter.publish import AdapterConfig
@@ -33,6 +34,7 @@ from ovenbird.control.alarms import (
 from ovenbird.control.guard import PublishGuard
 from ovenbird_core import (
     Instant,
+    PumpAction,
     PumpSetting,
 )
 from ovenbird_core.control import IntentKind
@@ -40,10 +42,15 @@ from ovenbird_core.control import IntentKind
 
 @dataclass(slots=True)
 class _Pending:
-    """A queued command and the number of the attempt it is on."""
+    """A queued command, the number of the attempt it is on and when an operator asked.
+
+    ``queued_at`` (monotonic s) is set for an operator's pump setting or action only;
+    such a request expires (see :meth:`~.settings.SettingsMixin.expire_operator`).
+    """
 
     command: Command
     attempt: int
+    queued_at: float | None = None
 
 
 @dataclass(slots=True)
@@ -114,6 +121,7 @@ class AdapterBase:
         self.listeners: list[Callable[[CommandEvent], None]] = []
         self._queue: dict[CommandKind, _Pending] = {}
         self._in_flight: _InFlight | None = None
+        self._action: _InFlight | None = None
         self._verified: dict[IntentKind, int] = {}
         self._own: dict[IntentKind, int] = {}
         self._wanted: dict[IntentKind, int] = {}
@@ -127,8 +135,8 @@ class AdapterBase:
         self._known: dict[PumpSetting, int] = {}
         self._failed_targets: dict[PumpSetting, int] = {}
         self._changed_at: float | None = None
-        self._operator_requests: list[tuple[float, PumpSetting]] = []
-        self.operator_writes: dict[PumpSetting, OperatorWrite] = {}
+        self._operator_requests: list[tuple[float, OperatorKind]] = []
+        self.operator_writes: dict[OperatorKind, OperatorWrite] = {}
         self._corrections: deque[float] = deque()
         self._outside: float | None = None
         self._own_band: tuple[int, float, float] | None = None
@@ -174,7 +182,7 @@ class AdapterBase:
         event = CommandEvent(
             at, command.kind, command.value, status, attempt, detail, command.topic, command.payload
         )
-        if command.operator and isinstance(command.kind, PumpSetting):
+        if command.operator and isinstance(command.kind, PumpSetting | PumpAction):
             write = self.operator_writes.get(command.kind)
             if write is not None and write.to == command.value:
                 write.status = status

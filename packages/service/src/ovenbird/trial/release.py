@@ -695,6 +695,8 @@ class ReleaseManager:
                 return config.pump_duty is not None
             case IntentKind.QUIET_MODE:
                 return config.quiet is not None
+            case IntentKind.PUMP_POWER:
+                return False
             case _:
                 return True
 

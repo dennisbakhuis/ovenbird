@@ -127,6 +127,7 @@ export const codes = {
   audit_mode_resume: 'Switched on (Auto)',
   audit_hold_release: 'Hold released',
   audit_pump_setting: 'Pump setting written',
+  audit_pump_action: 'Pump action requested',
   audit_stove_request: 'Wood-stove mode requested',
   audit_control_release: 'Control released',
   audit_notify_test: 'Test notification sent',
@@ -171,6 +172,11 @@ export const codes = {
   pumpRefusal_rate_limited: 'Too many changes in a short time. Wait a moment.',
   pumpRefusal_day_limit: 'The daily limit for manual changes is used up.',
   pumpRefusal_write_budget: 'The daily write budget is used up.',
+  pumpRefusal_unknown_action: 'This pump action does not exist.',
+  pumpRefusal_confirm_required: 'The action must be confirmed first.',
+  pumpRefusal_pro_disabled: 'Pro mode is off. An administrator can turn it on in Settings.',
+  pumpRefusal_compressor_off: 'The compressor is not running, so there is nothing to defrost.',
+  pumpRefusal_no_error: 'The pump reports no error to reset.',
   pumpSetting_z1_curve_target_high: 'Curve target at the high outdoor point',
   pumpSetting_z1_curve_target_low: 'Curve target at the low outdoor point',
   pumpSetting_z1_curve_outside_high: 'High outdoor point of the curve',
@@ -285,4 +291,22 @@ export const codes = {
     'The new MQTT broker delivered no HeishaMon data and going back to the previous broker failed.',
   audit_mqtt_connection: 'MQTT broker connection changed',
   audit_mqtt_connection_reverted: 'MQTT broker change reverted',
+  reason_pump_off_panel: 'Pump off at the panel',
+  reason_pump_power_on: 'Pump switched on again',
+  reason_room_fallback: 'Pump thermostat as room value',
+  explain_reason_room_fallback:
+    'The room sensor has given no trusted value for hours, so room correction uses the heat pump’s own room thermostat ({room} °C against a target of {target} °C) and adjusts the heating curve’s {curve} °C by {feedback}. Water setpoint {setpoint} °C.',
+  explain_reason_pump_off_panel:
+    'The pump is switched off at the wall panel, so ovenbird counts the whole system as off and sends nothing until it is switched on again.',
+  explain_reason_pump_power_on:
+    'The reason for the pump to be off (wood stove, summer or the time schedule) is over, so ovenbird switches the pump on again.',
+  alarm_pump_off_panel: 'Pump off at the panel',
+  alarmText_pump_off_panel:
+    'The pump is switched off at the wall panel, so ovenbird sends nothing.',
+  alarmWhy_pump_off_panel:
+    'Someone switched the pump off on the wall panel, or the pump came back switched off after an error reset (that restarts the pump’s controller). The panel is the general override, so ovenbird treats the whole system as off and does not switch it on.',
+  alarm_pump_power: 'Pump switched off or on',
+  alarmText_pump_power:
+    'ovenbird switched the pump off or on again, or the pump was switched on at the panel during that time.',
+  kind_pump_power: 'Pump on/off',
 };

@@ -76,6 +76,11 @@ class AlarmCode(StrEnum):
     ARCHIVE_FAILING = "archive_failing"
     ARCHIVE_REBUILT = "archive_rebuilt"
     COMPRESSOR_STARTS = "compressor_starts"
+    PUMP_OFF_PANEL = "pump_off_panel"
+    HEISHAMON_READ_ERRORS = "heishamon_read_errors"
+    HEISHAMON_RECONNECTS = "heishamon_reconnects"
+    HEISHAMON_LOW_HEAP = "heishamon_low_heap"
+    HEISHAMON_WEAK_WIFI = "heishamon_weak_wifi"
 
 
 SEVERITY: Final[dict[AlarmCode, Severity]] = {
@@ -115,10 +120,16 @@ SEVERITY: Final[dict[AlarmCode, Severity]] = {
     AlarmCode.ARCHIVE_FAILING: Severity.WARNING,
     AlarmCode.ARCHIVE_REBUILT: Severity.WARNING,
     AlarmCode.COMPRESSOR_STARTS: Severity.WARNING,
+    AlarmCode.PUMP_OFF_PANEL: Severity.INFO,
+    AlarmCode.HEISHAMON_READ_ERRORS: Severity.WARNING,
+    AlarmCode.HEISHAMON_RECONNECTS: Severity.WARNING,
+    AlarmCode.HEISHAMON_LOW_HEAP: Severity.WARNING,
+    AlarmCode.HEISHAMON_WEAK_WIFI: Severity.INFO,
 }
 
 HOLD_JOURNAL_CODE: Final = "command_hold"
 ENVELOPE_JOURNAL_CODE: Final = "envelope_correction"
+POWER_JOURNAL_CODE: Final = "pump_power"
 
 
 class AlarmEventKind(StrEnum):

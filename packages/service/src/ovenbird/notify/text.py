@@ -2,14 +2,15 @@
 
 Every alarm has a display name, what ovenbird does now and what the person can do,
 the same words the UI shows on the alarm card; the journal codes (hold, wood stove,
-envelope rule), the operator events and the test message have a title. Unknown codes
+envelope rule, pump power), the operator events and the test message have a title. Unknown codes
 fall back to the code itself, so a new alarm is still sent, only less readable.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 type Language = Literal["en", "nl"]
 
@@ -236,6 +237,34 @@ EN: Final[dict[str, AlarmText]] = {
         "Look at the run lengths under Insight; a lower minimum setpoint, quiet mode after a "
         "start or a longer minimum run can help.",
     ),
+    "pump_off_panel": AlarmText(
+        "Pump switched off at the panel",
+        "Sends nothing while the pump is off; the pump still protects itself against frost.",
+        "Nothing, if you switched it off yourself. Switch it on at the panel to let ovenbird "
+        "control again.",
+    ),
+    "heishamon_read_errors": AlarmText(
+        "HeishaMon cannot read the pump well",
+        "Keeps controlling on the values it still receives; failed reads leave gaps in the "
+        "pump data.",
+        "Check the cable between HeishaMon and the pump (CN-CNT) and its connector; see the "
+        "HeishaMon card under Status for the kind of failed reads.",
+    ),
+    "heishamon_reconnects": AlarmText(
+        "HeishaMon keeps reconnecting",
+        "Keeps controlling; each reconnect can delay the pump data for a moment.",
+        "Check the Wi-Fi signal or network cable of HeishaMon and the MQTT broker's log.",
+    ),
+    "heishamon_low_heap": AlarmText(
+        "HeishaMon is low on memory",
+        "Keeps controlling; a board short of memory may restart by itself.",
+        "Check the HeishaMon rules and logging options; restart the board if it stays low.",
+    ),
+    "heishamon_weak_wifi": AlarmText(
+        "HeishaMon has a weak Wi-Fi signal",
+        "Keeps controlling; a weak signal can cause lost messages and reconnects.",
+        "Move the access point closer or connect the board with a network cable.",
+    ),
 }
 
 NL: Final[dict[str, AlarmText]] = {
@@ -449,6 +478,35 @@ NL: Final[dict[str, AlarmText]] = {
         "Bekijk de runlengtes onder Inzicht; een lagere minimale aanvoer, stille modus na een "
         "start of een langere minimale run kan helpen.",
     ),
+    "pump_off_panel": AlarmText(
+        "Pomp uitgezet op het bedieningspaneel",
+        "Stuurt niets zolang de pomp uit staat; de pomp beschermt zichzelf nog tegen vorst.",
+        "Niets, als je hem zelf hebt uitgezet. Zet hem aan op het paneel om ovenbird weer te "
+        "laten regelen.",
+    ),
+    "heishamon_read_errors": AlarmText(
+        "HeishaMon leest de pomp slecht",
+        "Regelt door op de waarden die nog binnenkomen; mislukte leesacties laten gaten in de "
+        "pompgegevens.",
+        "Controleer de kabel tussen HeishaMon en de pomp (CN-CNT) en de stekker; zie de "
+        "HeishaMon-kaart onder Status voor de soort mislukte leesacties.",
+    ),
+    "heishamon_reconnects": AlarmText(
+        "HeishaMon maakt steeds opnieuw verbinding",
+        "Regelt door; elke herverbinding kan de pompgegevens even vertragen.",
+        "Controleer het wifi-signaal of de netwerkkabel van HeishaMon en het logboek van de "
+        "MQTT-broker.",
+    ),
+    "heishamon_low_heap": AlarmText(
+        "HeishaMon heeft weinig geheugen",
+        "Regelt door; een bord met te weinig geheugen kan zelf herstarten.",
+        "Controleer de regels en logopties van HeishaMon; herstart het bord als het laag blijft.",
+    ),
+    "heishamon_weak_wifi": AlarmText(
+        "HeishaMon heeft een zwak wifi-signaal",
+        "Regelt door; een zwak signaal kan berichten kwijtraken en herverbindingen veroorzaken.",
+        "Zet het toegangspunt dichterbij of sluit het bord met een netwerkkabel aan.",
+    ),
 }
 
 WORDS: Final[dict[Language, dict[str, str]]] = {
@@ -474,6 +532,8 @@ WORDS: Final[dict[Language, dict[str, str]]] = {
         "boost": "Boost",
         "away_mode": "Away",
         "summer_mode": "Summer switch",
+        "pump_power": "Pump switched off by ovenbird",
+        "schedule": "Time schedule",
         "envelope_correction": "Safety rule correction",
         "started": "started",
         "expired": "ended",
@@ -506,6 +566,8 @@ WORDS: Final[dict[Language, dict[str, str]]] = {
         "boost": "Boost",
         "away_mode": "Afwezig",
         "summer_mode": "Zomerstand",
+        "pump_power": "Pomp uitgezet door ovenbird",
+        "schedule": "Tijdschema",
         "envelope_correction": "Correctie door de veiligheidsregel",
         "started": "gestart",
         "expired": "afgelopen",
@@ -519,14 +581,79 @@ WORDS: Final[dict[Language, dict[str, str]]] = {
 }
 
 
+PUMP_OFF_BY: Final[dict[Language, dict[str, AlarmText]]] = {
+    "en": {
+        "schedule": AlarmText(
+            "Room too cold",
+            "Keeps the pump switched off: the time schedule has a pump-off entry in effect. The "
+            "pump stays off until a pump-on entry of the schedule.",
+            "If the house should not get this cold, add or move a pump-on entry in the time "
+            "schedule (Settings → Comfort & away), or remove the pump-off entry.",
+        ),
+        "summer": AlarmText(
+            "Room too cold",
+            "Keeps the pump switched off for the summer switch until the summer switch ends.",
+            "If it is too cold for summer, switch off the summer pump power-off or raise the "
+            "summer switch's temperatures (Settings → Comfort & away).",
+        ),
+        "stove": AlarmText(
+            "Room too cold",
+            "Has the pump switched off for the wood stove; it switches it on again when the "
+            "room drops below the on temperature or the stove episode ends.",
+            "Check the room sensor and the stove. ovenbird switches the pump on again by itself.",
+        ),
+    },
+    "nl": {
+        "schedule": AlarmText(
+            "Kamer te koud",
+            "Houdt de pomp uit: er geldt een regel van het tijdschema die de pomp uitzet. De pomp "
+            "blijft uit tot een regel van het schema hem weer aanzet.",
+            "Hoort het huis niet zo koud te worden, voeg dan in het tijdschema een regel toe die "
+            "de pomp aanzet of verschuif die (Instellingen → Comfort & afwezig), of verwijder "
+            "de regel die hem uitzet.",
+        ),
+        "summer": AlarmText(
+            "Kamer te koud",
+            "Houdt de pomp uit voor de zomerstand, tot de zomerstand eindigt.",
+            "Is het te koud voor de zomerstand, zet dan het uitzetten van de pomp in de "
+            "zomerstand uit of verhoog de temperaturen van de zomerstand (Instellingen → Comfort & "
+            "afwezig).",
+        ),
+        "stove": AlarmText(
+            "Kamer te koud",
+            "Heeft de pomp uitgezet voor de houtkachel; hij zet hem weer aan als de kamer onder "
+            "de aan-temperatuur zakt of de houtkachelperiode eindigt.",
+            "Controleer de kamersensor en de kachel. ovenbird zet de pomp vanzelf weer aan.",
+        ),
+    },
+}
+
+
 RETIRED: Final[dict[str, tuple[str, str]]] = {
     "model_plan": ("Retired model plan entry", "Vervallen vermelding van het modelplan"),
     "house_learn_run": ("Retired house learning entry", "Vervallen vermelding van het huisleren"),
 }
 
 
-def alarm_text(code: str, language: Language) -> AlarmText:
-    """Return the display name and advice of ``code`` (the code itself when unknown)."""
+def alarm_text(code: str, language: Language, detail: Mapping[str, Any] | None = None) -> AlarmText:
+    """Return the display name and advice of ``code`` (the code itself when unknown).
+
+    Parameters
+    ----------
+    code
+        Alarm code.
+    language
+        Language of the words.
+    detail
+        The alarm's structured detail: a ``room_below_floor`` with ``pump_off_by``
+        (ovenbird has the pump switched off for the schedule, the summer switch or the
+        wood stove) reads with that cause.
+    """
+    cause = (detail or {}).get("pump_off_by")
+    if code == "room_below_floor" and isinstance(cause, str):
+        variant = PUMP_OFF_BY[language].get(cause)
+        if variant is not None:
+            return variant
     texts = NL if language == "nl" else EN
     found = texts.get(code)
     if found is not None:

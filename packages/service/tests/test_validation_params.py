@@ -78,6 +78,10 @@ TRIGGERS: list[tuple[str, dict[str, Any]]] = [
         {"control_stove_enter_above_k": 1.0, "control_stove_exit_hysteresis_k": 1.2},
     ),
     (
+        "power_hysteresis",
+        {"control_stove_power_off_c": 23.0, "control_stove_power_on_c": 23.0},
+    ),
+    (
         "stove_min_above_max",
         {"control_stove_min_active_s": 18_000.0, "control_stove_max_active_s": 14_400.0},
     ),
@@ -96,10 +100,73 @@ TRIGGERS: list[tuple[str, dict[str, Any]]] = [
         {"control_feedback_integral_limit_k": 2.5, "control_feedback_output_limit_k": 2.0},
     ),
     ("ramp_below_envelope", {"control_ramp_max_below_curve_k": 8}),
+    ("upper_limit_needs_pro", {"control_feedback_upper_limit_k": 8.0}),
     ("fixed_range", {"control_weather_compensation": False, "control_fixed_water_c": 45}),
     ("location_pair", {"weather_latitude": 52.1}),
     ("location_required", {"weather_location_source": "manual"}),
     ("max_supply_raise", {"control_max_supply_c": 45}),
+    (
+        "schedule_value",
+        {
+            "control_schedule_entries": [
+                {"id": 1, "days": ["mon"], "time": "23:00", "action": "quiet", "value": 4}
+            ]
+        },
+    ),
+    (
+        "schedule_condition",
+        {
+            "control_schedule_entries": [
+                {
+                    "id": 1,
+                    "days": ["mon"],
+                    "time": "23:00",
+                    "action": "room_setback",
+                    "outside_above_c": 5,
+                    "outside_below_c": 2,
+                }
+            ]
+        },
+    ),
+    (
+        "schedule_id_repeated",
+        {
+            "control_schedule_enabled": True,
+            "control_schedule_entries": [
+                {"id": 1, "days": ["mon"], "time": "07:00", "action": "room_comfort"},
+                {"id": 1, "days": ["mon"], "time": "23:00", "action": "room_setback"},
+            ],
+        },
+    ),
+    (
+        "schedule_clash",
+        {
+            "control_schedule_enabled": True,
+            "control_schedule_entries": [
+                {"id": 1, "days": ["mon", "tue"], "time": "23:00", "action": "room_comfort"},
+                {"id": 2, "days": ["tue"], "time": "23:00", "action": "room_setback"},
+            ],
+        },
+    ),
+    (
+        "schedule_power_off",
+        {
+            "control_schedule_enabled": True,
+            "control_schedule_entries": [
+                {"id": 1, "days": ["mon"], "time": "23:00", "action": "pump_power", "value": 0}
+            ],
+        },
+    ),
+    (
+        "schedule_power_never_on",
+        {
+            "control_schedule_enabled": True,
+            "control_schedule_power": True,
+            "control_schedule_entries": [
+                {"id": 3, "days": ["mon"], "time": "23:00", "action": "pump_power", "value": 0}
+            ],
+        },
+    ),
     ("below_soft_min", {"control_comfort_c": 17}),
     ("above_soft_max", {"control_comfort_c": 25}),
     ("curve_shift_large", {"control_curve": [[-10, 39], [0, 37], [15, 28]]}),
@@ -203,3 +270,37 @@ def test_put_only_codes_carry_their_params(manager: ConfigManager) -> None:
         manager.apply(0, {"control_comfort_c": 21}, Actor("test"), comment="x" * 201)
     assert long.value.body["errors"][0]["code"] == "comment_too_long"
     assert long.value.body["errors"][0]["params"] == {}
+
+
+OFF_ENTRY = {"id": 3, "days": ["mon"], "time": "23:00", "action": "pump_power", "value": 0}
+ON_ENTRY = {"id": 4, "days": ["tue"], "time": "06:00", "action": "pump_power", "value": 1}
+
+
+@pytest.mark.parametrize(
+    ("entries", "warned"),
+    [
+        ([OFF_ENTRY], True),
+        ([OFF_ENTRY, ON_ENTRY], False),
+        ([OFF_ENTRY, {**ON_ENTRY, "enabled": False}], True),
+        ([{**OFF_ENTRY, "enabled": False}], False),
+        ([ON_ENTRY], False),
+    ],
+)
+def test_a_schedule_that_never_switches_the_pump_on_warns(
+    manager: ConfigManager, entries: list[dict[str, Any]], warned: bool
+) -> None:
+    """An enabled pump-off entry without an enabled pump-on entry is a warning, not an error."""
+    result = manager.validate(
+        {
+            "control_schedule_enabled": True,
+            "control_schedule_power": True,
+            "control_schedule_entries": entries,
+        }
+    )
+    assert result.valid
+    codes = [issue.code for issue in result.warnings]
+    assert ("schedule_power_never_on" in codes) is warned
+    if warned:
+        (issue,) = [i for i in result.warnings if i.code == "schedule_power_never_on"]
+        assert issue.field == "control_schedule_entries"
+        assert issue.params == {"id": 3}

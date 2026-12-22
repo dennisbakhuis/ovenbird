@@ -73,6 +73,19 @@ describe('mock scenarios', () => {
     expect(parseScenario(undefined)).toEqual({});
   });
 
+  it('parses the switched-off pump scenarios and starts the stove for pump:off-stove', () => {
+    expect(parseScenario('ovenbird_mock=pump:off-panel')).toEqual({ pump: 'off-panel' });
+    expect(parseScenario('ovenbird_mock=pump:off-stove')).toEqual({
+      pump: 'off-stove',
+      stove: 'active',
+    });
+    expect(parseScenario('ovenbird_mock=pump:off-stove.stove:waiting')).toEqual({
+      pump: 'off-stove',
+      stove: 'waiting',
+    });
+    expect(makeSnapshot(now, { pump: 'off-panel' }).derived['defrost_active']?.value).toBe(false);
+  });
+
   it('shifts the service clock with the clock cookie', () => {
     const scenario = parseScenario('ovenbird_clock=90; ovenbird_mock=clock:behind');
     expect(scenario).toEqual({ clock: 'behind', shiftMin: 90 });

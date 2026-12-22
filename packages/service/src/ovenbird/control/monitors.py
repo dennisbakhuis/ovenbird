@@ -54,7 +54,12 @@ code                      severity  condition
 ``room_below_floor``      warning   room temperature below the comfort floor for the
                                     sustain time; a night set-back of the room target
                                     lowers the floor with it, by at most
-                                    ``room_setback_max_k``
+                                    ``room_setback_max_k``; ``ok`` while the pump is
+                                    switched off at the panel (the whole system is
+                                    off then, a cold room is the owner's choice);
+                                    while ovenbird has the pump off (schedule,
+                                    summer switch, wood stove) it still alarms and
+                                    names the cause (detail ``pump_off_by``)
 ``room_sensor_silent``    warning   ``on_change`` room sensor: no proof of life (the
                                     value or a liveness signal) for longer than the
                                     silence limit
@@ -290,6 +295,9 @@ class Finding:
     direction
         ``"above"`` when exceeding ``limit`` is the condition, ``"below"`` when
         falling under it; ``None`` for state monitors.
+    detail
+        Machine-readable extras stored with the alarm when it is raised (not part of
+        the monitor's API form).
     """
 
     code: AlarmCode
@@ -300,6 +308,7 @@ class Finding:
     limit: float | None = None
     unit: str | None = None
     direction: Direction | None = None
+    detail: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def severity(self) -> Severity:
@@ -745,9 +754,19 @@ def room_floor(
 
 
 def _room(
-    config: MonitorConfig, snapshot: Snapshot, since: Since, floor: float | None
+    config: MonitorConfig,
+    snapshot: Snapshot,
+    since: Since,
+    floor: float | None,
+    pump_off_panel: bool = False,
+    pump_off_by: str | None = None,
 ) -> Finding | None:
     """Return the comfort-floor finding against ``floor`` (``None`` when disabled).
+
+    While the pump is switched off at the panel the finding is ``ok``: the whole system
+    is off by the owner's hand, so a cooling room is no alarm. While ovenbird has the
+    pump off itself the floor still applies (it is the cold-house safeguard); the
+    message names the cause and the detail carries it (``pump_off_by``).
 
     Parameters
     ----------
@@ -759,20 +778,32 @@ def _room(
         When each condition was first seen.
     floor
         Comfort floor in °C now in force, lowered by a set-back.
+    pump_off_panel
+        The pump is switched off at the panel.
+    pump_off_by
+        The cause ovenbird has the pump switched off for (``schedule``, ``summer``,
+        ``stove``); ``None`` while it has not.
     """
     code = AlarmCode.ROOM_BELOW_FLOOR
     if config.room_signal is None or config.room_floor_c is None or floor is None:
         return None
     room = _number(snapshot, config.room_signal)
+    if pump_off_panel:
+        return Finding(code, MonitorStatus.OK, "the pump is switched off at the panel", room)
     if room is None:
         return _unknown(code, "room temperature", since)
     message = f"room {room:.1f} °C against a comfort floor of {floor:.1f} °C"
     if floor < config.room_floor_c:
         setback = config.room_floor_c - floor
         message += f" ({config.room_floor_c:.1f} °C lowered by the {setback:.1f} K set-back)"
-    return _sustained(
+    if pump_off_by is not None:
+        message += f"; the pump is switched off by ovenbird for the {pump_off_by}"
+    finding = _sustained(
         code, room < floor, since, snapshot.now, config.room_floor_sustain_s, message, room
     )
+    if pump_off_by is None:
+        return finding
+    return replace(finding, detail={"pump_off_by": pump_off_by})
 
 
 def _starts(
@@ -952,6 +983,8 @@ def evaluate(
     room_shift_k: float | None = None,
     lowered_target_c: float | None = None,
     starts: StartCounts | None = None,
+    pump_off_panel: bool = False,
+    pump_off_by: str | None = None,
 ) -> tuple[dict[AlarmCode, Instant], tuple[Finding, ...]]:
     """Run every monitor once.
 
@@ -975,6 +1008,10 @@ def evaluate(
         A manual room target below comfort (away, a cooler boost); lowers the floor.
     starts
         Compressor start counts for ``compressor_starts`` (``None``: not evaluated).
+    pump_off_panel
+        The pump is switched off at the panel: the comfort floor is ``ok``.
+    pump_off_by
+        The cause ovenbird has the pump switched off for, named by the comfort floor.
 
     Returns
     -------
@@ -995,7 +1032,7 @@ def evaluate(
         _defrost(config, snapshot, since, deice),
     ]
     for optional in (
-        _room(config, snapshot, since, floor),
+        _room(config, snapshot, since, floor, pump_off_panel, pump_off_by),
         _room_sensor(config, snapshot, since),
         _room_unit(config, snapshot, since),
         _ha_link(config, snapshot, since),
@@ -1045,6 +1082,12 @@ class SafetyMonitor:
         comfort floor to it. ``None``: no manual target.
     starts
         Counts the compressor starts for ``compressor_starts``; ``None``: not counted.
+    pump_off_panel
+        Returns whether the pump is switched off at the panel (the comfort floor is then
+        ``ok``); ``None``: never.
+    pump_off_by
+        Returns the cause ovenbird has the pump switched off for (``None``: it has not);
+        the comfort floor names it. ``None``: never.
     interval_s
         Seconds between evaluations.
     sleep
@@ -1070,6 +1113,8 @@ class SafetyMonitor:
         room_shift: Callable[[], float | None] | None = None,
         lowered_target: Callable[[], float | None] | None = None,
         starts: StartCounter | None = None,
+        pump_off_panel: Callable[[], bool] | None = None,
+        pump_off_by: Callable[[], str | None] | None = None,
         interval_s: float = SAFETY_INTERVAL_S,
         sleep: Sleep | None = None,
     ) -> None:
@@ -1081,6 +1126,8 @@ class SafetyMonitor:
         self.room_shift = room_shift
         self.lowered_target = lowered_target
         self.starts = starts
+        self.pump_off_panel = pump_off_panel
+        self.pump_off_by = pump_off_by
         self.interval_s = interval_s
         self._sleep = sleep
         self._since: dict[AlarmCode, Instant] = {}
@@ -1124,6 +1171,8 @@ class SafetyMonitor:
             room_shift_k=shift,
             lowered_target_c=lowered,
             starts=counts,
+            pump_off_panel=self.pump_off_panel is not None and self.pump_off_panel(),
+            pump_off_by=self.pump_off_by() if self.pump_off_by is not None else None,
         )
         for finding in self.findings:
             if self._log_only(finding.code):
@@ -1132,7 +1181,9 @@ class SafetyMonitor:
             if finding.code in self._logged:
                 self._close_log(finding.code, LOGGED_AS_ALARM, moment)
             if finding.status is MonitorStatus.ACTIVE:
-                self.alarms.raise_alarm(finding.code, finding.message, moment)
+                self.alarms.raise_alarm(
+                    finding.code, finding.message, moment, dict(finding.detail) or None
+                )
             elif finding.status is MonitorStatus.OK:
                 self.alarms.clear(finding.code, moment, finding.message)
         critical = frozenset(

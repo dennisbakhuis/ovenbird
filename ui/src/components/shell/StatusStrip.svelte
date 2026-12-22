@@ -26,6 +26,7 @@
   import type { MessageKey } from '$lib/i18n';
   import Art from '$components/art/Art.svelte';
   import Icon from '$ui/Icon.svelte';
+  import PumpOffNotice from './PumpOffNotice.svelte';
   import PumpPair from './PumpPair.svelte';
   import StoveBanner from '$components/stove/StoveBanner.svelte';
   import StoveStart from '$components/stove/StoveStart.svelte';
@@ -90,7 +91,9 @@
       ? t('stripHoldLatchedShort')
       : t('stripHoldUntil', { time: formatClock(fact.holdUntil, settings.language) }),
   );
-  const showPair = $derived(!fact.sending && fact.kind !== 'unknown' && fact.kind !== 'off');
+  const showPair = $derived(
+    !fact.sending && fact.kind !== 'unknown' && fact.kind !== 'off' && fact.kind !== 'pump_off',
+  );
   const resumeText = $derived(firstWriteText(ctl.decision, settings.language));
   const notifyFailing = $derived(notifyHealth.failing && !hasNotifyAlarm(alarms));
   const draftText = $derived(
@@ -182,6 +185,7 @@
       {/if}
       <div class="sheet-actions">
         {#if view.canPause}
+          <PumpOffNotice control={ctl.control} decision={ctl.decision} variant="warn" />
           <Button onclick={() => run(() => ctl.pause())} disabled={busy} data-testid="pause">
             <Icon name="pause" size={16} />{t('pause')}
           </Button>

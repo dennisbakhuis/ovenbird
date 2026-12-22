@@ -8,6 +8,7 @@ import type { ConfigSchema, FeatureId } from '$lib/core/types';
  */
 export const GROUP_SECTION: Readonly<Record<string, SectionId>> = {
   manual: 'comfort',
+  schedule: 'comfort',
   summer: 'comfort',
   quiet: 'quiet',
   stove: 'stove',
@@ -21,11 +22,13 @@ export const GROUP_SECTION: Readonly<Record<string, SectionId>> = {
   feedback: 'heating',
   dayshift: 'heating',
   room: 'sensors',
+  grid: 'sensors',
   limits: 'protection',
   behaviour: 'protection',
   ramp: 'protection',
   cycling: 'protection',
   pump_duty: 'protection',
+  pump_pro: 'protection',
   ha: 'connections',
   mqtt: 'connections',
   history: 'data',
@@ -78,6 +81,7 @@ const FIXED_SECTION: readonly (readonly [string, SectionId])[] = [
   ['http_', 'connections'],
   ['admin_', 'connections'],
   ['operate_token', 'connections'],
+  ['read_token', 'connections'],
   ['ingress', 'connections'],
 ];
 

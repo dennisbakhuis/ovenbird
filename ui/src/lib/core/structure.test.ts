@@ -42,6 +42,7 @@ const LIB_FOLDERS = [
   'pump',
   'replay',
   'setpoint',
+  'schedule',
   'settings',
   'setup',
   'shadow',

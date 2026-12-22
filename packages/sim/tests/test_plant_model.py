@@ -272,3 +272,14 @@ def test_inlet_capacity_term_and_outlet_term_stay_separate() -> None:
     p = HeatPumpParams(k0=100.0, k_o=5.0, k_s=2.0, k_in=-1.0)
     assert hp.heat_per_hz(p, 4.0, 35.0) == pytest.approx(100.0 + 20.0 + 70.0)
     assert hp.heat_per_hz(p, 4.0, 35.0, inlet_c=30.0) == pytest.approx(160.0)
+
+
+def test_a_pump_switched_off_makes_no_heat_and_no_flow() -> None:
+    """Without power the compressor stops at once and nothing circulates or uses power."""
+    running = PlantState(t_water=35.0, t_mass=25.0, t_air=21.0, running=True, hz=40.0, run_s=900.0)
+    off, obs = step(running, PARAMS, 35.0, Exogenous(2.0), 60.0, powered=False)
+    assert not off.running
+    assert off.off_s == 60.0
+    assert (obs.compressor_freq, obs.pump_flow, obs.heat_w, obs.elec_w) == (0, 0.0, 0.0, 0.0)
+    later, _ = step(off, PARAMS, 35.0, Exogenous(2.0), 60.0, powered=False)
+    assert later.off_s == 120.0

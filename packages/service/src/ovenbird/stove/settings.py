@@ -1,19 +1,25 @@
 """Wood-stove mode settings (``control_stove_*``) and the controller configuration they give.
 
 Every field but the two switches is a :class:`~ovenbird_core.control.StoveConfig`
-setting: its default, range, unit and description come from core
-(:func:`~ovenbird.config.fromcore.core_field`). The cross-field rules are in
-:mod:`ovenbird.stove.validation`.
+setting, or for ``control_stove_power_*`` a :class:`~ovenbird_core.control.PowerConfig`
+setting (switching the pump off during an episode; its thresholds and dwell times also
+serve the summer switch's ``control_summer_power_off``): its default, range, unit and
+description come from core (:func:`~ovenbird.config.fromcore.core_field`). The
+cross-field rules are in :mod:`ovenbird.stove.validation`.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import field_validator
 
 from ovenbird.config.fromcore import FeatureSettings, core_field
-from ovenbird_core.control import StoveConfig
+from ovenbird.config.values import PowerModeName
+from ovenbird_core.control import PowerConfig, StoveConfig
+
+if TYPE_CHECKING:
+    from ovenbird.config.settings import Settings
 
 
 class StoveSettings(FeatureSettings):
@@ -28,6 +34,12 @@ class StoveSettings(FeatureSettings):
     control_stove_reference_signal
         :attr:`StoveConfig.reference <ovenbird_core.control.StoveConfig.reference>`;
         its HA entity is subscribed automatically.
+    control_stove_power_off, control_stove_power_mode, control_stove_power_off_c,
+    control_stove_power_on_c, control_stove_power_off_k, control_stove_power_on_k,
+    control_stove_power_min_off_s, control_stove_power_min_on_s
+        :class:`~ovenbird_core.control.PowerConfig`: switch the pump off during an
+        episode (off by default), the threshold mode, the absolute and relative
+        thresholds and the dwell times (shared with the summer switch's power-off).
     """
 
     control_stove_enabled: bool = False
@@ -45,6 +57,14 @@ class StoveSettings(FeatureSettings):
     control_stove_reference_signal: str | None = core_field(StoveConfig, "reference")
     control_stove_reference_floor_c: float = core_field(StoveConfig, "reference_floor_c")
     control_stove_reference_band_k: float = core_field(StoveConfig, "reference_band_k")
+    control_stove_power_off: bool = core_field(PowerConfig, "stove")
+    control_stove_power_mode: PowerModeName = core_field(PowerConfig, "mode")
+    control_stove_power_off_c: float = core_field(PowerConfig, "off_c")
+    control_stove_power_on_c: float = core_field(PowerConfig, "on_c")
+    control_stove_power_off_k: float = core_field(PowerConfig, "off_k")
+    control_stove_power_on_k: float = core_field(PowerConfig, "on_k")
+    control_stove_power_min_off_s: float = core_field(PowerConfig, "min_off_s")
+    control_stove_power_min_on_s: float = core_field(PowerConfig, "min_on_s")
 
     @field_validator("control_stove_reference_signal", mode="before")
     @classmethod
@@ -73,3 +93,31 @@ class StoveSettings(FeatureSettings):
             reference_floor_c=self.control_stove_reference_floor_c,
             reference_band_k=self.control_stove_reference_band_k,
         )
+
+
+def power_config(settings: Settings) -> PowerConfig | None:
+    """Return the pump power-off rule (``None`` while no cause switches the pump off).
+
+    Parameters
+    ----------
+    settings
+        Settings with ``control_stove_power_*``, ``control_summer_power_off`` and
+        ``control_schedule_power``.
+    """
+    stove = settings.control_stove_enabled and settings.control_stove_power_off
+    summer = settings.control_summer_enabled and settings.control_summer_power_off
+    schedule = settings.control_schedule_enabled and settings.control_schedule_power
+    if not stove and not summer and not schedule:
+        return None
+    return PowerConfig(
+        stove=stove,
+        summer=summer,
+        schedule=schedule,
+        mode=settings.control_stove_power_mode,  # type: ignore[arg-type]
+        off_c=settings.control_stove_power_off_c,
+        on_c=settings.control_stove_power_on_c,
+        off_k=settings.control_stove_power_off_k,
+        on_k=settings.control_stove_power_on_k,
+        min_off_s=settings.control_stove_power_min_off_s,
+        min_on_s=settings.control_stove_power_min_on_s,
+    )

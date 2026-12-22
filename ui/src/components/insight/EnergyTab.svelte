@@ -4,7 +4,8 @@
   them (7 days for today and week, 30 for month) and a folded "Pump wear" card with starts, running
   time and defrosts for the same range. The service reports no energy for defrosts, only their
   time, so there is no defrost kWh and the split is space heating against hot water. Loads
-  api/v1/insight/daily itself; an older service without it shows nothing (the page says so).
+  api/v1/insight/daily itself; an older service without it shows nothing (the page says so). Below
+  the daily charts the periods panel (PeriodsPanel) shows the months, years and heating seasons.
 
   Props: missing (bindable, true once the endpoint turns out not to exist).
   A11y: the range switch is a pressed-button group; the figures are a list; the charts carry their
@@ -26,6 +27,7 @@
   } from '$lib/house/insight';
   import { createInsight } from '$lib/house/useInsight.svelte';
   import InsightCharts from './InsightCharts.svelte';
+  import PeriodsPanel from './PeriodsPanel.svelte';
 
   let { missing = $bindable(false) }: { missing?: boolean } = $props();
 
@@ -124,6 +126,8 @@
       only={['electric', 'heat', 'dhw', 'cop', 'comfort']}
       help="insights.daily"
     />
+
+    <PeriodsPanel />
 
     <Card testid="energy-wear-card">
       <Details summary={t('energyWear')} id="energy-wear" icon="pump" testid="energy-wear">

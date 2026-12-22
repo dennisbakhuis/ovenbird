@@ -324,7 +324,9 @@ class HoldsMixin(EnvelopeMixin):
     def _detect_foreign(self, now: Instant, read: Reader, board: HeishaMonStatus | None) -> None:
         """Raise on a foreign writer or board restart seen in what the pump reports.
 
-        The pump values are compared with the last verified ones.
+        The pump values are compared with the last verified ones. A power change ovenbird
+        did not make is the wall panel, never a foreign writer: the verified power value
+        is only forgotten.
 
         Parameters
         ----------
@@ -350,6 +352,9 @@ class HoldsMixin(EnvelopeMixin):
             if reported is None or reported == value:
                 continue
             if kind is IntentKind.WATER_SETPOINT and self._rule_correction(value, reported, now):
+                continue
+            if kind is IntentKind.PUMP_POWER:
+                del self._verified[kind]
                 continue
             if recent_restart:
                 del self._verified[kind]

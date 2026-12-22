@@ -33,9 +33,22 @@ from ovenbird_harness.faults.link import (
     HeishaMonRestart,
     TopicStale,
 )
+from ovenbird_harness.faults.options import (
+    QuietDefrostDefault,
+    RoomCorrectionWide,
+    RoomFallback,
+    SoftStartRestart,
+)
+from ovenbird_harness.faults.power import (
+    StovePowerCompressor,
+    StovePowerHold,
+    StovePowerResume,
+    StovePowerWallOn,
+)
 from ovenbird_harness.faults.pump import (
     DhwRun,
     ModeChange,
+    WallPanel,
 )
 from ovenbird_harness.faults.room import (
     HaLinkDown,
@@ -53,6 +66,7 @@ from ovenbird_harness.faults.scenario import (
     _iso,
 )
 from ovenbird_harness.faults.stove import StoveEvening
+from ovenbird_harness.faults.timeschedule import SchedulePowerNight, ScheduleRestart
 
 SCENARIOS: Final[dict[str, Callable[[], Scenario]]] = {
     "heishamon_restart": HeishaMonRestart,
@@ -73,6 +87,17 @@ SCENARIOS: Final[dict[str, Callable[[], Scenario]]] = {
     "stove_evening": StoveEvening,
     "envelope_correction": EnvelopeCorrection,
     "room_sensor_fails_high": RoomSensorFailsHigh,
+    "wall_panel": WallPanel,
+    "stove_power_hold": StovePowerHold,
+    "stove_power_wall_on": StovePowerWallOn,
+    "stove_power_compressor": StovePowerCompressor,
+    "stove_power_resume": StovePowerResume,
+    "room_correction_wide": RoomCorrectionWide,
+    "soft_start_restart": SoftStartRestart,
+    "quiet_defrost_default": QuietDefrostDefault,
+    "room_fallback": RoomFallback,
+    "schedule_power_night": SchedulePowerNight,
+    "schedule_restart": ScheduleRestart,
 }
 HA_SCENARIOS: Final = frozenset(
     {
@@ -81,6 +106,7 @@ HA_SCENARIOS: Final = frozenset(
         "room_sensor_dies_warm",
         "ha_reread_fails",
         "room_sensor_fails_high",
+        "room_fallback",
     }
 )
 

@@ -42,11 +42,16 @@
 
   const SETTINGS = ['notify_min_severity', 'notify_events', 'notify_language'] as const;
   const COLD = ['safety_room_floor_k', 'safety_room_floor_sustain_s'];
+  const board = $derived(
+    schema.groups
+      .flatMap((group) => (group.id === 'monitors' ? group.fields : []))
+      .filter((id) => id.startsWith('board_')),
+  );
   const known = $derived(SETTINGS.filter((id) => schema.fields[id]));
   const monitors = $derived(
     schema.groups
       .flatMap((group) => (group.id === 'monitors' ? group.fields : []))
-      .filter((id) => !id.startsWith('safety_starts_')),
+      .filter((id) => !id.startsWith('safety_starts_') && !id.startsWith('board_')),
   );
 
   let status = $state<NotificationStatus | null | undefined>(undefined);
@@ -137,6 +142,16 @@
     title={t('alertsDefrost')}
     icon="snowflake"
     testid="defrost-monitor"
+  />
+  <FieldGroup
+    {schema}
+    {config}
+    groups={['monitors']}
+    only={board}
+    collapsed
+    title={t('alertsBoard')}
+    icon="cpu"
+    testid="board-monitor"
   />
 </Card>
 

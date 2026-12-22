@@ -16,6 +16,9 @@ export const settings = {
   group_cycling: 'Minimum run',
   group_pump: 'Pump features',
   group_pump_duty: 'Pump duty',
+  group_pump_pro: 'Pro mode',
+  proModeWarning:
+    'Pro mode lets an administrator change seven more of the pump’s own settings on the Heat pump page (in expert view), and force a defrost or reset a pump error. These change how the pump itself behaves, outside ovenbird’s control. Every change is still checked, spaced, counted and logged.',
   group_stove: 'Wood stove',
   group_quiet: 'Quiet mode',
   group_emitter: 'Heating type',
@@ -110,6 +113,11 @@ export const settings = {
   check_liveness_is_room: 'The room sensor cannot be one of its own liveness signals.',
   check_crosscheck_is_room: 'The cross-check sensor must differ from the room sensor.',
   check_signal_not_temperature: 'The signal {signal} is not a temperature in °C.',
+  check_grid_power_ambiguous:
+    'Use either one net grid power signal or the import and export pair, not both.',
+  check_grid_power_incomplete: 'Grid import and export power come as a pair: choose both.',
+  check_grid_unit:
+    'The MQTT input {signal} is read as a {quantity}: give it a unit ovenbird can convert (W, kW, MW or Wh, kWh, MWh).',
   check_signal_unknown: 'The service does not know the signal {signal}.',
   check_stove_hysteresis:
     'The exit hysteresis may not be larger than the start threshold above comfort: wood-stove mode would only end below the comfort temperature.',
@@ -121,6 +129,8 @@ export const settings = {
   check_curve_range:
     'Water temperatures of the curve must lie between the minimum setpoint ({min} °C) and the maximum supply ({max} °C).',
   check_integral_above_output: 'The integral limit may not exceed the output limit.',
+  check_upper_limit_needs_pro:
+    'An upward correction limit above {max} K needs pro mode for pump settings (Settings → Protection). Switch pro mode on, or lower the limit to {max} K or less before switching pro mode off.',
   check_ramp_below_envelope:
     'The start ramp may not reach more than {max} K below the curve (the safety envelope).',
   check_location_pair: 'Fill in both latitude and longitude, or neither.',
@@ -304,6 +314,10 @@ export const settings = {
   roomNowValue: 'Room now {value} °C',
   roomNowLabel: 'Room now',
   roomSensorBehaviour: 'Sensor behaviour',
+  gridSolarTitle: 'Grid & solar',
+  gridSolarIntro:
+    'Optional: the electricity meter and the solar panels, from Home Assistant. ovenbird stores them with the rest of the history; nothing in the control uses them yet.',
+  group_grid: 'Grid & solar',
   curveReadPoint: 'Point {n}: {water} °C water at {outside} °C outside',
   curveReadNow: 'Today at {outside} °C outside the curve gives',
   curveReadIssued: 'sent {water} °C',
@@ -552,4 +566,7 @@ export const settings = {
   quickResumeStale:
     'A quick change from earlier waits with your unsaved changes until you check and apply.',
   previewOpenReplay: 'Open in Replay',
+  appliedBut_pump_off: 'But the pump is switched off, so nothing is sent to it now.',
+  check_power_hysteresis:
+    'The switch-on threshold must lie below the switch-off threshold, or the pump would switch back and forth.',
 };

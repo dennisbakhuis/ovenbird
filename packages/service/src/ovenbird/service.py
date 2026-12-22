@@ -55,9 +55,11 @@ from ovenbird.control.monitors import SafetyMonitor, monitor_config
 from ovenbird.control.persist import load_state, restore_adapter
 from ovenbird.control.roomtarget import TargetLimits, load_away, load_boost
 from ovenbird.control.starts import start_counter
+from ovenbird.grid.day import GridConfig
 from ovenbird.ha import REFRESH_INTERVAL_S, Connector, HaInput
 from ovenbird.history import HistoryWriter
 from ovenbird.history.archive import AlarmHook, ConfigSource, MonthArchiver, clean_build_folders
+from ovenbird.history.days import DailyBook
 from ovenbird.history.journal import latest_decision
 from ovenbird.hotwater import dhw_installed
 from ovenbird.instance import Endpoint, InstanceLock, probe_host
@@ -70,10 +72,12 @@ from ovenbird.runtime import Runtime
 from ovenbird.signals import signal_candidates
 from ovenbird.stove.request import load_request
 from ovenbird.system.about import record_start
+from ovenbird.system.boardalarms import board_alarm_hook, watch_board_alarms
 from ovenbird.system.facts import Facts
 from ovenbird.trial.release import ReleaseManager
 from ovenbird.trial.supervision import Supervision
 from ovenbird.weather import WeatherProvider, WeatherService, build_provider
+from ovenbird.weather.service import build_archive
 from ovenbird_core import StateStore
 from ovenbird_core.control import Mode, OvenbirdController
 
@@ -173,12 +177,23 @@ class EmbeddedServer(uvicorn.Server):
         return None
 
 
+def build_daily_book(settings: Settings) -> DailyBook:
+    """Return the keeper of the ``daily`` table, set to the time zone and grid signals."""
+    book = DailyBook(settings.archive_dir, timezone=settings.control_timezone)
+    book.configure(timezone=settings.control_timezone, grid=GridConfig.from_settings(settings))
+    return book
+
+
 def follow_retention(writer: HistoryWriter) -> Callable[[Settings], None]:
     """Return a reconfigure hook that hands changed retention and archive settings to the writer."""
 
     def follow(settings: Settings) -> None:
         """Apply a new retention and archive configuration to the history writer."""
         writer.set_retention(settings.history_retention(), settings.history_journal_days())
+        if isinstance(writer.daily, DailyBook):
+            writer.daily.configure(
+                timezone=settings.control_timezone, grid=GridConfig.from_settings(settings)
+            )
         if writer.archiver is not None:
             writer.archiver.configure(
                 enabled=settings.history_archive_enabled, timezone=settings.control_timezone
@@ -259,17 +274,20 @@ def build_writer[W: HistoryWriter](
         journal_days=settings.history_journal_days(),
         wall=time.time if wall is None else wall,
         archiver=archiver,
+        daily=build_daily_book(settings),
     )
 
 
 def build_runtime(settings: Settings, clock: Clock, writer: HistoryWriter | None) -> Runtime:
     """Build the shared runtime: state store with the settings' staleness policy, clock, history."""
-    return Runtime(
+    runtime = Runtime(
         StateStore(settings.staleness_policy()),
         clock=clock,
         history=writer,
         ha_enabled=settings.ha_enabled,
     )
+    runtime.grid = settings.grid_power()
+    return runtime
 
 
 @dataclass
@@ -503,6 +521,8 @@ def build_control(
         desired=lambda: loop.desired_setpoint,
         room_shift=loop.room_shift,
         lowered_target=loop.lowered_target,
+        pump_off_panel=lambda: loop.pump_off_panel,
+        pump_off_by=lambda: loop.pump_off_by,
         starts=start_counter(store, now.wall.timestamp(), config.compressor_min_hz),
         interval_s=settings.safety_interval_s,
         sleep=sleep,
@@ -536,12 +556,15 @@ def ha_follower(ha: HaInput, runtime: Runtime) -> Callable[[Settings], None]:
     def hook(settings: Settings) -> None:
         """Apply a new Home Assistant configuration to the connection."""
         runtime.ha_enabled = settings.ha_enabled
+        runtime.grid = settings.grid_power()
         ha.configure(
             settings.ha_url,
             settings.ha_token,
             settings.ha_subscriptions,
             attributes=settings.ha_attributes,
             temperature=settings.ha_temperature_signals,
+            power=settings.ha_power_signals,
+            energy=settings.ha_energy_signals,
         )
 
     return hook
@@ -609,6 +632,8 @@ def build_service(
         runtime,
         attributes=settings.ha_attributes,
         temperature=settings.ha_temperature_signals,
+        power=settings.ha_power_signals,
+        energy=settings.ha_energy_signals,
         connector=ha_connector,
         refresh_interval=REFRESH_INTERVAL_S / settings.clock_speed,
     )
@@ -627,6 +652,15 @@ def build_service(
     )
     if writer.archiver is not None:
         writer.archiver.alarm = archive_alarms(control.alarms, clock)
+    runtime.board.attach(facts, lambda: manager.settings.control_timezone)
+    runtime.board_hook = board_alarm_hook(
+        runtime.board, control.alarms, clock, lambda: manager.settings.board_limits()
+    )
+    board_hook = runtime.board_hook
+    control.reconfigure_hooks.append(lambda applied: board_hook(applied.board_limits()))
+    components.append(
+        Component("board-alarms", functools.partial(watch_board_alarms, board_hook, sleeper(clock)))
+    )
     supervision = Supervision(
         runtime, lambda: manager.settings, control, manager, None, facts, started, starts
     )
@@ -665,6 +699,8 @@ def build_service(
         home=lambda: ha.home,
         sleep=sleeper(clock),
         history_path=settings.history_path,
+        archive=build_archive(settings) if weather_provider is None else None,
+        day_sink=writer,
     )
     runtime.weather_check = weather.status
     control.reconfigure_hooks.append(weather.reconfigure)

@@ -126,6 +126,18 @@ export const features = {
   group_dayshift: 'Sun day shift',
   group_summer: 'Summer switch',
   group_manual: 'Boost and away',
+  group_schedule: 'Time schedule',
+  check_schedule_value:
+    'A schedule entry has a value that does not fit its action: comfort and setback take none, a room target 10 to 25 °C, quiet a level 0 to 3, a switch off or on.',
+  check_schedule_condition:
+    'A schedule entry’s conditions leave no room: “above” must be lower than “below” for the same temperature.',
+  check_schedule_id_repeated: 'Schedule entry {id} is listed twice.',
+  check_schedule_clash:
+    'Schedule entries {other} and {id} set the same thing at the same time on a common day. Move one of them or remove it.',
+  check_schedule_power_off:
+    'Schedule entry {id} switches the pump. Allow the schedule to switch the pump first, or disable that entry.',
+  check_schedule_power_never_on:
+    'Schedule entry {id} switches the pump off and no entry switches it on again: the pump stays off until you change the schedule. Add a pump-on entry, or confirm that this is what you want.',
   check_dayshift_windows:
     'The times do not fit: the day must start before it ends, and the night must run from its start to its end and give the room time to warm up before the next day.',
   check_dayshift_on_needs_ack:
@@ -144,6 +156,12 @@ export const features = {
   explain_reason_summer:
     'The summer switch is holding the water at its minimum because it has been warm outside for a while.',
   term_room_target: 'Boost or away',
+  term_schedule: 'Time schedule',
+  reason_schedule: 'Time schedule',
+  explain_reason_schedule:
+    'The time schedule sets another room target than comfort right now (a setback or a target of its own), so the water follows that target.',
+  alarm_schedule: 'Time schedule',
+  alarmText_schedule: 'An entry of the time schedule took effect.',
   term_summer: 'Summer switch',
   alarm_compressor_starts: 'Many compressor starts',
   alarmText_compressor_starts: 'The compressor started more often than the limit allows.',
@@ -234,13 +252,18 @@ export const features = {
   'cfg.control_quiet_start_minutes.help': 'How long the heat pump stays quiet after a start.',
   'cfg.control_quiet_start_level.label': 'Quiet level after a start',
   'cfg.control_quiet_start_level.help':
-    'From 1 to 3. A higher level is quieter and caps the compressor more. A defrost keeps the level it had.',
+    'From 1 to 3. A higher level is quieter and caps the compressor more. During a defrost see the next setting.',
   'cfg.control_quiet_start_arm.label': 'Set before the start',
   'cfg.control_quiet_start_arm.help':
     'Sets quiet mode as soon as a run ends, so the next start is already quiet. Without it, quiet mode follows the start by a minute or more and misses part of the first burst.',
   'cfg.control_quiet_start_min_outside_c.label': 'Not below outside temperature',
   'cfg.control_quiet_start_min_outside_c.help':
     'Below this outside temperature quiet mode is not used around a start, so a start on a cold night gets full power.',
+  'cfg.control_quiet_start_defrost.label': 'Quiet level during a defrost',
+  'cfg.control_quiet_start_defrost.help':
+    'Keep the level it had, or go back to the scheduled level (0 outside the quiet windows) while the heat pump defrosts, as HeishaMoNR does, so the defrost runs at full power. The level is sent when the defrost starts.',
+  'cfg.control_quiet_start_defrost.opt.keep': 'Keep the level',
+  'cfg.control_quiet_start_defrost.opt.default_level': 'Scheduled level (as HeishaMoNR)',
   'cfg.control_cycling_max_raise_k.label': 'Largest raise against stopping',
   'cfg.control_cycling_max_raise_k.help':
     'How many K above the curve the water temperature may be raised to stop the compressor switching off early.',
@@ -252,4 +275,19 @@ export const features = {
   'cfg.safety_starts_per_day_max.label': 'Most starts per day',
   'cfg.safety_starts_per_day_max.help':
     'The alarm goes off when this is exceeded within 24 hours (default 30). A restart after a defrost does not count.',
+  'cfg.control_schedule_enabled.label': 'Time schedule',
+  'cfg.control_schedule_enabled.help':
+    'Weekly entries that set the room target (comfort, setback or a temperature), the quiet level, the pump’s power or switch features on and off at set times. What an entry sets lasts until the next entry of the same kind.',
+  'cfg.control_schedule_entries.label': 'Schedule entries',
+  'cfg.control_schedule_entries.help':
+    'Up to 16 entries, each with weekdays, a time, an action and optional conditions on the outside or room temperature. Times follow the time zone, also across daylight saving time.',
+  'cfg.control_schedule_power.label': 'Let the schedule switch the pump',
+  'cfg.control_schedule_power.help':
+    'Allow entries that switch the pump off and on. The panel stays in charge: a pump switched on at the wall stays on until the scheduled off period ends. Uses the shortest times of the wood-stove block.',
+  'cfg.control_schedule_setback_k.label': 'Setback',
+  'cfg.control_schedule_setback_k.help':
+    'How far a setback entry lowers the comfort target (default 2 K).',
+  'cfg.control_schedule_recheck_s.label': 'Check conditions every',
+  'cfg.control_schedule_recheck_s.help':
+    'An entry with conditions is checked when it takes effect and again at this interval (default 30 min), so a temperature near the limit does not flip it back and forth.',
 };

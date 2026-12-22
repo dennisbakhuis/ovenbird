@@ -34,6 +34,20 @@ export const fields = {
   'cfg.control_room_crosscheck_signal.label': 'Cross-check sensor',
   'cfg.control_room_crosscheck_signal.help':
     'A second temperature that must roughly agree with the room sensor. If it does not, room correction is paused.',
+  'cfg.control_room_fallback_enabled.label': 'Fall back to the pump thermostat',
+  'cfg.control_room_fallback_enabled.help':
+    "When the room sensor has given no trusted value for hours, use the heat pump's own room thermostat (the remote control's temperature) for room correction, as HeishaMoNR does. Only while the thermostat reports a plausible value that changes, and never to detect the wood stove or to switch the pump off. The room sensor takes over again as soon as it reports.",
+  'cfg.control_room_fallback_after_s.label': 'Fall back after',
+  'cfg.control_room_fallback_after_s.help':
+    'How long the room sensor must have been silent or untrusted before the thermostat is used.',
+  'cfg.control_room_fallback_min_c.label': 'Thermostat lowest plausible',
+  'cfg.control_room_fallback_min_c.help':
+    'A thermostat value below this is not used. A zone without a thermostat reports a fixed value such as −128.',
+  'cfg.control_room_fallback_max_c.label': 'Thermostat highest plausible',
+  'cfg.control_room_fallback_max_c.help': 'A thermostat value above this is not used.',
+  'cfg.control_room_fallback_max_held_s.label': 'Thermostat may stay unchanged',
+  'cfg.control_room_fallback_max_held_s.help':
+    'A thermostat value that has not changed for longer than this is not used: it is probably a fixed default, not a measurement.',
   'cfg.control_comfort_c.label': 'Comfort target',
   'cfg.control_comfort_c.help': 'The room temperature the controller aims for.',
   'cfg.control_weather_compensation.label': 'Weather compensation',
@@ -53,7 +67,10 @@ export const fields = {
     'How slowly the correction builds up to remove a lasting room error. 0 switches the integral part off.',
   'cfg.control_feedback_output_limit_k.label': 'Correction limit',
   'cfg.control_feedback_output_limit_k.help':
-    'The most the room correction may add to or take off the heating curve, in K.',
+    'The most the room correction may take off the heating curve, in K, and also the most it may add unless an upward limit is set.',
+  'cfg.control_feedback_upper_limit_k.label': 'Upward correction limit',
+  'cfg.control_feedback_upper_limit_k.help':
+    'The most the room correction may add to the heating curve when the room is too cold, in K (up to 15). Empty uses the correction limit. HeishaMoNR raises the water by up to about 15 K when a room is far too cold; above 5 K needs pro mode for pump settings (Settings → Protection) and you are asked to confirm. Pro mode cannot be switched off while this limit is above 5 K. The maximum supply temperature and the safety band still apply.',
   'cfg.control_feedback_integral_limit_k.label': 'Integral limit',
   'cfg.control_feedback_integral_limit_k.help':
     'The most the integral part may contribute, in K. It cannot exceed the correction limit.',
@@ -93,6 +110,24 @@ export const fields = {
   'cfg.control_ramp_release_k_per_h.label': 'Slow start release speed',
   'cfg.control_ramp_release_k_per_h.help':
     'How fast the setpoint climbs back to the curve, in K per hour.',
+  'cfg.control_ramp_restart.label': 'Wait until the compressor slows down',
+  'cfg.control_ramp_restart.help':
+    "When the hold time ends while the compressor still runs fast, start the hold again, as HeishaMoNR's soft start does. The water setpoint then stays just under the outlet until the compressor has settled.",
+  'cfg.control_ramp_relaxed_hz.label': 'Settled below',
+  'cfg.control_ramp_relaxed_hz.help':
+    'The compressor counts as settled at or below this frequency (21 Hz for most units).',
+  'cfg.control_ramp_tcap.label': 'T-CAP heat pump',
+  'cfg.control_ramp_tcap.help':
+    'A high-capacity T-CAP unit settles at a higher frequency when it is cold outside.',
+  'cfg.control_ramp_tcap_hz.label': 'T-CAP settled below',
+  'cfg.control_ramp_tcap_hz.help':
+    'The settled frequency of a T-CAP unit below the T-CAP outside temperature (36 Hz).',
+  'cfg.control_ramp_tcap_below_c.label': 'T-CAP below outside temperature',
+  'cfg.control_ramp_tcap_below_c.help':
+    'Below this outside temperature a T-CAP unit uses its own settled frequency.',
+  'cfg.control_ramp_max_restarts.label': 'Most hold restarts',
+  'cfg.control_ramp_max_restarts.help':
+    'How often the hold may start again in one run before the setpoint is released anyway.',
   'cfg.control_cycling_enabled.label': 'Minimum run',
   'cfg.control_cycling_enabled.help':
     'Keeps the setpoint high enough early in a run so the pump does not stop and restart. Switching it off raises a warning.',
@@ -149,6 +184,9 @@ export const fields = {
   'cfg.command_pump_duty_min.help': 'Hard lower limit for commanded pump duty.',
   'cfg.command_pump_duty_max.label': 'Highest pump duty allowed',
   'cfg.command_pump_duty_max.help': 'Hard upper limit for commanded pump duty.',
+  'cfg.pump_pro_enabled.label': 'Pro mode for pump settings',
+  'cfg.pump_pro_enabled.help':
+    'Allows changing quiet mode priority, powerful mode, holiday mode and the backup heater settings on the pump, and the one-time actions force defrost and error reset. Off by default.',
   'cfg.hot_water.label': 'Hot water',
   'cfg.hot_water.help':
     'Whether the app shows hot water, the pump heating a tank. Automatic follows what the pump reports. Hidden, a hot-water run still shows, as “Pump busy elsewhere”. It changes nothing in how ovenbird controls the pump.',
@@ -228,6 +266,7 @@ export const fields = {
   'cfg.mqtt_tls.label': 'MQTT over TLS',
   'cfg.mqtt_username.label': 'MQTT user name',
   'cfg.operate_token.label': 'Operate token',
+  'cfg.read_token.label': 'Read-only token',
   'cfg.safety_defrost_max_s.label': 'Longest defrost',
   'cfg.safety_flow_sustain_s.label': 'Low flow duration',
   'cfg.safety_interval_s.label': 'Safety check interval',
@@ -310,6 +349,12 @@ export const fields = {
   'cfg.house_window_orientation.opt.south': 'South',
   'cfg.house_window_orientation.opt.west': 'West',
   'cfg.house_window_orientation.opt.mixed': 'Mixed',
+  'cfg.insight_hdd_base_c.label': 'Degree day base temperature',
+  'cfg.insight_hdd_base_c.help':
+    'Outside mean below this temperature counts as heating need in the degree days on Insights → Energy (default 18 °C). A change applies to the whole history.',
+  'cfg.insight_hdd_weighted.label': 'Weighted degree days (Dutch)',
+  'cfg.insight_hdd_weighted.help':
+    'Weigh each day’s degree days by season: 0.8 from April to September, 1.0 in March and October, 1.1 from November to February.',
   'cfg.house_occupants.label': 'Occupants',
   'cfg.house_occupants.help':
     'How many people live in the house. People give off heat, which is a starting point for the heat-loss estimate.',
@@ -343,4 +388,57 @@ export const fields = {
   'cfg.control_outside_max_deviation_k.label': 'Outside sensor may differ from the pump by',
   'cfg.control_outside_max_deviation_k.help':
     "How far the chosen sensor may be from the pump's own outside sensor. Further apart, one of the two is wrong and the curve uses the pump's sensor until they agree again.",
+  'cfg.grid_import_energy_signals.label': 'Grid import counters',
+  'cfg.grid_import_energy_signals.help':
+    'Meter counters (Wh or kWh) of the energy the house draws from the grid. Choose both tariffs (1 and 2) when your meter has them; they are added up.',
+  'cfg.grid_export_energy_signals.label': 'Grid export counters',
+  'cfg.grid_export_energy_signals.help':
+    'Meter counters (Wh or kWh) of the energy the house feeds back into the grid. Choose both tariffs when your meter has them.',
+  'cfg.grid_import_power_signal.label': 'Grid import power',
+  'cfg.grid_import_power_signal.help':
+    'Momentary power (W or kW) drawn from the grid. Choose it together with the export power, or use one net power below.',
+  'cfg.grid_export_power_signal.label': 'Grid export power',
+  'cfg.grid_export_power_signal.help':
+    'Momentary power (W or kW) fed into the grid. Choose it together with the import power.',
+  'cfg.grid_net_power_signal.label': 'Grid net power',
+  'cfg.grid_net_power_signal.help':
+    'One signed grid power (W or kW) instead of the import and export pair. Say below which direction a positive value means.',
+  'cfg.grid_net_positive.label': 'Positive net power means',
+  'cfg.grid_net_positive.help':
+    'Most meters count power drawn from the grid as positive. Choose Export when yours is the other way round.',
+  'cfg.grid_net_positive.opt.import': 'Import (drawing from the grid)',
+  'cfg.grid_net_positive.opt.export': 'Export (feeding the grid)',
+  'cfg.pv_power_signal.label': 'Solar power',
+  'cfg.pv_power_signal.help': 'Momentary power (W or kW) of the solar panels.',
+  'cfg.pv_energy_signal.label': 'Solar energy counter',
+  'cfg.pv_energy_signal.help': 'Counter (Wh or kWh) of the energy the solar panels produced.',
+  'cfg.control_stove_power_off.label': 'Switch the pump off during a wood-stove episode',
+  'cfg.control_stove_power_off.help':
+    'While the stove warms the room to the switch-off value or higher, ovenbird switches the pump off and on again below the switch-on value. Off by default. The pump keeps its own frost protection while it has power.',
+  'cfg.control_stove_power_mode.label': 'Thresholds are',
+  'cfg.control_stove_power_mode.help':
+    'Absolute: fixed room temperatures. Relative: a margin above the room target in effect (comfort plus a boost or away), so the thresholds move along with it.',
+  'cfg.control_stove_power_mode.opt.absolute': 'Absolute (°C)',
+  'cfg.control_stove_power_mode.opt.relative': 'Relative to the room target (K)',
+  'cfg.control_stove_power_off_c.label': 'Switch off at or above',
+  'cfg.control_stove_power_off_c.help':
+    'The pump is switched off while the room is above this temperature.',
+  'cfg.control_stove_power_on_c.label': 'Switch on again below',
+  'cfg.control_stove_power_on_c.help':
+    'The pump is switched on again when the room is below this temperature. Keep it below the switch-off value.',
+  'cfg.control_stove_power_off_k.label': 'Switch off above target by',
+  'cfg.control_stove_power_off_k.help':
+    'The pump is switched off when the room is this many K above the room target in effect.',
+  'cfg.control_stove_power_on_k.label': 'Switch on again above target by',
+  'cfg.control_stove_power_on_k.help':
+    'The pump is switched on again when the room is less than this many K above the room target. Keep it below the switch-off margin.',
+  'cfg.control_stove_power_min_off_s.label': 'Shortest time off',
+  'cfg.control_stove_power_min_off_s.help':
+    'Once switched off, the pump stays off at least this long. Also used for the summer switch.',
+  'cfg.control_stove_power_min_on_s.label': 'Shortest time on',
+  'cfg.control_stove_power_min_on_s.help':
+    'Once switched on, the pump stays on at least this long before ovenbird may switch it off again. Also used for the summer switch.',
+  'cfg.control_summer_power_off.label': 'Switch the pump off in summer',
+  'cfg.control_summer_power_off.help':
+    'While the summer switch is on, ovenbird switches the pump off and on again when it ends. Uses the shortest times of the wood-stove block. The pump keeps its own frost protection while it has power.',
 };

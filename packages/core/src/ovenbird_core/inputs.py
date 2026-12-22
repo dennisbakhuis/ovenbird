@@ -17,7 +17,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from ovenbird_core.catalogue import CATALOGUE, MAIN_PREFIX
 from ovenbird_core.heishamon import (
@@ -57,6 +57,26 @@ TEMPERATURE_UNITS: Final = {
     KELVIN: KELVIN,
 }
 KELVIN_OFFSET: Final = 273.15
+WATT: Final = "W"
+KILOWATT: Final = "kW"
+MEGAWATT: Final = "MW"
+WATT_HOUR: Final = "Wh"
+KILOWATT_HOUR: Final = "kWh"
+MEGAWATT_HOUR: Final = "MWh"
+WATTS_PER_KILOWATT: Final = 1000.0
+POWER_FACTORS: Final = {
+    WATT: 1.0,
+    KILOWATT: WATTS_PER_KILOWATT,
+    MEGAWATT: WATTS_PER_KILOWATT * WATTS_PER_KILOWATT,
+}
+ENERGY_FACTORS: Final = {
+    WATT_HOUR: 1.0 / WATTS_PER_KILOWATT,
+    KILOWATT_HOUR: 1.0,
+    MEGAWATT_HOUR: WATTS_PER_KILOWATT,
+}
+POWER: Final = "power"
+ENERGY: Final = "energy"
+type Quantity = Literal["power", "energy"]
 CONVERTED_DECIMALS: Final = 2
 MQTT_SIGNAL_PREFIX: Final = "mqtt/"
 DERIVED_SIGNAL_PREFIX: Final = "derived/"
@@ -130,6 +150,70 @@ def to_celsius(value: float, unit: str) -> float:
     raise ValueError(f"not a temperature unit: {unit!r}")
 
 
+def to_canonical(value: float, unit: str | None, quantity: Quantity) -> tuple[float, str] | None:
+    """Convert a power to W or an energy to kWh.
+
+    Parameters
+    ----------
+    value
+        Number in ``unit``.
+    unit
+        Reported unit (``W``, ``kW``, ``MW``; ``Wh``, ``kWh``, ``MWh``), surrounding
+        spaces ignored.
+    quantity
+        ``power`` (result in W) or ``energy`` (result in kWh).
+
+    Returns
+    -------
+    tuple or None
+        ``(value, canonical unit)``; ``None`` when ``unit`` does not fit ``quantity``.
+    """
+    factors = POWER_FACTORS if quantity == POWER else ENERGY_FACTORS
+    canonical = WATT if quantity == POWER else KILOWATT_HOUR
+    factor = factors.get(unit.strip()) if unit is not None else None
+    if factor is None:
+        return None
+    return value * factor, canonical
+
+
+def quantity_unit_error(
+    signal: SignalId,
+    quantity: Quantity,
+    unit: str | None,
+    text: str,
+    instant: Instant,
+    *,
+    retained: bool = False,
+) -> ParseError:
+    """Return the error of a power or energy value whose unit cannot be converted.
+
+    Parameters
+    ----------
+    signal
+        Signal of the value.
+    quantity
+        ``power`` or ``energy``.
+    unit
+        The reported unit, ``None`` when there is none.
+    text
+        The payload, echoed in the error.
+    instant
+        Receipt time.
+    retained
+        Whether the value came from the broker's retained store.
+    """
+    known = ", ".join(POWER_FACTORS if quantity == POWER else ENERGY_FACTORS)
+    what = "no unit" if unit is None else f"the unit {unit!r}"
+    return ParseError(
+        signal,
+        ParseErrorKind.UNIT,
+        echo(text),
+        f"{what} is not a {quantity} unit ({known}); the value is not used",
+        instant,
+        retained,
+    )
+
+
 def mqtt_signal(topic: str) -> SignalId:
     """Return the default signal id of a plain MQTT topic (``mqtt/<topic>``)."""
     return MQTT_SIGNAL_PREFIX + topic
@@ -184,6 +268,7 @@ def ha_reading(
     last_updated: datetime | None = None,
     last_changed: datetime | None = None,
     attribute: str | None = None,
+    quantity: Quantity | None = None,
 ) -> Reading | ParseError:
     """Build a reading from one Home Assistant state.
 
@@ -210,12 +295,17 @@ def ha_reading(
     attribute
         The attribute the state was read from; the signal is then
         ``ha/<entity_id>#<attribute>``.
+    quantity
+        ``power`` or ``energy`` for a grid or solar input: a number in kW or MW
+        becomes W, one in Wh or MWh becomes kWh (``source_unit`` keeps the reported
+        unit). A number in any other unit, or without one, is refused.
 
     Returns
     -------
     Reading or ParseError
         A numeric reading when the state is a finite number, a text reading for
-        other states, and an ``unavailable`` error for HA's placeholder states.
+        other states, an ``unavailable`` error for HA's placeholder states and a
+        ``unit`` error for a power or energy number in a unit that does not fit.
     """
     signal = (
         ha_signal(entity_id) if attribute is None else ha_attribute_signal(entity_id, attribute)
@@ -231,6 +321,13 @@ def ha_reading(
     if number is not None and canonical is not None and (canonical, unit) != (CELSIUS, CELSIUS):
         value = round(to_celsius(number, canonical), CONVERTED_DECIMALS)
         source_unit, unit = unit, CELSIUS
+    if number is not None and quantity is not None:
+        converted = to_canonical(number, unit, quantity)
+        if converted is None:
+            return quantity_unit_error(signal, quantity, unit, state, instant)
+        if converted[1] != unit:
+            value = round(converted[0], CONVERTED_DECIMALS + 1)
+            source_unit, unit = unit, converted[1]
     return Reading(
         signal,
         value,
@@ -296,16 +393,33 @@ class MqttSignal:
     unit
         Unit of the value.
     minimum, maximum
-        Inclusive plausibility range.
+        Inclusive plausibility range, in ``unit``.
+    quantity
+        ``power`` or ``energy`` for a grid or solar input: the value is converted to
+        W or kWh as an HA one is (:func:`ha_reading`), and refused when ``unit`` does
+        not fit.
     """
 
     signal: SignalId
     unit: str | None = None
     minimum: float | None = None
     maximum: float | None = None
+    quantity: Quantity | None = None
 
     def parse(self, message: MqttMessage) -> Reading | ParseError:
-        """Parse one delivery on this topic."""
+        """Parse one delivery on this topic.
+
+        Parameters
+        ----------
+        message
+            The delivery.
+
+        Returns
+        -------
+        Reading or ParseError
+            The number (converted to W or kWh for a grid or solar input), or why the
+            payload is unusable.
+        """
         text = decode_payload(message.payload)
         if text is None:
             return ParseError(
@@ -337,8 +451,30 @@ class MqttSignal:
                 message.instant,
                 message.retained,
             )
+        if self.quantity is None:
+            return Reading(
+                self.signal, number, self.unit, message.instant, SourceKind.MQTT, message.retained
+            )
+        converted = to_canonical(number, self.unit, self.quantity)
+        if converted is None:
+            return quantity_unit_error(
+                self.signal,
+                self.quantity,
+                self.unit,
+                text,
+                message.instant,
+                retained=message.retained,
+            )
+        value, unit = converted
+        changed = unit != self.unit
         return Reading(
-            self.signal, number, self.unit, message.instant, SourceKind.MQTT, message.retained
+            self.signal,
+            round(value, CONVERTED_DECIMALS + 1) if changed else number,
+            unit,
+            message.instant,
+            SourceKind.MQTT,
+            message.retained,
+            source_unit=self.unit if changed else None,
         )
 
 

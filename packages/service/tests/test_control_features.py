@@ -16,6 +16,7 @@ from ovenbird.config import Settings
 from ovenbird.configstore import ConfigManager, schema_payload
 from ovenbird.configstore.fields import EDITABLE, FIELDS, Feature, feature_of
 from ovenbird.control import AlarmCode, ControlLoop
+from ovenbird.control.adapter import CommandStatus, OperatorWrite
 from ovenbird.control.features import FeatureState, feature_views
 from ovenbird.control.forecastread import Guard, live_guards
 from ovenbird.control.monitors import MonitorConfig, MonitorStatus, room_floor
@@ -45,8 +46,9 @@ from ovenbird.runtime import Runtime
 from ovenbird.service import build_control
 from ovenbird.system.facts import Facts
 from ovenbird.testing import FakeClock, pump_messages
-from ovenbird_core import StateStore, ha_reading
+from ovenbird_core import Instant, PumpAction, StateStore, ha_reading
 from ovenbird_core.control import OverrideKind, ReasonCode, control_inputs
+from ovenbird_core.store import SignalView
 
 T0 = 1_800_000_000.0
 HOUR = 3600.0
@@ -194,6 +196,71 @@ class Rig:
     def wall(self) -> datetime:
         """Return the current wall-clock time of the fake clock."""
         return self.clock().wall
+
+
+class PowerRig(Rig):
+    """A control loop with a command adapter driven like the worker, on a pump that obeys.
+
+    ``SetHeatpump``, ``SetCurves``, duty and quiet commands change the pump's reported
+    values at once; every cycle is one control tick and six adapter ticks 10 s apart.
+    """
+
+    def __init__(self, make_settings: Callable[..., Settings]) -> None:
+        """Build the rig with commands allowed and the stove power-off rule on."""
+        settings = make_settings(
+            **HA,
+            mqtt_host="broker",
+            control_mode="auto",
+            allow_commands=True,
+            command_brokers=("broker",),
+            control_stove_enabled=True,
+            control_stove_power_off=True,
+            control_stove_power_min_off_s=0.0,
+        )
+        super().__init__(settings)
+        adapter = self.loop.adapter
+        assert adapter is not None
+        self.adapter = adapter
+        self.pump: dict[str, str] = {"Heatpump_State": "1", "Z1_Water_Target_Temp": "30"}
+        self.sent: list[tuple[str, str]] = []
+
+    def published(self, name: str) -> list[str]:
+        """Return the payloads published to the command ``name``."""
+        return [payload for topic, payload in self.sent if topic == name]
+
+    def cycle(self, room: float, n: int = 1) -> None:
+        """Run ``n`` cycles of a control tick and six adapter ticks with the room at ``room``."""
+        for _ in range(n):
+            self.feed(room, **self.pump)
+            self.loop.tick()
+            for _ in range(6):
+                now = self.clock()
+                command = self.adapter.tick(
+                    now, self._reader(now), self.runtime.store.heishamon_status(now)
+                )
+                if command is not None:
+                    self.adapter.published(command, now)
+                    self._apply(command.topic.rsplit("/", 1)[-1], command.payload)
+                    self.feed(room, **self.pump)
+                self.clock.advance(10.0)
+
+    def _reader(self, now: Instant) -> Callable[[str], SignalView | None]:
+        """Return a reader of the store's views at ``now``."""
+        store = self.runtime.store
+        return lambda signal: store.view(signal, now)
+
+    def _apply(self, name: str, payload: str) -> None:
+        """Change the pump's reported values as the command ``name`` asks."""
+        self.sent.append((name, payload))
+        if name == "SetHeatpump":
+            self.pump["Heatpump_State"] = payload
+        elif name == "SetCurves":
+            target = json.loads(payload)["zone1"]["heat"]["target"]["high"]
+            self.pump["Z1_Water_Target_Temp"] = str(target)
+        elif name == "SetMaxPumpDuty":
+            self.pump["Max_Pump_Duty"] = payload
+        elif name == "SetQuietMode":
+            self.pump["Quiet_Mode_Level"] = payload
 
 
 def iso(wall: datetime) -> str:
@@ -801,3 +868,130 @@ class TestApi:
         assert actions.count("boost") == 1
         assert actions.count("away") == 1
         assert actions.count("away_end") == 1
+
+
+class TestPumpPower:
+    """The wall panel as the general override and ovenbird's own power-off rule."""
+
+    def test_the_panel_off_raises_its_alarm_and_refuses(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """A pump switched off at the panel refuses control until it is switched on again."""
+        rig = Rig(make_settings(**HA))
+        rig.tick(minutes=2, Heatpump_State="1")
+        rig.tick(minutes=3, Heatpump_State="0")
+        assert rig.loop.latest is not None
+        assert rig.loop.latest["reason"] == ReasonCode.PUMP_OFF_PANEL.value
+        assert rig.loop.latest["record"]["intents"] == []
+        assert rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        assert rig.loop.pump_off_panel
+        assert rig.loop.power_status()["pump"] == "off_panel"
+        assert rig.loop.power_status()["enabled"] is False
+        rig.tick(minutes=1, Heatpump_State="1")
+        assert not rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        assert rig.journal.events("pump_off_panel") == ["raised", "cleared"]
+        assert rig.loop.latest["reason"] != ReasonCode.PUMP_OFF_PANEL.value
+
+    def test_the_stove_switches_the_pump_off_and_on(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """The power-off rule journals ovenbird's verified off and reports it in the status."""
+        rig = PowerRig(make_settings)
+        rig.cycle(21.0, 3)
+        rig.loop.request_stove(True, None, "test")
+        rig.feed(23.6, **rig.pump)
+        rig.loop.tick()
+        assert rig.loop.state.power_sent
+        assert not rig.loop.state.power_verified
+        assert rig.journal.events("pump_power") == []
+        assert rig.loop.power_status()["switching"] == "off"
+        assert rig.loop.pump_off_by is None
+        rig.cycle(23.6, 2)
+        assert rig.loop.pump_off_by == "stove"
+        assert rig.published("SetHeatpump") == ["0"]
+        assert rig.loop.state.power_verified
+        assert rig.journal.events("pump_power") == ["started"]
+        status = rig.loop.power_status()
+        assert status["pump"] == "off_ovenbird"
+        assert status["owner"] == "stove"
+        assert status["switching"] is None
+        assert status["since"] is not None
+        assert not rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        rig.pump["Heatpump_State"] = "1"
+        rig.cycle(23.6, 1)
+        assert rig.loop.state.power_wall_override
+        assert rig.loop.pump_off_by is None
+        assert rig.journal.events("pump_power") == ["started", "recognised"]
+        assert not rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        assert rig.loop.controller.config.power is not None
+
+    @pytest.mark.parametrize("block", ["foreign_hold", "budget"])
+    def test_a_wall_off_before_the_switch_off_went_out_is_the_panels(
+        self, make_settings: Callable[..., Settings], block: str
+    ) -> None:
+        """Nothing published (a hold, no budget left): a wall off is the panel's, never undone."""
+        rig = PowerRig(make_settings)
+        rig.cycle(21.0, 5)
+        adapter = rig.adapter
+        if block == "foreign_hold":
+            adapter._start_hold(rig.clock(), "foreign writer (test)")
+        else:
+            adapter._sent_today = adapter.config.daily_budget
+        rig.loop.request_stove(True, None, "test")
+        rig.cycle(23.6, 3)
+        assert rig.loop.state.power_owner is not None
+        assert rig.published("SetHeatpump") == []
+        rig.pump["Heatpump_State"] = "0"
+        rig.cycle(23.6, 3)
+        assert rig.loop.power_status()["pump"] == "off_panel"
+        assert rig.loop.state.power_owner is None
+        assert rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+        rig.loop.request_stove(False, None, "test")
+        if block == "foreign_hold":
+            adapter.release_hold(rig.clock(), "test")
+        rig.clock.advance(86400.0 if block == "budget" else 3600.0)
+        rig.cycle(21.0, 60)
+        assert rig.published("SetHeatpump") == []
+        assert rig.journal.events("pump_power") == []
+        assert rig.loop.alarms.is_active(AlarmCode.PUMP_OFF_PANEL)
+
+    @pytest.mark.parametrize(
+        ("ago_s", "status", "noted"),
+        [
+            (300.0, CommandStatus.VERIFIED, True),
+            (300.0, CommandStatus.SENT, True),
+            (300.0, CommandStatus.FAILED, True),
+            (300.0, CommandStatus.DROPPED, False),
+            (7200.0, CommandStatus.VERIFIED, False),
+        ],
+    )
+    def test_a_panel_off_after_an_error_reset_says_so(
+        self,
+        make_settings: Callable[..., Settings],
+        ago_s: float,
+        status: CommandStatus,
+        noted: bool,
+    ) -> None:
+        """A pump that comes back off after a recent error reset is the panel's, with a note."""
+        rig = PowerRig(make_settings)
+        rig.cycle(21.0, 3)
+        at = rig.clock().wall - timedelta(seconds=ago_s)
+        rig.adapter.operator_writes[PumpAction.ERROR_RESET] = OperatorWrite(
+            at, "admin", None, 1, status
+        )
+        rig.pump["Heatpump_State"] = "0"
+        rig.cycle(21.0, 2)
+        assert rig.loop.power_status()["pump"] == "off_panel"
+        assert rig.published("SetHeatpump") == []
+        alarm = next(a for a in rig.loop.alarms.active() if a.code is AlarmCode.PUMP_OFF_PANEL)
+        assert alarm.message.startswith("the pump is switched off at the panel")
+        assert ("after an error reset" in alarm.message) is noted
+        assert ("after_error_reset" in alarm.detail) is noted
+
+    def test_off_by_default(self, make_settings: Callable[..., Settings]) -> None:
+        """Without the rule nothing about power shows up in the state."""
+        rig = Rig(make_settings(**HA, control_stove_enabled=True))
+        rig.tick(minutes=2, Heatpump_State="1")
+        assert rig.loop.controller.config.power is None
+        assert not any(key.startswith("power_") or key == "pump_power" for key in rig.state)
+        assert rig.loop.power_status()["pump"] == "on"
