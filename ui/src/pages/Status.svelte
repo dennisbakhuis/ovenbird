@@ -55,7 +55,13 @@
   import { fieldHash } from '$lib/settings/sections';
   import { notifyHealth } from '$lib/notify/notifyHealth.svelte';
   import { setupProgress } from '$lib/setup/progress.svelte';
-  import { deriveProblems, headline, holdFact, undoTarget } from '$lib/status/problems';
+  import {
+    countedProblems,
+    deriveProblems,
+    headline,
+    holdFact,
+    undoTarget,
+  } from '$lib/status/problems';
   import { problemTitle } from '$lib/status/problemTitle';
   import { buildHash } from '$lib/core/router.svelte';
 
@@ -91,17 +97,18 @@
     }),
   );
   const headlineKind = $derived(headline(problems, mode));
+  const counted = $derived(countedProblems(problems));
   const headlineText = $derived(
     headlineKind === 'one'
-      ? t('statusHeadOne', { what: problemTitle(problems[0]!) })
+      ? t('statusHeadOne', { what: problemTitle(counted[0]!) })
       : headlineKind === 'many'
-        ? t('statusHeadMany', { n: problems.length })
+        ? t('statusHeadMany', { n: counted.length })
         : t(`statusHead_${headlineKind}` as 'statusHead_allGood'),
   );
   const headlineTone = $derived(
-    problems.some((problem) => problem.severity === 'critical')
+    counted.some((problem) => problem.severity === 'critical')
       ? 'stopped'
-      : problems.length > 0
+      : counted.length > 0
         ? 'limited'
         : headlineKind === 'allGood'
           ? 'ok'

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { translateOptional, type Language } from '$lib/i18n';
 import { asEntries, defaultValue, nextId, serialize } from './parse';
-import { activeRoomText, daysText, entryBrief, nextChangeText, whenText, whatText } from './text';
+import {
+  activeRoomText,
+  daysText,
+  entryBrief,
+  nextChangesText,
+  nextChangeText,
+  relevantNext,
+  whenText,
+  whatText,
+} from './text';
 import { TYPICAL, entry } from './fixtures';
 
 const say =
@@ -131,5 +140,35 @@ describe('days and entries', () => {
     expect(serialize(parsed)[0]).toMatchObject({ id: 3, outside_above_c: null });
     expect(nextId(parsed)).toBe(1);
     expect(defaultValue('room_target', 21)).toBe(18);
+  });
+});
+
+describe('next changes per slot', () => {
+  const change = (slot: string, action: 'room_setback' | 'pump_power' | 'quiet', at: string) => ({
+    slot,
+    action,
+    value: action === 'pump_power' ? 0 : action === 'quiet' ? 2 : null,
+    targetC: action === 'room_setback' ? 18 : null,
+    conditional: false,
+    at,
+  });
+  const room = change('room', 'room_setback', '2026-12-16T22:00:00Z');
+  const power = change('power', 'pump_power', '2026-12-16T22:30:00Z');
+  const quiet = change('quiet', 'quiet', '2026-12-16T21:00:00Z');
+
+  it('keeps a coming pump-off visible behind a room change', () => {
+    const picked = relevantNext([quiet, room, power], quiet);
+    expect(picked).toEqual([room, power]);
+    expect(nextChangesText(picked, now, ZONE, 'en', sayEn)).toBe(
+      'Next: setback 18 °C at 23:00 · pump off at 23:30',
+    );
+    expect(nextChangesText(picked, now, ZONE, 'nl', sayNl)).toContain(' · ');
+  });
+
+  it('is the plain line for one change and falls back to the first change', () => {
+    expect(nextChangesText([room], now, ZONE, 'en', sayEn)).toBe('Next: setback 18 °C at 23:00');
+    expect(relevantNext([quiet], quiet)).toEqual([quiet]);
+    expect(relevantNext([], null)).toEqual([]);
+    expect(nextChangesText([], now, ZONE, 'en', sayEn)).toBe('');
   });
 });

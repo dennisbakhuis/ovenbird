@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countedProblems,
   deriveProblems,
   headline,
   holdFact,
@@ -111,6 +112,28 @@ describe('headline', () => {
     expect(headline([], 'paused')).toBe('paused');
     expect(headline([], 'off')).toBe('paused');
     expect(headline([], 'unknown')).toBe('loading');
+  });
+});
+
+describe('info alarms', () => {
+  it('are shown but are not problems, and offer no undo', () => {
+    const info = deriveProblems({
+      ...calm,
+      alarms: [{ code: 'heishamon_restarted', severity: 'info' }],
+    });
+    expect(info).toHaveLength(1);
+    expect(info[0]?.actions).toEqual(['help']);
+    expect(headline(info, 'auto')).toBe('allGood');
+    expect(countedProblems(info)).toEqual([]);
+    const mixed = deriveProblems({
+      ...calm,
+      alarms: [
+        { code: 'heishamon_restarted', severity: 'info' },
+        { code: 'room_below_floor', severity: 'warning' },
+      ],
+    });
+    expect(headline(mixed, 'auto')).toBe('one');
+    expect(mixed.find((p) => p.severity === 'warning')?.actions).toContain('undo');
   });
 });
 

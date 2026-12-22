@@ -115,7 +115,7 @@ export const setpoint: Record<keyof typeof en, string> = {
     'Het plan vraagt om te verlagen, dus gaat de aanvoertemperatuur omlaag met {plan}. Aanvoertemperatuur {setpoint} °C.',
   explain_reason_pump_duty_heat: 'Het maximale pompvermogen blijft op de verwarmingswaarde.',
   explain_reason_pump_duty_idle: 'Het maximale pompvermogen staat op de rustwaarde.',
-  explain_reason_quiet_schedule: 'Het schema voor de stille modus bepaalt het stiltelevel.',
+  explain_reason_quiet_schedule: 'Het schema voor de stille modus bepaalt het stilteniveau.',
   explain_reason_stove:
     'Een houtkachel verwarmt de kamer, dus verlaagt ovenbird de {curve} °C van de stooklijn met {stove} en pauzeert de ruimtecorrectie; de pomp blijft de rest van het huis verwarmen. Aanvoertemperatuur {setpoint} °C.',
   explain_binding_safety_min: 'De minimale aanvoertemperatuur van {low} °C is de ondergrens.',

@@ -83,6 +83,23 @@ test.describe('the editor', () => {
     await expect(issue).toHaveCount(0);
   });
 
+  test('asks for a day on an entry without one and refuses to review it', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, 'schedule:week', baseURL);
+    await language(page);
+    await page.goto('./#/settings/comfort');
+    await page.getByTestId('schedule-add').click();
+    for (const day of ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']) {
+      const chip = page.getByTestId(`schedule-day-8-${day}`);
+      if ((await chip.getAttribute('aria-pressed')) === 'true') await chip.click();
+    }
+    await expect(page.getByTestId('schedule-issue-8')).toHaveText('Pick at least one day.');
+    await expect(page.getByTestId('schedule-entry-8')).toHaveClass(/invalid/);
+  });
+
   test('keeps pump power entries out of reach until the schedule may switch the pump', async ({
     page,
     context,

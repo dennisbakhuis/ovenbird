@@ -21,7 +21,7 @@ stack runs a scaled clock) and are `[from, to)`.
 
 | Role | How | May |
 |---|---|---|
-| read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except `config/export`, `config/signals`, `audit` and `diagnostics` |
+| read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except the nine admin-only ones: `config/export`, `config/signals`, `audit`, `diagnostics`, `export/archive`, `archive/months/{month}`, `archive/years/{year}`, `archive/seasons/{season}` and `system/heishamon/settings` |
 | operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
 | admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only) | everything |
 

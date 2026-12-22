@@ -14,6 +14,14 @@ const ENABLED = doc({
 });
 
 describe('mock schedule', () => {
+  it('refuses an entry without a weekday like the service', () => {
+    const entries = WEEK_ENTRIES.map((e, i) => (i === 1 ? { ...e, days: [] } : e));
+    const found = scheduleIssues(entries, true, true, 'sensor');
+    expect(found).toContainEqual(
+      expect.objectContaining({ code: 'too_few', params: { path: '1.days', min_length: 1 } }),
+    );
+  });
+
   it('is empty while the schedule is off', () => {
     const off = doc({ control_schedule_enabled: false, control_schedule_entries: WEEK_ENTRIES });
     expect(scheduleStatus(off, {}, NOW, false)).toMatchObject({

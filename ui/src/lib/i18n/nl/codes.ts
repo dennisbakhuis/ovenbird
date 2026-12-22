@@ -296,7 +296,7 @@ export const codes: Record<keyof typeof en, string> = {
     'De nieuwe MQTT-broker leverde geen HeishaMon-gegevens en teruggaan naar de vorige broker lukte niet.',
   audit_mqtt_connection: 'Verbinding met de MQTT-broker gewijzigd',
   audit_mqtt_connection_reverted: 'Wijziging van de MQTT-broker teruggedraaid',
-  reason_pump_off_panel: 'Pomp uit op het paneel',
+  reason_pump_off_panel: 'Pomp uit op het bedieningspaneel',
   reason_pump_power_on: 'Pomp weer aangezet',
   reason_room_fallback: 'Thermostaat van de pomp als kamerwaarde',
   explain_reason_room_fallback:
@@ -305,12 +305,12 @@ export const codes: Record<keyof typeof en, string> = {
     'De pomp staat uit op het bedieningspaneel, dus ovenbird telt het hele systeem als uit en stuurt niets tot de pomp weer aan staat.',
   explain_reason_pump_power_on:
     'De reden om de pomp uit te laten staan (houtkachel, zomer of het tijdschema) is voorbij, dus ovenbird zet de pomp weer aan.',
-  alarm_pump_off_panel: 'Pomp uitgezet op het paneel',
+  alarm_pump_off_panel: 'Pomp uitgezet op het bedieningspaneel',
   alarmText_pump_off_panel: 'De pomp staat uit op het bedieningspaneel, dus ovenbird stuurt niets.',
   alarmWhy_pump_off_panel:
-    'Iemand heeft de pomp uitgezet op het bedieningspaneel, of de pomp kwam na een foutreset uitgeschakeld terug (die herstart de besturing van de pomp). Het paneel gaat altijd voor, dus ovenbird behandelt het hele systeem als uit en zet hem niet aan.',
+    'Iemand heeft de pomp uitgezet op het bedieningspaneel, of de pomp kwam na een foutreset uitgeschakeld terug (die herstart de besturing van de pomp). Het bedieningspaneel gaat altijd voor, dus ovenbird behandelt het hele systeem als uit en zet hem niet aan.',
   alarm_pump_power: 'Pomp uit- of aangezet',
   alarmText_pump_power:
-    'ovenbird zette de pomp uit of weer aan, of de pomp werd in die tijd op het paneel aangezet.',
+    'ovenbird zette de pomp uit of weer aan, of de pomp werd in die tijd op het bedieningspaneel aangezet.',
   kind_pump_power: 'Pomp aan/uit',
 };

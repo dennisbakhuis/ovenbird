@@ -239,6 +239,8 @@ export function scheduleIssues(
   const entries = asEntries(raw);
   entries.forEach((e, index) => {
     const path = String(index);
+    if (e.days.length === 0)
+      issue('too_few', 'List should have at least 1 item', { path: `${path}.days`, min_length: 1 });
     const bad =
       e.action === 'room_target'
         ? e.value === null || e.value < 10 || e.value > 25

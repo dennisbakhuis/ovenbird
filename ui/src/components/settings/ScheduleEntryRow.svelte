@@ -88,7 +88,12 @@
       say,
     ),
   );
-  const invalid = $derived(issues.length > 0);
+  const shown = $derived(
+    entry.days.length === 0 && !issues.includes(t('scheduleNeedDay'))
+      ? [t('scheduleNeedDay'), ...issues]
+      : issues,
+  );
+  const invalid = $derived(shown.length > 0);
   const offSwitch = $derived(isPower && entry.value === 0);
 
   const patch = (change: Partial<ScheduleEntry>) => onchange({ ...entry, ...change });
@@ -332,7 +337,7 @@
       <p class="hint">{t('scheduleWhenHint', { minutes: recheckMin })}</p>
     </Details>
 
-    {#each issues as message (message)}
+    {#each shown as message (message)}
       <InlineMessage tone="error" icon testid="schedule-issue-{entry.id}">{message}</InlineMessage>
     {/each}
   </div>

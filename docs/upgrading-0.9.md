@@ -7,9 +7,19 @@ General upgrade steps are in [deploy.md](deploy.md#upgrade).
 ## Before
 
 - Take the copy of the data directory as described under Upgrade in deploy.md. The history
-  database migrates forward only (schema 7 to 10); an older image refuses it, so a downgrade
-  needs the copy.
+  database migrates forward only (schema 7 to 10). See "Going back to 0.8.7" below before you
+  rely on a downgrade.
 - Do not hand over control and upgrade in the same step. Upgrade, then check in Shadow.
+
+## Going back to 0.8.7
+
+An older image does not refuse the migrated database, and it does not corrupt it. 0.8.7 on a
+schema 10 `history.db` keeps running with the history switched off (it logs that the schema is
+too new and retries), so nothing is recorded until the database matches again. 0.8.7 also does
+not know the `control_schedule_*` settings: it drops them at the next configuration save. So on
+0.8.7 do not save settings. To go back cleanly, stop the container, restore the copy of the data
+directory taken before the upgrade (or import the configuration export taken before it), and
+start the 0.8.7 image. History recorded since the upgrade is lost with the restore.
 
 ## What happens at the first start
 

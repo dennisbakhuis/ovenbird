@@ -201,6 +201,17 @@ test.describe('pump off by ovenbird while paused', () => {
     );
   });
 
+  test('the control line under the strip is never an empty bar', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await open(page, context, baseURL, 'pump:off-stove');
+    const line = page.getByTestId('control-line');
+    await expect(line).toHaveAttribute('data-control', 'pump_off');
+    await expect(line).toContainText('stays off until ovenbird controls again');
+  });
+
   test('the pause dialog warns that the pump stays off', async ({ page, context, baseURL }) => {
     await open(page, context, baseURL, 'pump:off-stove');
     await page.getByTestId('mode-chip').click();

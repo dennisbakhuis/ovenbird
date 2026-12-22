@@ -146,6 +146,10 @@ def test_me_through_ingress_is_admin(
         ("GET", "/api/v1/system/heishamon/settings"),
         ("GET", "/api/v1/diagnostics"),
         ("GET", "/api/v1/export/archive"),
+        ("GET", "/api/v1/audit"),
+        ("GET", "/api/v1/archive/months/2026-01"),
+        ("GET", "/api/v1/archive/years/2026"),
+        ("GET", "/api/v1/archive/seasons/2026-27"),
     ],
 )
 def test_the_read_token_cannot_read_admin_only_data(
@@ -190,13 +194,60 @@ def test_a_ticket_issued_to_the_read_token_carries_the_read_role(
             assert ws.receive_json()["type"] == "snapshot"
 
 
-def test_a_wrong_read_token_counts_toward_the_lockout(runtime: Runtime, secured: Settings) -> None:
-    """Wrong bearer tokens share the bearer lockout with the operate token."""
+def test_a_wrong_bearer_token_locks_out_only_itself(runtime: Runtime, secured: Settings) -> None:
+    """A failing token is locked out, while a valid token of the same source keeps working."""
     app = create_app(runtime, secured)
     with TestClient(app) as client:
         for _ in range(7):
             client.get("/api/v1/snapshot", headers=bearer("x" * 40))
+        assert client.get("/api/v1/snapshot", headers=bearer("x" * 40)).status_code == 429
+        assert client.get("/api/v1/snapshot", headers=bearer(READ)).status_code == 200
+        assert client.get("/api/v1/snapshot", headers=bearer(OPERATE)).status_code == 200
+
+
+def test_a_stale_token_does_not_block_the_valid_one(runtime: Runtime, secured: Settings) -> None:
+    """A job retrying an old token does not lock out the operate token from its address."""
+    app = create_app(runtime, secured)
+    with TestClient(app) as client:
+        for _ in range(20):
+            client.get("/api/v1/snapshot", headers=bearer("s" * 40))
+        post = {**bearer(OPERATE), **WRITE_MARKERS}
+        assert client.get("/api/v1/snapshot", headers=bearer(OPERATE)).status_code == 200
+        assert client.post("/api/v1/live/ticket", headers=post).status_code == 200
+
+
+def test_guessing_many_tokens_is_still_locked_out(runtime: Runtime, secured: Settings) -> None:
+    """Many different wrong tokens from one source end in a lockout of the source's bearer use."""
+    app = create_app(runtime, secured)
+    with TestClient(app) as client:
+        for index in range(80):
+            client.get("/api/v1/snapshot", headers=bearer(f"{index:040d}"))
+        assert client.get("/api/v1/snapshot", headers=bearer("y" * 40)).status_code == 429
         assert client.get("/api/v1/snapshot", headers=bearer(READ)).status_code == 429
+
+
+def test_the_limiter_keys_never_hold_the_raw_token() -> None:
+    """The bearer limiter key is a keyed fingerprint, never the token itself."""
+    from ovenbird.api.auth import TokenFingerprint, limiter_key
+
+    fingerprint = TokenFingerprint()
+    header = b"Bearer " + b"t" * 40
+    key = limiter_key("10.0.0.1", header, fingerprint)
+    assert "t" * 40 not in repr(key)
+    assert key == limiter_key("10.0.0.1", b"bearer " + b"t" * 40, fingerprint)
+    assert key != limiter_key("10.0.0.1", b"Bearer " + b"u" * 40, fingerprint)
+    assert key != limiter_key("10.0.0.1", header, TokenFingerprint())
+
+
+def test_a_token_with_surrounding_whitespace_is_refused(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """A token with leading or trailing whitespace could never match, so it is refused."""
+    for name in ("read_token", "operate_token"):
+        with pytest.raises(ConfigError, match=f"{name} must not start or end with whitespace"):
+            make_settings(**{name: " " + secrets.token_urlsafe(32)})
+        with pytest.raises(ConfigError, match=f"{name} must not start or end with whitespace"):
+            make_settings(**{name: secrets.token_urlsafe(32) + "\n"})
 
 
 def test_the_read_token_is_never_exposed_or_logged(

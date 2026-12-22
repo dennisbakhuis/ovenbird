@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       steps: [
         '**Regel toevoegen** voegt er een toe. De kopieerknop dupliceert een regel, het kruisje verwijdert hem, met de schakelaar zet je hem uit zonder te verwijderen.',
         'Kies de dagen met de knopjes, of **werkdagen**, **weekend** en **elke dag**.',
-        'Kies de **tijd**, in jouw tijdzone, en de **actie**: comforttemperatuur, nachtverlaging, een eigen kamerdoel, een stilteniveau, de pomp aan of uit, of een functie aan of uit.',
+        'Kies de **tijd**, in jouw tijdzone, en de **actie**: comforttemperatuur, verlaging, een eigen kamerdoel, een stilteniveau, de pomp aan of uit, of een functie aan of uit.',
         '**Alleen als…** beperkt de regel tot een koude of warme nacht, zie hieronder.',
         'Controleer en pas de wijzigingen toe zoals bij elke andere instelling.',
       ],
@@ -48,7 +48,7 @@ export const topic: HelpTopic = {
       id: 'power',
       kind: 'know',
       title: 'De pomp op een schema uitzetten',
-      body: 'Regels voor pomp aan of uit werken alleen met **Schema mag de pomp schakelen** aan. Ze volgen dezelfde veiligheidsregels als het uitzetten voor de houtkachel: minimale aan- en uittijden, niet uitzetten tijdens een ontdooicyclus.\n\nHet paneel aan de muur heeft voorrang. Staat de pomp aan het paneel uit, dan stuurt ovenbird niets; zet iemand hem tijdens een geplande uitperiode aan de muur weer aan, dan blijft hij aan tot die periode voorbij is. ovenbird zet alleen weer aan wat het zelf heeft uitgezet, een pomp die jij aan het paneel hebt uitgezet blijft dus uit.',
+      body: 'Regels voor pomp aan of uit werken alleen met **Schema mag de pomp schakelen** aan. Ze volgen dezelfde veiligheidsregels als het uitzetten voor de houtkachel: minimale aan- en uittijden, niet uitzetten tijdens een ontdooicyclus.\n\nHet bedieningspaneel heeft voorrang. Staat de pomp aan het paneel uit, dan stuurt ovenbird niets; zet iemand hem tijdens een geplande uitperiode aan de muur weer aan, dan blijft hij aan tot die periode voorbij is. ovenbird zet alleen weer aan wat het zelf heeft uitgezet, een pomp die jij aan het paneel hebt uitgezet blijft dus uit.',
     },
     {
       id: 'clock',

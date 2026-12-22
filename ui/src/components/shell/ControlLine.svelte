@@ -16,6 +16,7 @@
   import { pumpOffBy } from '$lib/core/mode';
   import { liveFact, sentenceFor } from '$lib/core/controlText';
   import { formatDateTime } from '$lib/core/format';
+  import type { MessageKey } from '$lib/i18n';
   import type { LiveStore } from '$lib/core/live.svelte';
   import { modeSheet } from '$lib/core/modeSheet.svelte';
   import { router } from '$lib/core/router.svelte';
@@ -36,6 +37,13 @@
   const offNotice = $derived(
     ctl.loaded && fact.kind !== 'pump_off' && pumpOffBy(ctl.control, ctl.decision) !== null,
   );
+  const staysOff = $derived.by(() => {
+    const by = pumpOffBy(ctl.control, ctl.decision);
+    if (by === 'panel') return t('pumpOffStays_panel');
+    if (by !== 'ovenbird') return '';
+    const cause = t(`powerCause_${ctl.control?.power?.owner ?? 'unknown'}` as MessageKey);
+    return t('pumpOffStays_ovenbird', { cause });
+  });
   const skewed = $derived(live.snapshot !== null && Math.abs(live.clock - live.now) > SKEW_MS);
   const serviceTime = $derived(formatDateTime(live.clock, settings.language, live.now));
   const deviceTime = $derived(formatDateTime(live.now, settings.language, live.now));
@@ -67,7 +75,7 @@
             size={16}
           />
           <span class="sentence">{sentence}</span>
-          {#if fact.kind !== 'pump_off'}<span class="lead">{t('controlNotSent')}</span>{/if}
+          <span class="lead">{fact.kind === 'pump_off' ? staysOff : t('controlNotSent')}</span>
           {#if fact.kind !== 'off' && fact.kind !== 'pump_off'}
             <PumpPair
               wouldSend={fact.water.wouldSend}

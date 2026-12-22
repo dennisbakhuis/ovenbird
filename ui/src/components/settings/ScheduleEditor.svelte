@@ -132,10 +132,11 @@
         for (const { i } of holders) add(i, text);
         continue;
       }
-      const text = issueText(issue, undefined, (key, params) =>
-        translateOptional(language, key, params),
-      );
       const index = indexOf(issue);
+      const text =
+        issue.code === 'too_few' && String(issue.params?.['path'] ?? '').endsWith('.days')
+          ? t('scheduleNeedDay')
+          : issueText(issue, undefined, (key, params) => translateOptional(language, key, params));
       if (index === null) loose.push(text);
       else add(index, text);
     }
