@@ -29,3 +29,13 @@ stove mode after 8 h (`max_active`).
 After the cap nothing changes: the level trigger waits until the room has been below the
 exit threshold once, and only a new fast rise starts another episode. A long burn
 therefore gives an 8 h episode and then normal room control, with the stove still warm.
+
+## Update 2026-12-22: cap kept at 8 h with power-off
+
+With the stove power-off rule (0.9.0) the cap also ends ovenbird's own pump-off, so after
+8 h the pump comes back on while the stove may still burn. The cap stays at 8 h: the reason
+for it (the hall and bedroom must not go without heat for a whole day because of one warm
+room) holds just as well with the pump off, and the replay of the 2026-11-14 stove evening
+showed only about 0.45 kWh gained by power-off over back-off alone. After the cap the room
+correction still keeps the water low while the living room is warm. Owners with long fires
+who accept a cooler house elsewhere can raise `control_stove_max_active_s` (1 h to 24 h).
