@@ -39,13 +39,7 @@ const TEMPLATED_TARGETS = [
   ...[...PRO_PUMP_SETTINGS, ...PRO_PUMP_ACTIONS].map((id) => `pump.pro-${id.replaceAll('_', '-')}`),
 ];
 
-export const PENDING_HELP_TARGETS: readonly string[] = [
-  'house.loss-now',
-  'house.loss-fit',
-  'house.by-weather',
-  'house.heat-pump',
-  ...TEMPLATED_TARGETS,
-];
+export const PENDING_HELP_TARGETS: readonly string[] = [];
 
 const known = new Set(
   Object.values(topics).flatMap((module) =>

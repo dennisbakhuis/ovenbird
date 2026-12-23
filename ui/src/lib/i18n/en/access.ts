@@ -165,7 +165,8 @@ export const access = {
   accStored: 'I stored it',
 
   accErr_name_taken: 'A key with this name exists already. Choose another name.',
-  accErr_name_invalid: 'The name must be 1 to 64 characters, without spaces at the start or end.',
+  accErr_name_invalid:
+    'The name must be 1 to 64 characters, without spaces at the start or end, and must not contain the word “from” between spaces.',
   accErr_key_limit: 'The limit of keys is reached. Revoke a key you no longer use first.',
   accErr_expiry_invalid: 'The number of days must be a whole number from 1 to 3650.',
   accErr_role_invalid: 'Choose read or operate.',

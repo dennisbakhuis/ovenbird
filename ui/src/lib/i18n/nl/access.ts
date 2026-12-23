@@ -169,7 +169,8 @@ export const access = {
   accStored: 'Ik heb hem bewaard',
 
   accErr_name_taken: 'Er is al een sleutel met deze naam. Kies een andere naam.',
-  accErr_name_invalid: 'De naam moet 1 tot 64 tekens zijn, zonder spaties aan het begin of einde.',
+  accErr_name_invalid:
+    'De naam moet 1 tot 64 tekens zijn, zonder spaties aan het begin of einde, en mag het woord “from” niet als los woord bevatten.',
   accErr_key_limit:
     'Het maximum aantal sleutels is bereikt. Trek eerst een sleutel in die je niet meer gebruikt.',
   accErr_expiry_invalid: 'Het aantal dagen moet een heel getal van 1 tot 3650 zijn.',
