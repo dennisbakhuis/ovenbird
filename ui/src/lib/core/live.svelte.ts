@@ -8,6 +8,12 @@ import { signalWake } from './wake';
 /** Silence after which an open stream counts as dead: the service sends every few seconds. */
 export const STALE_MS = 60_000;
 
+/** Close code with which the service ends a connection that reached its maximum lifetime. */
+export const RECONNECT_CLOSE = 4000;
+
+/** Longest pause before reconnecting after a planned close. */
+const RECONNECT_JITTER_MS = 1000;
+
 export interface SocketLike {
   onopen: ((event: unknown) => void) | null;
   onmessage: ((event: { data: unknown }) => void) | null;
@@ -248,10 +254,17 @@ export class LiveStore {
       else if (message.type === 'decision') this.decisionSeq += 1;
       else this.configVersion = message.data.version;
     };
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       this.connected = false;
       this.#socket = null;
       if (!this.#running) return;
+      const code = (event as { code?: unknown } | null | undefined)?.code;
+      if (code === RECONNECT_CLOSE) {
+        this.attempt = 0;
+        const pause = Math.round(this.#deps.random() * RECONNECT_JITTER_MS);
+        this.#retryTimer = this.#deps.setTimer(() => this.#connect(), pause);
+        return;
+      }
       this.lost = true;
       const delay = backoffDelay(this.attempt, this.#deps.random);
       this.attempt += 1;

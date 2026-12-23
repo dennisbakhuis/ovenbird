@@ -23,6 +23,7 @@ beforeEach(() => {
   role.role = null;
   role.via = null;
   role.loaded = false;
+  role.authOff = false;
 });
 
 afterEach(() => role.stop());
@@ -61,6 +62,18 @@ describe('RoleStore', () => {
     me.mockRejectedValueOnce(new Error('offline'));
     await store.refresh();
     expect(store.role).toBe('operate');
+  });
+
+  it('knows when authentication is off, and treats a missing field as on', async () => {
+    me.mockResolvedValueOnce({ role: 'admin', via: 'open', admin_configured: false, auth: 'off' });
+    const store = new RoleStore();
+    expect(store.authOff).toBe(false);
+    await store.refresh();
+    expect(store.authOff).toBe(true);
+    expect(store.via).toBe('open');
+    answer('admin');
+    await store.refresh();
+    expect(store.authOff).toBe(false);
   });
 
   it('shares one request between concurrent refreshes', async () => {

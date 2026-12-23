@@ -15,6 +15,8 @@ export class RoleStore {
   role = $state<RoleName | null>(null);
   via = $state<RoleVia | null>(null);
   adminConfigured = $state<boolean | null>(null);
+  /** True only when the service says authentication is switched off. */
+  authOff = $state<boolean>(false);
   loaded = $state(false);
 
   #inFlight: Promise<void> | null = null;
@@ -60,6 +62,7 @@ export class RoleStore {
       this.role = me.role;
       this.via = me.via;
       this.adminConfigured = me.admin_configured;
+      this.authOff = me.auth === 'off';
     } catch {
       // Unknown stays unknown; a transient failure keeps the last answer.
     } finally {

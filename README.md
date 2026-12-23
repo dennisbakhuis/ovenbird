@@ -261,7 +261,10 @@ step, through the go-live checklist above.
 ## Getting started
 
 To run it, see [docs/deploy.md](docs/deploy.md): the container, its settings, and how to
-keep it in shadow until you are ready. With newer HeishaMon firmware, switch on the
+keep it in shadow until you are ready. On a home network that is never reachable from the
+internet you can switch the login off with `OVENBIRD_AUTH=off`
+([when that is acceptable](docs/deploy.md#authentication-off-lan-only)); behind a reverse
+proxy set `OVENBIRD_TRUSTED_PROXIES`. With newer HeishaMon firmware, switch on the
 **Installer settings** topic group in HeishaMon's settings: it is off by default and
 carries `Max_Pump_Duty`, which ovenbird needs (see
 [HeishaMon settings](docs/deploy.md#heishamon-settings)).

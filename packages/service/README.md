@@ -444,6 +444,8 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_HISTORY_MIN_FREE_MB` | `256` | history writes pause below this free space |
 | `OVENBIRD_HISTORY_SNAPSHOT_HOURS` | `6` | interval of the consistent `history.snapshot.db` copy used for backups |
 | `OVENBIRD_HTTP_ALLOWED_ORIGINS` | `[]` | extra browser origins allowed for the WebSocket (list a reverse proxy's public origin here) |
+| `OVENBIRD_TRUSTED_PROXIES` | `[]` | reverse proxies (addresses or CIDRs) whose `X-Forwarded-For` names the client: the right-most hop that is not a trusted proxy; ignored from every other address |
+| `OVENBIRD_AUTH` | `on` | `off` serves every loopback, private, link-local or ULA client as admin without a login and refuses others with `403`; LAN only, never port-forwarded; environment or options file only; refused with an admin password, a token or as the app (see `docs/deploy.md`) |
 | `OVENBIRD_INGRESS` | auto (on when `SUPERVISOR_TOKEN` is set) | HA app ingress mode: trust only the Supervisor ingress source without a password |
 | `OVENBIRD_UID` / `_GID` | `10001` / `10001` | user the launcher drops to after fixing `/data` ownership; run the container as this user directly (e.g. `user: "10001:10001"`, Kubernetes `runAsUser`) to skip the root phase |
 | `OVENBIRD_HISTORY_DECISION_DAYS` | `30` | retention of the decision and command logs |
@@ -525,10 +527,11 @@ reverted (see `docs/api-v1.md`).
 Failed logins are rate limited per source address and username: after five wrong
 passwords for one username from one address that pair gets `429` with an exponentially
 growing `Retry-After` (up to 5 minutes) and its credentials are not checked meanwhile.
-Failures under another username, or from another address, do not affect it, so a stray
-bad login behind NAT or a proxy never locks out the admin with the correct password.
-At most 4096 (address, username) pairs are tracked; the least recently failing one is
-forgotten first. WebSocket handshakes from browsers must come from the service's own
+Failures under another username, or from another address, do not affect it; behind a
+reverse proxy set `OVENBIRD_TRUSTED_PROXIES` so the address is the forwarded client's. A
+valid bearer token is always served. At most 4096 (address, username) pairs are tracked;
+when the table is full a pair that is locked, is the admin username or used up its free
+attempts is kept until its failures lapse after 15 minutes. WebSocket handshakes from browsers must come from the service's own
 origin (same scheme, host and port as the request) or one in
 `OVENBIRD_HTTP_ALLOWED_ORIGINS`. Roles: `read` (any authenticated request; without an
 admin password a loopback-only service serves requests without credentials as `read`),

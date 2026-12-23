@@ -5,6 +5,14 @@ Each client owns a :class:`Channel` holding at most one pending message per type
 one. A client whose
 pending messages are replaced too often, or whose send does not complete in time,
 is disconnected.
+
+Slots are shared out: admins may use every slot, the operate role all but the
+:data:`ADMIN_RESERVED_SLOTS`, the read role also leaves :data:`OPERATE_RESERVED_SLOTS`
+free. Below admin (and with authentication off) a client address and a principal
+(:func:`~ovenbird.api.auth.scope_principal`: one bearer token wherever it connects from)
+hold at most eight connections each. Every connection is closed with
+:data:`RECONNECT_CLOSE` after at most :data:`MAX_LIFETIME_S` (a little less, at random, so
+clients do not all return at once); the UI reconnects at once.
 """
 
 from __future__ import annotations
@@ -13,13 +21,24 @@ import asyncio
 import contextlib
 import json
 import logging
+import random as randomness
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Final
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from ovenbird.api.auth import Role, scope_role
+from ovenbird.api.auth import (
+    CLIENT_SCOPE_KEY,
+    PRINCIPAL_SCOPE_KEY,
+    UNKNOWN_CLIENT,
+    Role,
+    Via,
+    principal_key,
+    scope_role,
+    scope_via,
+)
 from ovenbird.clock import iso_z
 from ovenbird.payloads import Json
 from ovenbird.runtime import Runtime
@@ -32,9 +51,13 @@ SEND_TIMEOUT_S: Final = 10.0
 MAX_OVERWRITES: Final = 3
 MAX_CLIENTS: Final = 32
 MAX_CLIENTS_PER_SOURCE: Final = 8
+MAX_CLIENTS_PER_PRINCIPAL: Final = 8
 ADMIN_RESERVED_SLOTS: Final = 4
-UNKNOWN_SOURCE: Final = "unknown"
+OPERATE_RESERVED_SLOTS: Final = 4
+MAX_LIFETIME_S: Final = 3600.0
+LIFETIME_JITTER: Final = 0.1
 TRY_AGAIN_LATER: Final = 1013
+RECONNECT_CLOSE: Final = 4000
 
 
 def encode(kind: str, data: Json) -> str:
@@ -105,6 +128,14 @@ class Broadcaster:
         Connections one client address may hold at once.
     admin_reserved
         Slots only the admin role may use.
+    max_per_principal
+        Connections one principal below admin may hold at once.
+    operate_reserved
+        Slots, besides the admin ones, the read role leaves free.
+    max_lifetime
+        Seconds after which a connection is closed so that the client reconnects.
+    jitter
+        Source of the lifetime jitter in ``[0, 1)``.
     """
 
     def __init__(
@@ -117,6 +148,10 @@ class Broadcaster:
         max_clients: int = MAX_CLIENTS,
         max_per_source: int = MAX_CLIENTS_PER_SOURCE,
         admin_reserved: int = ADMIN_RESERVED_SLOTS,
+        max_per_principal: int = MAX_CLIENTS_PER_PRINCIPAL,
+        operate_reserved: int = OPERATE_RESERVED_SLOTS,
+        max_lifetime: float = MAX_LIFETIME_S,
+        jitter: Callable[[], float] = randomness.random,
     ) -> None:
         self.runtime = runtime
         self.snapshot_interval = snapshot_interval
@@ -125,7 +160,12 @@ class Broadcaster:
         self.max_clients = max_clients
         self.max_per_source = max_per_source
         self.admin_reserved = admin_reserved
+        self.max_per_principal = max_per_principal
+        self.operate_reserved = operate_reserved
+        self.max_lifetime = max_lifetime
+        self._jitter = jitter
         self._per_source: dict[str, int] = {}
+        self._per_principal: dict[str, int] = {}
         self.channels: set[Channel] = set()
         self.disconnected_slow = 0
         self._sent_version = -1
@@ -188,17 +228,18 @@ class Broadcaster:
             Accepted-on-entry client connection to serve.
         """
         await websocket.accept()
-        source = websocket.client.host if websocket.client else UNKNOWN_SOURCE
-        limit = self.max_clients
-        capped = scope_role(websocket.scope) is not Role.ADMIN
-        if capped:
-            limit -= self.admin_reserved
-        if len(self.channels) >= limit or (
-            capped and self._per_source.get(source, 0) >= self.max_per_source
-        ):
+        source = _client(websocket)
+        role = scope_role(websocket.scope)
+        via = scope_via(websocket.scope)
+        principal = websocket.scope.get(PRINCIPAL_SCOPE_KEY) or principal_key(role, via, source)
+        capped = role is not Role.ADMIN or via is Via.OPEN
+        if not self._admit(role, capped, source, principal):
             await websocket.close(TRY_AGAIN_LATER, "too many clients")
             return
-        self._per_source[source] = self._per_source.get(source, 0) + 1
+        _take(self._per_source, source)
+        _take(self._per_principal, principal)
+        lifetime = self.max_lifetime * (1.0 - LIFETIME_JITTER * self._jitter())
+        expired = False
         channel = Channel()
         sender: asyncio.Task[bool] | None = None
         receiver: asyncio.Task[None] | None = None
@@ -208,10 +249,14 @@ class Broadcaster:
             self.channels.add(channel)
             sender = asyncio.create_task(self._send_loop(websocket, channel))
             receiver = asyncio.create_task(_drain_incoming(websocket))
-            await asyncio.wait({sender, receiver}, return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait(
+                {sender, receiver}, timeout=lifetime, return_when=asyncio.FIRST_COMPLETED
+            )
+            expired = not done
         finally:
             self.channels.discard(channel)
-            self._release(source)
+            _give_back(self._per_source, source)
+            _give_back(self._per_principal, principal)
             for task in (sender, receiver):
                 if task is None:
                     continue
@@ -219,6 +264,10 @@ class Broadcaster:
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
         assert sender is not None
+        if expired:
+            with contextlib.suppress(Exception):
+                await websocket.close(RECONNECT_CLOSE, "connection lifetime reached")
+            return
         timed_out = (
             sender.done()
             and not sender.cancelled()
@@ -231,13 +280,33 @@ class Broadcaster:
             with contextlib.suppress(Exception):
                 await websocket.close(TRY_AGAIN_LATER, "client too slow")
 
-    def _release(self, source: str) -> None:
-        """Give back one connection slot held by ``source``."""
-        remaining = self._per_source.get(source, 0) - 1
-        if remaining > 0:
-            self._per_source[source] = remaining
-        else:
-            self._per_source.pop(source, None)
+    def _admit(self, role: Role, capped: bool, source: str, principal: str) -> bool:
+        """Whether a new connection fits its role's share and its source and principal caps.
+
+        Parameters
+        ----------
+        role
+            Role of the connection.
+        capped
+            Whether the per-source and per-principal caps apply.
+        source
+            Client address.
+        principal
+            Principal key.
+        """
+        limit = self.max_clients
+        if role is not Role.ADMIN:
+            limit -= self.admin_reserved
+        if role is Role.READ:
+            limit -= self.operate_reserved
+        if len(self.channels) >= limit:
+            return False
+        if not capped:
+            return True
+        return (
+            self._per_source.get(source, 0) < self.max_per_source
+            and self._per_principal.get(principal, 0) < self.max_per_principal
+        )
 
     async def _send_loop(self, websocket: WebSocket, channel: Channel) -> bool:
         """Send pending messages until the client is slow; returns ``True`` when it was."""
@@ -252,6 +321,28 @@ class Broadcaster:
                     return True
             if channel.slow:
                 return True
+
+
+def _client(websocket: WebSocket) -> str:
+    """Return the client address the middleware resolved, else the connection's peer."""
+    resolved = websocket.scope.get(CLIENT_SCOPE_KEY)
+    if isinstance(resolved, str):
+        return resolved
+    return websocket.client.host if websocket.client else UNKNOWN_CLIENT
+
+
+def _take(counts: dict[str, int], key: str) -> None:
+    """Count one more connection under ``key``."""
+    counts[key] = counts.get(key, 0) + 1
+
+
+def _give_back(counts: dict[str, int], key: str) -> None:
+    """Give back one connection counted under ``key``."""
+    remaining = counts.get(key, 0) - 1
+    if remaining > 0:
+        counts[key] = remaining
+    else:
+        counts.pop(key, None)
 
 
 async def _drain_incoming(websocket: WebSocket) -> None:

@@ -115,6 +115,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_check(settings)
     LOGGER.info("ovenbird %s starting (control mode %s)", __version__, settings.control_mode)
     LOGGER.info("settings: %s", settings.summary())
+    if settings.auth_off:
+        LOGGER.warning(
+            "authentication is off: every client on the local network can control the heat "
+            "pump; clients outside it are refused"
+        )
     if settings.admin_password_short:
         LOGGER.warning(
             "the admin password is shorter than %d characters; choose a longer one",

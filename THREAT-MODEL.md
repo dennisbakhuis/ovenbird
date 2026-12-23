@@ -12,9 +12,12 @@ installation serves one home: single-tenant. What ships: `packages/core`, `packa
 (an owner-only recorder), `dev/`, `ui/mock/`, tests and docs.
 
 Deployment facts:
-- Standalone: the service refuses a non-loopback bind without an admin password. It is reached
-  on the LAN, or through a reverse proxy (it does not trust `X-Forwarded-*`). Direct internet
-  exposure without a proxy is not a supported setup (assumed).
+- Standalone: the service refuses a non-loopback bind without an admin password, unless the
+  operator switched authentication off (`OVENBIRD_AUTH=off`, LAN only: local-network clients
+  act as admin, others get 403). It is reached on the LAN, or through a reverse proxy; it
+  trusts `X-Forwarded-For` only from the addresses in `OVENBIRD_TRUSTED_PROXIES` (empty by
+  default) and never `X-Forwarded-Host`/`-Proto` outside ingress. Direct internet exposure
+  without a proxy is not a supported setup (assumed), and never with authentication off.
 - App mode: ingress from `172.30.32.2` is served as admin; the direct port 8099 needs the
   admin password. Only Home Assistant admins open the panel (`panel_admin: true`).
 - The MQTT broker is shared with other devices of the home (assumed); its ACLs are a

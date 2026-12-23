@@ -154,6 +154,46 @@ def test_the_deadman_url_must_be_https_unless_allowed(
     assert allowed.notify_deadman_url is not None
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://hc.example.test/ping/abc def",
+        "https://hc.example.test/ping/abc\x01def",
+        "https://hc.example.test/ping/abc\x7fdef",
+        "https://hc.example.test/ping/abc\x85def",
+        "https://hc.example.test/ping/abc\ndef",
+    ],
+)
+def test_the_deadman_url_refuses_spaces_and_control_characters(
+    make_settings: Callable[..., Settings], url: str
+) -> None:
+    """A dead-man URL with a space or control character is refused without echoing it."""
+    with pytest.raises(ConfigError) as refused:
+        make_settings(notify_deadman_url=url)
+    assert "notify_deadman_url" in str(refused.value)
+    assert "abc" not in str(refused.value)
+
+
+def test_the_deadman_query_and_target_are_redacted_from_errors(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """The dead-man query and request target count as secrets and vanish from error text."""
+    notifier = Notifier(
+        make_settings(notify_deadman_url="https://hc.example.test/ping/x?token=SECRET"),
+        FakeClock(),
+        Facts(),
+        transport=FakeTransport(),
+    )
+    secrets = notifier.secrets()
+    assert "token=SECRET" in secrets
+    assert "/ping/x?token=SECRET" in secrets
+    text = notifier._error_text(
+        ValueError("URL can't contain control characters. '/ping/x?token=SECRET'")
+    )
+    assert "SECRET" not in text
+    assert "token" not in text
+
+
 def test_an_alarm_is_sent_at_once_and_its_clearing_once_it_stays_clear(rig: Rig) -> None:
     """An alarm is sent at once and its clearing only after it has stayed clear."""
     notifier, transport, ticker, board, clock = rig

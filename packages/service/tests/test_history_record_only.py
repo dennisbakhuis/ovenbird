@@ -10,6 +10,7 @@ import pytest
 from ovenbird.history import HistoryDatabase, Sample, SampleKind, open_history, query_series
 from ovenbird.history.database import HEAT_SIGNAL, minute_rollups, rollup_steps
 from ovenbird.history.export import data_range, resolve_signals, series_chunks
+from ovenbird.history.query import HistoryQueryError
 from ovenbird.history.schema import bundled_migrations, connect, migrate, user_version
 from ovenbird.insight import daily
 from ovenbird_core import CONTROL_SIGNALS
@@ -114,6 +115,21 @@ def test_minute_query_of_a_record_only_signal_comes_from_raw(path: Path) -> None
     outlet = dict(series[OUTLET].points)
     assert outlet[T0 + 600] == 30.0
     assert outlet[T0 + 660] is None
+
+
+def test_minute_query_of_a_record_only_signal_refuses_too_many_raw_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A 1 min series rebuilt from more raw samples than the point cap is refused."""
+    target = tmp_path / "history.db"
+    db = HistoryDatabase(open_history(target))
+    db.write_batch([number(FAN, T0 + 30 * i, float(i)) for i in range(20)])
+    db.close()
+    monkeypatch.setattr("ovenbird.history.query.MAX_TOTAL_POINTS", 10)
+    with pytest.raises(HistoryQueryError, match="too many raw samples"):
+        query_series(target, [FAN], T0, T0 + 600, 60)
+    monkeypatch.setattr("ovenbird.history.query.MAX_TOTAL_POINTS", 20)
+    assert dict(query_series(target, [FAN], T0, T0 + 600, 60)[FAN].points)[T0 + 60] == 2.5
 
 
 def test_rebuilt_minutes_end_where_the_minute_rollups_end(tmp_path: Path) -> None:

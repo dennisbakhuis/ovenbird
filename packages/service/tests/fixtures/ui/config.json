@@ -22,6 +22,13 @@
       "stored": null,
       "value": true
     },
+    "auth": {
+      "default": "on",
+      "locked": true,
+      "source": "default",
+      "stored": null,
+      "value": "on"
+    },
     "board_alarms_enabled": {
       "default": true,
       "locked": false,
@@ -1669,6 +1676,13 @@
       "source": "env",
       "stored": null,
       "value": true
+    },
+    "trusted_proxies": {
+      "default": [],
+      "locked": true,
+      "source": "default",
+      "stored": null,
+      "value": []
     },
     "ui_dir": {
       "default": "/opt/ovenbird/ui",

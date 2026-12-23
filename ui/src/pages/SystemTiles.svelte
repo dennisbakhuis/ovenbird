@@ -2,7 +2,8 @@
   SystemTiles: the second row of Advanced → Health: Notifications, Safety net and About this
   installation, loaded from `notifications/status`, `system/about` and (for the heat pump model)
   `pump/settings`, refreshed every minute. A warning above the tiles says when the admin
-  password is shorter than the service recommends.
+  password is shorter than the service recommends, and another when authentication is switched
+  off (`auth/me` says so).
   An older service without these endpoints gets a calm "not offered yet" line per tile.
 -->
 <script lang="ts">
@@ -11,6 +12,7 @@
   import NotificationsCard from '$components/system/NotificationsCard.svelte';
   import SafetyNetCard from '$components/system/SafetyNetCard.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
+  import { role } from '$lib/core/role.svelte';
   import { t } from '$lib/core/settings.svelte';
   import {
     adminPasswordShort,
@@ -76,6 +78,13 @@
 </script>
 
 <div class="grid tiles">
+  {#if role.authOff}
+    <div class="span-12">
+      <InlineMessage tone="warn" icon size="md" testid="auth-off">
+        {t('authOff')}
+      </InlineMessage>
+    </div>
+  {/if}
   {#if adminPasswordShort(about)}
     <div class="span-12">
       <InlineMessage tone="warn" icon size="md" testid="admin-password-short">

@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import NoDecode
 
 from ovenbird.config.fromcore import FeatureSettings
-from ovenbird.config.network import check_topic, normalise_origin
+from ovenbird.config.network import check_topic, normalise_network, normalise_origin
 from ovenbird.config.sources import (
     DEFAULT_DATA_DIR,
     DEFAULT_HTTP_PORT,
@@ -49,6 +49,8 @@ class InstallationSettings(FeatureSettings):
     admin_username: str = Field(default="admin", min_length=1)
     admin_password: SecretStr | None = None
     http_allowed_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    auth: Literal["on", "off"] = "on"
+    trusted_proxies: Annotated[tuple[str, ...], NoDecode] = ()
     log_level: LogLevel = "INFO"
     ingress: bool | None = None
 
@@ -81,6 +83,24 @@ class InstallationSettings(FeatureSettings):
     def _valid_origins(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         """Normalise the allowed origins and drop duplicates."""
         return tuple(dict.fromkeys(normalise_origin(origin) for origin in value))
+
+    @field_validator("auth", mode="before")
+    @classmethod
+    def _lower_auth(cls, value: Any) -> Any:
+        """Accept ``on`` and ``off`` in any case."""
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("trusted_proxies", mode="before")
+    @classmethod
+    def _split_proxies(cls, value: Any) -> Any:
+        """Split a delimited network list into items; an unset value is empty."""
+        return () if value is None else split_list(value)
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _valid_proxies(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        """Normalise the trusted proxy networks and drop duplicates."""
+        return tuple(dict.fromkeys(normalise_network(entry) for entry in value))
 
     @field_validator("mqtt_username", mode="before")
     @classmethod

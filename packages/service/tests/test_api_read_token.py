@@ -111,9 +111,9 @@ def test_me_reports_the_role_and_how_it_was_granted(runtime: Runtime, secured: S
         operates = client.get("/api/v1/auth/me", headers=bearer(OPERATE))
         admin = client.get("/api/v1/auth/me", headers=basic())
         assert client.get("/api/v1/auth/me").status_code == 401
-    assert reads.json() == {"role": "read", "via": "token", "admin_configured": True}
+    assert reads.json() == {"role": "read", "via": "token", "admin_configured": True, "auth": "on"}
     assert operates.json()["role"] == "operate"
-    assert admin.json() == {"role": "admin", "via": "basic", "admin_configured": True}
+    assert admin.json() == {"role": "admin", "via": "basic", "admin_configured": True, "auth": "on"}
     for response in (reads, operates, admin):
         assert READ not in response.text
         assert OPERATE not in response.text
@@ -127,7 +127,7 @@ def test_me_on_an_open_loopback_service_is_anonymous_read(
     """Without a password a loopback caller is anonymous with the read role."""
     with TestClient(create_app(runtime, make_settings(ui_dir=ui_dir))) as client:
         body = client.get("/api/v1/auth/me").json()
-    assert body == {"role": "read", "via": "anonymous", "admin_configured": False}
+    assert body == {"role": "read", "via": "anonymous", "admin_configured": False, "auth": "on"}
 
 
 def test_me_through_ingress_is_admin(
@@ -137,7 +137,7 @@ def test_me_through_ingress_is_admin(
     ingress = make_settings(ingress=True, ui_dir=ui_dir)
     with TestClient(create_app(runtime, ingress), client=("172.30.32.2", 1)) as client:
         body = client.get("/api/v1/auth/me").json()
-    assert body == {"role": "admin", "via": "ingress", "admin_configured": True}
+    assert body == {"role": "admin", "via": "ingress", "admin_configured": True, "auth": "on"}
 
 
 @pytest.mark.parametrize(
@@ -217,13 +217,13 @@ def test_a_stale_token_does_not_block_the_valid_one(runtime: Runtime, secured: S
 
 
 def test_guessing_many_tokens_is_still_locked_out(runtime: Runtime, secured: Settings) -> None:
-    """Many different wrong tokens from one source end in a lockout of the source's bearer use."""
+    """Many different wrong tokens from one source lock out guessing, never the valid token."""
     app = create_app(runtime, secured)
     with TestClient(app) as client:
         for index in range(80):
             client.get("/api/v1/snapshot", headers=bearer(f"{index:040d}"))
         assert client.get("/api/v1/snapshot", headers=bearer("y" * 40)).status_code == 429
-        assert client.get("/api/v1/snapshot", headers=bearer(READ)).status_code == 429
+        assert client.get("/api/v1/snapshot", headers=bearer(READ)).status_code == 200
 
 
 def test_the_limiter_keys_never_hold_the_raw_token() -> None:

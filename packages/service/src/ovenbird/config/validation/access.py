@@ -94,7 +94,7 @@ def check_simulation(settings: Settings) -> None:
 
 
 def check_bind(settings: Settings) -> None:
-    """Refuse a non-loopback bind address without a password (outside ingress).
+    """Refuse a non-loopback bind address without a password (outside ingress and auth off).
 
     Raises
     ------
@@ -105,8 +105,29 @@ def check_bind(settings: Settings) -> None:
         not is_loopback(settings.http_host)
         and settings.admin_password is None
         and not settings.ingress_mode
+        and not settings.auth_off
     ):
         raise ValueError(
             f"refusing to bind non-loopback address {settings.http_host!r} without "
             "OVENBIRD_ADMIN_PASSWORD"
         )
+
+
+def check_auth_off(settings: Settings) -> None:
+    """Refuse authentication off together with a credential or the Home Assistant app.
+
+    Raises
+    ------
+    ValueError
+        When ``OVENBIRD_AUTH=off`` is combined with an admin password, an operate or read
+        token (it is unclear which was meant) or with ingress mode.
+    """
+    if not settings.auth_off:
+        return
+    for name in ("admin_password", "operate_token", "read_token"):
+        if getattr(settings, name) is not None:
+            raise ValueError(
+                f"OVENBIRD_AUTH=off cannot be combined with {name}; remove one of them"
+            )
+    if settings.ingress_mode:
+        raise ValueError("OVENBIRD_AUTH=off cannot run as a Home Assistant app")

@@ -218,7 +218,11 @@ function windowQuery(from?: Date, to?: Date, extra: Record<string, string | numb
 }
 
 /** Who the service takes the caller for (`GET auth/me`). */
-export type AuthMe = Schemas['AuthMe'];
+export type AuthMe = Omit<Schemas['AuthMe'], 'via'> & {
+  via: Schemas['AuthMe']['via'] | 'open';
+  /** `off` when the service runs without authentication; absent on an older service. */
+  auth?: 'on' | 'off';
+};
 
 /**
  * Fetch the caller's role (`GET auth/me`); an older service answers 404.

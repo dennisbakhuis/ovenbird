@@ -117,6 +117,7 @@ from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow, StateRow
 from ovenbird.runtime import Runtime
 from ovenbird.stove.request import StoveRequest
 from ovenbird.stove.session import StoveSession
+from ovenbird.system.privacy import public_name
 from ovenbird_core import Instant, PumpAction, Snapshot
 from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.control import (
@@ -737,11 +738,11 @@ class ControlLoop:
 
     def end_boost(self, actor: str, now: Instant | None = None) -> BoostRequest | None:
         """End the boost (``None`` when there was none)."""
-        return self.targets.end_boost(now or self.runtime.clock(), f"ended by {actor}")
+        return self.targets.end_boost(now or self.runtime.clock(), f"ended by {public_name(actor)}")
 
     def end_away(self, actor: str, now: Instant | None = None) -> AwayRequest | None:
         """End the away period (``None`` when there was none)."""
-        return self.targets.end_away(now or self.runtime.clock(), f"ended by {actor}")
+        return self.targets.end_away(now or self.runtime.clock(), f"ended by {public_name(actor)}")
 
     def boost_status(self) -> dict[str, Any]:
         """Return the API form of the boost."""

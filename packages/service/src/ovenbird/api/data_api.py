@@ -75,10 +75,42 @@ STORAGE_TTL_S: Final = 30.0
 CAPTURE_FORMAT: Final = 1
 STEP_IDS: Final = {"raw": 0, "60": 60, "900": 900, "3600": 3600}
 
+MAX_STREAMED_EXPORTS: Final = 2
+EXPORT_RETRY_AFTER_S: Final = 5
+
 type StepName = Literal["raw", "60", "900", "3600"]
 type LayoutName = Literal["long", "wide"]
 type JournalKind = Literal["decisions", "commands", "alarms", "forecast"]
 type Parse = Callable[[str, str], datetime]
+
+
+class ExportSlots:
+    """A bounded number of streamed exports running at once.
+
+    Parameters
+    ----------
+    limit
+        Most exports that may stream at the same time.
+    """
+
+    def __init__(self, limit: int = MAX_STREAMED_EXPORTS) -> None:
+        """Create the counter with all slots free."""
+        self.limit = limit
+        self.busy = 0
+        self._lock = threading.Lock()
+
+    def acquire(self) -> bool:
+        """Take a slot; ``False`` when all are in use."""
+        with self._lock:
+            if self.busy >= self.limit:
+                return False
+            self.busy += 1
+            return True
+
+    def release(self) -> None:
+        """Give a slot back."""
+        with self._lock:
+            self.busy = max(0, self.busy - 1)
 
 
 @dataclass
@@ -109,6 +141,7 @@ class DataDeps:
     audit: RefusalAudit
     parse: Parse
     archive_lock: threading.Lock = field(default_factory=threading.Lock)
+    export_slots: ExportSlots = field(default_factory=ExportSlots)
     _storage: tuple[float, Any, Json] | None = None
 
 
@@ -303,9 +336,68 @@ def export_series(
     chunks = series_chunks(path, chosen, t0, t1, seconds, deps.runtime.store.policy, carry=carry)
     lines = series_lines(chosen, chunks, seconds, layout, output)
     name = download_name(f"series-{step}-{layout}", iso_from_unix(t0), output)
-    return stream_response(
-        lines, output, name, gzip=accepts_gzip(request.headers.get("accept-encoding"))
+    return guarded_stream(
+        deps, lines, output, name, gzip=accepts_gzip(request.headers.get("accept-encoding"))
     )
+
+
+def guarded_stream(
+    deps: DataDeps,
+    chunks: Iterable[str],
+    output: StreamFormat,
+    name: str,
+    *,
+    gzip: bool,
+) -> Response:
+    """Stream an export while holding one of the export slots until the body is done.
+
+    Parameters
+    ----------
+    deps
+        Data dependencies (the export slots).
+    chunks
+        Pre-rendered text chunks to stream.
+    output
+        ``csv`` or ``ndjson``.
+    name
+        File name offered to the client.
+    gzip
+        Whether to gzip-encode the stream.
+
+    Raises
+    ------
+    HTTPException
+        Status 429 when all slots are in use.
+    """
+    slots = deps.export_slots
+    if not slots.acquire():
+        raise HTTPException(
+            429,
+            "too many exports are running; try again when one is done",
+            headers={"Retry-After": str(EXPORT_RETRY_AFTER_S)},
+        )
+    released = threading.Event()
+
+    def release() -> None:
+        """Release the slot once."""
+        if not released.is_set():
+            released.set()
+            slots.release()
+
+    def held() -> Iterator[str]:
+        """Yield the chunks and release the slot when the stream ends or is closed."""
+        try:
+            yield from chunks
+        finally:
+            release()
+
+    try:
+        response = stream_response(held(), output, name, gzip=gzip)
+    except BaseException:
+        release()
+        raise
+    response.background = BackgroundTask(release)
+    return response
 
 
 def capture_lines(deps: DataDeps, start: float, end: float, carry: bool) -> Iterator[str]:
@@ -367,7 +459,8 @@ def export_capture(
     """
     t0, t1 = bounds(deps, start, end)
     name = download_name("capture", iso_from_unix(t0), "jsonl")
-    return stream_response(
+    return guarded_stream(
+        deps,
         capture_lines(deps, t0, t1, carry),
         "ndjson",
         name,
@@ -446,7 +539,8 @@ def export_journal(
     t0, t1 = bounds(deps, start, end)
     items = journal_items(deps.settings.history_path, kind, t0, t1)
     name = download_name(kind, iso_from_unix(t0), output)
-    return stream_response(
+    return guarded_stream(
+        deps,
         journal_lines(items, kind, output),
         output,
         name,

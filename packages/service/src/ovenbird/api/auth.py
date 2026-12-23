@@ -7,11 +7,14 @@ HTTP Basic credentials (role ``admin``) or ``Authorization: Bearer
 ``read``, for pulling data only); without a configured admin password a
 loopback-only service also serves requests without credentials (role ``read``), but
 only when their ``Host`` is a loopback name or the host of an allowed origin (DNS
-rebinding). The role is stamped into the ASGI scope for the endpoints
+rebinding). With authentication off (``OVENBIRD_AUTH=off``) every request from a
+local-network client acts as admin (``Via.OPEN``) and every other client gets ``403``.
+The role is stamped into the ASGI scope for the endpoints
 (:func:`scope_role`). A source that keeps sending wrong credentials for a username (or
 a wrong token) is locked out for that key with an exponential backoff; correct
 credentials are never blocked by failures under another username, and a flood of
-usernames shares one overflow key per source.
+usernames shares one overflow key per source. The source is the connection's peer, or
+behind a trusted reverse proxy the client it forwards (:func:`resolve_client`).
 WebSocket handshakes from browsers must come from the service's own origin or a
 configured one, so a foreign web page cannot open the live feed with the user's
 credentials (cross-site WebSocket hijacking). Safari never sends the login on a WebSocket,
@@ -24,13 +27,15 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import math
 import secrets
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Collection, Hashable, Mapping
+from collections.abc import Callable, Collection, Hashable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network
 from typing import Any, Final
 from urllib.parse import parse_qs, urlsplit
 
@@ -51,6 +56,14 @@ OVERFLOW_KEY: Final = "\x00overflow"
 DEFAULT_PORTS: Final = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 ROLE_SCOPE_KEY: Final = "ovenbird.role"
 VIA_SCOPE_KEY: Final = "ovenbird.via"
+CLIENT_SCOPE_KEY: Final = "ovenbird.client"
+PRINCIPAL_SCOPE_KEY: Final = "ovenbird.principal"
+UNKNOWN_CLIENT: Final = "unknown"
+LOCAL_NETWORKS: Final = tuple(
+    ipaddress.ip_network(net)
+    for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fc00::/7")
+)
+LAN_SUFFIXES: Final = (".local", ".lan", ".home.arpa", ".internal", ".localdomain")
 BEARER_KEY: Final = "\x00bearer"
 FINGERPRINT_BYTES: Final = 16
 TICKET_TTL_S: Final = 30.0
@@ -82,6 +95,7 @@ class Via(StrEnum):
     TOKEN = "token"  # noqa: S105
     TICKET = "ticket"
     ANONYMOUS = "anonymous"
+    OPEN = "open"
 
 
 def scope_role(scope: Mapping[str, Any]) -> Role:
@@ -96,6 +110,128 @@ def scope_via(scope: Mapping[str, Any]) -> Via:
     return via if isinstance(via, Via) else Via.ANONYMOUS
 
 
+def peer_address(scope: Mapping[str, Any]) -> str:
+    """Return the address of the connection's peer (``"unknown"`` without one)."""
+    client = scope.get("client")
+    return str(client[0]) if client else UNKNOWN_CLIENT
+
+
+def scope_client(scope: Mapping[str, Any]) -> str:
+    """Return the client address the middleware resolved, else the connection's peer."""
+    client = scope.get(CLIENT_SCOPE_KEY)
+    return client if isinstance(client, str) else peer_address(scope)
+
+
+def principal_key(role: Role, via: Via, client: str) -> str:
+    """Return the identity live connections are counted under.
+
+    A bearer token is one principal wherever it connects from; every other principal is
+    its role and grant per client address.
+    """
+    if via is Via.TOKEN:
+        return f"{role.value}:{via.value}"
+    return f"{role.value}:{via.value}:{client}"
+
+
+def scope_principal(scope: Mapping[str, Any]) -> str:
+    """Return the principal key the middleware stamped, else one built from the scope."""
+    key = scope.get(PRINCIPAL_SCOPE_KEY)
+    if isinstance(key, str):
+        return key
+    return principal_key(scope_role(scope), scope_via(scope), scope_client(scope))
+
+
+def parse_address(text: str) -> IPv4Address | IPv6Address | None:
+    """Return the IP address of a peer or forwarded hop, without a port; ``None`` if invalid.
+
+    Accepts ``addr``, ``ipv4:port``, ``[ipv6]`` and ``[ipv6]:port``; an IPv4-mapped IPv6
+    address becomes its IPv4 address.
+    """
+    value = text.strip()
+    if value.startswith("["):
+        end = value.find("]")
+        value = value[1:end] if end > 0 else ""
+    elif value.count(":") == 1:
+        value = value.partition(":")[0]
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return None
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+        return address.ipv4_mapped
+    return address
+
+
+type Networks = Collection[IPv4Network | IPv6Network]
+
+
+def _within(address: IPv4Address | IPv6Address | None, networks: Networks) -> bool:
+    """Whether ``address`` lies in one of ``networks``."""
+    return address is not None and any(address in network for network in networks)
+
+
+def resolve_client(scope: Mapping[str, Any], trusted_proxies: Networks) -> str:
+    """Return the client address of a connection, honouring trusted reverse proxies.
+
+    Only when the peer is a trusted proxy is ``X-Forwarded-For`` read: the client is the
+    right-most hop that is not itself a trusted proxy (the left-most hop when every hop
+    is one). A malformed hop on the way makes the client ``"unknown"``.
+
+    Parameters
+    ----------
+    scope
+        ASGI connection scope.
+    trusted_proxies
+        Networks of the trusted reverse proxies.
+
+    Returns
+    -------
+    str
+        The client address (normalised when forwarded), or the peer address.
+    """
+    peer = peer_address(scope)
+    if not trusted_proxies or not _within(parse_address(peer), trusted_proxies):
+        return peer
+    hops = [hop for hop in _forwarded_hops(scope) if hop.strip()]
+    if not hops:
+        return peer
+    for hop in reversed(hops):
+        address = parse_address(hop)
+        if address is None:
+            return UNKNOWN_CLIENT
+        if not _within(address, trusted_proxies):
+            return str(address)
+    return str(parse_address(hops[0]))
+
+
+def _forwarded_hops(scope: Mapping[str, Any]) -> Iterator[str]:
+    """Yield the hops of every ``X-Forwarded-For`` header in order."""
+    for key, value in scope.get("headers") or ():
+        if key.lower() == b"x-forwarded-for":
+            yield from bytes(value).decode("latin-1").split(",")
+
+
+def is_local_client(client: str) -> bool:
+    """Whether ``client`` is a loopback, private (RFC 1918), link-local or IPv6 ULA address."""
+    address = parse_address(client) if client else None
+    if address is None:
+        return False
+    return address.is_loopback or address.is_link_local or _within(address, LOCAL_NETWORKS)
+
+
+def lan_host(host: str) -> bool:
+    """Whether a ``Host`` name can only name a machine on the local network.
+
+    IP literals, single-label names and names under local-only suffixes (``.local``,
+    ``.lan``, ``.home.arpa``, ``.internal``, ``.localdomain``) qualify; a public DNS name
+    does not, since a page can rebind its own name to a local address.
+    """
+    name = host.rstrip(".")
+    if is_loopback(name) or parse_address(name) is not None:
+        return True
+    return "." not in name or name.endswith(LAN_SUFFIXES)
+
+
 @dataclass(slots=True)
 class _Failures:
     """Failed-login state of one key: attempt count, last failure and lockout end (monotonic s)."""
@@ -103,6 +239,7 @@ class _Failures:
     count: int
     last: float
     locked_until: float
+    pinned: bool = False
 
 
 class FailedAuthLimiter:
@@ -117,8 +254,11 @@ class FailedAuthLimiter:
     own; failures under further new usernames share its one overflow key
     ``(source, OVERFLOW_KEY)``, unless the key is pinned (the configured username),
     which is always counted under its own name. At most
-    ``max_sources`` keys are tracked: the least recently failing key that is not
-    locked out is forgotten first, a locked one only when every key is locked.
+    ``max_sources`` keys are tracked. When the table is full, the oldest key that is
+    neither locked, pinned nor at the free-attempt threshold (or whose failures lapsed)
+    is forgotten first, so a key keeps its escalation until ``forget_after``; with none,
+    a new unpinned key is not tracked, and only for a new pinned key the oldest unpinned
+    (then the oldest) key is forgotten.
 
     Parameters
     ----------
@@ -201,13 +341,37 @@ class FailedAuthLimiter:
             return key
         return (group, OVERFLOW_KEY)
 
-    def _evict(self, now: float) -> None:
-        """Forget keys beyond ``max_sources``, unlocked ones (oldest first) before locked ones."""
+    def _evictable(self, entry: _Failures, now: float) -> bool:
+        """Whether a full table may forget ``entry``: unlocked and lapsed or unprotected."""
+        if entry.locked_until > now:
+            return False
+        if now - entry.last > self.forget_after:
+            return True
+        return not entry.pinned and entry.count < self.free_attempts
+
+    def _evict(self, now: float, added: Hashable | None) -> None:
+        """Forget keys beyond ``max_sources``; see the class docstring for the order.
+
+        Parameters
+        ----------
+        now
+            Current monotonic time.
+        added
+            The key this failure created, if it created one.
+        """
         while len(self._sources) > self.max_sources:
             victim = next(
-                (key for key, entry in self._sources.items() if entry.locked_until <= now),
-                next(iter(self._sources)),
+                (key for key, entry in self._sources.items() if self._evictable(entry, now)),
+                None,
             )
+            fresh = self._sources.get(added) if added is not None else None
+            if victim is None and fresh is not None and not fresh.pinned:
+                victim = added
+            if victim is None:
+                victim = next(
+                    (key for key, entry in self._sources.items() if not entry.pinned),
+                    next(iter(self._sources)),
+                )
             self._forget(victim)
 
     def retry_after(self, key: Hashable, *, pinned: bool = False) -> float:
@@ -236,9 +400,11 @@ class FailedAuthLimiter:
         """
         now = self._clock()
         key = self._resolve(key, now, pinned)
-        entry = self._current(key, now) or _Failures(0, now, now)
+        current = self._current(key, now)
+        entry = current or _Failures(0, now, now)
         entry.count += 1
         entry.last = now
+        entry.pinned = entry.pinned or pinned
         excess = entry.count - self.free_attempts
         if excess >= 0:
             delay = min(self.max_lockout, self.base_lockout * 2.0 ** min(excess, 32))
@@ -248,7 +414,7 @@ class FailedAuthLimiter:
         group = _group(key)
         if group is not None:
             self._by_source.setdefault(group, set()).add(key)
-        self._evict(now)
+        self._evict(now, None if current is not None else key)
 
     def success(self, key: Hashable) -> None:
         """Reset ``key`` after a successful login."""
@@ -266,9 +432,9 @@ def _group(key: Hashable) -> Hashable | None:
 class LiveTickets:
     """Single-use passes that open the live connection (WebSocket) for an authenticated page.
 
-    A pass carries the role of the request that got it, is valid for ``ttl`` seconds and
-    for one handshake. At most ``capacity`` passes are outstanding; the oldest is dropped
-    first.
+    A pass carries the role and the principal key (:func:`principal_key`) of the request
+    that got it, is valid for ``ttl`` seconds and for one handshake. At most ``capacity``
+    passes are outstanding; the oldest is dropped first.
 
     Parameters
     ----------
@@ -290,31 +456,36 @@ class LiveTickets:
         self.ttl = ttl
         self.capacity = capacity
         self._clock = clock
-        self._tickets: OrderedDict[str, tuple[float, Role]] = OrderedDict()
+        self._tickets: OrderedDict[str, tuple[float, Role, str | None]] = OrderedDict()
 
     def _prune(self, now: float) -> None:
         """Drop the expired tickets from the front of the (oldest-first) store."""
         while self._tickets and next(iter(self._tickets.values()))[0] <= now:
             self._tickets.popitem(last=False)
 
-    def issue(self, role: Role) -> str:
-        """Return a new pass for ``role``."""
+    def issue(self, role: Role, principal: str | None = None) -> str:
+        """Return a new pass for ``role``, counted under ``principal`` once redeemed."""
         now = self._clock()
         self._prune(now)
         ticket = secrets.token_urlsafe(32)
-        self._tickets[ticket] = (now + self.ttl, role)
+        self._tickets[ticket] = (now + self.ttl, role, principal)
         while len(self._tickets) > self.capacity:
             self._tickets.popitem(last=False)
         return ticket
 
     def redeem(self, ticket: str | None) -> Role | None:
         """Use up ``ticket`` and return its role, or ``None`` when it is unknown or expired."""
+        claimed = self.claim(ticket)
+        return None if claimed is None else claimed[0]
+
+    def claim(self, ticket: str | None) -> tuple[Role, str | None] | None:
+        """Use up ``ticket`` and return its role and principal key, ``None`` when invalid."""
         if not ticket:
             return None
         now = self._clock()
         self._prune(now)
         entry = self._tickets.pop(ticket, None)
-        return None if entry is None else entry[1]
+        return None if entry is None else (entry[1], entry[2])
 
 
 def _query_ticket(scope: Scope) -> str | None:
@@ -416,12 +587,6 @@ def limiter_key(
     return source, name
 
 
-def _source(scope: Scope) -> str:
-    """Return the client address of the connection (``"unknown"`` without one)."""
-    client = scope.get("client")
-    return str(client[0]) if client else "unknown"
-
-
 def _header(scope: Scope, name: bytes) -> bytes | None:
     """Return the first value of header ``name`` (lowercase bytes), or ``None``."""
     for key, value in scope.get("headers") or ():
@@ -473,18 +638,24 @@ class BasicAuthMiddleware:
     bearer token ``read`` (and nothing more), a trusted source (ingress) ``admin``. A request
     that carries wrong credentials (or a wrong token) counts as a failed login of its
     ``(source address, username)`` key (a bearer token: its keyed fingerprint instead of the
-    username, so a failing token never locks out another one); a locked-out key gets ``429``
-    (WebSocket: close ``1008``) without its credentials being checked until the lockout ends.
-    Failures under other usernames never lock out the configured one. A valid bearer token is
-    refused only while its source's overflow key is locked out, which takes failures under
-    more than 32 distinct names or tokens (guessing). With ``required`` (an admin password or app
-    mode) requests without credentials get the ``401`` challenge and do not count;
-    without it they are served as ``read`` (a Basic header is then ignored, a wrong
-    bearer token still refused). A WebSocket handshake with a valid ``?ticket=`` pass
-    (:class:`LiveTickets`) is served with the pass's role; an invalid pass falls back to
-    the checks above. A request served as ``read`` without credentials must name the
-    service by a loopback ``Host`` (``localhost``, a loopback address) or the host of
-    an allowed origin, otherwise it gets ``400`` (WebSocket: close ``1008``), so a
+    username, so a failing token never locks out another one); a locked-out Basic key gets
+    ``429`` (WebSocket: close ``1008``) without its credentials being checked until the lockout
+    ends, so a lockout never tells a right password from a wrong one. Failures under other
+    usernames never lock out the configured one, and a valid bearer token is always served
+    (tokens are long and random, so a lockout protects nothing there). The source address is
+    the peer's, or behind one of ``trusted_proxies`` the forwarded client's
+    (:func:`resolve_client`); it is stamped on the scope (:func:`scope_client`). With ``open``
+    (authentication off) a request from a local-network client (:func:`is_local_client`)
+    whose ``Host`` names a local machine (:func:`lan_host`) or an allowed origin is served
+    as admin; another client gets ``403``, another ``Host`` ``400``. With ``required``
+    (an admin password or app mode) requests without credentials get the ``401``
+    challenge and do not count; without it they are served as ``read`` (a Basic header is
+    then ignored, a wrong bearer token still refused). A WebSocket handshake with a valid
+    ``?ticket=`` pass (:class:`LiveTickets`) is served with the pass's role and principal;
+    an invalid pass falls back to the checks above. A request served as ``read`` without
+    credentials must name the service by a loopback ``Host`` (``localhost``, a loopback
+    address) or the host of an allowed origin, otherwise it gets ``400`` (WebSocket:
+    close ``1008``), so a
     page that rebinds its own name to the loopback address cannot read the service.
 
     Parameters
@@ -509,6 +680,10 @@ class BasicAuthMiddleware:
         Live-connection passes accepted on WebSocket handshakes; ``None`` accepts none.
     allowed_hosts
         Host names, besides loopback ones, that requests without credentials may name.
+    trusted_proxies
+        Networks of reverse proxies whose ``X-Forwarded-For`` names the client.
+    open_access
+        Authentication is off: local-network clients act as admin, others are refused.
     """
 
     def __init__(
@@ -525,8 +700,12 @@ class BasicAuthMiddleware:
         required: bool = True,
         tickets: LiveTickets | None = None,
         allowed_hosts: Collection[str] = (),
+        trusted_proxies: Networks = (),
+        open_access: bool = False,
     ) -> None:
         self.app = app
+        self._proxies = tuple(trusted_proxies)
+        self._open = open_access
         self._tickets = tickets
         self._username = username
         self._pinned = frozenset({username[:MAX_USERNAME_KEY]})
@@ -549,9 +728,15 @@ class BasicAuthMiddleware:
         return None
 
     async def _serve(
-        self, scope: Scope, receive: Receive, send: Send, role: Role, via: Via
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        role: Role,
+        via: Via,
+        principal: str | None = None,
     ) -> None:
-        """Stamp ``role`` and ``via`` on the scope and pass the connection to the application.
+        """Stamp ``role``, ``via`` and the principal on the scope and pass the connection on.
 
         Parameters
         ----------
@@ -565,9 +750,13 @@ class BasicAuthMiddleware:
             Role granted to the connection.
         via
             How the connection got its role.
+        principal
+            Principal key of the connection; built from ``role``, ``via`` and the client
+            when omitted.
         """
         scope[ROLE_SCOPE_KEY] = role
         scope[VIA_SCOPE_KEY] = via
+        scope[PRINCIPAL_SCOPE_KEY] = principal or principal_key(role, via, scope_client(scope))
         await self.app(scope, receive, send)
 
     def _host_allowed(self, scope: Scope) -> bool:
@@ -577,6 +766,14 @@ class BasicAuthMiddleware:
             return False
         key = host_key(host.decode("latin-1"), str(scope.get("scheme", "http")))
         return key is not None and (is_loopback(key[0]) or key[0] in self._hosts)
+
+    def _lan_host_allowed(self, scope: Scope) -> bool:
+        """Whether the ``Host`` of a request names a local machine or an allowed host."""
+        host = _header(scope, b"host")
+        if host is None:
+            return False
+        key = host_key(host.decode("latin-1"), str(scope.get("scheme", "http")))
+        return key is not None and (lan_host(key[0]) or key[0] in self._hosts)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Reject unauthenticated requests before they reach the application.
@@ -590,42 +787,44 @@ class BasicAuthMiddleware:
         send
             ASGI send callable.
         """
-        if scope["type"] not in ("http", "websocket") or scope["path"] in self._exempt:
+        if scope["type"] not in ("http", "websocket"):
             await self.app(scope, receive, send)
             return
-        source = _source(scope)
-        if source in self._trusted:
+        source = resolve_client(scope, self._proxies)
+        scope[CLIENT_SCOPE_KEY] = source
+        if scope["path"] in self._exempt:
+            await self.app(scope, receive, send)
+            return
+        if peer_address(scope) in self._trusted:
             await self._serve(scope, receive, send, Role.ADMIN, Via.INGRESS)
             return
+        if self._open:
+            await self._serve_open(scope, receive, send, source)
+            return
         if scope["type"] == "websocket" and self._tickets is not None:
-            granted = self._tickets.redeem(_query_ticket(scope))
-            if granted is not None:
-                await self._serve(scope, receive, send, granted, Via.TICKET)
+            claimed = self._tickets.claim(_query_ticket(scope))
+            if claimed is not None:
+                await self._serve(scope, receive, send, claimed[0], Via.TICKET, claimed[1])
                 return
         header = _header(scope, b"authorization")
         if header is not None and (self._required or is_bearer(header)):
             key = limiter_key(source, header, self._fingerprint)
-            pinned = key[1] in self._pinned
             bearer_role = self._bearer_role(header)
             if bearer_role is not None:
-                wait = self.limiter.retry_after((source, OVERFLOW_KEY), pinned=True)
-            else:
-                wait = self.limiter.retry_after(key, pinned=pinned)
+                self.limiter.success(key)
+                await self._serve(scope, receive, send, bearer_role, Via.TOKEN)
+                return
+            pinned = key[1] in self._pinned
+            wait = self.limiter.retry_after(key, pinned=pinned)
             if wait > 0:
                 retry = str(math.ceil(wait)).encode()
                 await _reject(send, scope, 429, "too many failed logins", [(b"retry-after", retry)])
                 return
-            if (
-                bearer_role is None
-                and self._password is not None
-                and credentials_match(header, self._username, self._password)
+            if self._password is not None and credentials_match(
+                header, self._username, self._password
             ):
                 self.limiter.success(key)
                 await self._serve(scope, receive, send, Role.ADMIN, Via.BASIC)
-                return
-            if bearer_role is not None:
-                self.limiter.success(key)
-                await self._serve(scope, receive, send, bearer_role, Via.TOKEN)
                 return
             self.limiter.failure(key, pinned=pinned)
         elif not self._required:
@@ -637,6 +836,29 @@ class BasicAuthMiddleware:
         challenge = f'Basic realm="{REALM}", charset="UTF-8"'.encode()
         headers = [(b"www-authenticate", challenge)] if _may_prompt(scope) else []
         await _reject(send, scope, 401, "authentication required", headers)
+
+    async def _serve_open(self, scope: Scope, receive: Receive, send: Send, source: str) -> None:
+        """Serve a request with authentication off: as admin from the local network only.
+
+        Parameters
+        ----------
+        scope
+            ASGI connection scope.
+        receive
+            ASGI receive callable.
+        send
+            ASGI send callable.
+        source
+            Resolved client address.
+        """
+        if not is_local_client(source):
+            detail = "authentication is off: only clients on the local network are served"
+            await _reject(send, scope, 403, detail, [])
+            return
+        if not self._lan_host_allowed(scope):
+            await _reject(send, scope, 400, "invalid host", [])
+            return
+        await self._serve(scope, receive, send, Role.ADMIN, Via.OPEN)
 
 
 SILENT_DESTINATIONS: Final = frozenset(
@@ -735,8 +957,9 @@ def origin_allowed(
     allowed
         Extra allowed origins as :func:`origin_key` tuples.
     request_scheme
-        Scheme of the request itself (``http``/``ws`` or ``https``/``wss``); there
-        is no trusted-proxy setting, so ``X-Forwarded-Proto`` is not consulted.
+        Scheme of the request itself (``http``/``ws`` or ``https``/``wss``);
+        ``X-Forwarded-Proto`` is not consulted (a proxy's public origin belongs in
+        ``OVENBIRD_HTTP_ALLOWED_ORIGINS``).
 
     Returns
     -------
@@ -791,7 +1014,7 @@ class OriginCheckMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Close cross-origin WebSocket handshakes; pass everything else on."""
-        if scope["type"] != "websocket" or _source(scope) in self._trusted:
+        if scope["type"] != "websocket" or peer_address(scope) in self._trusted:
             await self.app(scope, receive, send)
             return
         origin = _header(scope, b"origin")

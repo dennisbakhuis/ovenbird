@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import csv
 import io
@@ -10,11 +11,15 @@ import sqlite3
 import zipfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from ovenbird.api.app import create_app
+from ovenbird.api.data_api import DataDeps, ExportSlots, guarded_stream
 from ovenbird.api.export import accepts_gzip
 from ovenbird.config import Settings
 from ovenbird.configstore import ConfigManager
@@ -404,3 +409,81 @@ def test_export_stream_is_compressed_once(client: TestClient) -> None:
     )
     assert response.headers["content-encoding"] == "gzip"
     assert response.text.startswith("at,signal,unit,value,min,max\n")
+
+
+def slot_deps() -> DataDeps:
+    """Return a stand-in for the data dependencies that only carries export slots."""
+    return cast(DataDeps, SimpleNamespace(export_slots=ExportSlots()))
+
+
+def drain(response: Any) -> list[bytes]:
+    """Read a streaming response body to the end."""
+
+    async def collect() -> list[bytes]:
+        """Collect every body piece."""
+        return [piece async for piece in response.body_iterator]
+
+    return asyncio.run(collect())
+
+
+def open_stream(deps: DataDeps, chunks: Any) -> Any:
+    """Start a guarded csv stream over ``chunks``."""
+    return guarded_stream(deps, chunks, "csv", "x.csv", gzip=False)
+
+
+class TestExportSlots:
+    """At most two streamed exports run at once."""
+
+    def test_a_third_export_is_refused_until_one_finishes(self) -> None:
+        """Two open streams hold both slots; the third gets 429 and a finished stream frees one."""
+        deps = slot_deps()
+        first = open_stream(deps, iter(["a\n"]))
+        second = open_stream(deps, iter(["b\n"]))
+        with pytest.raises(HTTPException) as refused:
+            open_stream(deps, iter(["c\n"]))
+        assert refused.value.status_code == 429
+        assert "Retry-After" in (refused.value.headers or {})
+        assert deps.export_slots.busy == 2
+        assert drain(first) == [b"a\n"]
+        assert deps.export_slots.busy == 1
+        third = open_stream(deps, iter(["c\n"]))
+        assert drain(third) == [b"c\n"]
+        assert drain(second) == [b"b\n"]
+        assert deps.export_slots.busy == 0
+
+    def test_a_failing_stream_releases_its_slot(self) -> None:
+        """A query error while streaming gives the slot back."""
+        deps = slot_deps()
+
+        def failing() -> Iterator[str]:
+            """Yield one chunk, then fail."""
+            yield "a\n"
+            raise RuntimeError("boom")
+
+        response = open_stream(deps, failing())
+        with pytest.raises(RuntimeError):
+            drain(response)
+        assert deps.export_slots.busy == 0
+
+    def test_a_closed_stream_releases_its_slot(self) -> None:
+        """A client that disconnects mid-stream closes the body and frees the slot."""
+        deps = slot_deps()
+        response = open_stream(deps, iter(["a\n"] * (2**17)))
+
+        async def read_one_then_close() -> None:
+            """Read one piece, then close the body as a disconnect does."""
+            body = response.body_iterator
+            await anext(body)
+            assert deps.export_slots.busy == 1
+            await body.aclose()
+
+        asyncio.run(read_one_then_close())
+        assert deps.export_slots.busy == 0
+
+    def test_sequential_http_exports_do_not_leak_slots(self, client: TestClient) -> None:
+        """Finished and refused HTTP exports leave no slot held."""
+        for _ in range(5):
+            ok = client.get("/api/v1/export/journal/decisions", headers={**basic(), **NO_GZIP})
+            assert ok.status_code == 200
+            bad = client.get("/api/v1/export/journal/audit", headers=basic())
+            assert bad.status_code == 422

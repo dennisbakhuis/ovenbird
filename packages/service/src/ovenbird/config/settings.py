@@ -27,6 +27,7 @@ of the single model this replaced.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from ipaddress import IPv4Network, IPv6Network, ip_network
 from pathlib import Path
 from typing import Any, Self
 
@@ -43,6 +44,7 @@ from ovenbird.config.sources import (
     options_file,
 )
 from ovenbird.config.validation.access import (
+    check_auth_off,
     check_bind,
     check_distinct_credentials,
     check_simulation,
@@ -137,6 +139,18 @@ class Settings(
         HTTP bind address and port.
     admin_username, admin_password
         HTTP Basic credentials; required to bind a non-loopback address.
+    auth
+        ``on`` (default) or ``off``. Off serves every request from a loopback, private
+        (RFC 1918), link-local or IPv6 ULA client as admin without credentials and refuses
+        every other client with ``403``; only for an installation on a home network that is
+        never reachable from the internet. A local decision: environment or options file,
+        never the configuration store. Refused together with an admin password, a token or
+        the Home Assistant app.
+    trusted_proxies
+        Reverse proxies (IP addresses or CIDR networks, comma-separated or a JSON list)
+        whose ``X-Forwarded-For`` names the client: for a request from one of them the
+        client is the right-most forwarded hop that is not itself a trusted proxy. Empty by
+        default, so the header is ignored.
     http_allowed_origins
         Browser origins allowed to open the WebSocket besides the service's own
         origin (comma-separated or a JSON list in the environment).
@@ -495,6 +509,7 @@ class Settings(
         if self.simulation:
             check_simulation(self)
         check_bind(self)
+        check_auth_off(self)
         check_distinct_credentials(self)
         raise_issues(self)
         return self
@@ -682,9 +697,19 @@ class Settings(
         return self.ingress is True
 
     @property
+    def auth_off(self) -> bool:
+        """Whether authentication is switched off (``OVENBIRD_AUTH=off``)."""
+        return self.auth == "off"
+
+    @property
     def auth_required(self) -> bool:
         """Whether HTTP Basic authentication is enforced for untrusted sources."""
-        return self.admin_password is not None or self.ingress_mode
+        return not self.auth_off and (self.admin_password is not None or self.ingress_mode)
+
+    @property
+    def trusted_proxy_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
+        """The trusted reverse proxies as networks."""
+        return tuple(ip_network(entry) for entry in self.trusted_proxies)
 
     @property
     def admin_password_short(self) -> bool:

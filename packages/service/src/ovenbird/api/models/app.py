@@ -166,8 +166,9 @@ class AuthMe(ApiModel):
     """``GET auth/me``: the role of the caller and how it was granted; no secrets."""
 
     role: Literal["read", "operate", "admin"]
-    via: Literal["ingress", "basic", "token", "anonymous"]
+    via: Literal["ingress", "basic", "token", "anonymous", "open"]
     admin_configured: bool
+    auth: Literal["on", "off"]
 
 
 class LiveTicket(ApiModel):

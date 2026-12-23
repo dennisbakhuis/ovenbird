@@ -172,7 +172,13 @@ def query_series(
                 budget -= len(points)
             elif step == MINUTE and not minute_rollups(signal):
                 minutes = raw_minutes(
-                    conn, signal_id, kind, first_bucket, end, hold_limit(signal, policy)
+                    conn,
+                    signal_id,
+                    kind,
+                    first_bucket,
+                    end,
+                    hold_limit(signal, policy),
+                    max_rows=MAX_TOTAL_POINTS,
                 )
                 values = {int(bucket): item[0] for bucket, item in minutes.items()}
                 points = _grid(values, first_bucket, end, step)
@@ -317,6 +323,7 @@ def raw_minutes(
     start: float,
     end: float,
     max_hold: float,
+    max_rows: int | None = None,
 ) -> dict[float, Minute]:
     """Rebuild the 1 min buckets of a signal without 1 min rollups from its raw samples.
 
@@ -339,11 +346,18 @@ def raw_minutes(
         Window in unix seconds; minutes from ``start`` rounded down to the minute.
     max_hold
         Longest time a value is held after a reading.
+    max_rows
+        Most raw samples to read from the window; ``None`` reads them all.
 
     Returns
     -------
     dict
         ``(value, minimum, maximum)`` by bucket start, for the minutes that count.
+
+    Raises
+    ------
+    HistoryQueryError
+        When the window holds more than ``max_rows`` raw samples.
     """
     first = math.floor(start / MINUTE) * MINUTE
     if first >= end:
@@ -355,13 +369,16 @@ def raw_minutes(
         "SELECT ts, value FROM sample WHERE signal_id = ? AND ts < ? ORDER BY ts DESC LIMIT 1",
         (signal_id, first),
     ).fetchone()
-    changes = [
-        (float(ts), float(value))
-        for ts, value in conn.execute(
-            "SELECT ts, value FROM sample WHERE signal_id = ? AND ts >= ? AND ts < ? ORDER BY ts",
-            (signal_id, first, end),
-        ).fetchall()
-    ]
+    fetched = conn.execute(
+        "SELECT ts, value FROM sample WHERE signal_id = ? AND ts >= ? AND ts < ? "
+        "ORDER BY ts LIMIT ?",
+        (signal_id, first, end, -1 if max_rows is None else max_rows + 1),
+    ).fetchall()
+    if max_rows is not None and len(fetched) > max_rows:
+        raise HistoryQueryError(
+            f"too many raw samples in this window for a 1 min series (more than {max_rows})"
+        )
+    changes = [(float(ts), float(value)) for ts, value in fetched]
     index = 0
     held = None if seed is None else float(seed[1])
     minutes: dict[float, Minute] = {}
