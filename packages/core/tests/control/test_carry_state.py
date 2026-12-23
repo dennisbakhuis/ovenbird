@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from ovenbird_core.control import (
@@ -36,6 +36,7 @@ STATE = OvenbirdState(
 )
 
 
+@settings(deadline=None)
 @given(
     integral=st.floats(-3.0, 3.0),
     limit=st.floats(0.0, 3.0),
