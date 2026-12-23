@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `ovenbird-mcp` (`packages/mcp`): a stdio MCP server over the HTTP API, so an AI assistant can
+  answer questions about the heat pump. Read tools for the status, the latest decision and why,
+  decisions and history over a range, alarms, energy and COP per day and per month, year or
+  season, the schedule preview, boost, away and features, and the caller's role. The action
+  tools (boost, away, pause, wood stove) exist only with `OVENBIRD_MCP_ACTIONS=on` and need the
+  operate token. It refuses a token over plain http to a public host. See `docs/mcp.md`.
+
 ## [0.9.1] - 2026-12-22
 
 The published image with the 0.9.0 changes. 0.9.0 was tagged, but its image build stopped on

@@ -1,0 +1,354 @@
+"""The read tools: the request each one makes and how it trims the reply."""
+
+import json
+from urllib.parse import parse_qs
+
+from canned import (
+    ALARMS,
+    AWAY,
+    BOOST,
+    DAILY,
+    FEATURES,
+    LATEST,
+    ME,
+    PERIODS,
+    SCHEDULE,
+    SNAPSHOT,
+    decisions,
+    history,
+)
+from fakes import FakeApi, connected, error_text, payload
+
+EXPECTED_READ_TOOLS = {
+    "get_status",
+    "get_latest_decision",
+    "get_decisions",
+    "get_history",
+    "get_alarms",
+    "get_energy_daily",
+    "get_energy_periods",
+    "get_schedule_preview",
+    "get_boost_away_features",
+    "get_access",
+}
+
+
+def query(api: FakeApi) -> dict[str, list[str]]:
+    """Return the query of the last request."""
+    return parse_qs(api.last().url.query.decode())
+
+
+async def test_read_tools_are_listed() -> None:
+    """Every read tool is registered, each with a description."""
+    async with connected(FakeApi()) as client:
+        tools = (await client.list_tools()).tools
+    assert {tool.name for tool in tools} == EXPECTED_READ_TOOLS
+    assert all(tool.description for tool in tools)
+
+
+async def test_status_combines_snapshot_and_control() -> None:
+    """The status holds the readings, the power state, holds and active alarms."""
+    api = FakeApi({"GET snapshot": (200, SNAPSHOT), "GET decisions/latest": (200, LATEST)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_status", {}))
+    assert data["mode"] == "auto"
+    assert data["paused"] is False
+    assert data["pump_power"] == "on"
+    assert data["temperatures_c"] == {
+        "room": 21.9,
+        "outside": 3,
+        "water_outlet": 33.5,
+        "water_inlet": 29.0,
+    }
+    assert data["setpoint_c"] == {"ovenbird": 31, "pump": 31}
+    assert data["compressor"] == {"running": True, "frequency_hz": 41}
+    assert data["holds"] == {"reason": "foreign writer", "until": "2026-01-14T19:00:00Z"}
+    assert data["alarms"] == [
+        {
+            "code": "foreign_writer",
+            "severity": "warning",
+            "message": "someone else changed the setpoint",
+            "since": "2026-01-14T17:00:00Z",
+        }
+    ]
+    assert data["stove"] == {"active": True, "source": "auto"}
+    assert data["stale_signals"] == ["main/Heating_Mode"]
+    assert "ha/sensor.big" not in json.dumps(data)
+    assert {r.url.path for r in api.requests} == {"/api/v1/snapshot", "/api/v1/decisions/latest"}
+
+
+async def test_status_without_decision_or_control_loop() -> None:
+    """A service without a decision yet still answers."""
+    api = FakeApi(
+        {
+            "GET snapshot": (200, SNAPSHOT),
+            "GET decisions/latest": (200, {"decision": None, "control": None}),
+        }
+    )
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_status", {}))
+    assert data["mode"] is None
+    assert data["alarms"] == []
+    assert data["setpoint_c"]["ovenbird"] is None
+
+
+async def test_latest_decision_is_trimmed() -> None:
+    """The decision drops the record, caps the note and keeps the why."""
+    api = FakeApi({"GET decisions/latest": (200, LATEST)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_latest_decision", {}))
+    assert data["reason"] == "room_feedback"
+    assert data["setpoint"] == 31
+    assert data["ladder"] == "schedule_curve_feedback"
+    assert len(data["note"]) <= 600
+    assert data["intents"] == [
+        {
+            "kind": "water_setpoint",
+            "intent": 31,
+            "actual": 30,
+            "action": "send",
+            "reason": "pump reports 30",
+        }
+    ]
+    assert data["commands"] == [
+        {
+            "at": "2026-01-14T18:00:01Z",
+            "kind": "water_setpoint",
+            "value": 31,
+            "status": "queued",
+        }
+    ]
+    assert "record" not in data
+    assert "inputs_used" not in json.dumps(data)
+
+
+async def test_latest_decision_none_yet() -> None:
+    """Before the first tick the tool says so."""
+    api = FakeApi({"GET decisions/latest": (200, {"decision": None, "control": None})})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_latest_decision", {}))
+    assert data == {"decision": None}
+
+
+async def test_decisions_range_limit_and_trim() -> None:
+    """The range and limit are passed on; entries are compact and capped."""
+    api = FakeApi({"GET decisions": (200, decisions(300))})
+    async with connected(api) as client:
+        data = payload(
+            await client.call_tool(
+                "get_decisions",
+                {"start": "2026-01-14T00:00:00Z", "end": "2026-01-15T00:00:00Z", "limit": 400},
+            )
+        )
+    sent = query(api)
+    assert sent["from"] == ["2026-01-14T00:00:00Z"]
+    assert sent["to"] == ["2026-01-15T00:00:00Z"]
+    assert sent["limit"] == ["200"]
+    assert data["count"] == 200
+    assert set(data["decisions"][0]) == {"at", "mode", "ladder", "reason", "setpoint", "note"}
+    assert len(data["decisions"][0]["note"]) <= 200
+
+
+async def test_decisions_default_limit() -> None:
+    """Without arguments the newest 50 are asked for."""
+    api = FakeApi({"GET decisions": (200, decisions(3))})
+    async with connected(api) as client:
+        await client.call_tool("get_decisions", {})
+    assert query(api) == {"limit": ["50"]}
+
+
+async def test_history_request_and_downsampling() -> None:
+    """Signals, range and step are passed; long series are thinned to a point budget."""
+    api = FakeApi({"GET history": (200, history(1000))})
+    async with connected(api) as client:
+        data = payload(
+            await client.call_tool(
+                "get_history",
+                {
+                    "signals": ["main/Outside_Temp", "main/Nope"],
+                    "start": "2026-01-01T00:00:00Z",
+                    "end": "2026-01-10T00:00:00Z",
+                    "step": 900,
+                },
+            )
+        )
+    sent = query(api)
+    assert sent["signals"] == ["main/Outside_Temp,main/Nope"]
+    assert sent["step"] == ["900"]
+    series = data["series"]["main/Outside_Temp"]
+    assert series["unit"] == "°C"
+    assert len(series["points"]) <= 200
+    assert series["points"][0] == ["t0", 0.0]
+    assert series["points"][-1] == ["t999", 999.0]
+    assert series["downsampled_from"] == 1000
+    assert data["series"]["main/Nope"]["points"] == []
+    assert "downsampled_from" not in data["series"]["main/Nope"]
+
+
+async def test_history_default_step_is_left_to_the_api() -> None:
+    """Without a step the API picks one within its own point budget."""
+    api = FakeApi({"GET history": (200, history(5))})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_history", {"signals": ["main/Outside_Temp"]}))
+    assert "step" not in query(api)
+    assert "downsampled_from" not in data["series"]["main/Outside_Temp"]
+
+
+async def test_history_refuses_raw_step_and_too_many_signals() -> None:
+    """Raw steps and long signal lists are refused before any request is made."""
+    api = FakeApi({"GET history": (200, history(5))})
+    async with connected(api) as client:
+        raw = await client.call_tool("get_history", {"signals": ["a"], "step": 0})
+        many = await client.call_tool("get_history", {"signals": [f"s{i}" for i in range(20)]})
+        none = await client.call_tool("get_history", {"signals": []})
+    assert raw.is_error
+    assert many.is_error
+    assert none.is_error
+    assert api.requests == []
+
+
+async def test_alarms_active_and_events() -> None:
+    """Active alarms and events come without their detail blobs."""
+    api = FakeApi({"GET alarms": (200, ALARMS)})
+    async with connected(api) as client:
+        data = payload(
+            await client.call_tool("get_alarms", {"start": "2026-01-14T00:00:00Z", "limit": 10})
+        )
+    sent = query(api)
+    assert sent["from"] == ["2026-01-14T00:00:00Z"]
+    assert sent["limit"] == ["10"]
+    assert data["active"] == [
+        {"code": "low_flow", "severity": "critical", "message": "m", "since": "s"}
+    ]
+    assert data["events"] == [
+        {
+            "at": "2026-01-14T10:00:00Z",
+            "code": "low_flow",
+            "severity": "critical",
+            "event": "raised",
+            "message": "Pump_Flow 3.0",
+        }
+    ]
+
+
+async def test_energy_daily_is_compact_with_totals() -> None:
+    """Days keep the energy figures; totals cover the completed days with data."""
+    api = FakeApi({"GET insight/daily": (200, DAILY)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_energy_daily", {"days": 14}))
+    assert query(api) == {"days": ["14"]}
+    assert data["timezone"] == "Europe/Amsterdam"
+    first = data["days"][0]
+    assert first["date"] == "2026-01-14"
+    assert first["cop"] == 4.08
+    assert first["electric_kwh"] == 9.6
+    assert "from" not in first
+    assert "run_s" not in first
+    assert data["days"][1]["partial"] is True
+    assert data["totals"] == {
+        "days": 1,
+        "electric_kwh": 9.6,
+        "heat_kwh": 39.2,
+        "cop": 4.08,
+    }
+
+
+async def test_energy_periods_drop_scatter_and_cap_rows() -> None:
+    """Periods keep the energy figures; points, curves and archive are dropped."""
+    api = FakeApi({"GET insight/periods": (200, PERIODS)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_energy_periods", {"by": "month"}))
+    assert query(api) == {"by": ["month"]}
+    assert len(data["periods"]) == 12
+    assert data["periods"][0]["cop"] == 4.0
+    assert data["periods"][0]["hdd"] == 300.0
+    assert "points" not in data
+    assert "curves" not in data
+    assert "archive" not in data
+
+
+async def test_energy_periods_rejects_unknown_grouping() -> None:
+    """Only month, year and season are valid groupings."""
+    api = FakeApi({"GET insight/periods": (200, PERIODS)})
+    async with connected(api) as client:
+        result = await client.call_tool("get_energy_periods", {"by": "week"})
+    assert result.is_error
+    assert api.requests == []
+
+
+async def test_schedule_preview_caps_changes() -> None:
+    """The days are passed on and a long list of changes is cut with a count."""
+    api = FakeApi({"GET control/schedule/preview": (200, SCHEDULE)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_schedule_preview", {"days": 3}))
+    assert query(api) == {"days": ["3"]}
+    assert len(data["changes"]) == 40
+    assert data["total_changes"] == 80
+    assert data["changes"][0] == {
+        "at": "2026-12-14T22:00:00Z",
+        "local": "23:00",
+        "slot": "room",
+        "action": "room_setback",
+        "target_c": 19.0,
+        "value": None,
+        "conditional": False,
+    }
+
+
+async def test_boost_away_features() -> None:
+    """Boost, away and the feature states come in one answer."""
+    api = FakeApi(
+        {
+            "GET control/boost": (200, BOOST),
+            "GET control/away": (200, AWAY),
+            "GET control/features": (200, FEATURES),
+        }
+    )
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_boost_away_features", {}))
+    assert data["boost"]["active"] is True
+    assert data["boost"]["remaining_s"] == 5400.0
+    assert data["boost"]["until"] == "2026-01-14T19:00:00Z"
+    assert data["away"]["active"] is False
+    assert data["features"] == {"boost": "active_now", "dayshift": "shadow"}
+    assert data["mode"] == "auto"
+
+
+async def test_boost_away_features_report_a_missing_control_loop() -> None:
+    """A 409 (no control loop) becomes a tool error with the service's own words."""
+    gone = (409, {"detail": "no control loop"})
+    api = FakeApi(
+        {"GET control/boost": gone, "GET control/away": gone, "GET control/features": gone}
+    )
+    async with connected(api) as client:
+        result = await client.call_tool("get_boost_away_features", {})
+    assert result.is_error
+    assert "no control loop" in error_text(result)
+
+
+async def test_access_reports_the_role() -> None:
+    """auth/me is passed on as role, how it was granted and whether admin exists."""
+    api = FakeApi({"GET auth/me": (200, ME)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_access", {}))
+    assert data == {"role": "read", "via": "token", "admin_configured": True}
+
+
+async def test_token_is_sent_as_bearer_on_every_request() -> None:
+    """Every request carries the bearer token; with no token there is no header."""
+    api = FakeApi({"GET auth/me": (200, ME)})
+    async with connected(api, token="t" * 40) as client:
+        await client.call_tool("get_access", {})
+    assert api.last().headers["authorization"] == "Bearer " + "t" * 40
+    api = FakeApi({"GET auth/me": (200, ME)})
+    async with connected(api) as client:
+        await client.call_tool("get_access", {})
+    assert "authorization" not in api.last().headers
+
+
+async def test_requests_do_not_follow_redirects() -> None:
+    """A redirect is an error, so the token never travels to another host."""
+    api = FakeApi({"GET auth/me": (302, {})})
+    async with connected(api, token="t" * 40) as client:
+        result = await client.call_tool("get_access", {})
+    assert result.is_error

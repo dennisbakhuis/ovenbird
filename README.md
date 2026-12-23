@@ -281,6 +281,14 @@ The preview UI is served on `http://127.0.0.1:8099` with Basic auth `admin` / `o
 Home Assistant (:8123) is optional and only starts with `COMPOSE_PROFILES=ha make dev-up`.
 UI development without a backend: `make ui-dev` (mock data).
 
+## Ask an AI assistant
+
+`ovenbird-mcp` is an [MCP](https://modelcontextprotocol.io) server that lets Claude Code,
+Claude Desktop or another MCP client read your heat pump through the HTTP API: the current
+state, why the setpoint is what it is, history, alarms, energy and COP. It reads only, with
+the read token, unless you switch on its action tools (boost, away, pause, wood stove) and
+give it the operate token. See [docs/mcp.md](docs/mcp.md).
+
 ## Home Assistant
 
 The Home Assistant integration (watchdog, entities, actions and a dashboard card, installed
@@ -295,6 +303,7 @@ through HACS) lives in its own repository with its own version:
 | `packages/service` | `ovenbird`: asyncio service (MQTT, storage, REST and WebSocket API), one package per feature |
 | `packages/sim` | `ovenbird-sim`: the simulated plant and HeishaMon, open-loop and closed-loop runs, the paired-replica gate |
 | `packages/harness` | `ovenbird-harness`: stepped closed-loop runs of the whole service on the simulated plant, invariants, fault scenarios, the golden decision log |
+| `packages/mcp` | `ovenbird-mcp`: a stdio MCP server over the HTTP API, so an AI assistant can answer questions about the heat pump |
 | `ui/` | Web UI (Svelte 5, TypeScript, Vite) |
 | `capture/` | Live MQTT recorder, replayer and overview tooling |
 | `app/` | Optional Home Assistant app wrapper |
@@ -338,6 +347,7 @@ them (CI, a fresh clone) those checks are skipped and say so.
 - [docs/api-v1.md](docs/api-v1.md): the HTTP and WebSocket contract
 - [docs/deploy.md](docs/deploy.md): deploying the container, shadow first
 - [docs/upgrading-0.9.md](docs/upgrading-0.9.md): what changes when upgrading to 0.9
+- [docs/mcp.md](docs/mcp.md): the MCP server for AI assistants
 - [docs/data-export.md](docs/data-export.md): exports and pulling the data
 - [docs/control-interface.md](docs/control-interface.md): the interface between the control algorithm and the service
 - [docs/decisions/](docs/decisions/): owner decisions
