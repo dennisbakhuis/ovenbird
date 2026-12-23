@@ -52,6 +52,170 @@
         ],
         "type": "object"
       },
+      "AccessApi": {
+        "description": "Where the API lives, relative to the page (it also works behind a path prefix).",
+        "properties": {
+          "base_path": {
+            "type": "string"
+          },
+          "openapi_path": {
+            "type": "string"
+          },
+          "ticket_path": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "websocket_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "base_path",
+          "openapi_path",
+          "websocket_path",
+          "ticket_path"
+        ],
+        "type": "object"
+      },
+      "AccessCaller": {
+        "description": "The role of the caller and how it was granted, as in ``auth/me``.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/RoleName"
+          },
+          "via": {
+            "$ref": "#/components/schemas/ViaName"
+          }
+        },
+        "required": [
+          "role",
+          "via"
+        ],
+        "type": "object"
+      },
+      "AccessEnvTokens": {
+        "description": "The bearer tokens set in the environment: only whether each is set.",
+        "properties": {
+          "env": {
+            "$ref": "#/components/schemas/EnvTokensEnv"
+          },
+          "operate": {
+            "$ref": "#/components/schemas/SetName"
+          },
+          "read": {
+            "$ref": "#/components/schemas/SetName"
+          }
+        },
+        "required": [
+          "operate",
+          "read",
+          "env"
+        ],
+        "type": "object"
+      },
+      "AccessGates": {
+        "description": "The conditions without which no command reaches the pump.\n\n``control_mode`` is the installation's mode (the ceiling) and ``effective_mode`` the\none the loop runs in (``shadow`` while paused); ``broker_listed`` is whether the\nconnected broker is one of ``command_brokers``; ``publishing`` is whether commands\nmay be published now, and ``refusals`` says why not.",
+        "properties": {
+          "allow_commands": {
+            "type": "boolean"
+          },
+          "broker_listed": {
+            "type": "boolean"
+          },
+          "command_brokers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "control_mode": {
+            "$ref": "#/components/schemas/ModeName"
+          },
+          "effective_mode": {
+            "$ref": "#/components/schemas/ModeName"
+          },
+          "env": {
+            "$ref": "#/components/schemas/GatesEnv"
+          },
+          "publishing": {
+            "type": "boolean"
+          },
+          "refusals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "simulation": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "control_mode",
+          "effective_mode",
+          "allow_commands",
+          "command_brokers",
+          "broker_listed",
+          "simulation",
+          "publishing",
+          "refusals",
+          "env"
+        ],
+        "type": "object"
+      },
+      "AccessLogin": {
+        "description": "How requests log in.\n\n``auth`` is ``off`` with ``OVENBIRD_AUTH=off`` (local clients are admin without a\nlogin); ``admin_configured`` is whether an admin exists (a password, ingress or\nauthentication off); ``admin_username`` is only given to an admin caller.",
+        "properties": {
+          "admin_configured": {
+            "type": "boolean"
+          },
+          "admin_password": {
+            "$ref": "#/components/schemas/SetName"
+          },
+          "admin_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "auth": {
+            "enum": [
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "env": {
+            "$ref": "#/components/schemas/LoginEnv"
+          },
+          "ingress": {
+            "type": "boolean"
+          },
+          "trusted_proxies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "auth",
+          "admin_configured",
+          "admin_password",
+          "admin_username",
+          "ingress",
+          "trusted_proxies",
+          "env"
+        ],
+        "type": "object"
+      },
       "AdapterStatus": {
         "description": "The command adapter: holds, queue, verification, budget and counters.",
         "properties": {
@@ -3857,6 +4021,22 @@
         ],
         "type": "object"
       },
+      "EnvTokensEnv": {
+        "description": "The environment variables of the two bearer tokens.",
+        "properties": {
+          "operate": {
+            "type": "string"
+          },
+          "read": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operate",
+          "read"
+        ],
+        "type": "object"
+      },
       "Envelope": {
         "description": "The safety envelope around the heating curve.",
         "properties": {
@@ -4723,6 +4903,30 @@
           "csv"
         ],
         "type": "string"
+      },
+      "GatesEnv": {
+        "description": "The environment variables of the publish gates.",
+        "properties": {
+          "allow_commands": {
+            "type": "string"
+          },
+          "command_brokers": {
+            "type": "string"
+          },
+          "control_mode": {
+            "type": "string"
+          },
+          "simulation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "control_mode",
+          "allow_commands",
+          "command_brokers",
+          "simulation"
+        ],
+        "type": "object"
       },
       "Grouping": {
         "enum": [
@@ -6483,6 +6687,34 @@
         "required": [
           "ticket",
           "expires_in"
+        ],
+        "type": "object"
+      },
+      "LoginEnv": {
+        "description": "The environment variables of the login.",
+        "properties": {
+          "admin_password": {
+            "type": "string"
+          },
+          "admin_username": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string"
+          },
+          "ingress": {
+            "type": "string"
+          },
+          "trusted_proxies": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "auth",
+          "admin_username",
+          "admin_password",
+          "trusted_proxies",
+          "ingress"
         ],
         "type": "object"
       },
@@ -9453,6 +9685,14 @@
         ],
         "type": "object"
       },
+      "RoleName": {
+        "enum": [
+          "read",
+          "operate",
+          "admin"
+        ],
+        "type": "string"
+      },
       "RoomSourceName": {
         "enum": [
           "measured",
@@ -10220,6 +10460,13 @@
             "$ref": "#/components/schemas/ConfigMessage"
           }
         ]
+      },
+      "SetName": {
+        "enum": [
+          "set",
+          "unset"
+        ],
+        "type": "string"
       },
       "SeverityName": {
         "enum": [
@@ -11205,6 +11452,34 @@
         ],
         "type": "object"
       },
+      "SystemAccess": {
+        "description": "``GET system/access``: the login, the tokens, the publish gates and the API paths.",
+        "properties": {
+          "api": {
+            "$ref": "#/components/schemas/AccessApi"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/AccessCaller"
+          },
+          "env_tokens": {
+            "$ref": "#/components/schemas/AccessEnvTokens"
+          },
+          "gates": {
+            "$ref": "#/components/schemas/AccessGates"
+          },
+          "login": {
+            "$ref": "#/components/schemas/AccessLogin"
+          }
+        },
+        "required": [
+          "login",
+          "env_tokens",
+          "gates",
+          "api",
+          "caller"
+        ],
+        "type": "object"
+      },
       "SystemHeishamon": {
         "description": "``GET system/heishamon``: the board's health and the pump's lifetime counters.",
         "properties": {
@@ -11812,6 +12087,17 @@
           "first_mismatch"
         ],
         "type": "object"
+      },
+      "ViaName": {
+        "enum": [
+          "ingress",
+          "basic",
+          "token",
+          "ticket",
+          "anonymous",
+          "open"
+        ],
+        "type": "string"
       },
       "WeatherArchiveState": {
         "description": "The stored weather archive: switched on, its days and whether it has normals.",
@@ -14122,6 +14408,26 @@
         "summary": "Notifications Test"
       }
     },
+    "/api/v1/openapi.json": {
+      "get": {
+        "description": "``GET openapi.json``: the API v1 contract, the document ``docs/openapi.json`` holds.\n\nBuilt once per process in a worker thread from a scratch app with default settings,\nso it is the same for every installation. The contract module builds this app, so\nit is imported here, at the first request, not when the router module loads.",
+        "operationId": "openapi_document_api_v1_openapi_json_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Openapi Document"
+      }
+    },
     "/api/v1/pump/actions/{action_id}": {
       "post": {
         "description": "Trigger a one-shot pump action (pro mode, ``confirm`` required), or say why not.",
@@ -14540,6 +14846,25 @@
           }
         },
         "summary": "About"
+      }
+    },
+    "/api/v1/system/access": {
+      "get": {
+        "description": "``GET system/access``: the login, the tokens, the publish gates and the API paths.\n\nRead-only: every value is set in the environment, and each part names its\nvariables. No secret is returned; the admin user name only to an admin.",
+        "operationId": "access_api_v1_system_access_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemAccess"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Access"
       }
     },
     "/api/v1/system/heishamon": {

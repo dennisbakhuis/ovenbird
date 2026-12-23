@@ -1,0 +1,392 @@
+{
+  "generated_by": "make mcp-tools (python -m ovenbird_mcp.catalogue); do not edit",
+  "server": "ovenbird",
+  "instructions": "Reads an ovenbird heat pump controller (a Panasonic Aquarea behind a HeishaMon). Temperatures are in degrees Celsius, energy in kWh, times are ISO 8601 UTC. Start with get_status; use get_latest_decision to explain why the setpoint is what it is.",
+  "environment": [
+    {
+      "name": "OVENBIRD_URL",
+      "required": true,
+      "default": null,
+      "description": "Where ovenbird runs, e.g. http://ovenbird.local:8080: http or https, without a user name or password. Plain http only to this machine or a private network when a key is set."
+    },
+    {
+      "name": "OVENBIRD_TOKEN",
+      "required": false,
+      "default": null,
+      "description": "The API key, created in Advanced → Access & API: a read key for questions, an operate key with the action tools. Sent as Authorization: Bearer on every request, also when ovenbird's login is off, where it still limits the assistant to the key's role. A read or operate token from ovenbird's environment works too."
+    },
+    {
+      "name": "OVENBIRD_MCP_ACTIONS",
+      "required": false,
+      "default": "off",
+      "description": "on registers the action tools (boost, away, pause and resume, wood stove); they need an operate key."
+    },
+    {
+      "name": "OVENBIRD_MCP_TIMEOUT_S",
+      "required": false,
+      "default": "15",
+      "description": "Seconds every request to ovenbird may take."
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_status",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return the current state of the heat pump and controller.\n\nMode (auto, shadow, paused), room, outside and water temperatures, the setpoints, compressor, pump power state, command holds, wood stove and active alarms.",
+      "parameters": []
+    },
+    {
+      "name": "get_latest_decision",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return the latest decision and why: reason, setpoint, note, commands.",
+      "parameters": []
+    },
+    {
+      "name": "get_decisions",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return controller decisions (one per minute) in a time range, oldest first, compact.",
+      "parameters": [
+        {
+          "name": "start",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 start; default 24 h before the end",
+          "default": null
+        },
+        {
+          "name": "end",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 end; default now",
+          "default": null
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "description": "Newest entries to keep (max 200)",
+          "default": 50,
+          "limits": {
+            "minimum": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "get_history",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return chosen signals over a range, averaged per step, at most 200 points each.",
+      "parameters": [
+        {
+          "name": "signals",
+          "type": "array of string",
+          "required": true,
+          "nullable": false,
+          "description": "Signal ids, e.g. main/Outside_Temp, main/Main_Outlet_Temp, main/Z1_Water_Target_Temp, main/Compressor_Freq, main/Heat_Power_Production, main/Heat_Power_Consumption, ha/<entity_id>",
+          "limits": {
+            "min_items": 1,
+            "max_items": 12
+          }
+        },
+        {
+          "name": "start",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 start; default 24 h before the end",
+          "default": null
+        },
+        {
+          "name": "end",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 end; default now",
+          "default": null
+        },
+        {
+          "name": "step",
+          "type": "integer",
+          "required": false,
+          "nullable": true,
+          "description": "Seconds per point; default lets ovenbird pick for the range",
+          "default": null,
+          "enum": [
+            60,
+            900,
+            3600
+          ]
+        }
+      ]
+    },
+    {
+      "name": "get_alarms",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return active alarms plus the alarm and hold events in a time range.",
+      "parameters": [
+        {
+          "name": "start",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 start; default 24 h before the end",
+          "default": null
+        },
+        {
+          "name": "end",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 end; default now",
+          "default": null
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "description": "Newest events",
+          "default": 50,
+          "limits": {
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      ]
+    },
+    {
+      "name": "get_energy_daily",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return energy per day: electricity, heat, COP, starts, defrosts, temperatures.",
+      "parameters": [
+        {
+          "name": "days",
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "description": "Local days, today last",
+          "default": 7,
+          "limits": {
+            "minimum": 1,
+            "maximum": 90
+          }
+        }
+      ]
+    },
+    {
+      "name": "get_energy_periods",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return energy, COP, degree days and starts per month, year or heating season.",
+      "parameters": [
+        {
+          "name": "by",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "description": "Grouping",
+          "default": "month",
+          "enum": [
+            "month",
+            "year",
+            "season"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "get_schedule_preview",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return the time schedule's coming changes (room setbacks, power on/off), up to 40.",
+      "parameters": [
+        {
+          "name": "days",
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "description": "Days ahead",
+          "default": 7,
+          "limits": {
+            "minimum": 1,
+            "maximum": 14
+          }
+        }
+      ]
+    },
+    {
+      "name": "get_boost_away_features",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return the state of boost, away and every controller feature (off, shadow, on).",
+      "parameters": []
+    },
+    {
+      "name": "get_access",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return the role (read, operate, admin), how it was granted and whether login is on.\n\nWith an API key it also names the key (name, role, expiry).",
+      "parameters": []
+    },
+    {
+      "name": "start_boost",
+      "kind": "action",
+      "read_only": false,
+      "role": "operate",
+      "description": "Start a temporary room boost. This changes the real heat pump's behaviour: describe the change and confirm it with the user before calling. Needs an operate key.",
+      "parameters": [
+        {
+          "name": "offset_k",
+          "type": "number",
+          "required": false,
+          "nullable": true,
+          "description": "Kelvin from comfort, -3 to 2, not 0",
+          "default": null
+        },
+        {
+          "name": "target_c",
+          "type": "number",
+          "required": false,
+          "nullable": true,
+          "description": "Room target in °C instead",
+          "default": null
+        },
+        {
+          "name": "duration_s",
+          "type": "integer",
+          "required": false,
+          "nullable": true,
+          "description": "Seconds, 900 to 43200",
+          "default": null,
+          "limits": {
+            "minimum": 900,
+            "maximum": 43200
+          }
+        }
+      ]
+    },
+    {
+      "name": "stop_boost",
+      "kind": "action",
+      "read_only": false,
+      "role": "operate",
+      "description": "End the running boost now. This changes the real heat pump's behaviour: describe the change and confirm it with the user before calling. Needs an operate key.",
+      "parameters": []
+    },
+    {
+      "name": "set_away",
+      "kind": "action",
+      "read_only": false,
+      "role": "operate",
+      "description": "Set an away period until a time. This changes the real heat pump's behaviour: describe the change and confirm it with the user before calling. Needs an operate key.",
+      "parameters": [
+        {
+          "name": "until",
+          "type": "string",
+          "required": true,
+          "nullable": false,
+          "description": "ISO 8601 time the household is back"
+        },
+        {
+          "name": "target_c",
+          "type": "number",
+          "required": false,
+          "nullable": true,
+          "description": "Away room target, 10 to 20",
+          "default": null
+        },
+        {
+          "name": "comfort_lead_s",
+          "type": "integer",
+          "required": false,
+          "nullable": true,
+          "description": "Seconds of warm-up before return",
+          "default": null,
+          "limits": {
+            "minimum": 0,
+            "maximum": 86400
+          }
+        }
+      ]
+    },
+    {
+      "name": "clear_away",
+      "kind": "action",
+      "read_only": false,
+      "role": "operate",
+      "description": "End the away period now. This changes the real heat pump's behaviour: describe the change and confirm it with the user before calling. Needs an operate key.",
+      "parameters": []
+    },
+    {
+      "name": "pause_control",
+      "kind": "action",
+      "read_only": false,
+      "role": "operate",
+      "description": "Switch the controller off (paused: it decides but sends nothing). This changes the real heat pump's behaviour: describe the change and confirm it with the user before calling. Needs an operate key.",
+      "parameters": [
+        {
+          "name": "reason",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "Why",
+          "default": null,
+          "limits": {
+            "max_length": 200
+          }
+        }
+      ]
+    },
+    {
+      "name": "resume_control",
+      "kind": "action",
+      "read_only": false,
+      "role": "operate",
+      "description": "Switch the controller on again (resume). This changes the real heat pump's behaviour: describe the change and confirm it with the user before calling. Needs an operate key.",
+      "parameters": []
+    },
+    {
+      "name": "set_stove_mode",
+      "kind": "action",
+      "read_only": false,
+      "role": "operate",
+      "description": "Start or end wood stove mode. This changes the real heat pump's behaviour: describe the change and confirm it with the user before calling. Needs an operate key.",
+      "parameters": [
+        {
+          "name": "on",
+          "type": "boolean",
+          "required": true,
+          "nullable": false,
+          "description": "True to start, false to end"
+        },
+        {
+          "name": "until",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 end, at most 24 h ahead",
+          "default": null
+        }
+      ]
+    }
+  ]
+}

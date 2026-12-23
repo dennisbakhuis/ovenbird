@@ -13,7 +13,10 @@ BODY_HEADERS: Final = {"Content-Type": "application/json", "X-Ovenbird-Request":
 
 
 class OvenbirdApi:
-    """Calls ovenbird with the configured token and a timeout on every request.
+    """Calls ovenbird with the configured key and a timeout on every request.
+
+    The key goes out as the bearer whenever it is set, whatever ovenbird's login mode:
+    with the login off it still limits the assistant to the key's role.
 
     Parameters
     ----------
@@ -120,16 +123,18 @@ class OvenbirdApi:
             )
         if status == 401:
             hint = (
-                "OVENBIRD_TOKEN was refused, check it"
+                "the key in OVENBIRD_TOKEN is wrong, expired or revoked; create a new one in "
+                "Advanced → Access & API"
                 if self.settings.token
-                else "OVENBIRD_TOKEN is not set but this ovenbird needs a token"
+                else "OVENBIRD_TOKEN is not set but this ovenbird needs a key; create one in "
+                "Advanced → Access & API"
             )
-            return f"ovenbird refused the credentials (401): {hint}{suffix}"
+            return f"ovenbird refused the key (401): {hint}{suffix}"
         if status == 403:
             return (
-                "ovenbird forbids this (403): either the token's role is too low (reads need "
-                "the read token or higher, actions the operate token; get_access shows the "
-                "role) or, with authentication off, this machine is not on ovenbird's local "
+                "ovenbird forbids this (403): either the key's role is too low (reads need "
+                "a read key or higher, actions an operate key; get_access shows the role) "
+                "or, with authentication off, this machine is not on ovenbird's local "
                 f"network{suffix}"
             )
         if status == 429:

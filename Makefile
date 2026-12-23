@@ -17,7 +17,7 @@ MQTT_PORT ?= 1884
         capture-info capture-synthetic replay replay-ignore replay-fixture \
         dev-up dev-down dev-logs image image-check ui-dev ui-build ui-check \
         ui-e2e ui-fixtures dev-check shadow-check dev-sim-logs sim evaluate-open-loop \
-        evaluate-sensorcheck convert-capture api-schema api-check bump coverage
+        evaluate-sensorcheck convert-capture api-schema api-check mcp-tools mcp-tools-check bump coverage
 
 .DEFAULT_GOAL := help
 
@@ -104,6 +104,8 @@ help:
 	@echo "  ui-fixtures    Regenerate the service UI fixtures and copy them to ui/mock/fixtures."
 	@echo "  api-schema     Regenerate docs/openapi.json and the UI's api-types.gen.ts from the response models."
 	@echo "  api-check      Fail when docs/openapi.json or ui/src/lib/core/api-types.gen.ts is stale."
+	@echo "  mcp-tools      Regenerate ui/src/lib/mcp/tools.gen.json (the MCP tools and variables the UI shows)."
+	@echo "  mcp-tools-check  Fail when ui/src/lib/mcp/tools.gen.json is stale."
 	@echo "  bump           Set every version literal and the lockfiles: make bump VERSION=x.y.z."
 	@echo "  coverage       Run the tests with pytest-cov (not part of the default gates)."
 	@echo "  image          Build the ovenbird image (ovenbird:dev)."
@@ -254,6 +256,12 @@ api-schema:
 api-check:
 	uv run python -m ovenbird.api.openapi --check docs/openapi.json
 	npm --prefix ui run api-types:check
+
+mcp-tools:
+	uv run python -m ovenbird_mcp.catalogue ui/src/lib/mcp/tools.gen.json
+
+mcp-tools-check:
+	uv run python -m ovenbird_mcp.catalogue --check ui/src/lib/mcp/tools.gen.json
 
 dev-check:
 	uv run python dev/check_sim.py

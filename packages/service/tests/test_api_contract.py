@@ -15,6 +15,8 @@ from typing import Any, get_args
 
 import pytest
 
+from ovenbird.api.auth import Role, Via
+from ovenbird.api.models.access import RoleName, ViaName
 from ovenbird.api.models.app import SourceName
 from ovenbird.api.models.config import (
     FieldTypeName,
@@ -165,6 +167,8 @@ def test_every_documented_route_exists(tmp_path: Path) -> None:
     ("literal", "values"),
     [
         (ModeName, [mode.value for mode in Mode]),
+        (RoleName, [role.value for role in Role]),
+        (ViaName, [via.value for via in Via]),
         (SeverityName, [severity.value for severity in Severity]),
         (MonitorState, [status.value for status in MonitorStatus]),
         (AlarmEventName, [kind.value for kind in AlarmEventKind]),

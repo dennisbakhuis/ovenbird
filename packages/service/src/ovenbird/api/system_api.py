@@ -1,20 +1,21 @@
-"""System endpoints: the about page and the diagnostics bundle.
+"""System endpoints: the about and access pages, the API contract and the diagnostics bundle.
 
-``GET system/about`` is open to every role; ``GET diagnostics`` (JSON or a zip, as an
-attachment) needs ``admin``.
+``GET system/about``, ``GET system/access`` and ``GET openapi.json`` are open to every
+role; ``GET diagnostics`` (JSON or a zip, as an attachment) needs ``admin``.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response
 
-from ovenbird.api.auth import Role
-from ovenbird.api.deps import SupervisionDeps, bound, principal, require_role
-from ovenbird.api.models.base import returns
+from ovenbird.api.auth import Role, Via, scope_via
+from ovenbird.api.deps import SupervisionDeps, bound, from_ingress, principal, require_role
+from ovenbird.api.models.access import SystemAccess
+from ovenbird.api.models.base import JsonObject, returns
 from ovenbird.api.models.supervision import (
     SystemAbout,
     SystemHeishamon,
@@ -22,9 +23,13 @@ from ovenbird.api.models.supervision import (
 )
 from ovenbird.insight.lifetime import lifetime_totals
 from ovenbird.payloads import Json
+from ovenbird.system.access import access_body
 from ovenbird.system.board import board_body
 from ovenbird.system.boardsettings import BoardSettingsReader
 from ovenbird.system.diagnostics import DEFAULT_ITEMS, MAX_ITEMS, bundle, to_zip
+
+NO_STORE: Final = {"Cache-Control": "no-store"}
+NO_CACHE: Final = {"Cache-Control": "no-cache"}
 
 
 async def about(deps: SupervisionDeps, request: Request) -> Json:
@@ -33,6 +38,32 @@ async def about(deps: SupervisionDeps, request: Request) -> Json:
     if principal(request, deps.settings).role is not Role.ADMIN:
         body["admin_password_short"] = False
     return body
+
+
+async def access(deps: SupervisionDeps, request: Request) -> JSONResponse:
+    """``GET system/access``: the login, the tokens, the publish gates and the API paths.
+
+    Read-only: every value is set in the environment, and each part names its
+    variables. No secret is returned; the admin user name only to an admin.
+    """
+    who = require_role(request, deps.settings, Role.READ)
+    via = Via.INGRESS if from_ingress(request, deps.settings) else scope_via(request.scope)
+    body = access_body(deps.settings, deps.supervision.control, role=who.role.value, via=via.value)
+    return JSONResponse(body, headers=NO_STORE)
+
+
+async def openapi_document(deps: SupervisionDeps) -> Response:
+    """``GET openapi.json``: the API v1 contract, the document ``docs/openapi.json`` holds.
+
+    Built once per process in a worker thread from a scratch app with default settings,
+    so it is the same for every installation. The contract module builds this app, so
+    it is imported here, at the first request, not when the router module loads.
+    """
+    from ovenbird.api.openapi import served_document
+
+    data_dir = deps.settings.data_dir
+    body = await asyncio.to_thread(served_document, data_dir if data_dir.is_dir() else None)
+    return Response(body, media_type="application/json", headers=NO_CACHE)
 
 
 async def heishamon(deps: SupervisionDeps) -> Json:
@@ -106,6 +137,8 @@ def build_system_router(deps: SupervisionDeps) -> APIRouter:
     """Return the system routes without prefix (the caller adds ``/api/v1``)."""
     router = APIRouter()
     router.get("/system/about", **returns(SystemAbout))(bound(about, deps))
+    router.get("/system/access", **returns(SystemAccess))(bound(access, deps))
+    router.get("/openapi.json", **returns(JsonObject))(bound(openapi_document, deps))
     router.get("/system/heishamon", **returns(SystemHeishamon))(bound(heishamon, deps))
     reader = BoardSettingsReader()
 
