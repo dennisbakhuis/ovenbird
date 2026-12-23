@@ -18,7 +18,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'De modi: schaduw, automatisch, uit',
       body: 'ovenbird draait in een van drie modi. **[[shadow|Schaduw]]**: hij leest de pomp en beslist maar stuurt niets, zodat je hem kunt vergelijken met je huidige regeling. **[[auto-mode|Automatisch]]**: hij regelt de pomp. **Uit** (uitgezet of gepauzeerd): hij blijft beslissen maar stuurt niets, net als Schaduw. De installatie stelt een plafond in (`OVENBIRD_CONTROL_MODE`) waar de app niet boven kan; de app kan eronder schakelen en weer omhoog. Automatisch vraagt ook toestemming om commando’s te sturen en een commandobroker die op de lijst staat: zie de poorten bij [Toegang & API](#/advanced/access).',
-      target: 'advanced.modes',
     },
     {
       id: 'roles',
@@ -31,7 +30,6 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Waar elke tab voor is',
       body: '- **Overstap**: de checklist die zegt of ovenbird klaar is om over te nemen, de eerste weken vergeleken met ervoor, en de regeling teruggeven. Vooral beheerder.\n- **Schaduw**: wat ovenbird zou sturen naast wat de pomp gebruikt, met de episodes waarin ze verschillen.\n- **Replay**: een afgelopen periode opnieuw afspelen met andere instellingen om te zien hoe het setpoint zou verschillen (bedienen om er een te starten).\n- **Signalen**: elke waarde die ovenbird leest, met zijn leeftijd, en welke verouderd zijn.\n- **Gezondheid**: verbindingen, meldingen en de waakhondping, het vangnet, en Over deze installatie (de versie en de installatievelden).\n- **Data**: de grootte en bewaartermijn van de geschiedenis, downloads en het jaararchief. Sommige downloads zijn alleen voor beheerders.\n- **Toegang & API**: je rol, de login en de verzendpoorten, API-sleutels, de API met zijn overzicht, en de AI-assistent (MCP). Sleutels maken vraagt beheerder.',
-      target: 'advanced.per-tab',
     },
     {
       id: 'order',

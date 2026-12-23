@@ -177,11 +177,13 @@ test.describe('Access & API', () => {
     await expect(page.getByTestId('mcp-create')).toContainText('Sleutel maken');
   });
 
-  test('the help button opens the access topic', async ({ page, context, baseURL }) => {
+  test('the help button opens the topic of the open tab', async ({ page, context, baseURL }) => {
     await scenario(context, tag(), baseURL);
     await language(page);
-    await page.goto('./#/advanced/access/keys');
+    await page.goto('./#/advanced/access');
     await page.getByTestId('help-button').click();
-    await expect(page.getByRole('heading', { name: 'Advanced: access and API' })).toBeVisible();
+    await expect(page.getByTestId('help-title')).toHaveText('Advanced: access and login');
+    await page.goto('./#/advanced/access/keys');
+    await expect(page.getByTestId('help-title')).toHaveText('API keys');
   });
 });

@@ -58,6 +58,14 @@ const TOPIC_HASH: Record<string, string> = {
   'system/signals': '#/advanced/signals',
   'system/data': '#/advanced/data',
   'system/access': '#/advanced/access',
+  'system/api-keys': '#/advanced/access/keys',
+  'system/api': '#/advanced/access/api',
+  'system/mcp': '#/advanced/access/mcp',
+  'settings/device': '#/settings/app',
+  'settings/sensors': '#/settings/sensors',
+  'settings/installation': '#/settings/connections',
+  'settings/watchdog': '#/settings/alerts',
+  'pump-power': '#/insights/pump',
   'settings/curve': '#/settings/heating',
   'settings/emitter': '#/settings/heating',
   'settings/room': '#/settings/comfort',
@@ -91,7 +99,13 @@ const SECONDARY = new Set([
   'dayshift',
   'starts-alarm',
   'advanced',
+  'settings/installation',
+  'settings/watchdog',
+  'pump-power',
 ]);
+
+/** Targets that exist only in a scenario of their own (pro mode with expert view, see pro.spec). */
+const SCENARIO_ONLY = (target: string): boolean => target.startsWith('pump.pro-');
 
 /** Targets that live on another page than their topic's. */
 const TARGET_HASH: Record<string, string> = {
@@ -279,7 +293,9 @@ for (const viewport of VIEWPORTS) {
 
     for (const topic of topics.filter((item) => !GUIDES.has(item.id))) {
       const hash = TOPIC_HASH[topic.id] ?? `#/${topic.id}`;
-      const targets = topic.sections.filter((section) => section.target);
+      const targets = topic.sections.filter(
+        (section) => section.target && !SCENARIO_ONLY(section.target),
+      );
       test(`topic ${topic.id}: every target is on the page and Show me rings it`, async ({
         page,
       }) => {

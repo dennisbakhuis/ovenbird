@@ -11,21 +11,18 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Twee manieren waarop de pomp uit kan staan',
       body: '- **Uit aan het wandpaneel** (of door een andere regeling): ovenbird deed het niet. Hij rekent het hele systeem als uit, stuurt niets en wacht. Status toont **Pomp uit aan het paneel**.\n- **Uit door ovenbird**: je hebt een uitschakelregel aangezet (houtkachel, zomer of het tijdschema) en ovenbird vroeg de pomp zelf uit. De schermen zeggen **ovenbird heeft de pomp uitgezet** en noemen de reden.\n\novenbird noemt een uit-stand alleen de zijne nadat de pomp heeft teruggemeld dat hij uit ging na ovenbirds commando, en hij onthoudt dat over een herstart heen. Elke andere uit-stand, ook vlak ervoor of terwijl een commando wacht, is die van het paneel.',
-      target: 'pump-power.who',
     },
     {
       id: 'panel',
       kind: 'know',
       title: 'Het wandpaneel is de algemene voorrangsregel',
       body: 'Altijd aan, zonder instelling: staat de pomp uit en veroorzaakte ovenbird dat niet, dan stuurt ovenbird **geen enkel commando**. De geleerde ruimtecorrectie en de houtkacheldetectie blijven waar ze zijn, en een eigen episode van ovenbird die de pomp nog niet had uitgezet wordt laten vallen. Lezen en vastleggen gaan door. Meldt de pomp zich weer aan, dan gaat de regeling verder; de startramp geldt voor de eerste compressorstart zoals altijd.\n\nDe pomp houdt zijn eigen vorstbeveiliging zolang hij stroom heeft, ook als hij aan het paneel uit staat, dus een pomp die uit staat bevriest niet vanzelf; ovenbird hoeft daarvoor niets te doen.',
-      target: 'pump-power.panel',
     },
     {
       id: 'when',
       kind: 'know',
       title: 'Wanneer ovenbird de pomp uitzet',
       body: 'Nooit, tenzij je het aanzette: elke oorzaak is opt-in.\n\n- **Houtkachel** (Instellingen → Houtkachel): tijdens een houtkacheleisode, terwijl de kamerwaarde betrouwbaar is en op of boven de uitschakeldrempel zit.\n- **Zomer** (Instellingen → Comfort): zolang de zomerschakelaar aan staat. Daarvoor is geen kamerwaarde nodig.\n- **Tijdschema**: zolang een regel van het schema die de pomp uitzet van kracht is.\n\nDe drempels zijn absoluut (vaste kamertemperaturen) of relatief aan het geldende kamerdoel. Gelden meerdere oorzaken tegelijk, dan is er één eigenaar van de uit-stand: eerst het schema, dan zomer, dan de houtkachel; de uit-stand wordt overgedragen zonder de pomp er tussendoor aan te zetten, en de episode eindigt pas als geen oorzaak hem meer vasthoudt. Een schemaregel die de pomp aanzet beëindigt alleen de eigen uit-stand van het schema, nooit een die zomer, de kachel of het paneel veroorzaakte.',
-      target: 'pump-power.when',
     },
     {
       id: 'rules',
@@ -48,21 +45,18 @@ export const topic: HelpTopic = {
         'Paneel: druk op de aan/uit-toets van het wandpaneel. ovenbird gaat verder zodra de pomp zich weer aanmeldt.',
         'ovenbird: beëindig de oorzaak (stop de houtkacheleisode, zet de zomermodus uit, of wacht op het schema), of zet de regel in de instellingen uit.',
       ],
-      target: 'pump-power.on-again',
     },
     {
       id: 'override',
       kind: 'know',
       title: 'Als je hem aan het paneel aanzet tijdens ovenbirds uit-stand',
       body: 'Het paneel blijft de baas. Zet je de pomp aan de wand aan tijdens een uit-periode van ovenbird, dan laat ovenbird hem aan tot die uit-periode eindigt (de houtkacheleisode of zomerperiode is voorbij, of de oorzaak is niet meer ingesteld). Zolang spelen de drempel of de betrouwbaarheid van de kamer geen rol meer. Een latere uit-stand aan het paneel is weer die van het paneel.',
-      target: 'pump-power.override',
     },
     {
       id: 'stays-off',
       kind: 'know',
       title: 'Als ovenbird stopt terwijl hij de pomp uit heeft',
       body: 'Zet je ovenbird op **Uit**, pauzeer je hem of stop je de service terwijl ovenbird de pomp uit heeft, dan gaat er geen stroomcommando meer uit, dus de pomp **blijft uit** tot ovenbird weer regelt of jij hem aan het wandpaneel aanzet. De schermen waarschuwen hiervoor met “ovenbird heeft de pomp uitgezet; hij blijft hierna uit.”\n\nNa een foutreset kan de pomp uitgeschakeld terugkomen (de reset herstart de regelaar van de pomp). ovenbird behandelt dat als uit aan het paneel en laat hem uit: zet hem aan het paneel aan.',
-      target: 'pump-power.stays-off',
     },
   ],
   questions: [

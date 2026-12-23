@@ -11,7 +11,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Wat het is, en wat niet',
       body: 'Alarmen vertellen je wanneer ovenbird een probleem ziet. Ze kunnen je niet vertellen dat ovenbird is gestopt, vastloopt, de pomp kwijt is of zijn geschiedenis niet meer schrijft: dan stuurt hij helemaal niets. De [[watchdog-ping|waakhondping]] maakt van die stilte een waarschuwing. Het is een HTTP-oproep die ovenbird elke paar minuten doet **alleen zolang hij gezond is**; een dienst buiten ovenbird slaat alarm als de oproepen stoppen.\n\nHet is geen meldingskanaal: ovenbird stuurt zelf geen bericht. En hij kijkt niet naar je verwarming (een koude kamer stopt de ping niet), alleen of ovenbird leeft en kan regelen. Het is optioneel en aanbevolen.',
-      target: 'settings/watchdog.what',
     },
     {
       id: 'healthy',
@@ -31,7 +30,6 @@ export const topic: HelpTopic = {
         'Stel eventueel **Tijd tussen de pings** in: 1 tot 60 minuten, 5 is een goede keuze.',
         'Kies **Opslaan** en dan **Testping sturen**. De ontvangende kant moet de oproep zien.',
       ],
-      target: 'settings/watchdog.setup',
     },
     {
       id: 'interval',
@@ -63,7 +61,6 @@ export const topic: HelpTopic = {
         'Laat de actie eerst **15 minuten wachten** en dan een melding sturen met de notify-service van je keuze. Het bericht gaat alleen weg als er 15 minuten geen oproep kwam (drie gemiste pings).',
         'Plak in ovenbird `http://<home-assistant>:8123/api/webhook/<jouw-webhook-id>` als **Waakhondadres**, zet **Gewoon http toestaan** aan, sla op en stuur een testping.',
       ],
-      target: 'settings/watchdog.ha-webhook',
     },
     {
       id: 'limits',

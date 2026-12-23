@@ -11,7 +11,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'What it is, and what it is not',
       body: 'Alarms tell you when ovenbird sees a problem. They cannot tell you that ovenbird has stopped, hangs, lost the pump or stopped writing its history: then it sends nothing at all. The [[watchdog-ping|watchdog ping]] turns that silence into a warning. It is an HTTP call that ovenbird makes every few minutes **only while it is healthy**; a service outside ovenbird raises the alarm when the calls stop.\n\nIt is not an alert channel: ovenbird sends no message itself. And it does not look at your heating (a cold room does not stop the ping), only at whether ovenbird is alive and able to control. It is optional and recommended.',
-      target: 'settings/watchdog.what',
     },
     {
       id: 'healthy',
@@ -31,7 +30,6 @@ export const topic: HelpTopic = {
         'Optionally set **Time between pings**: 1 to 60 minutes, 5 is a good choice.',
         'Press **Save**, then **Send test ping**. The receiving side should see the call.',
       ],
-      target: 'settings/watchdog.setup',
     },
     {
       id: 'interval',
@@ -63,7 +61,6 @@ export const topic: HelpTopic = {
         'As action, first **wait 15 minutes**, then send a notification with the notify service of your choice. The message only goes out when no call arrived for 15 minutes (three missed pings).',
         'In ovenbird, paste `http://<home-assistant>:8123/api/webhook/<your-webhook-id>` as **Watchdog address**, switch on **Allow plain http**, save and send a test ping.',
       ],
-      target: 'settings/watchdog.ha-webhook',
     },
     {
       id: 'limits',

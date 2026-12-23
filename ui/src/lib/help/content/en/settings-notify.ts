@@ -11,7 +11,6 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'How alerts reach you',
       body: 'When ovenbird raises an alarm (a cold room, a pump error, a start count that is too high, a board that keeps disconnecting), it shows it on [Status](#/status) and sends it to every channel you set up here: **ntfy**, **Telegram** and a **Home Assistant notify service**, in any combination. You hear about a problem when no page is open. The **watchdog ping** at the bottom is different: it tells you when ovenbird itself stops, which no alert can. Set up a channel, then press **Send test** on it to see that a message arrives.\n\nOnly an administrator can change the channels. The alarm that watches the number of compressor starts has its own help, under related topics.',
-      target: 'settings/notify.intro',
     },
     {
       id: 'ntfy',

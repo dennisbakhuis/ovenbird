@@ -18,7 +18,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'De drie rollen',
       body: 'Elk verzoek heeft precies één rol, en de service controleert die bij elke aanroep, wat de pagina ook laat zien.\n\n- **Lezen**: mag alles bekijken wat niet privé is voor de beheerder, en niets wijzigen. Goed voor dashboards en vragen aan een assistent.\n- **Bedienen**: lezen, plus de dagelijkse bediening: pauzeren en hervatten, houtkachelmodus, boost, afwezig, een testmelding, een instellingswijziging laten controleren (valideren en voorbeeld) en een replay starten of annuleren. Niet de instellingen zelf, geen sleutels.\n- **Beheerder**: alles: instellingen opslaan en terugdraaien, de verbindingen, de pompinstellingen, de regeling teruggeven, sleutels maken en intrekken, en de downloads die privégegevens tonen (het auditlogboek, de export van instellingen, het archief, de diagnostiek).\n\nSleutels zijn altijd lezen of bedienen, nooit beheerder. Alleen iemand die inlogt, of het Home Assistant-paneel, is beheerder.',
-      target: 'system/access.roles',
     },
     {
       id: 'login',
@@ -45,7 +44,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Login uit (alleen LAN)',
       body: '`OVENBIRD_AUTH=off` haalt elke login weg voor een thuisnetwerk waar iedereen die bij ovenbird kan toch de pomp mag bedienen. Dan is elk verzoek vanaf het lokale netwerk (loopback, privé-, link-local- en IPv6 unique-local-adressen) **beheerder**, getoond als open toegang. Alles van buiten wordt geweigerd.\n\nGebruik het alleen als ovenbird niet vanaf internet bereikbaar is: zet de poort nooit door op je router en publiceer hem nooit via een publieke proxyroute. De adrescontrole is een vangnet, geen reden om hem bloot te stellen. Gastnetwerken en VPN’s met een privéadres tellen als lokaal. Als Docker of een NAS-bridge elke client naar zijn eigen adres herschrijft, lijkt elke client lokaal en beschermt de controle niets: gebruik host-netwerk.\n\nDe service weigert te starten met de login uit samen met een beheerderswachtwoord of een token, en als Home Assistant-app. Zolang hij uit staat toont Gezondheid en de toegangspagina een waarschuwing.',
-      target: 'system/access.auth-off',
     },
     {
       id: 'auth-off-refusals',
@@ -64,7 +62,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Vertrouwde proxy’s',
       body: 'Achter een reverse proxy komt elk verzoek van het adres van de proxy, dus de blokkade, het auditlogboek en de verbindingslimieten zouden alle bezoekers als één zien. `OVENBIRD_TRUSTED_PROXIES` noemt de proxy (een adres of netwerk, kommagescheiden). Alleen voor verzoeken van die adressen neemt ovenbird de bezoeker uit de meest rechtse `X-Forwarded-For`-regel die zelf geen vertrouwde proxy is; van elders wordt de header genegeerd, zodat niemand zijn eigen adres kan kiezen. Je proxy moet die header toevoegen (Traefik en Caddy doen dat; nginx heeft `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` nodig). Noem alleen proxy’s die je zelf beheert: een vertrouwd adres kan elke bezoeker beweren te zijn. Het publieke adres van de proxy hoort in `OVENBIRD_HTTP_ALLOWED_ORIGINS`, zodat wijzigingen en de live verbinding van de browser worden geaccepteerd.',
-      target: 'system/access.proxies',
     },
     {
       id: 'ingress',
@@ -77,14 +74,12 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Blokkade na foute wachtwoorden',
       body: 'Foute wachtwoorden, tokens en sleutels worden geteld per bron en gebruikersnaam; een IPv6-bezoeker telt per /64-netwerk, omdat één huishouden een hele /64 heeft. Genoeg mislukkingen blokkeren die bron totdat de mislukkingen na 15 minuten vervallen: ook het goede wachtwoord krijgt dan een weigering (429), zodat de blokkade nooit een goed van een fout wachtwoord onderscheidt. Een geldig token of een geldige sleutel wordt altijd bediend.\n\nEen gebruikersnaam wordt bewust nooit over alle bronnen geblokkeerd, anders kan iedereen de beheerder buitensluiten. In plaats daarvan logt ovenbird eens per uur één waarschuwing dat iemand het wachtwoord kan raden, als de beheerdersnaam binnen een uur vanaf 20 of meer bronnen faalt.',
-      target: 'system/access.lockout',
     },
     {
       id: 'env-only',
       kind: 'know',
       title: 'Waarom dit geen schakelaar in de app is',
       body: 'De login, het beheerderswachtwoord, de vertrouwde proxy’s, de tokens uit de omgeving en de verzendpoorten zijn hier bewust alleen te lezen. Met een schakelaar in de app kan één beheerderssessie, of één script dat in de pagina is gekomen, de login weghalen of de weg naar de pomp openen. Ze staan waar ovenbird wordt gestart, dus wijzigen vraagt toegang tot de machine. Elk onderdeel noemt zijn variabele; pas die daar aan en start ovenbird opnieuw.',
-      target: 'system/access.env-only',
     },
     {
       id: 'gates',

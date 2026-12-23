@@ -22,7 +22,6 @@ export const topic: HelpTopic = {
       kind: 'do',
       title: 'Collect the heat-loss estimate',
       body: 'On by default. With **Collect the heat-loss estimate** off, ovenbird calculates nothing for the [House](#/insights/house) page and the page says so. The estimate is calculated from the history and your room sensor, so it needs a [room sensor](#/settings/sensors) and some weeks of heating weather before it shows a number.',
-      target: 'settings/house.switch',
     },
     {
       id: 'effect',

@@ -22,7 +22,6 @@ export const topic: HelpTopic = {
       kind: 'do',
       title: 'Het warmteverlies verzamelen',
       body: 'Staat standaard aan. Met **Schatting van het warmteverlies verzamelen** uit berekent ovenbird niets voor de pagina [Huis](#/insights/house) en zegt de pagina dat. De schatting wordt berekend uit de geschiedenis en je kamersensor, dus ze heeft een [kamersensor](#/settings/sensors) en enkele weken stookweer nodig voor ze een getal toont.',
-      target: 'settings/house.switch',
     },
     {
       id: 'effect',

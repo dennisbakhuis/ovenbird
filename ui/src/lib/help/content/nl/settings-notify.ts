@@ -11,7 +11,6 @@ export const topic: HelpTopic = {
       kind: 'see',
       title: 'Hoe meldingen je bereiken',
       body: 'Als ovenbird een alarm geeft (een koude kamer, een pompfout, te veel compressorstarts, een bord dat steeds de verbinding verliest), toont hij het op [Status](#/status) en stuurt hij het naar elk kanaal dat je hier instelt: **ntfy**, **Telegram** en een **meldingsdienst van Home Assistant**, in elke combinatie. Zo hoor je van een probleem als er geen pagina openstaat. De **waakhondping** onderaan is anders: die zegt je wanneer ovenbird zelf stopt, wat geen alarm kan. Stel een kanaal in en kies er **Test sturen** bij om te zien dat er een bericht aankomt.\n\nAlleen een beheerder kan de kanalen wijzigen. Het alarm dat het aantal compressorstarts bewaakt heeft een eigen help, bij de verwante onderwerpen.',
-      target: 'settings/notify.intro',
     },
     {
       id: 'ntfy',

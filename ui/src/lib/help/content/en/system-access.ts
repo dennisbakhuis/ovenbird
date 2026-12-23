@@ -18,7 +18,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'The three roles',
       body: 'Every request has exactly one role, and the service checks it on every call, whatever the page shows.\n\n- **Read**: may look at everything that is not private to the administrator, and change nothing. Right for dashboards and for questions to an assistant.\n- **Operate**: read, plus the daily controls: pause and resume, wood-stove mode, boost, away, a test notification, checking a settings change (validate and preview) and starting or cancelling a replay. Not the settings themselves, not keys.\n- **Administrator**: everything: saving and rolling back settings, the connections, the pump settings, releasing control, making and revoking keys, and the downloads that reveal private data (the audit log, the settings export, the archive, the diagnostics).\n\nKeys are always read or operate, never administrator. Only a person who logs in, or the Home Assistant app panel, is administrator.',
-      target: 'system/access.roles',
     },
     {
       id: 'login',
@@ -45,7 +44,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Login off (LAN only)',
       body: '`OVENBIRD_AUTH=off` removes every login for a home network where everyone who can reach ovenbird may control the pump anyway. Then every request from the local network (loopback, private, link-local and IPv6 unique-local addresses) is **administrator**, shown as open access. Anything from outside gets a refusal.\n\nUse it only when ovenbird cannot be reached from the internet: never forward the port on your router and never publish it through a public proxy route. The address check is a safety net, not a reason to expose it. Guest networks and VPNs with a private address count as local. When Docker or a NAS bridge rewrites every client to its own address, every client looks local and the check protects nothing: use host networking.\n\nThe service refuses to start with the login off together with an administrator password or a token, and as the Home Assistant app. It shows a warning on Health and in the access page while it is off.',
-      target: 'system/access.auth-off',
     },
     {
       id: 'auth-off-refusals',
@@ -64,7 +62,6 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Trusted proxies',
       body: 'Behind a reverse proxy every request arrives from the proxy’s address, so the lockout, the audit log and the connection limits would treat all visitors as one. `OVENBIRD_TRUSTED_PROXIES` lists the proxy (an address or a network, comma-separated). Only for requests from those addresses ovenbird takes the visitor from the right-most `X-Forwarded-For` entry that is not itself a trusted proxy; from anywhere else the header is ignored, so nobody can pick their own address. Your proxy must add that header (Traefik and Caddy do; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). List only proxies you run: a trusted address can claim to be any visitor. The public address of the proxy goes in `OVENBIRD_HTTP_ALLOWED_ORIGINS`, so the browser’s changes and live connection are accepted.',
-      target: 'system/access.proxies',
     },
     {
       id: 'ingress',
@@ -77,14 +74,12 @@ export const topic: HelpTopic = {
       kind: 'know',
       title: 'Lockout after wrong passwords',
       body: 'Wrong passwords, tokens and keys are counted per source and user name; an IPv6 visitor counts by its /64 network, since one household owns a whole /64. Enough failures lock that source until the failures lapse after 15 minutes: even the right password then gets a refusal (429), so the lockout never tells a right password from a wrong one. A valid token or key is always served.\n\nA user name is deliberately never locked across all sources, or anyone could lock the administrator out. Instead, when the administrator name fails from 20 or more sources within an hour, ovenbird logs a warning once an hour that someone may be guessing the password.',
-      target: 'system/access.lockout',
     },
     {
       id: 'env-only',
       kind: 'know',
       title: 'Why this is not a switch in the app',
       body: 'The login, the administrator password, the trusted proxies, the environment tokens and the publish gates are read-only here on purpose. A switch in the app would let one administrator session, or one script injected into the page, remove the login or open the way to the pump. They sit where ovenbird is started, so changing them needs access to the machine. Each item names its variable; change it there and restart ovenbird.',
-      target: 'system/access.env-only',
     },
     {
       id: 'gates',

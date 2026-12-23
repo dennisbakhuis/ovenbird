@@ -180,7 +180,6 @@ describe('help sections the interface points at', () => {
       'system/access.gates',
       'settings/notify.ntfy',
       'settings/notify.watchdog',
-      'settings/notify.intro',
       'settings.expert',
     ])
       expect(targets, target).toContain(target);
