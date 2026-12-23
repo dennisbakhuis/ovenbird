@@ -51,6 +51,20 @@ describe('chart helpers', () => {
     expect(chartPeriods(body('year').periods, 'year')).toEqual(body('year').periods);
   });
 
+  it('keeps archive-only months in the degree-days chart', () => {
+    const recent = periods.filter((p) => p.heat_kwh !== null).slice(-3);
+    const archiveOnly = recent.map((p) => ({
+      ...p,
+      heat_kwh: null,
+      electric_kwh: null,
+      cop: null,
+      hdd: 300,
+    }));
+    const rows = [...archiveOnly, ...recent];
+    expect(chartPeriods(rows, 'month')).toEqual(recent);
+    expect(chartPeriods(rows, 'month', (p) => p.hdd !== null)).toEqual(rows);
+  });
+
   it('starts the month view at the first month with measured energy', () => {
     const row = (id: string, heat: number | null) =>
       ({ ...periods[0], id, heat_kwh: heat, electric_kwh: heat, cop: null }) as PeriodRow;

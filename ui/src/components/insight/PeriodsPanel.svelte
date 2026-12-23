@@ -51,6 +51,7 @@
   const data = $derived(periods.state.data?.by === view ? periods.state.data : null);
   const rows = $derived(data?.periods ?? []);
   const shown = $derived(chartPeriods(rows, view));
+  const shownHdd = $derived(chartPeriods(rows, view, (p) => p.hdd !== null));
   const withData = $derived(rows.some((p) => p.heat_kwh !== null || p.hdd !== null));
   const grid = $derived(hasGrid(rows));
   const options = $derived(
@@ -92,7 +93,7 @@
     ),
   );
   const hddItems = $derived(
-    hddBars(shown, view, lang, t('periodsNormalWord'), {
+    hddBars(shownHdd, view, lang, t('periodsNormalWord'), {
       hdd: SERIES.outside,
       normal: SERIES.neutral,
     }),
