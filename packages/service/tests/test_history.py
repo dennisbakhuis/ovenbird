@@ -26,13 +26,13 @@ from ovenbird.history import (
     sample_from_reading,
     schema,
 )
-from ovenbird.history.database import gap_sample
+from ovenbird.history.database import FORECAST_KEEP_DAYS, gap_sample
 from ovenbird.history.forecast import ForecastRow
 from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow
 from ovenbird.history.schema import Migration, bundled_migrations, migrate, user_version
 from ovenbird.history.snapshot import restore_snapshot, write_snapshot
 from ovenbird.history.weatherdays import WeatherDayRow
-from ovenbird.history.writer import FORECAST_KEEP_DAYS, HistoryQueue
+from ovenbird.history.writer import HistoryQueue
 from ovenbird.system.diagnostics import history_writer_stats
 from ovenbird.testing import FakeClock
 from ovenbird_core import ParseError, ParseErrorKind, Reading, SourceKind, StalenessPolicy

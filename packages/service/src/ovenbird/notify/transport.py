@@ -88,6 +88,7 @@ class _Watch:
     """Closes the sockets of one request when its wall-clock deadline passes."""
 
     def __init__(self, deadline_s: float) -> None:
+        """Start the watch with a deadline of ``deadline_s`` seconds from now."""
         self._lock = threading.Lock()
         self._sockets: list[socket.socket] = []
         self._expired = False
@@ -137,6 +138,7 @@ class _WatchedHTTP(http.client.HTTPConnection):
     """Plain connection that registers its socket with a :class:`_Watch`."""
 
     def __init__(self, *args: Any, watch: _Watch, **kwargs: Any) -> None:
+        """Create the connection and remember the watch its socket joins."""
         super().__init__(*args, **kwargs)
         self._watch = watch
 
@@ -150,6 +152,7 @@ class _WatchedHTTPS(http.client.HTTPSConnection):
     """TLS connection that registers its socket with a :class:`_Watch`."""
 
     def __init__(self, *args: Any, watch: _Watch, **kwargs: Any) -> None:
+        """Create the connection and remember the watch its socket joins."""
         super().__init__(*args, **kwargs)
         self._watch = watch
 
@@ -163,6 +166,7 @@ class _WatchedHTTPHandler(urllib.request.HTTPHandler):
     """HTTP handler that opens watched connections."""
 
     def __init__(self, watch: _Watch) -> None:
+        """Create the handler with the watch its connections join."""
         super().__init__()
         self._watch = watch
 
@@ -175,6 +179,7 @@ class _WatchedHTTPSHandler(urllib.request.HTTPSHandler):
     """HTTPS handler that opens watched connections."""
 
     def __init__(self, watch: _Watch) -> None:
+        """Create the handler with the watch its connections join."""
         super().__init__()
         self._watch = watch
 
@@ -231,6 +236,7 @@ class RequestRunner:
     """
 
     def __init__(self) -> None:
+        """Start without workers; each key gets its own on first use."""
         self._executors: dict[str, ThreadPoolExecutor] = {}
         self._in_flight: dict[str, Future[int]] = {}
 
