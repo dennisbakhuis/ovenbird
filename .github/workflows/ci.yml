@@ -1,19 +1,69 @@
 name: CI
 
+# Two tiers (docs/releasing.md). The fast tier runs on every pull request and push to main.
+# The full tier (the day shift gate and the real-service comparison) runs when control-relevant
+# paths changed, nightly on main, on workflow_dispatch and on pull requests with the full-ci
+# label. Branch protection requires the one aggregate check, ci-ok.
+
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_call:
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.tier.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: tier
+        name: Decide whether the full tier runs
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          control='^(packages/(core|harness|sim)/|packages/service/src/ovenbird/control/|capture/|pyproject\.toml$|uv\.lock$|conftest\.py$|\.github/workflows/ci\.yml$)'
+          full=false
+          if [ "$EVENT" = pull_request ]; then
+            BASE="$(git rev-parse HEAD^1)"
+          else
+            BASE="$BEFORE"
+          fi
+          case "$EVENT" in
+            schedule|workflow_dispatch) full=true; echo "full tier: $EVENT" ;;
+            *)
+              if [ "$LABELLED" = true ]; then
+                full=true; echo "full tier: the pull request has the full-ci label"
+              elif [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2> /dev/null; then
+                full=true; echo "full tier: no base commit to compare with ($BASE)"
+              else
+                changed="$(git diff --name-only "$BASE" HEAD)"
+                hits="$(printf '%s\n' "$changed" | grep -E "$control" || true)"
+                if [ -n "$hits" ]; then
+                  full=true; printf 'full tier: control-relevant paths changed:\n%s\n' "$hits"
+                else
+                  echo "fast tier only: no control-relevant path changed since $BASE"
+                fi
+              fi
+              ;;
+          esac
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
   version:
     runs-on: ubuntu-latest
     steps:
@@ -32,6 +82,10 @@ jobs:
       - run: uv run ruff check .
       - run: uv run python .github/scripts/check_docstrings.py
       - run: uv run ruff format --check .
+      - name: The test shards together are the whole selection
+        run: |
+          uv run python .github/scripts/check_shards.py --shards 3 -m "not gate and not full"
+          uv run python .github/scripts/check_shards.py --shards 4 -m "gate or full"
 
   typecheck:
     runs-on: ubuntu-latest
@@ -45,7 +99,12 @@ jobs:
       - run: uv run mypy packages capture/src
 
   test:
+    name: test (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
@@ -59,20 +118,9 @@ jobs:
           sudo systemctl restart mosquitto
           systemctl is-active mosquitto
       - run: uv sync --all-packages --frozen
-      - run: uv run pytest -n auto -m "not gate"
+      - run: uv run pytest -n auto -m "not gate and not full" --num-shards 3 --shard-id ${{ matrix.shard }}
         env:
           OVENBIRD_TEST_MQTT: 127.0.0.1:1883
-
-  gate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          enable-cache: true
-          python-version-file: .python-version
-      - run: uv sync --all-packages --frozen
-      - run: uv run pytest -m gate
 
   golden:
     runs-on: ubuntu-latest
@@ -111,20 +159,28 @@ jobs:
       - run: npm run build
 
   ui-e2e:
+    name: ui-e2e (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: ui
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - name: The Playwright image matches ui/package.json
+        run: |
+          wanted="$(node -p "require('./package.json').devDependencies['@playwright/test']")"
+          test "$wanted" = 1.65.1 || { echo "::error::ui/package.json wants Playwright $wanted: update the ui-e2e container image"; exit 1; }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright test --shard=${{ matrix.shard }}/3
 
   image:
     runs-on: ubuntu-latest
@@ -143,5 +199,35 @@ jobs:
           tags: ovenbird:ci-check
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Service starts and reports its version
-        run: docker run --rm ovenbird:ci-check --version
+      - name: Service reports its version and serves the API and UI over HTTP
+        run: .github/scripts/image_smoke.sh ovenbird:ci-check 18099
+
+  full:
+    name: full (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+          python-version-file: .python-version
+      - run: uv sync --all-packages --frozen
+      - run: uv run pytest -m "gate or full" --num-shards 4 --shard-id ${{ matrix.shard }}
+
+  ci-ok:
+    if: always()
+    needs: [changes, version, lint, typecheck, test, golden, ui, ui-e2e, image, full]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed (a full tier that did not need to run counts as passed)
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s\n' "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          printf '%s\n' "$RESULTS" | jq -e '[.[].result] | all(. == "success" or . == "skipped")' > /dev/null

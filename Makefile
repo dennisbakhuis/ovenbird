@@ -17,7 +17,8 @@ MQTT_PORT ?= 1884
         capture-info capture-synthetic replay replay-ignore replay-fixture \
         dev-up dev-down dev-logs image image-check ui-dev ui-build ui-check \
         ui-e2e ui-fixtures dev-check shadow-check dev-sim-logs sim evaluate-open-loop \
-        evaluate-sensorcheck convert-capture api-schema api-check mcp-tools mcp-tools-check bump coverage
+        evaluate-sensorcheck convert-capture api-schema api-check mcp-tools mcp-tools-check bump coverage \
+        ci-local ci-local-full
 
 .DEFAULT_GOAL := help
 
@@ -55,6 +56,8 @@ REPLAY_ARGS := --host localhost --port $(MQTT_PORT) --speed $(SPEED) \
 help:
 	@echo "Targets:"
 	@echo "  sync           Install all workspace packages and the dev group (uv sync --all-packages)."
+	@echo "  ci-local       The CI fast tier in Linux containers (Python, UI with Playwright, image smoke); run before every push."
+	@echo "  ci-local-full  ci-local plus the full tier (the day shift gate and the real-service comparison)."
 	@echo "  test           Run the full test suite."
 	@echo "  test-fast      Run the test suite without the tests marked slow."
 	@echo "  typecheck      Run mypy (strict) on packages and capture/src."
@@ -205,6 +208,12 @@ image-check: image
 
 test:
 	uv run pytest -n auto
+
+ci-local:
+	dev/ci/local.sh
+
+ci-local-full:
+	dev/ci/local.sh --full
 
 coverage:
 	uv run pytest --cov=packages --cov=capture/src --cov-report=term --cov-report=json:coverage.json
