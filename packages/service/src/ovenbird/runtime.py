@@ -110,7 +110,8 @@ class Runtime:
         of a plateau). Every live reading of a loop-heat input also stores the
         derived loop heat (:func:`ovenbird.history.database.heat_sample`). The numbers
         of a live HeishaMon ``stats`` message are stored once every
-        :data:`STATS_SAMPLE_S`, and at once after a board restart.
+        :data:`STATS_SAMPLE_S`, and at once after a board restart. A reading the store
+        dropped (a board signal beyond its cap) is not passed on.
 
         Parameters
         ----------
@@ -129,6 +130,8 @@ class Runtime:
             return
         if isinstance(item, Heartbeat):
             self._record_stats(item)
+            return
+        if isinstance(item, Reading) and not self.store.knows(item.signal):
             return
         sample: Sample | TextSample | None = None
         if isinstance(item, Reading):

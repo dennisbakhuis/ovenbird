@@ -33,6 +33,11 @@ everything read from the store is immutable.
   default applies. A Home Assistant link is up while connected and a ``get_states``
   re-read succeeded within :attr:`StalenessPolicy.ha_link_window_s`; an MQTT link
   while the broker is connected.
+* The board's own sensors (``1wire/*``, ``s0/*``, ``opentherm/*``) are named by their
+  topic, so any client of the broker can invent new ones. The store keeps at most
+  :data:`MAX_BOARD_SIGNALS` of them; readings of further ones are counted
+  (:attr:`StateStore.dropped_signals`) and dropped, and a parse error of a board signal
+  is kept only once the signal is known.
 * HeishaMon is alive while a live ``stats`` message arrived within the liveness
   window. The window follows the observed ``stats`` cadence (a multiple of the
   median interval, clamped to a floor and a ceiling); until a few intervals are
@@ -49,7 +54,7 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Final
 
-from ovenbird_core.heishamon import Heartbeat, LwtNotice, ParseResult
+from ovenbird_core.heishamon import BOARD_PREFIXES, Heartbeat, LwtNotice, ParseResult
 from ovenbird_core.instant import Instant
 from ovenbird_core.readings import Ignored, ParseError, Reading, SignalId, SourceKind, Value
 
@@ -64,6 +69,7 @@ HA_MAX_AGE_S: Final = 1800.0
 MQTT_MAX_AGE_S: Final = 1800.0
 PROVIDER_MAX_AGE_S: Final = 7200.0
 HA_LINK_WINDOW_S: Final = 900.0
+MAX_BOARD_SIGNALS: Final = 128
 
 
 @dataclass(frozen=True, slots=True)
@@ -395,6 +401,14 @@ class StateStore:
     ----------
     policy
         Staleness rules.
+
+    Attributes
+    ----------
+    ignored
+        Inputs no signal uses.
+    dropped_signals
+        Readings and parse errors of board signals beyond :data:`MAX_BOARD_SIGNALS`, and
+        parse errors of board signals never seen.
     """
 
     def __init__(self, policy: StalenessPolicy | None = None) -> None:
@@ -406,7 +420,9 @@ class StateStore:
         self._errors: dict[SignalId, ParseError] = {}
         self._error_counts: Counter[SignalId] = Counter()
         self._links: dict[SourceKind, LinkStatus] = {}
+        self._board: set[SignalId] = set()
         self.ignored = 0
+        self.dropped_signals = 0
 
     def copy(self) -> StateStore:
         """Return an independent copy (for forking a replay)."""
@@ -418,7 +434,9 @@ class StateStore:
         clone._errors = dict(self._errors)
         clone._error_counts = Counter(self._error_counts)
         clone._links = dict(self._links)
+        clone._board = set(self._board)
         clone.ignored = self.ignored
+        clone.dropped_signals = self.dropped_signals
         return clone
 
     def set_link(self, source: SourceKind, up: bool, now: Instant | None = None) -> None:
@@ -475,6 +493,9 @@ class StateStore:
                 self._lwt = item
                 return False
             case ParseError():
+                if item.signal.startswith(BOARD_PREFIXES) and item.signal not in self._entries:
+                    self.dropped_signals += 1
+                    return False
                 self._errors[item.signal] = item
                 self._error_counts[item.signal] += 1
                 return self._invalidate(item)
@@ -519,6 +540,8 @@ class StateStore:
             Whether the reading was stored.
         """
         existing = self._entries.get(reading.signal)
+        if existing is None and not self._admit(reading.signal):
+            return False
         if existing is not None and reading.observed < existing.last_observed:
             return False
         same_value = existing is not None and existing.reading.value == reading.value
@@ -538,6 +561,20 @@ class StateStore:
             changed = confirmed
         self._entries[reading.signal] = _Entry(reading, confirmed, changed=changed)
         return True
+
+    def _admit(self, signal: SignalId) -> bool:
+        """Whether a new signal may be stored: board signals only up to the cap."""
+        if not signal.startswith(BOARD_PREFIXES):
+            return True
+        if len(self._board) >= MAX_BOARD_SIGNALS:
+            self.dropped_signals += 1
+            return False
+        self._board.add(signal)
+        return True
+
+    def knows(self, signal: SignalId) -> bool:
+        """Whether ``signal`` has a stored reading."""
+        return signal in self._entries
 
     def latest(self, signal: SignalId) -> Reading | None:
         """Return the latest reading of ``signal``."""

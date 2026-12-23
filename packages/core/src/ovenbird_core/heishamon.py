@@ -43,6 +43,7 @@ BOARD_PREFIXES: Final = ("1wire/", "s0/", "opentherm/")
 MAX_SCALAR_LENGTH: Final = 32
 MAX_STATS_LENGTH: Final = 4096
 MAX_TEXT_LENGTH: Final = 64
+MAX_COUNTER: Final = 2**53
 UPTIME_WRAP_S: Final = 2**32 / 1000.0
 UPTIME_WRAP_MARGIN_S: Final = 3600.0
 _INT_RE: Final = re.compile(r"[+-]?[0-9]+", re.ASCII)
@@ -151,13 +152,13 @@ class Heartbeat:
         """Return the reported numeric fields as ``{name: (value, unit)}``.
 
         The names are the keys of :data:`HEARTBEAT_METRICS`; history stores them as
-        ``heishamon/<name>``.
+        ``heishamon/<name>``. A value that is no finite float is left out.
         """
         found: dict[str, tuple[float, str | None]] = {}
         for name, unit in HEARTBEAT_METRICS.items():
-            value = getattr(self, name)
+            value = _number(getattr(self, name))
             if value is not None:
-                found[name] = (float(value), unit)
+                found[name] = (value, unit)
         return found
 
 
@@ -312,7 +313,6 @@ def parse_stats(text: str, *, retained: bool, instant: Instant) -> Heartbeat | P
             retained,
         )
     uptime_ms = _number(obj.get("uptime"))
-    wifi = obj.get("wifi")
     return Heartbeat(
         observed=instant,
         retained=retained,
@@ -323,7 +323,7 @@ def parse_stats(text: str, *, retained: bool, instant: Instant) -> Heartbeat | P
         voltage_v=_number(obj.get("voltage")),
         free_memory_pct=_number(obj.get("free memory")),
         free_heap_bytes=_count(obj.get("free heap")),
-        wifi_pct=wifi if isinstance(wifi, int) and not isinstance(wifi, bool) else None,
+        wifi_pct=_signed(obj.get("wifi")),
         mqtt_reconnects=_count(obj.get("mqtt reconnects")),
         bad_crc_reads=_count(obj.get("bad crc reads")),
         bad_header_reads=_count(obj.get("bad header reads")),
@@ -371,8 +371,16 @@ def _number(raw: Any) -> float | None:
 
 
 def _count(raw: Any) -> int | None:
-    """Return ``raw`` when it is a non-negative integer, else ``None``."""
-    return raw if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0 else None
+    """Return ``raw`` when it is an integer in ``[0, MAX_COUNTER]``, else ``None``."""
+    value = _signed(raw)
+    return value if value is not None and value >= 0 else None
+
+
+def _signed(raw: Any) -> int | None:
+    """Return ``raw`` when it is an integer within ``±MAX_COUNTER``, else ``None``."""
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        return None
+    return raw if -MAX_COUNTER <= raw <= MAX_COUNTER else None
 
 
 def _text(raw: Any) -> str | None:

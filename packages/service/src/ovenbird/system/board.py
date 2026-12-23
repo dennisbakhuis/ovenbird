@@ -5,8 +5,11 @@ MQTT session ends or starts. :class:`BoardWatch` keeps one counter sample per mi
 two hours, so the rates of the last hour come from counter differences; a board restart
 (uptime going back other than by the 32-bit ``millis()`` wrap after 49.7 days, a counter
 going down) empties the samples, because the counters start
-from zero again. A non-retained ``Offline`` notice is counted per local day (the fact
-``heishamon_lwt_days``, kept 60 days), so the count survives restarts of the service.
+from zero again. A counter above :data:`~ovenbird_core.heishamon.MAX_COUNTER` is left
+out. A non-retained ``Offline`` notice is counted per local day, at most one per
+:data:`SAMPLE_GAP_S`; the counts are kept in memory and written to the fact
+``heishamon_lwt_days`` (kept 60 days) at most once per :data:`LWT_PERSIST_S`, so they
+survive restarts of the service.
 
 The board alarms are in :mod:`ovenbird.system.boardalarms`.
 """
@@ -22,7 +25,7 @@ from typing import TYPE_CHECKING, Any, Final
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ovenbird_core import Heartbeat, Instant, LwtNotice
-from ovenbird_core.heishamon import uptime_went_back
+from ovenbird_core.heishamon import MAX_COUNTER, uptime_went_back
 
 if TYPE_CHECKING:
     from ovenbird.system.facts import Facts
@@ -42,6 +45,7 @@ SAMPLE_GAP_S: Final = 55.0
 MIN_READS: Final = 50
 LWT_FACT: Final = "heishamon_lwt_days"
 LWT_KEEP_DAYS: Final = 60
+LWT_PERSIST_S: Final = 60.0
 HEAP_SAMPLES: Final = 3
 
 
@@ -130,11 +134,18 @@ class BoardWatch:
     _points: deque[_Point] = field(default_factory=deque)
     _memory: dict[str, int] = field(default_factory=dict)
     _heaps: deque[int | None] = field(default_factory=lambda: deque(maxlen=HEAP_SAMPLES))
+    _days: dict[str, int] | None = None
+    _counted_at: float | None = None
+    _persisted_at: float | None = None
+    _unsaved: bool = False
 
     def attach(self, facts: Facts, timezone: Callable[[], str]) -> None:
         """Keep the LWT days in ``facts`` and read the local time zone from ``timezone``."""
         self.facts = facts
         self.timezone = timezone
+        self._days = None
+        self._persisted_at = None
+        self._unsaved = False
 
     def observe(self, item: object) -> bool:
         """Take a live heartbeat or LWT notice; ``True`` when a new counter sample was kept.
@@ -147,16 +158,18 @@ class BoardWatch:
         if isinstance(item, LwtNotice):
             if not item.retained and not item.online:
                 self._count_offline(item.observed)
+            self._persist(item.observed.wall.timestamp())
             return False
         if not isinstance(item, Heartbeat) or item.retained:
             return False
         previous = self.latest
         self.latest = item
         ts = item.observed.wall.timestamp()
+        self._persist(ts)
         counters = {
-            name: int(getattr(item, name))
+            name: value
             for name in COUNTERS
-            if getattr(item, name, None) is not None
+            if isinstance(value := getattr(item, name, None), int) and 0 <= value <= MAX_COUNTER
         }
         if self._restarted(previous, item, counters):
             self._points.clear()
@@ -244,16 +257,27 @@ class BoardWatch:
             return ZoneInfo("UTC")
 
     def _stored(self) -> dict[str, int]:
-        """Return the stored Offline counts by local day."""
+        """Return the Offline counts by local day, read from the facts once."""
         if self.facts is None:
             return self._memory
-        value = self.facts.get(LWT_FACT)
-        if not isinstance(value, dict):
-            return {}
-        return {str(day): int(count) for day, count in value.items() if isinstance(count, int)}
+        if self._days is None:
+            value = self.facts.get(LWT_FACT)
+            self._days = (
+                {str(day): count for day, count in value.items() if isinstance(count, int)}
+                if isinstance(value, dict)
+                else {}
+            )
+        return self._days
 
     def _count_offline(self, at: Instant) -> None:
-        """Count a live Offline notice on its local day and drop days older than 60."""
+        """Count a live Offline notice on its local day and drop days older than 60.
+
+        A notice within :data:`SAMPLE_GAP_S` of the last counted one is not counted.
+        """
+        ts = at.wall.timestamp()
+        if self._counted_at is not None and 0.0 <= ts - self._counted_at < SAMPLE_GAP_S:
+            return
+        self._counted_at = ts
         day = at.wall.astimezone(self._zone()).date()
         days = self._stored()
         days[day.isoformat()] = days.get(day.isoformat(), 0) + 1
@@ -261,8 +285,24 @@ class BoardWatch:
         kept = {key: value for key, value in days.items() if key > oldest}
         if self.facts is None:
             self._memory = kept
-        else:
-            self.facts.set(LWT_FACT, kept)
+            return
+        self._days = kept
+        self._unsaved = True
+
+    def _persist(self, ts: float) -> None:
+        """Write unsaved Offline counts to the facts unless they were written within a minute."""
+        if self._persisted_at is not None and 0.0 <= ts - self._persisted_at < LWT_PERSIST_S:
+            return
+        if self.flush():
+            self._persisted_at = ts
+
+    def flush(self) -> bool:
+        """Write unsaved Offline counts to the facts now; return whether anything was written."""
+        if self.facts is None or not self._unsaved or self._days is None:
+            return False
+        self.facts.set(LWT_FACT, dict(self._days))
+        self._unsaved = False
+        return True
 
     def offline_days(self, today: date, days: int = 30) -> list[dict[str, Any]]:
         """Return the Offline counts of the last ``days`` local days, oldest first.

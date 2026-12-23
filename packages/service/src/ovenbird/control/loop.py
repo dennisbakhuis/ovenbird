@@ -461,7 +461,10 @@ class ControlLoop:
         if self.safety is not None:
             self.safety.config = monitor_config(settings, safety.max_supply_c)
         for hook in self.reconfigure_hooks:
-            hook(settings)
+            try:
+                hook(settings)
+            except Exception:
+                LOGGER.exception("reconfigure hook %r failed; the others still run", hook)
         self.config_version = version
         LOGGER.warning("configuration version %s in effect", version)
         if self.on_config is not None:

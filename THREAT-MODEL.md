@@ -138,8 +138,10 @@ Deployment facts:
   - I10 The operate token has a minimum length. Enforced: `config/validation/access.py`
     `check_operate_token`. The read token has the same minimum (`check_read_token`) and must
     differ from the operate token and the admin password (`check_distinct_credentials`).
-  - I30 A token never follows a Home Assistant URL change (`token_required`). Enforced:
-    `configstore/effective.py` `_token_follows_url`, `_base_token_elsewhere`.
+  - I30 A token never follows a Home Assistant URL change (`token_required`); an HA session
+    sends only the token taken with the URL it dialed, and none once the connection changed.
+    Enforced: `configstore/effective.py` `_token_follows_url`, `_base_token_elsewhere`,
+    `ha.py` `HaInput._authenticate`.
   - I31 Refused-request audit rows hold at most 200 characters; only they are pruned (90 days).
     Enforced: `api/deps.py` `AUDIT_FIELD_CHARS`, `configstore/store.py` `prune_refusals`.
 - sinks: `config.db`, settings that set clamps, safety limits and command timing.
@@ -175,11 +177,15 @@ Deployment facts:
 - invariants:
   - I15 The ingest client never publishes and connects without a last will. Enforced:
     `mqtt.py` `ReadOnlyMqttClient`.
-  - I16 The inbound queue is bounded. Enforced: `mqtt.py` `MAX_QUEUED_INCOMING`.
+  - I16 The inbound queue is bounded, and so are the distinct board signals kept and the
+    signals in history. Enforced: `mqtt.py` `MAX_QUEUED_INCOMING`, `ovenbird_core/store.py`
+    `MAX_BOARD_SIGNALS`, `history/database.py` `MAX_SIGNALS`.
   - I17 An MQTT input outside its plausibility range is refused, not used. Enforced:
     `ovenbird_core/inputs.py` `MqttSignal`.
-  - I18 A malformed HeishaMon payload becomes a `ParseError`, not an exception. Enforced:
-    `ovenbird_core/heishamon.py` `HeishaMonParser`.
+  - I18 A malformed HeishaMon payload becomes a `ParseError`, not an exception; a `stats`
+    counter beyond `MAX_COUNTER` is left out, and an unexpected error while applying one
+    message is logged, not raised. Enforced: `ovenbird_core/heishamon.py` `HeishaMonParser`,
+    `mqtt.py` `MqttIngest.ingest`.
 - sinks: readings that feed the decision, history rows.
 
 ### S5 Home Assistant input
@@ -191,7 +197,9 @@ Deployment facts:
     `subscribe_entities`, `get_states`). Enforced: `ha.py`.
   - I20 A temperature without a known unit is used only when HA's unit system is metric.
     Enforced: `ha.py`, `ovenbird_core` `ha_reading`.
-  - I33 A malformed HA message is dropped. Enforced: `ha.py` `_handle_safely`.
+  - I33 A malformed HA message (also one nested too deeply to decode) is dropped, and only
+    subscribed entities with bounded attributes are kept. Enforced: `ha.py` `_handle_safely`,
+    `_messages`, `_merge_attributes`.
 - sinks: readings that feed the decision; the HA token sent at `auth`.
 
 ### S6 Outbound integrations

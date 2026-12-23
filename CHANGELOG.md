@@ -15,6 +15,28 @@ All notable changes to this project are documented here. The format follows
   tools (boost, away, pause, wood stove) exist only with `OVENBIRD_MCP_ACTIONS=on` and need the
   operate token. It refuses a token over plain http to a public host. See `docs/mcp.md`.
 
+### Security
+
+- **The Home Assistant token stays with its URL**: a session takes the URL and the token
+  together, and when the connection changes or is removed during a slow connect, the old
+  endpoint gets no token; the input connects to the new one instead.
+- **Bounded HeishaMon input**: a `stats` counter or Wi-Fi value beyond 2^53 is left out of
+  the heartbeat, so it can no longer end the MQTT session or break the board rates. At most
+  128 distinct board signals (`1wire/*`, `s0/*`, `opentherm/*`) are kept; further ones are
+  counted and dropped, also before history, and a parse error of a board signal is kept only
+  once the signal is known. An unexpected error while applying one MQTT message is logged and
+  no longer ends the session.
+- **Bounded history signals**: history keeps at most 4096 signals and refuses samples of new
+  ones beyond that; retention removes signals left without samples and rollups.
+- **Bounded Home Assistant input**: subscription events are kept only for subscribed entities,
+  with at most 128 attributes each (plus the ones ovenbird reads) and none longer than 1024
+  characters; a frame nested too deeply to decode, or a timestamp out of range, is dropped as
+  malformed instead of crashing the input.
+- **HeishaMon `Offline` notices** are counted at most once per 55 s and written to
+  `config.db` at most once a minute (and at shutdown).
+- **A failing configuration hook** (board alarms, notifier, HA, retention, MQTT, weather) is
+  logged and no longer stops the hooks after it or the new configuration version.
+
 ## [0.9.1] - 2026-12-22
 
 The published image with the 0.9.0 changes. 0.9.0 was tagged, but its image build stopped on

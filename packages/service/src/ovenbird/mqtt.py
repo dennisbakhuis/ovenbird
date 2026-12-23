@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from ovenbird.config import Settings
 
 LOGGER = logging.getLogger("ovenbird.mqtt")
+FAILURE_LOG_EVERY: Final = 1000
 KEEPALIVE_S: Final = 30
 CONNECT_TIMEOUT_S: Final = 10.0
 MAX_QUEUED_INCOMING: Final = 10_000
@@ -223,6 +224,7 @@ class MqttIngest:
         self.received = 0
         self.heishamon_received = 0
         self.heishamon_live = 0
+        self.failed = 0
         self._session: asyncio.Task[str] | None = None
         self._restart = False
         self._wake = asyncio.Event()
@@ -325,7 +327,20 @@ class MqttIngest:
         self.runtime.set_link(SourceKind.MQTT, up=False)
 
     def ingest(self, message: InboundMessage) -> None:
-        """Route one delivery through the core and apply it."""
+        """Route one delivery through the core and apply it.
+
+        A delivery whose handling raises is counted in :attr:`failed` and logged (the
+        first failure, then one in :data:`FAILURE_LOG_EVERY`); it never ends the session.
+        """
+        try:
+            self._ingest(message)
+        except Exception:
+            self.failed += 1
+            if self.failed % FAILURE_LOG_EVERY == 1:
+                LOGGER.exception("MQTT ingest failed on %s (%d so far)", message.topic, self.failed)
+
+    def _ingest(self, message: InboundMessage) -> None:
+        """Count, route and apply one delivery."""
         self.received += 1
         if message.topic.startswith(f"{self.settings.heishamon_base}/main/"):
             self.heishamon_received += 1

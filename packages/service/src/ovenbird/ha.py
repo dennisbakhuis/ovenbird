@@ -51,6 +51,18 @@ of ``zone.home`` (the default weather location). The registry lists give each
 entity's device and area (:meth:`HaInput.device_of`, :meth:`HaInput.area_of`); when
 they fail the pickers just lack them. Everything is only read, never written.
 
+**Bounds**
+Only subscribed entities are kept from the subscription events, each with at most
+:data:`MAX_ATTRIBUTES` attributes besides the ones ovenbird reads
+(:data:`READ_ATTRIBUTES`); an attribute whose value is longer than
+:data:`MAX_ATTRIBUTE_CHARS` characters (as JSON) is left out. A frame that is no JSON,
+or nested too deeply to decode, is dropped like any malformed message.
+
+**Token binding**
+A session takes the URL and the token together when it starts. When the connection
+changes before the token is sent (a slow handshake with the old endpoint), the session
+ends without sending it, and the run loop connects to the new endpoint.
+
 **Link state**
 The client reports its link to the store (:meth:`~ovenbird_core.StateStore.set_link`):
 connected after subscribing, *confirmed* at every successful ``get_states``
@@ -64,6 +76,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -106,6 +119,18 @@ HOME_ZONE: Final = "zone.home"
 SUPERVISOR_HOST: Final = "supervisor"
 SUPERVISOR_CORE_PATH: Final = "/core"
 WEBSOCKET_SUFFIX: Final = "/websocket"
+MAX_ATTRIBUTES: Final = 128
+MAX_ATTRIBUTE_CHARS: Final = 1024
+READ_ATTRIBUTES: Final = frozenset(
+    {
+        "unit_of_measurement",
+        "device_class",
+        "friendly_name",
+        "current_temperature",
+        "latitude",
+        "longitude",
+    }
+)
 
 type Connector = Callable[[str], Any]
 
@@ -116,6 +141,10 @@ class HaAuthError(RuntimeError):
 
 class HaProtocolError(RuntimeError):
     """Home Assistant answered with something the client does not expect."""
+
+
+class HaConnectionChangedError(RuntimeError):
+    """The connection settings changed before the token was sent."""
 
 
 def websocket_url(base_url: str) -> str:
@@ -154,7 +183,45 @@ def _timestamp(raw: Any) -> float | None:
     """Return a Unix timestamp (s) from a JSON number, or ``None`` for anything else."""
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    return float(raw)
+    try:
+        value = float(raw)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _fits(value: Any) -> bool:
+    """Whether an attribute value is at most :data:`MAX_ATTRIBUTE_CHARS` characters as JSON."""
+    if value is None or isinstance(value, bool | int | float):
+        return True
+    if isinstance(value, str):
+        return len(value) <= MAX_ATTRIBUTE_CHARS
+    try:
+        return len(json.dumps(value)) <= MAX_ATTRIBUTE_CHARS
+    except TypeError, ValueError, RecursionError:
+        return False
+
+
+def _merge_attributes(target: dict[str, Any], raw: Any) -> dict[str, Any]:
+    """Merge the attributes ``raw`` into ``target`` within the bounds and return ``target``.
+
+    Parameters
+    ----------
+    target
+        Attributes to update in place.
+    raw
+        New attributes; anything but a dict adds nothing. A value that does not fit
+        removes the attribute; a new name beyond :data:`MAX_ATTRIBUTES` is left out,
+        unless it is one of :data:`READ_ATTRIBUTES`.
+    """
+    if not isinstance(raw, dict):
+        return target
+    for name, value in raw.items():
+        if not isinstance(name, str) or not _fits(value):
+            target.pop(name, None)
+        elif name in target or name in READ_ATTRIBUTES or len(target) < MAX_ATTRIBUTES:
+            target[name] = value
+    return target
 
 
 def _iso_timestamp(raw: Any) -> float | None:
@@ -192,7 +259,7 @@ class EntityState:
         )
         return cls(
             state=str(data.get("state", "")),
-            attributes=dict(attributes) if isinstance(attributes, dict) else {},
+            attributes=_merge_attributes({}, attributes),
             last_updated=last_updated,
             last_reported=_iso_timestamp(data.get("last_reported")) or last_updated,
             last_changed=_iso_timestamp(data.get("last_changed")),
@@ -203,10 +270,9 @@ class EntityState:
         """Build from a full compressed state (``s``, ``a``, ``lc`` and optional ``lu``/``lr``)."""
         last_changed = _timestamp(data.get("lc"))
         last_updated = _timestamp(data.get("lu")) or last_changed
-        attributes = data.get("a")
         return cls(
             state=str(data.get("s", "")),
-            attributes=dict(attributes) if isinstance(attributes, dict) else {},
+            attributes=_merge_attributes({}, data.get("a")),
             last_updated=last_updated,
             last_reported=_timestamp(data.get("lr")) or last_updated,
             last_changed=last_changed,
@@ -235,8 +301,7 @@ class EntityState:
             reported = _timestamp(additions.get("lr"))
             if reported is not None:
                 self.last_reported = reported
-            if isinstance(additions.get("a"), dict):
-                self.attributes.update(additions["a"])
+            _merge_attributes(self.attributes, additions.get("a"))
         removals = diff.get("-")
         if isinstance(removals, dict):
             names = removals.get("a")
@@ -265,8 +330,13 @@ def _location(attributes: Any) -> tuple[float, float] | None:
 
 
 def _utc(timestamp: float | None) -> datetime | None:
-    """Return the UTC datetime of a Unix timestamp (s), or ``None``."""
-    return None if timestamp is None else datetime.fromtimestamp(timestamp, UTC)
+    """Return the UTC datetime of a Unix timestamp (s), or ``None`` (also when out of range)."""
+    if timestamp is None:
+        return None
+    try:
+        return datetime.fromtimestamp(timestamp, UTC)
+    except OverflowError, ValueError, OSError:
+        return None
 
 
 def _text(raw: Any) -> str | None:
@@ -536,14 +606,14 @@ class HaInput:
         str
             Why the session ended.
         """
-        url = self.url
-        if url is None or self._token is None:
+        url, token = self.url, self._token
+        if url is None or token is None:
             return "not configured"
         refresher: asyncio.Task[None] | None = None
         try:
             async with self._connector(url) as ws:
                 self._ws = ws
-                await self._authenticate(ws)
+                await self._authenticate(ws, url, token)
                 for message_id, kind in SESSION_REQUESTS:
                     await ws.send(json.dumps({"id": message_id, "type": kind}))
                 subscription = self.subscription
@@ -569,6 +639,8 @@ class HaInput:
             return "closed by server"
         except HaAuthError as exc:
             return f"authentication rejected ({exc})"
+        except HaConnectionChangedError:
+            return "connection changed before authentication"
         except (HaProtocolError, WebSocketException, OSError, TimeoutError, ValueError) as exc:
             return f"connection lost ({type(exc).__name__}: {exc})"
         finally:
@@ -644,14 +716,39 @@ class HaInput:
             backoff.reset()
             await asyncio.sleep(self.refresh_interval)
 
-    async def _authenticate(self, ws: ClientConnection) -> None:
-        """Run the token handshake on a new connection, raising on a refused or unexpected reply."""
-        if self._token is None:
-            raise HaAuthError("no token")
+    def _current(self, url: str, token: SecretStr) -> bool:
+        """Whether ``url`` and ``token`` are still the configured connection."""
+        current = self._token
+        return (
+            self.url == url
+            and current is not None
+            and current.get_secret_value() == token.get_secret_value()
+        )
+
+    async def _authenticate(self, ws: ClientConnection, url: str, token: SecretStr) -> None:
+        """Run the token handshake on a new connection, raising on a refused or unexpected reply.
+
+        Parameters
+        ----------
+        ws
+            The connection to ``url``.
+        url
+            WebSocket URL the session dialed.
+        token
+            The token taken together with ``url``; sent only while both are still the
+            configured connection.
+
+        Raises
+        ------
+        HaConnectionChangedError
+            When the connection changed since the session started.
+        """
         hello = await _receive(ws)
         if hello.get("type") != "auth_required":
             raise HaProtocolError(f"expected auth_required, got {hello.get('type')!r}")
-        await ws.send(json.dumps({"type": "auth", "access_token": self._token.get_secret_value()}))
+        if not self._current(url, token):
+            raise HaConnectionChangedError("the connection changed during the connect")
+        await ws.send(json.dumps({"type": "auth", "access_token": token.get_secret_value()}))
         reply = await _receive(ws)
         if reply.get("type") == "auth_invalid":
             raise HaAuthError(str(reply.get("message", "auth_invalid")))
@@ -699,10 +796,11 @@ class HaInput:
         event = message.get("event")
         if message.get("type") != "event" or not isinstance(event, dict):
             return False
+        wanted = set(self.subscription)
         added = event.get("a")
         if isinstance(added, dict):
             for entity_id, data in added.items():
-                if isinstance(data, dict):
+                if entity_id in wanted and isinstance(data, dict):
                     self._states[entity_id] = EntityState.from_compressed(data)
                     self._emit(entity_id)
         changed = event.get("c")
@@ -949,7 +1047,10 @@ def _default_connector(url: str) -> Any:
 async def _receive(ws: ClientConnection) -> dict[str, Any]:
     """Receive one message within the authentication timeout and require it to be a JSON object."""
     raw = await asyncio.wait_for(ws.recv(), AUTH_TIMEOUT_S)
-    message = json.loads(raw)
+    try:
+        message = json.loads(raw)
+    except ValueError, RecursionError:
+        raise HaProtocolError("expected JSON") from None
     if not isinstance(message, dict):
         raise HaProtocolError("expected a JSON object")
     return message
@@ -966,7 +1067,7 @@ def _messages(raw: str | bytes) -> list[dict[str, Any]]:
     """Return the JSON objects in a message (one object or a list), ignoring bad text."""
     try:
         decoded = json.loads(raw)
-    except ValueError:
+    except ValueError, RecursionError:
         LOGGER.warning("HA sent a non-JSON message; ignored")
         return []
     items = decoded if isinstance(decoded, list) else [decoded]
