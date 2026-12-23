@@ -71,7 +71,7 @@
 {:else if hours.length > 0}
   <Card title={t('ribbonTitle')} icon="cloud" testid="forecast-ribbon" help="home.forecast">
     {#snippet actions()}
-      <a class="more" href="#/insights/weather">{t('ribbonMore')}</a>
+      <a class="more hit" href="#/insights/weather">{t('ribbonMore')}</a>
     {/snippet}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <ol class="strip" aria-label={summary} tabindex="0" data-testid="forecast-strip">
@@ -168,7 +168,16 @@
     color: var(--muted);
   }
   .more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding-inline: var(--space-1);
     font-size: var(--fs-caption);
+  }
+  @media (--narrow) {
+    .more {
+      min-height: var(--tap);
+    }
   }
   .table-wrap {
     max-height: 18rem;

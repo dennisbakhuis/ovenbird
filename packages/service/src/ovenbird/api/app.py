@@ -23,6 +23,7 @@ from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ovenbird import __version__
@@ -419,6 +420,10 @@ def build_router(
     return router
 
 
+COMPRESS_MIN_BYTES: Final = 1000
+IMMUTABLE: Final = {"Cache-Control": "public, max-age=31536000, immutable"}
+
+
 def add_ui(app: FastAPI, ui_dir: Path) -> None:
     """Serve the built UI at ``/``; unknown extension-less non-API paths get ``index.html``."""
 
@@ -430,6 +435,8 @@ def add_ui(app: FastAPI, ui_dir: Path) -> None:
         found = static_file(ui_dir, path) if path else None
         if found is not None:
             headers = NO_CACHE if found.name == "index.html" else None
+            if path.startswith("assets/") and found.name != "index.html":
+                headers = IMMUTABLE
             return FileResponse(found, headers=headers)
         last = path.rsplit("/", 1)[-1]
         index = static_file(ui_dir, "index.html")
@@ -592,6 +599,10 @@ def create_app(
             build_weather_router(settings, runtime, weather, control), prefix=API_PREFIX
         )
     add_ui(app, settings.ui_dir)
+    app.add_middleware(
+        GZipMiddleware,
+        minimum_size=COMPRESS_MIN_BYTES,
+    )
     password = settings.admin_password
     token = settings.operate_token
     read_token = settings.read_token

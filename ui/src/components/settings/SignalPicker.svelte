@@ -35,7 +35,7 @@
   let {
     id,
     candidates,
-    state,
+    state: availability,
     value = null,
     hideReading = false,
     freshS = 3600,
@@ -55,6 +55,24 @@
   const mirrors = $derived(list.filter((c) => c.pump_mirror === true));
   const mirrorTitle = $derived(t('pickerMirrorGroup', { n: mirrors.length }));
   const mirrorTicked = $derived(mirrors.some((c) => values.includes(c.signal)));
+
+  const FILTER_FROM = 12;
+  let query = $state('');
+  let selectedOnly = $state(false);
+  const filterable = $derived(multiple && list.length >= FILTER_FROM);
+  const needle = $derived(query.trim().toLowerCase());
+  const filtering = $derived(filterable && (needle !== '' || selectedOnly));
+  const matches = (c: SignalCandidate): boolean => {
+    if (!filtering) return true;
+    if (selectedOnly && !values.includes(c.signal)) return false;
+    if (needle === '') return true;
+    return [c.signal, c.name ?? '', nameOf(c), c.area ?? ''].some((text) =>
+      text.toLowerCase().includes(needle),
+    );
+  };
+  const shownOwn = $derived(own.filter(matches));
+  const shownMirrors = $derived(mirrors.filter(matches));
+  const shownCount = $derived(shownOwn.length + shownMirrors.length);
 
   function reading(c: SignalCandidate): string {
     if (typeof c.value !== 'number') return '';
@@ -107,9 +125,9 @@
       />
     {/if}
     <p class="muted note">
-      {state === 'forbidden'
+      {availability === 'forbidden'
         ? t('pickerForbidden')
-        : state === 'missing'
+        : availability === 'missing'
           ? t('pickerMissing')
           : t('pickerUnavailable')}
     </p>
@@ -139,8 +157,29 @@
       </Checkbox>
     </li>
   {/snippet}
+  {#if filterable}
+    <div class="filter" data-testid="signal-filter">
+      <TextInput
+        type="search"
+        placeholder={t('pickerFilterPlaceholder')}
+        aria-label={t('pickerFilterLabel')}
+        bind:value={query}
+        data-testid="signal-filter-input"
+      />
+      <Checkbox
+        label={t('pickerSelectedOnly')}
+        bind:checked={selectedOnly}
+        data-testid="signal-selected-only"
+      />
+      {#if filtering}
+        <p class="muted small" role="status" data-testid="signal-filter-count">
+          {t('pickerFilterCount', { shown: shownCount, total: list.length })}
+        </p>
+      {/if}
+    </div>
+  {/if}
   <ul class="checks" {id} data-testid="signal-multi">
-    {#each own as c (c.signal)}
+    {#each shownOwn as c (c.signal)}
       {@render check(c)}
     {/each}
     {#each values.filter((s) => !known.has(s)) as orphan (orphan)}
@@ -157,14 +196,20 @@
     {/each}
     {#if list.length === 0 && values.length === 0}
       <li class="muted">{t('pickerNone')}</li>
+    {:else if filtering && shownCount === 0}
+      <li class="muted" data-testid="signal-filter-empty">{t('pickerFilterNone')}</li>
     {/if}
   </ul>
-  {#if mirrors.length > 0}
+  {#if shownMirrors.length > 0}
     <div class="mirrors" data-testid="signal-mirror-group" data-count={mirrors.length}>
-      <Details summary={mirrorTitle} open={mirrorTicked} testid="signal-mirror-details">
+      <Details
+        summary={mirrorTitle}
+        open={mirrorTicked || (filtering && needle !== '')}
+        testid="signal-mirror-details"
+      >
         <p class="muted small hint">{t('pickerMirrorHint')}</p>
         <ul class="checks">
-          {#each mirrors as c (c.signal)}
+          {#each shownMirrors as c (c.signal)}
             {@render check(c)}
           {/each}
         </ul>
@@ -234,6 +279,15 @@
     gap: 0.6rem;
     min-height: 44px;
     overflow-wrap: anywhere;
+  }
+  .filter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+  .filter p {
+    margin: 0;
   }
   .note,
   .live {

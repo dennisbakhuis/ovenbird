@@ -480,6 +480,11 @@ export const settings = {
   haTest_timeout: 'Home Assistant did not answer in time.',
   haTest_websocket: 'The live connection to Home Assistant failed.',
   pickerSameDevice: 'same device as the room sensor',
+  pickerFilterPlaceholder: 'Filter by name, id or area',
+  pickerFilterLabel: 'Filter the list',
+  pickerSelectedOnly: 'Selected only',
+  pickerFilterCount: 'Showing {shown} of {total}',
+  pickerFilterNone: 'Nothing matches the filter.',
   pickerMirrorGroup: 'Heat pump, via Home Assistant ({n})',
   pickerMirrorHint: 'ovenbird already reads these directly from HeishaMon over MQTT',
   pickerMirrorSelected:

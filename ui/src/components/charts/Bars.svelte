@@ -5,7 +5,7 @@
   Props: title (summary and slider name), items (BarItem[]: label, value | null, color?, note?, tick? = axis text, empty hides it),
   unit, digits (1), orientation ('vertical' | 'horizontal'), height (vertical plot, 120 px),
   color (default bar colour), highlight (index drawn emphasised, e.g. today), showValues
-  (direct value labels, default true; vertical bars hide them past 12 items), min/max (domain),
+  (direct value labels, default true; vertical bars past 12 items label only the highest and the latest), min/max (domain),
   summary (override), onselect(index) on click/Enter.
   A11y: role="img" with every value (≤ 8 items) or lowest/highest/mean; a slider overlay moves
   between bars with the arrow keys and reads "Mon: 9.6 kWh"; the read-out row repeats it.
@@ -104,6 +104,18 @@
   const tickX = (i: number, anchor: string) =>
     anchor === 'start' ? 0 : anchor === 'end' ? width : i * band + band / 2;
   const valuesShown = $derived(showValues && n <= 12 && band >= 28);
+  const highest = $derived.by(() => {
+    let best = -1;
+    items.forEach((item, i) => {
+      if (item.value !== null && (best < 0 || item.value > (items[best]?.value ?? -Infinity))) {
+        best = i;
+      }
+    });
+    return best;
+  });
+  const latest = $derived(items.map((item) => item.value !== null).lastIndexOf(true));
+  const labelled = (i: number) =>
+    valuesShown || (showValues && n > 1 && (i === highest || i === latest)) || focus === i;
   const pct = (v: number) => ((v - axis.min) / span) * 100;
 
   const describe = (index: number | null) => {
@@ -137,7 +149,7 @@
               class:focus={focus === i}
               data-bar={i}
             />
-            {#if valuesShown || focus === i}
+            {#if labelled(i)}
               <text
                 x={x + barW / 2}
                 y={item.value >= 0 ? sy(item.value) - 4 : sy(item.value) + 12}

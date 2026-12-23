@@ -11,6 +11,7 @@ export const SERIES = {
   comfort: 'var(--series-comfort)',
   electric: 'var(--series-electric)',
   heat: 'var(--series-heat)',
+  cop: 'var(--series-cop)',
   ambient: 'var(--series-ambient)',
   defrost: 'var(--series-defrost)',
   dhw: 'var(--series-dhw)',

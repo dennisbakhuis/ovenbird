@@ -381,3 +381,26 @@ def test_history_refuses_more_points_than_the_total_budget(client: TestClient) -
     )
     assert ok.status_code == 200
     assert ok.json()["series"]["main/Signal_0"]["points"] == []
+
+
+def test_large_json_is_gzipped_and_small_json_is_not(client: TestClient) -> None:
+    """JSON of 1 kB or more is gzip-encoded for a client that accepts it; small replies are not."""
+    large = client.get("/api/v1/config/schema", headers=basic())
+    assert large.headers["content-encoding"] == "gzip"
+    assert len(large.json()) > 0
+    plain = client.get("/api/v1/config/schema", headers={**basic(), **NO_GZIP})
+    assert "content-encoding" not in plain.headers
+    assert plain.json() == large.json()
+    small = client.get("/api/v1/health")
+    assert "content-encoding" not in small.headers
+
+
+def test_export_stream_is_compressed_once(client: TestClient) -> None:
+    """The streamed export carries one gzip layer and still decodes to the CSV."""
+    response = client.get(
+        "/api/v1/export/series",
+        params={"signals": "main/Outlet_Temp", "step": "60"},
+        headers={**basic(), "Accept-Encoding": "gzip"},
+    )
+    assert response.headers["content-encoding"] == "gzip"
+    assert response.text.startswith("at,signal,unit,value,min,max\n")

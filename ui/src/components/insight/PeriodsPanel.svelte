@@ -235,7 +235,7 @@
       <div class="blocks" data-testid="periods-blocks" data-view={view} data-periods={rows.length}>
         <section class="block" data-testid="periods-cop">
           <h3 class="caption">{copTitle}</h3>
-          <Bars title={copTitle} items={copItems} digits={2} color={SERIES.heat} />
+          <Bars title={copTitle} items={copItems} digits={2} color={SERIES.cop} />
         </section>
         <section class="block" data-testid="periods-heat">
           <h3 class="caption">{t('insightHeat')} (kWh)</h3>

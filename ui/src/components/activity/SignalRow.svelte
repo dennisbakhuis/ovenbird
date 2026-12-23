@@ -6,6 +6,7 @@
   Props: id, signal, all (every signal, to resolve alive_by), receivedAt, now (ms).
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Button from '$ui/Button.svelte';
   import { fetchHistory } from '$lib/core/api';
   import { clockNow, formatAge, formatNumber, effectiveAge } from '$lib/core/format';
@@ -55,7 +56,7 @@
   );
 
   $effect(() => {
-    if (!expanded || !numeric || historyState !== 'idle') return;
+    if (!expanded || !numeric || untrack(() => historyState) !== 'idle') return;
     historyState = 'loading';
     const controller = new AbortController();
     const to = new Date(clockNow());

@@ -104,6 +104,7 @@
   --series-electric: #b07a00;
   --series-electric-text: #8f6400;
   --series-heat: #c62828;
+  --series-cop: #a3246b;
   --series-defrost: #7e57c2;
   --series-dhw: #0a8592;
   --series-quiet: #4f5bb5;
@@ -291,6 +292,7 @@
   --series-electric: #e0b440;
   --series-electric-text: #e0b440;
   --series-heat: #ff6b63;
+  --series-cop: #f27eb9;
   --series-defrost: #b9a3e3;
   --series-dhw: #3cc8c8;
   --series-quiet: #9aa6f5;

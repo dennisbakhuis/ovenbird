@@ -293,6 +293,50 @@ describe('SignalPicker with heat pump mirrors', () => {
   });
 });
 
+describe('SignalPicker filter', () => {
+  const many: SignalCandidate[] = Array.from({ length: 30 }, (_, i) => ({
+    signal: `ha/sensor.thing_${i}`,
+    name: i === 7 ? 'Garage door' : `thing_${i}`,
+    unit: null,
+    value: null,
+    held_s: null,
+    source: 'ha',
+    pump_mirror: false,
+  })) as SignalCandidate[];
+
+  it('narrows a long list by text and to the selected ones', async () => {
+    render(SignalPicker, {
+      id: 'pick',
+      state: 'ok',
+      multiple: true,
+      values: ['ha/sensor.thing_3'],
+      candidates: many,
+    });
+    const boxes = () => screen.getByTestId('signal-multi').querySelectorAll('input');
+    expect(boxes()).toHaveLength(30);
+    await fireEvent.input(screen.getByTestId('signal-filter-input'), {
+      target: { value: 'garage' },
+    });
+    expect(boxes()).toHaveLength(1);
+    expect(screen.getByTestId('signal-filter-count').textContent).toBe('Showing 1 of 30');
+    await fireEvent.input(screen.getByTestId('signal-filter-input'), { target: { value: '' } });
+    await fireEvent.click(screen.getByTestId('signal-selected-only'));
+    expect(boxes()).toHaveLength(1);
+    expect((boxes()[0] as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('offers no filter for a short list', () => {
+    render(SignalPicker, {
+      id: 'pick',
+      state: 'ok',
+      multiple: true,
+      values: [],
+      candidates: many.slice(0, 5),
+    });
+    expect(screen.queryByTestId('signal-filter')).toBeNull();
+  });
+});
+
 describe('MiniCurve and QuietBar', () => {
   it('describes a single curve', () => {
     render(MiniCurve, {

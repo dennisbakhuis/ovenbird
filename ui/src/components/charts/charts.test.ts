@@ -186,6 +186,16 @@ describe('Bars', () => {
     expect(onselect).toHaveBeenCalledWith(1);
   });
 
+  it('labels only the highest and the latest of many bars', () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({
+      label: `M${i}`,
+      value: i === 5 ? 20 : i + 1,
+    }));
+    const { container } = render(Bars, { title: 'Heat', items: many, unit: 'kWh' });
+    const shown = [...container.querySelectorAll('text.value')].map((n) => n.textContent);
+    expect(shown).toEqual(['20', '14']);
+  });
+
   it('grows horizontal bars from zero in both directions', () => {
     const { container } = render(Bars, {
       title: 'Bias',
