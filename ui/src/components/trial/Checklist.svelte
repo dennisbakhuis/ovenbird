@@ -105,7 +105,11 @@
     {/if}
     <ul class="checks">
       {#each group.rows as row (row.check.id)}
-        <li data-check={row.check.id} data-status={row.check.status}>
+        <li
+          data-check={row.check.id}
+          data-status={row.check.status}
+          data-help="system/trial.check-{row.check.id}"
+        >
           <div class="text">
             <span class="head">
               <Pill tone={TONE[row.check.status]} icon={ICON[row.check.status]}
@@ -128,16 +132,20 @@
                 aria-label="{t('trialOpen')}: {row.title}"><Icon name="chevronRight" size={18} /></a
               >
             {/if}
-            {#if row.check.message}
-              <Why
-                title={t('trialServiceMessageLang')}
-                ariaLabel="{t('trialServiceMessage')}: {row.title}"
-                width="22rem"
-                align="end"
-              >
-                <p class="raw">{row.check.message}</p>
-              </Why>
-            {/if}
+            <Why
+              title={row.title}
+              ariaLabel="{t('trialCheckWhyLabel')}: {row.title}"
+              width="22rem"
+              align="end"
+            >
+              <p>{tc('trialCheckWhy_', row.check.id)}</p>
+              {#if row.check.message}
+                <p class="raw" lang="en">
+                  <span class="muted">{t('trialServiceMessageLang')}:</span>
+                  {row.check.message}
+                </p>
+              {/if}
+            </Why>
           </div>
         </li>
       {/each}

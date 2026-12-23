@@ -10,6 +10,7 @@
   import Segmented from '$ui/Segmented.svelte';
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import EmptyState from '$ui/EmptyState.svelte';
   import StatChip from '$ui/StatChip.svelte';
   import DayTable from '$components/shadow/DayTable.svelte';
@@ -177,9 +178,13 @@
     <Card
       title={t('shadowSummaryTitle')}
       icon="chart"
+      subtitle={t('shadowSummaryLead')}
       testid="shadow-summary"
       help="system/shadow.summary"
     >
+      {#snippet actions()}
+        <Why title={t('shadowSummaryTitle')}><p>{t('shadowSummaryWhy')}</p></Why>
+      {/snippet}
       <div class="chips">
         <StatChip
           label={t('shadowChipCoverage')}
@@ -229,11 +234,27 @@
       </p>
     </Card>
 
-    <Card title={t('shadowChartTitle')} testid="shadow-chart-card" help="system/shadow.chart">
+    <Card
+      title={t('shadowChartTitle')}
+      subtitle={t('shadowChartLead')}
+      testid="shadow-chart-card"
+      help="system/shadow.chart"
+    >
+      {#snippet actions()}
+        <Why title={t('shadowChartTitle')}><p>{t('shadowChartWhy')}</p></Why>
+      {/snippet}
       <ShadowChart {data} now={live.clock} />
     </Card>
 
-    <Card title={t('shadowEpisodesTitle')} testid="shadow-episodes" help="system/shadow.episodes">
+    <Card
+      title={t('shadowEpisodesTitle')}
+      subtitle={t('shadowEpisodesLead')}
+      testid="shadow-episodes"
+      help="system/shadow.episodes"
+    >
+      {#snippet actions()}
+        <Why title={t('shadowEpisodesTitle')}><p>{t('shadowEpisodesWhy')}</p></Why>
+      {/snippet}
       <EpisodeList
         episodes={data.episodes}
         total={data.episodes_total}
@@ -242,7 +263,15 @@
       />
     </Card>
 
-    <Card title={t('shadowDaysTitle')} testid="shadow-days-card" help="system/shadow.days">
+    <Card
+      title={t('shadowDaysTitle')}
+      subtitle={t('shadowDaysLead')}
+      testid="shadow-days-card"
+      help="system/shadow.days"
+    >
+      {#snippet actions()}
+        <Why title={t('shadowDaysTitle')}><p>{t('shadowDaysWhy')}</p></Why>
+      {/snippet}
       <DayTable
         days={data.days}
         thresholdK={data.threshold_k}

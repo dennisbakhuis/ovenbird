@@ -21,6 +21,7 @@
   import { settings, t } from '$lib/core/settings.svelte';
   import PowerFlow from '$components/charts/PowerFlow.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
   import Pill from '$ui/Pill.svelte';
@@ -115,6 +116,7 @@
 
 <Card title={t('homePumpTitle')} icon="pump" testid="pump-card" help="home.pump">
   {#snippet actions()}
+    <Why title={t('homePumpTitle')}><p>{t('homePumpWhy')}</p></Why>
     <span class="state" data-testid="pump-state" data-state={state.kind}>
       <Pill
         tone={look.tone}

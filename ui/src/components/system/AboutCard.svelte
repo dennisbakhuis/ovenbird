@@ -21,6 +21,7 @@
   import { formatDateTime, formatDuration, formatNumber } from '$lib/core/format';
   import { settings, t } from '$lib/core/settings.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
 
@@ -88,6 +89,9 @@
 </script>
 
 <Card title={t('aboutTitle')} icon="info" testid="about-card" help="system.about">
+  {#snippet actions()}
+    <Why title={t('aboutTitle')}><p>{t('aboutWhy')}</p></Why>
+  {/snippet}
   {#if about === undefined}
     <p class="muted">{failed ? t('systemLoadFailed') : t('loading')}</p>
   {:else if about === null}

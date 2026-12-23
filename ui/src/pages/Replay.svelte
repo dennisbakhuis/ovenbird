@@ -10,6 +10,7 @@
   import { untrack } from 'svelte';
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import EmptyState from '$ui/EmptyState.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
   import Segmented from '$ui/Segmented.svelte';
@@ -254,8 +255,12 @@
       title={t('replayPeriodLabel')}
       icon="clock"
       testid="replay-setup"
+      subtitle={t('replayPeriodLead')}
       help="system/replay.period"
     >
+      {#snippet actions()}
+        <Why title={t('replayPeriodLabel')}><p>{t('replayPeriodWhy')}</p></Why>
+      {/snippet}
       <div class="range-bar">
         <Segmented
           options={presetOptions}
@@ -305,8 +310,12 @@
       title={t('replayConfigLabel')}
       icon="settings"
       testid="replay-config"
+      subtitle={t('replayConfigLead')}
       help="system/replay.config"
     >
+      {#snippet actions()}
+        <Why title={t('replayConfigLabel')}><p>{t('replayConfigWhy')}</p></Why>
+      {/snippet}
       <div class="config">
         <Segmented
           options={kindOptions}
@@ -377,7 +386,15 @@
     </Card>
 
     {#if result}
-      <Card title={t('replayResultTitle')} icon="chart" testid="replay-result">
+      <Card
+        title={t('replayResultTitle')}
+        subtitle={t('replayResultLead')}
+        icon="chart"
+        testid="replay-result"
+      >
+        {#snippet actions()}
+          <Why title={t('replayResultTitle')}><p>{t('replayResultWhy')}</p></Why>
+        {/snippet}
         <p class="caption muted for" data-testid="replay-for">
           {t('replayResultFor', {
             config: configLabel(result.config),
@@ -456,11 +473,25 @@
       </Card>
 
       {#if result.ticks > 0}
-        <Card title={t('replayChartTitle')} testid="replay-chart-card">
+        <Card
+          title={t('replayChartTitle')}
+          subtitle={t('replayChartLead')}
+          testid="replay-chart-card"
+        >
+          {#snippet actions()}
+            <Why title={t('replayChartTitle')}><p>{t('replayChartWhy')}</p></Why>
+          {/snippet}
           <ReplayChart {result} now={live.clock} />
         </Card>
 
-        <Card title={t('replaySharesTitle')} testid="replay-shares">
+        <Card
+          title={t('replaySharesTitle')}
+          subtitle={t('replaySharesLead')}
+          testid="replay-shares"
+        >
+          {#snippet actions()}
+            <Why title={t('replaySharesTitle')}><p>{t('replaySharesWhy')}</p></Why>
+          {/snippet}
           <div class="shares">
             {#each shareGroups as group (group.id)}
               <div class="share-group" data-testid="replay-share-{group.id}">
@@ -483,7 +514,14 @@
           </div>
         </Card>
 
-        <Card title={t('replayEpisodesTitle')} testid="replay-episodes-card">
+        <Card
+          title={t('replayEpisodesTitle')}
+          subtitle={t('replayEpisodesLead')}
+          testid="replay-episodes-card"
+        >
+          {#snippet actions()}
+            <Why title={t('replayEpisodesTitle')}><p>{t('replayEpisodesWhy')}</p></Why>
+          {/snippet}
           <ReplayEpisodes
             episodes={result.episodes}
             total={result.episodes_total}
@@ -495,6 +533,9 @@
 
       {#if result.limitations.length}
         <Card title={t('replayLimitationsTitle')} testid="replay-limitations">
+          {#snippet actions()}
+            <Why title={t('replayLimitationsTitle')}><p>{t('replayLimitationsWhy')}</p></Why>
+          {/snippet}
           <ul class="limits">
             {#each result.limitations as line (line)}<li>{line}</li>{/each}
           </ul>

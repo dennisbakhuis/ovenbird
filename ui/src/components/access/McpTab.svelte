@@ -10,6 +10,7 @@
   import FormRow from '$ui/FormRow.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
   import Segmented from '$ui/Segmented.svelte';
+  import Select from '$ui/Select.svelte';
   import TextInput from '$ui/TextInput.svelte';
   import Why from '$ui/Why.svelte';
   import { createKey } from '$lib/core/api';
@@ -29,7 +30,10 @@
   const readTools = MCP_TOOLS.filter((tool) => tool.kind === 'read');
   const actionTools = MCP_TOOLS.filter((tool) => tool.kind === 'action');
 
+  const MCP_EXPIRY = ['none', '30', '90', '365'] as const;
+
   let mode = $state<'read' | 'operate'>('read');
+  let expiry = $state<(typeof MCP_EXPIRY)[number]>('none');
   let name = $state(t('accMcpNameDefault'));
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -54,7 +58,12 @@
     busy = true;
     error = null;
     try {
-      const made = await createKey({ name, role: mode, purpose: 'mcp', expires_in_days: null });
+      const made = await createKey({
+        name,
+        role: mode,
+        purpose: 'mcp',
+        expires_in_days: expiry === 'none' ? null : Number(expiry),
+      });
       actions = mode === 'operate';
       secret = made.secret;
     } catch (failure) {
@@ -67,6 +76,7 @@
   function stored(): void {
     secret = null;
     name = t('accMcpNameDefault');
+    expiry = 'none';
   }
 </script>
 
@@ -141,6 +151,15 @@
             aria-describedby={describedby}
             data-testid="mcp-name"
           />
+        {/snippet}
+      </FormRow>
+      <FormRow label={t('accExpiryLabel')} hint={t('accMcpExpiryHint')}>
+        {#snippet control({ id, describedby })}
+          <Select {id} bind:value={expiry} aria-describedby={describedby} data-testid="mcp-expiry">
+            {#each MCP_EXPIRY as choice (choice)}
+              <option value={choice}>{tOpt(`accExp_${choice}`)}</option>
+            {/each}
+          </Select>
         {/snippet}
       </FormRow>
       {#if error}<InlineMessage tone="error" icon testid="mcp-error">{error}</InlineMessage>{/if}

@@ -166,4 +166,12 @@ export const data: Record<keyof typeof en, string> = {
   archiveDeleted: '{period} is uit het archief verwijderd.',
   archiveDeleteForbidden: 'Verwijderen uit het archief vraagt de beheerderslogin.',
   archiveDeleteOpen: 'De huidige maand kan worden verwijderd zodra hij bevroren is.',
+  archiveWhy:
+    'Een jaararchief bewaart per maand één compact bestand voor de lange termijn, terwijl de gedetailleerde geschiedenis wordt ingekort. Het is te downloaden en te bewaren.',
+  exportLead: 'Download signalen en geschiedenis als bestanden.',
+  exportWhy:
+    'Exporteer de opgenomen gegevens als CSV of JSON voor eigen analyse of een back-up. De bestanden kunnen privégegevens over je huis bevatten, dus bewaar ze zorgvuldig.',
+  storageLead: 'Hoeveel ruimte de geschiedenis inneemt en hoe lang die bewaard blijft.',
+  storageWhy:
+    'De geschiedenis wordt in lagen bewaard: fijn detail kort, grover detail langer. Deze kaart toont de grootte en de bewaartijd, en laat je het bestand verkleinen.',
 };

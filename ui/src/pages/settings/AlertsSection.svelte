@@ -103,7 +103,7 @@
   });
 </script>
 
-<p class="muted intro" data-testid="notify-intro" data-help="settings/notify.intro">
+<p class="muted intro" data-testid="notify-intro" data-help="settings/notify.what">
   {t('notifyIntro')}
 </p>
 

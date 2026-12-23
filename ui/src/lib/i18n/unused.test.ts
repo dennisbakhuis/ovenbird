@@ -184,6 +184,7 @@ const DYNAMIC_PREFIXES = [
   'theme_',
   'tonightHeating_',
   'trialCheck_',
+  'trialCheckWhy_',
   'trialCriteriaSource_',
   'trialCriterion_',
   'trialCriterionStatus_',

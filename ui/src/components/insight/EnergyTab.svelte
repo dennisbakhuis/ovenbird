@@ -13,6 +13,7 @@
 -->
 <script lang="ts">
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
   import Segmented from '$ui/Segmented.svelte';
@@ -77,6 +78,7 @@
   <div class="stack">
     <Card title={t('energyTitle')} icon="bolt" testid="energy-summary" help="insights.energy">
       {#snippet actions()}
+        <Why title={t('energyTitle')}><p>{t('energyWhy')}</p></Why>
         <Segmented
           {options}
           value={range}

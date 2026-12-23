@@ -147,6 +147,8 @@ export const access = {
   accPurposeLabel: 'Doel',
   accPurposeHint:
     'Verandert alleen de uitleg die je ziet: een AI-assistent krijgt kant-en-klare installatiecommando’s.',
+  accMcpExpiryHint:
+    'Een sleutel die verloopt stopt vanzelf met werken. Je kunt hem altijd eerder intrekken.',
   accExpiryLabel: 'Verloopt',
   accExp_none: 'Nooit',
   accExp_30: 'Over 30 dagen',

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import HealthGrid from '$components/activity/HealthGrid.svelte';
   import { formatAge } from '$lib/core/format';
   import type { LiveStore } from '$lib/core/live.svelte';
@@ -23,8 +24,17 @@
   });
 </script>
 
-<Card bare class="health-health" data-testid="health-card" aria-labelledby="health-title">
-  <h2 id="health-title">{t('healthTitle')}</h2>
+<Card
+  bare
+  class="health-health"
+  data-testid="health-card"
+  aria-labelledby="health-title"
+  data-help="system.health"
+>
+  <h2 id="health-title">
+    {t('healthTitle')}
+    <Why title={t('healthTitle')}><p>{t('healthWhy')}</p></Why>
+  </h2>
 
   {#if mismatch && health}
     <p class="mismatch" role="alert">

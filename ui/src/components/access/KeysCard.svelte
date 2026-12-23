@@ -264,6 +264,8 @@
     flex-wrap: wrap;
   }
   .scroll {
+    position: relative;
+    min-width: 0;
     overflow-x: auto;
   }
   tr.dim {

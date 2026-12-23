@@ -10,6 +10,7 @@
   import { settings, t } from '$lib/core/settings.svelte';
   import { binItems, type WeatherBin } from '$lib/house/basics';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
 
   let { bins }: { bins: WeatherBin[] } = $props();
 
@@ -32,9 +33,13 @@
   title={t('houseWeatherTitle')}
   icon="weather"
   testid="house-by-weather"
-  help="house.basics"
+  subtitle={t('houseWeatherLead')}
+  help="house.by-weather"
   span={12}
 >
+  {#snippet actions()}
+    <Why title={t('houseWeatherTitle')}><p>{t('houseWeatherWhy')}</p></Why>
+  {/snippet}
   {#if bins.length === 0}
     <p class="muted">{t('houseWeatherEmpty')}</p>
   {:else}

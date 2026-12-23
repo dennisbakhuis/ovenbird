@@ -117,4 +117,24 @@ export const replay = {
     'De periode in de link is niet geldig, dus de standaardperiode wordt getoond.',
   replayLinkDraftEmpty:
     'Geen niet-opgeslagen wijzigingen om na te spelen; de actieve instellingen worden gebruikt.',
+  replayPeriodLead: 'Kies de periode van opgenomen dagen om opnieuw af te spelen.',
+  replayPeriodWhy:
+    'Replay laat de regelaar opnieuw lopen over opgenomen dagen, zodat je ziet wat hij zou hebben gedaan. Kies een voorinstelling of eigen datums.',
+  replayConfigLead: 'Kies met welke instellingen de replay draait.',
+  replayConfigWhy:
+    'Draai met je huidige instellingen, of wijzig er een paar om ze uit te proberen. Er wordt niets opgeslagen en niets naar de pomp gestuurd.',
+  replayResultLead: 'Wat de replay deed vergeleken met wat echt gebeurde.',
+  replayResultWhy:
+    'De cijfers vatten de replay samen: hoe vaak hij anders zou zijn geweest en hoeveel. Een replay is een schatting; lees de beperkingen onderaan.',
+  replayChartLead: 'Het afgespeelde doel tegenover het opgenomen doel.',
+  replayChartWhy:
+    'De opgenomen lijn is wat de andere regeling deed; de afgespeelde lijn is wat ovenbird met deze instellingen zou hebben ingesteld.',
+  replaySharesLead: 'Welke regels het doel bepaalden, en hoe lang.',
+  replaySharesWhy:
+    'Op elk moment bepaalt één regel de watertemperatuur. De delen laten zien hoeveel van de tijd elke regel besliste.',
+  replayEpisodesLead: 'De periodes waarin de replay het meest afweek.',
+  replayEpisodesWhy:
+    'Elke periode is een tijd waarin de replay en de opname uit elkaar bleven. Zo zie je wat een gewijzigde instelling doet.',
+  replayLimitationsWhy:
+    'Wat deze replay niet kan weten, zoals sensoren die niet zijn opgenomen. Houd dit in gedachten voordat je een getal vertrouwt.',
 };
