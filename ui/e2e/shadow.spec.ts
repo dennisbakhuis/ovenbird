@@ -250,3 +250,21 @@ test('an episode can be marked as explained and the mark removed', async ({
     page.getByTestId('shadow-episode').first().getByTestId('shadow-episode-explained'),
   ).toHaveCount(0);
 });
+
+test('the shadow view fetches its divergence once, not in a loop', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await scenario(context, 'tag:shadowfetch', baseURL);
+  await language(page, 'en');
+  let requests = 0;
+  page.on('request', (request) => {
+    if (/\/api\/v1\/shadow\/divergence/.test(request.url())) requests += 1;
+  });
+  await page.goto('./#/advanced/shadow');
+  await settled(page);
+  await page.waitForTimeout(3000);
+  expect(requests).toBeGreaterThan(0);
+  expect(requests).toBeLessThanOrEqual(2);
+});

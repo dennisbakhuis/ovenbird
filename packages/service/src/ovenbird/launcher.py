@@ -166,6 +166,9 @@ def data_dir(environ: dict[str, str] | os._Environ[str]) -> Path:
 def repair_ownership(root: Path, uid: int, gid: int, system: System | None = None) -> int:
     """Give ``root`` and everything below it to ``uid:gid``, without following links.
 
+    Non-directories with more than one hard link are skipped (and logged), since
+    chowning them would change the owner of a file shared with a path outside the tree.
+
     Parameters
     ----------
     root
@@ -193,6 +196,9 @@ def repair_ownership(root: Path, uid: int, gid: int, system: System | None = Non
                 changed += 1
         for name in (*dirnames, *filenames):
             info = ops.lstat(name, dir_fd=dir_fd)
+            if info.st_nlink > 1 and not stat.S_ISDIR(info.st_mode):
+                LOGGER.warning("skipping %s: %d hard links", name, info.st_nlink)
+                continue
             if (info.st_uid, info.st_gid) != (uid, gid):
                 ops.chown(name, uid, gid, dir_fd=dir_fd)
                 changed += 1

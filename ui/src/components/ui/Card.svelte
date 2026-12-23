@@ -171,6 +171,13 @@
     font-size: var(--fs-body);
     text-decoration: none;
     font-weight: var(--fw-medium);
+    min-height: 24px;
+    padding-inline: var(--space-1);
+  }
+  @media (--narrow) {
+    .more {
+      min-height: var(--tap);
+    }
   }
   .more:hover {
     text-decoration: underline;

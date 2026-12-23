@@ -498,6 +498,20 @@ class TestBoost:
         stored = [row for row in rig.journal.states if row.key == BOOST_KEY]
         assert json.loads(stored[-1].value) is None
 
+    def test_ending_a_boost_keeps_the_address_out_of_the_journal(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """The released boost row names the actor without the client address."""
+        rig = Rig(make_settings(**HA))
+        rig.tick(minutes=2)
+        rig.loop.request_boost(
+            offset_k=1.0, target_c=None, duration_s=900.0, until=None, actor="owner"
+        )
+        rig.loop.end_boost("operate token from 10.0.0.5")
+        row = [r for r in rig.journal.alarms if r.event == "released"][-1]
+        assert "10.0.0.5" not in row.message + row.detail
+        assert "ended by operate token" in row.message
+
 
 class TestAway:
     """The away mode that lowers the room target."""
@@ -529,6 +543,20 @@ class TestAway:
         assert rig.loop.targets.away is None
         assert rig.loop.lowered_target() is None
         assert rig.journal.events(AWAY_JOURNAL_CODE) == ["started", "expired"]
+
+    def test_ending_away_keeps_the_address_out_of_the_journal(
+        self, make_settings: Callable[..., Settings]
+    ) -> None:
+        """The released away row names the actor without the client address."""
+        rig = Rig(make_settings(**HA))
+        rig.tick()
+        rig.loop.request_away(
+            target_c=None, until=rig.wall + timedelta(hours=8), lead_s=None, actor="owner"
+        )
+        rig.loop.end_away("operate token from 10.0.0.5")
+        row = [r for r in rig.journal.alarms if r.event == "released"][-1]
+        assert "10.0.0.5" not in row.message + row.detail
+        assert "ended by operate token" in row.message
 
     def test_pauses_the_day_shift(self, make_settings: Callable[..., Settings]) -> None:
         """An active away period makes the plan context mark away and raises the away guard."""

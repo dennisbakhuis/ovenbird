@@ -90,7 +90,7 @@
     const from = new Date(span.from);
     const to = new Date(span.to);
     const controller = new AbortController();
-    if (data === null) phase = 'loading';
+    if (untrack(() => data) === null) phase = 'loading';
     fetchDivergence({ from, to }, controller.signal)
       .then((result) => {
         if (result === null) {

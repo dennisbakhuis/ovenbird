@@ -13,15 +13,16 @@ and, for every non-``GET`` request, the cross-site rules:
 5. the header ``X-Ovenbird-Request: 1`` (``403``), which a cross-site form cannot set
    and which forces a CORS preflight that is never granted (no CORS headers exist).
 
-These apply behind ingress as well. A refusal of a state-changing request is
-audited as ``auth_refused`` (at most a few per source and minute).
+These apply behind ingress and with authentication off as well. A refusal of a
+state-changing request is audited as ``auth_refused`` (at most a few per principal and
+source a minute).
 """
 
 from __future__ import annotations
 
 import json
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -36,6 +37,8 @@ from ovenbird.api.auth import (
     origin_allowed,
     origin_key,
     own_origin_host,
+    peer_address,
+    scope_client,
     scope_role,
     scope_via,
 )
@@ -55,6 +58,7 @@ MAX_ACTOR: Final = 100
 AUDIT_WINDOW_S: Final = 60.0
 AUDIT_PER_WINDOW: Final = 5
 AUDIT_FIELD_CHARS: Final = 200
+MAX_AUDIT_KEYS: Final = 1024
 SAFE_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -76,7 +80,11 @@ class Principal:
 
 @dataclass
 class RefusalAudit:
-    """Audits refused state-changing requests, a few per source and minute.
+    """Audits refused state-changing requests, a few per source and principal a minute.
+
+    The quota is kept per ``(source, actor name)``, so one principal behind a shared proxy
+    address cannot use up another's; at most :data:`MAX_AUDIT_KEYS` quotas are tracked,
+    the least recently used is forgotten first.
 
     Parameters
     ----------
@@ -88,10 +96,10 @@ class RefusalAudit:
 
     sink: Callable[[Actor, str, dict[str, Any]], None] | None = None
     clock: Callable[[], float] = time.monotonic
-    _recent: dict[str, deque[float]] = field(default_factory=dict)
+    _recent: OrderedDict[tuple[str, str], deque[float]] = field(default_factory=OrderedDict)
 
     def __call__(self, actor: Actor, status: int, reason: str, path: str) -> None:
-        """Audit one refusal unless its source exceeded its quota.
+        """Audit one refusal unless its source and principal exceeded their quota.
 
         Parameters
         ----------
@@ -106,14 +114,17 @@ class RefusalAudit:
         """
         if self.sink is None:
             return
-        source = actor.source_ip or "unknown"
+        key = (actor.source_ip or "unknown", actor.name)
         now = self.clock()
-        recent = self._recent.setdefault(source, deque())
+        recent = self._recent.setdefault(key, deque())
+        self._recent.move_to_end(key)
         while recent and now - recent[0] > AUDIT_WINDOW_S:
             recent.popleft()
         if len(recent) >= AUDIT_PER_WINDOW:
             return
         recent.append(now)
+        while len(self._recent) > MAX_AUDIT_KEYS:
+            self._recent.popitem(last=False)
         self.sink(
             actor,
             "auth_refused",
@@ -134,8 +145,13 @@ def bound(handler: Callable[..., Any], deps: object) -> Callable[..., Any]:
 
 
 def client_host(request: Request) -> str:
-    """Return the client address of a request."""
-    return request.client.host if request.client is not None else "unknown"
+    """Return the client address of a request (behind a trusted proxy the forwarded one)."""
+    return scope_client(request.scope)
+
+
+def from_ingress(request: Request, settings: Settings) -> bool:
+    """Whether the connection's peer is the trusted ingress proxy."""
+    return peer_address(request.scope) in settings.trusted_sources
 
 
 def principal(request: Request, settings: Settings) -> Principal:
@@ -145,12 +161,14 @@ def principal(request: Request, settings: Settings) -> Principal:
     trusted only from the ingress source.
     """
     source = client_host(request)
-    if source in settings.trusted_sources:
+    if from_ingress(request, settings):
         user = request.headers.get(INGRESS_USER_HEADER, "").strip()[:MAX_ACTOR]
         name = f"{user} (Home Assistant via ingress)" if user else INGRESS_ACTOR
         return Principal(Role.ADMIN, Actor(name, source))
     role = scope_role(request.scope)
     match role:
+        case Role.ADMIN if scope_via(request.scope) is Via.OPEN:
+            name = f"open access from {source}"
         case Role.ADMIN:
             name = f"{settings.admin_username} from {source}"
         case Role.OPERATE:
@@ -184,7 +202,7 @@ def check_request_rules(request: Request, settings: Settings) -> None:
         raise HTTPException(403, "cross-site request refused")
     origin = request.headers.get("origin")
     if origin is not None:
-        trusted = client_host(request) in settings.trusted_sources
+        trusted = from_ingress(request, settings)
         host, scheme = own_origin_host(request.headers, trusted, request.url.scheme)
         allowed = frozenset(
             key

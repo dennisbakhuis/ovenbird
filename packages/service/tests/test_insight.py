@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import itertools
 import sqlite3
+import threading
+import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -14,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ovenbird.api.app import create_app
+from ovenbird.api.insight_api import MAX_DAILY_INFLIGHT
 from ovenbird.clock import ScaledClock
 from ovenbird.config import Settings
 from ovenbird.history import HistoryDatabase, Sample, SampleKind, open_history
@@ -404,3 +408,96 @@ def test_scaled_clock_returns_seven_days_after_a_simulated_week(
     assert [day["date"] for day in days] == [f"2026-01-{n:02d}" for n in range(8, 15)]
     assert all(day["coverage"] > 0.9 for day in days)
     assert all(day["compressor_starts"] is not None for day in days)
+
+
+class TestDailyShare:
+    """The daily endpoint shares and caches its computation per minute."""
+
+    def serve(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        week_client: tuple[TestClient, FakeClock],
+        requests: list[int],
+    ) -> tuple[list[int], int]:
+        """Call the endpoint concurrently, returning the call log and the peak concurrency."""
+        client, _clock = week_client
+        calls: list[int] = []
+        running = [0]
+        peak = [0]
+        lock = threading.Lock()
+
+        def slow(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            """Count the call and track how many run at once."""
+            with lock:
+                calls.append(kwargs["days"])
+                running[0] += 1
+                peak[0] = max(peak[0], running[0])
+            time.sleep(0.05)
+            try:
+                return daily_payload(*args, **kwargs)
+            finally:
+                with lock:
+                    running[0] -= 1
+
+        monkeypatch.setattr("ovenbird.api.insight_api.daily_payload", slow)
+
+        def fetch(days: int) -> int:
+            """Request the figures for ``days`` days."""
+            return client.get("/api/v1/insight/daily", params={"days": days}).status_code
+
+        with ThreadPoolExecutor(max_workers=len(requests)) as pool:
+            assert set(pool.map(fetch, requests)) == {200}
+        return calls, peak[0]
+
+    def test_same_minute_computes_once(
+        self, monkeypatch: pytest.MonkeyPatch, week_client: tuple[TestClient, FakeClock]
+    ) -> None:
+        """Concurrent and later calls in one minute share one computation."""
+        calls, _peak = self.serve(monkeypatch, week_client, [7, 7, 7, 7])
+        assert calls == [7]
+        again, _ = self.serve(monkeypatch, week_client, [7])
+        assert again == []
+
+    def test_a_new_minute_recomputes(
+        self, monkeypatch: pytest.MonkeyPatch, week_client: tuple[TestClient, FakeClock]
+    ) -> None:
+        """Advancing the service clock by a minute drops the cached figures."""
+        calls, _peak = self.serve(monkeypatch, week_client, [7])
+        week_client[1].advance(60.0)
+        again, _ = self.serve(monkeypatch, week_client, [7])
+        assert calls == [7]
+        assert again == [7]
+
+    def test_concurrency_is_bounded(
+        self, monkeypatch: pytest.MonkeyPatch, week_client: tuple[TestClient, FakeClock]
+    ) -> None:
+        """Distinct day counts queue behind two workers."""
+        calls, peak = self.serve(monkeypatch, week_client, [1, 2, 3, 4, 5, 6])
+        assert sorted(calls) == [1, 2, 3, 4, 5, 6]
+        assert peak <= 2
+
+    def test_a_flood_of_distinct_requests_is_refused(
+        self, monkeypatch: pytest.MonkeyPatch, week_client: tuple[TestClient, FakeClock]
+    ) -> None:
+        """Beyond the in-flight limit a new day count gets 429 instead of queueing."""
+        client, _clock = week_client
+        release = threading.Event()
+
+        def stuck(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            """Block until the test releases the workers."""
+            release.wait(5.0)
+            return daily_payload(*args, **kwargs)
+
+        monkeypatch.setattr("ovenbird.api.insight_api.daily_payload", stuck)
+
+        def fetch(days: int) -> int:
+            """Request the figures for ``days`` days."""
+            return client.get("/api/v1/insight/daily", params={"days": days}).status_code
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            futures = [pool.submit(fetch, days) for days in range(1, 13)]
+            time.sleep(0.5)
+            release.set()
+            codes = [future.result() for future in futures]
+        assert codes.count(200) == MAX_DAILY_INFLIGHT
+        assert codes.count(429) == 12 - MAX_DAILY_INFLIGHT

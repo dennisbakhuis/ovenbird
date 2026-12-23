@@ -151,7 +151,7 @@ export interface paths {
     };
     /**
      * Auth Me
-     * @description Return the role of the caller and how it was granted.
+     * @description Return the role of the caller, how it was granted and whether authentication is on.
      */
     get: operations['auth_me_api_v1_auth_me_get'];
     put?: never;
@@ -1616,9 +1616,11 @@ export interface components {
     AuthMe: {
       admin_configured: boolean;
       /** @enum {string} */
+      auth: 'on' | 'off';
+      /** @enum {string} */
       role: 'read' | 'operate' | 'admin';
       /** @enum {string} */
-      via: 'ingress' | 'basic' | 'token' | 'anonymous';
+      via: 'ingress' | 'basic' | 'token' | 'anonymous' | 'open';
     };
     /** @enum {string} */
     AutoVacuumName: 'none' | 'full' | 'incremental';

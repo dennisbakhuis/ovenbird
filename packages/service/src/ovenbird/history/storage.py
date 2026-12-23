@@ -17,7 +17,12 @@ from pathlib import Path
 from typing import Any, Final
 
 from ovenbird.clock import iso_from_unix
-from ovenbird.history.database import ROLLUP_STEPS, SECONDS_PER_DAY, Retention
+from ovenbird.history.database import (
+    FORECAST_KEEP_DAYS,
+    ROLLUP_STEPS,
+    SECONDS_PER_DAY,
+    Retention,
+)
 from ovenbird.history.schema import connect
 from ovenbird.history.settings import RETENTION_PRESETS, preset_retention
 from ovenbird.sql import sql
@@ -152,7 +157,7 @@ def retention_days(retention: Retention, journal_days: float | None) -> dict[str
         "900": retention.quarter_days,
         "3600": retention.hour_days,
         "journal": journal_days,
-        "forecast": retention.hour_days,
+        "forecast": FORECAST_KEEP_DAYS if retention.hour_days is None else retention.hour_days,
     }
 
 

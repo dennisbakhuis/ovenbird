@@ -62,6 +62,22 @@ VERSION_COLUMNS: Final = (
 )
 MAX_AUDIT: Final = 5000
 REFUSAL_RETENTION_S: Final = 90 * 86400.0
+AUDIT_DAY_S: Final = 86400.0
+MAX_REFUSALS_PER_DAY: Final = 1000
+OPERATE_ACTIONS: Final = frozenset(
+    {
+        "mode_pause",
+        "mode_resume",
+        "stove_request",
+        "boost",
+        "boost_end",
+        "away",
+        "away_end",
+        "notify_test",
+    }
+)
+MAX_OPERATE_ROWS_PER_DAY: Final = 500
+MAX_OPERATE_ROWS_PER_ACTOR_DAY: Final = 100
 
 
 class StoreLoss(StrEnum):
@@ -414,8 +430,14 @@ class ConfigStore:
         detail: Mapping[str, Any] | None = None,
         *,
         source_ip: str | None = None,
-    ) -> None:
-        """Append one audit row.
+    ) -> bool:
+        """Append one audit row, unless its action is over its daily budget.
+
+        ``auth_refused`` rows are capped at :data:`MAX_REFUSALS_PER_DAY` in the day before
+        ``ts``; rows of the actions the operate role can trigger (:data:`OPERATE_ACTIONS`)
+        at :data:`MAX_OPERATE_ROWS_PER_DAY` in total and
+        :data:`MAX_OPERATE_ROWS_PER_ACTOR_DAY` per actor, so no principal below admin
+        can grow the append-only table without bound.
 
         Parameters
         ----------
@@ -429,13 +451,46 @@ class ConfigStore:
             Further facts, stored as JSON.
         source_ip
             Client address, when there is one.
+
+        Returns
+        -------
+        bool
+            Whether the row was written.
         """
         text = json.dumps(dict(detail or {}), sort_keys=True, separators=COMPACT, default=str)
         with self._lock:
+            if self._over_budget(ts, actor, action):
+                LOGGER.debug("audit row %s dropped: over its daily budget", action)
+                return False
             self._conn.execute(
                 "INSERT INTO audit (ts, actor, source_ip, action, detail) VALUES (?, ?, ?, ?, ?)",
                 (ts, actor, source_ip, action, text),
             )
+        return True
+
+    def _over_budget(self, ts: float, actor: str, action: str) -> bool:
+        """Whether a new ``action`` row by ``actor`` at ``ts`` exceeds its daily budget."""
+        since = ts - AUDIT_DAY_S
+        if action == "auth_refused":
+            return self._count_since(since, ("auth_refused",)) >= MAX_REFUSALS_PER_DAY
+        if action not in OPERATE_ACTIONS:
+            return False
+        actions = tuple(sorted(OPERATE_ACTIONS))
+        if self._count_since(since, actions) >= MAX_OPERATE_ROWS_PER_DAY:
+            return True
+        return self._count_since(since, actions, actor) >= MAX_OPERATE_ROWS_PER_ACTOR_DAY
+
+    def _count_since(self, since: float, actions: tuple[str, ...], actor: str | None = None) -> int:
+        """Count the audit rows of ``actions`` (by ``actor`` when given) after ``since``."""
+        query = sql(
+            "SELECT COUNT(*) FROM audit WHERE ts > ? AND action IN ({marks})",
+            marks=len(actions),
+        )
+        params: list[Any] = [since, *actions]
+        if actor is not None:
+            query += " AND actor = ?"
+            params.append(actor)
+        return int(self._conn.execute(query, params).fetchone()[0])
 
     def prune_refusals(self) -> int:
         """Delete ``auth_refused`` audit rows older than the refusal retention.

@@ -15,6 +15,7 @@ the issues match the simulated weather the plant model sees.
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import random
@@ -27,6 +28,7 @@ from pathlib import Path
 from typing import Any, Final, Protocol
 
 from ovenbird import __version__
+from ovenbird.notify.transport import _NoRedirect
 
 OPEN_METEO_URL: Final = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL: Final = "https://archive-api.open-meteo.com/v1/archive"
@@ -38,7 +40,17 @@ HOURLY_FIELDS: Final = ("temperature_2m", "shortwave_radiation", "cloud_cover", 
 PAST_DAYS: Final = 1
 FORECAST_DAYS: Final = 3
 TIMEOUT_S: Final = 20.0
+FETCH_ERRORS: Final = (
+    OSError,
+    ValueError,
+    OverflowError,
+    RecursionError,
+    http.client.HTTPException,
+)
+OPENER: Final = urllib.request.build_opener(_NoRedirect)
 MAX_BODY_BYTES: Final = 2 * 1024 * 1024
+MAX_HOURS: Final = 24 * (PAST_DAYS + FORECAST_DAYS + 1)
+WINDOW_SLACK_S: Final = 86_400.0
 HOUR_S: Final = 3600.0
 KMH_PER_MS: Final = 3.6
 LOCATION_DECIMALS: Final = 2
@@ -162,13 +174,17 @@ def archive_url(latitude: float, longitude: float, start: date, end: date) -> st
     return f"{ARCHIVE_URL}?{query}"
 
 
-def parse_archive(body: Mapping[str, Any]) -> dict[date, float]:
+def parse_archive(body: Mapping[str, Any], start: date, end: date) -> dict[date, float]:
     """Return the daily mean temperatures of an archive response, days without a value left out.
+
+    Days outside ``start`` to ``end`` are dropped.
 
     Parameters
     ----------
     body
         The decoded JSON response.
+    start, end
+        First and last day that was asked for.
 
     Raises
     ------
@@ -188,9 +204,11 @@ def parse_archive(body: Mapping[str, Any]) -> dict[date, float]:
         if value is None:
             continue
         try:
-            found[date.fromisoformat(str(text))] = value
+            day = date.fromisoformat(str(text))
         except ValueError:
             continue
+        if start <= day <= end:
+            found[day] = value
     return found
 
 
@@ -228,12 +246,14 @@ def parse_open_meteo(body: Mapping[str, Any], issued_ts: float) -> Forecast:
     Returns
     -------
     Forecast
-        Every hour with a valid time; missing values are ``None``.
+        Every hour with a valid time inside the requested window (the past day and the
+        forecast days, a day of slack each side); missing values are ``None``.
 
     Raises
     ------
     WeatherError
-        When the response is an error or has no usable hourly block.
+        When the response is an error, has no usable hourly block or holds more than
+        :data:`MAX_HOURS` hours.
     """
     if body.get("error"):
         raise WeatherError(f"Open-Meteo error: {str(body.get('reason', 'unknown'))[:200]}")
@@ -241,6 +261,10 @@ def parse_open_meteo(body: Mapping[str, Any], issued_ts: float) -> Forecast:
     if not isinstance(hourly, dict) or not isinstance(hourly.get("time"), list):
         raise WeatherError("the response has no hourly block")
     times = hourly["time"]
+    if len(times) > MAX_HOURS:
+        raise WeatherError("the response holds too many hours")
+    earliest = issued_ts - PAST_DAYS * 86_400.0 - WINDOW_SLACK_S
+    latest = issued_ts + FORECAST_DAYS * 86_400.0 + WINDOW_SLACK_S
     units = body.get("hourly_units")
     wind_unit = units.get("wind_speed_10m") if isinstance(units, dict) else None
     wind_factor = 1.0 / KMH_PER_MS if wind_unit == "km/h" else 1.0
@@ -248,7 +272,7 @@ def parse_open_meteo(body: Mapping[str, Any], issued_ts: float) -> Forecast:
     hours: list[ForecastHour] = []
     for index, raw in enumerate(times):
         target = _number(raw)
-        if target is None:
+        if target is None or not earliest <= target <= latest:
             continue
         temp, radiation, cloud, wind = (_number(column[index]) for column in columns)
         hours.append(
@@ -269,13 +293,13 @@ type Opener = Callable[[str], bytes]
 
 
 def _urlopen(url: str) -> bytes:
-    """Return the body of an https URL (size capped), refusing other schemes."""
+    """Return the body of an https URL (size capped), refusing other schemes and redirects."""
     if not url.startswith("https://"):
         raise WeatherError("only https URLs are fetched")
     request = urllib.request.Request(  # noqa: S310
         url, headers={"User-Agent": f"ovenbird/{__version__}", "Accept": "application/json"}
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:  # noqa: S310
+    with OPENER.open(request, timeout=TIMEOUT_S) as response:
         body: bytes = response.read(MAX_BODY_BYTES + 1)
     if len(body) > MAX_BODY_BYTES:
         raise WeatherError("the response is too large")
@@ -306,13 +330,13 @@ class OpenMeteoProvider:
         try:
             raw = self.opener(forecast_url(latitude, longitude))
             body = json.loads(raw)
+            if not isinstance(body, dict):
+                raise WeatherError("the response is not a JSON object")
+            return parse_open_meteo(body, now_ts)
         except WeatherError:
             raise
-        except (OSError, ValueError) as exc:
+        except FETCH_ERRORS as exc:
             raise WeatherError(f"Open-Meteo request failed: {type(exc).__name__}") from None
-        if not isinstance(body, dict):
-            raise WeatherError("the response is not a JSON object")
-        return parse_open_meteo(body, now_ts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,13 +373,13 @@ class OpenMeteoArchive:
             raise WeatherError("the archive range is too long for one request")
         try:
             body = json.loads(self.opener(archive_url(latitude, longitude, start, end)))
+            if not isinstance(body, dict):
+                raise WeatherError("the response is not a JSON object")
+            return parse_archive(body, start, end)
         except WeatherError:
             raise
-        except (OSError, ValueError) as exc:
+        except FETCH_ERRORS as exc:
             raise WeatherError(f"Open-Meteo archive request failed: {type(exc).__name__}") from None
-        if not isinstance(body, dict):
-            raise WeatherError("the response is not a JSON object")
-        return parse_archive(body)
 
 
 def archive_chunks(first: date, last: date) -> list[tuple[date, date]]:

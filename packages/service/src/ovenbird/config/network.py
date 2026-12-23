@@ -105,6 +105,20 @@ def normalise_origin(raw: str) -> str:
     return f"{scheme}://{host}:{port}"
 
 
+def normalise_network(raw: str) -> str:
+    """Return a trusted proxy entry as a CIDR network (an address becomes ``/32`` or ``/128``).
+
+    Raises
+    ------
+    ValueError
+        When ``raw`` is not an IP address or network.
+    """
+    try:
+        return str(ipaddress.ip_network(raw.strip(), strict=False))
+    except ValueError:
+        raise ValueError("a trusted proxy must be an IP address or a CIDR network") from None
+
+
 def normalise_broker(entry: str) -> str:
     """Return a broker allowlist entry as lower-case ``host`` or ``host:port``.
 

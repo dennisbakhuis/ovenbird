@@ -387,6 +387,10 @@ class Service:
             self.writer.stop()
             if self.notifier is not None:
                 self.notifier.close()
+            try:
+                self.runtime.board.flush()
+            except Exception:
+                LOGGER.exception("board offline counts not saved")
             if self.config is not None:
                 self.config.close()
             self.lock.release()

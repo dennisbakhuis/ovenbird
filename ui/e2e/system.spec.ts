@@ -257,3 +257,26 @@ test.describe('small comparisons', () => {
     ).toBeVisible();
   });
 });
+
+test.describe('Authentication off', () => {
+  test.use({ viewport: { width: 1400, height: 1000 } });
+
+  test('the health page warns that anyone on the network can control the pump', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, `auth:off.${tag()}`, baseURL);
+    await english(page);
+    await page.goto('./#/advanced/health');
+    await expect(page.getByTestId('auth-off')).toBeVisible();
+  });
+
+  test('with authentication on there is no such warning', async ({ page, context, baseURL }) => {
+    await scenario(context, tag(), baseURL);
+    await english(page);
+    await page.goto('./#/advanced/health');
+    await expect(page.getByTestId('notify-card')).toBeVisible();
+    await expect(page.getByTestId('auth-off')).toHaveCount(0);
+  });
+});

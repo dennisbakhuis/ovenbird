@@ -342,6 +342,8 @@ class WeatherService:
             through is None or self._archive_through > through
         ):
             through = self._archive_through
+        if through is not None:
+            through = min(through, last)
         first = date(NORMAL_FIRST_YEAR, 1, 1) if through is None else through + timedelta(days=1)
         return (first, last) if first <= last else None
 

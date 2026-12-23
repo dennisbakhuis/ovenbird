@@ -195,14 +195,14 @@
 
   {#if segments.length > 0}
     <section class="block" aria-label={t('scheduleWeekTitle')}>
-      <h4>{t('scheduleWeekTitle')}</h4>
+      <h3>{t('scheduleWeekTitle')}</h3>
       <ScheduleWeek {segments} {nowMs} {zone} onpick={pick} />
     </section>
   {/if}
 
   <section class="block" aria-label={t('scheduleEntries')}>
     <div class="list-head">
-      <h4>{t('scheduleEntries')}</h4>
+      <h3>{t('scheduleEntries')}</h3>
       <span class="count" data-testid="schedule-count"
         >{t('scheduleCount', { n: entries.length, max })}</span
       >
@@ -242,7 +242,7 @@
 
   {#if enabled && coming.length > 0}
     <section class="block" aria-label={t('scheduleComing')}>
-      <h4>{t('scheduleComing')}</h4>
+      <h3>{t('scheduleComing')}</h3>
       <ul class="coming" data-testid="schedule-coming" data-source={served ? 'service' : 'draft'}>
         {#each coming as change (`${change.entryId}-${change.atMs}`)}
           <li>
@@ -274,7 +274,7 @@
     gap: var(--space-2);
     min-width: 0;
   }
-  h4 {
+  h3 {
     margin: 0;
     font-size: var(--fs-heading-sub);
   }

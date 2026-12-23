@@ -19,10 +19,11 @@ history.
 from __future__ import annotations
 
 import asyncio
+import functools
 from collections.abc import Callable
-from typing import Annotated
+from typing import Annotated, Final
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from ovenbird.api.models.base import returns
 from ovenbird.api.models.insight import InsightBasics, InsightDaily, InsightPeriods
@@ -41,6 +42,12 @@ from ovenbird.payloads import Json
 from ovenbird.runtime import Runtime
 from ovenbird_core import HeishaSignal, Instant, dhw_active, heat_delivered_w
 from ovenbird_core.control.observe import as_number
+
+DAILY_CONCURRENCY: Final = 2
+DAILY_CACHE_SIZE: Final = 8
+MAX_DAILY_INFLIGHT: Final = 8
+
+type DailyKey = tuple[int, int, str, str, str | None, float, float | None]
 
 
 def _fresh_number(runtime: Runtime, signal: str | None, now: Instant) -> float | None:
@@ -113,22 +120,63 @@ def build_insight_router(
     """
     router = APIRouter()
     cache = BasicsCache()
+    daily_cache: dict[DailyKey, Json] = {}
+    daily_inflight: dict[DailyKey, asyncio.Future[Json]] = {}
+    daily_gate = asyncio.Semaphore(DAILY_CONCURRENCY)
+
+    def _daily_done(key: DailyKey, done: asyncio.Future[Json]) -> None:
+        """Move a finished computation from the in-flight table into the small cache."""
+        daily_inflight.pop(key, None)
+        if done.cancelled() or done.exception() is not None:
+            return
+        for old in [k for k in daily_cache if k[1] != key[1]]:
+            del daily_cache[old]
+        daily_cache[key] = done.result()
+        while len(daily_cache) > DAILY_CACHE_SIZE:
+            del daily_cache[next(iter(daily_cache))]
 
     @router.get("/insight/daily", **returns(InsightDaily))
     async def daily(days: Annotated[int, Query(ge=1, le=MAX_DAYS)] = 7) -> Json:
         """``GET insight/daily``: the last ``days`` local days."""
         now = runtime.clock().wall
         effective = current()
-        return await asyncio.to_thread(
-            daily_payload,
-            effective.history_path,
-            now=now,
-            days=days,
-            timezone=effective.control_timezone,
-            room_signal=effective.control_room_signal,
-            comfort_c=effective.control_comfort_c,
-            journal_days=effective.history_decision_days,
+        key = (
+            days,
+            int(now.timestamp() // 60),
+            str(effective.history_path),
+            effective.control_timezone,
+            effective.control_room_signal,
+            effective.control_comfort_c,
+            effective.history_decision_days,
         )
+        cached = daily_cache.get(key)
+        if cached is not None:
+            return cached
+        task = daily_inflight.get(key)
+        if task is None:
+            if len(daily_inflight) >= MAX_DAILY_INFLIGHT:
+                raise HTTPException(
+                    429, "too many daily insight requests at once", {"Retry-After": "5"}
+                )
+
+            async def compute() -> Json:
+                """Compute the figures off the event loop, at most a few at a time."""
+                async with daily_gate:
+                    return await asyncio.to_thread(
+                        daily_payload,
+                        effective.history_path,
+                        now=now,
+                        days=days,
+                        timezone=effective.control_timezone,
+                        room_signal=effective.control_room_signal,
+                        comfort_c=effective.control_comfort_c,
+                        journal_days=effective.history_decision_days,
+                    )
+
+            task = asyncio.ensure_future(compute())
+            daily_inflight[key] = task
+            task.add_done_callback(functools.partial(_daily_done, key))
+        return await asyncio.shield(task)
 
     @router.get("/insight/periods", **returns(InsightPeriods))
     async def periods(by: Annotated[Grouping, Query()] = "month") -> Json:

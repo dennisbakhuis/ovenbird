@@ -43,6 +43,7 @@ from ovenbird_harness.faults.power import (
     StovePowerCompressor,
     StovePowerHold,
     StovePowerResume,
+    StovePowerResumeHold,
     StovePowerWallOn,
 )
 from ovenbird_harness.faults.pump import (
@@ -92,6 +93,7 @@ SCENARIOS: Final[dict[str, Callable[[], Scenario]]] = {
     "stove_power_wall_on": StovePowerWallOn,
     "stove_power_compressor": StovePowerCompressor,
     "stove_power_resume": StovePowerResume,
+    "stove_power_resume_hold": StovePowerResumeHold,
     "room_correction_wide": RoomCorrectionWide,
     "soft_start_restart": SoftStartRestart,
     "quiet_defrost_default": QuietDefrostDefault,

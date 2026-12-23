@@ -414,6 +414,8 @@ NEVER_IN_STORE: Final = frozenset(
         "http_port",
         "http_allowed_origins",
         "admin_username",
+        "auth",
+        "trusted_proxies",
         "ingress",
         "config_seed",
         "weather_sim_file",

@@ -584,6 +584,7 @@ def test_correction_may_use_the_safety_reserve_beyond_the_budget() -> None:
 def test_safety_hold_releases_only_setpoint_decreases() -> None:
     """While a safety hold is active only setpoint decreases are released."""
     rig = Rig()
+    own(rig, 30)
     rig.adapter.safety_update(
         frozenset({AlarmCode.LOW_FLOW, AlarmCode.SETPOINT_ABOVE_MAX}), rig.clock()
     )
@@ -592,7 +593,7 @@ def test_safety_hold_releases_only_setpoint_decreases() -> None:
     rig.submit(IntentKind.WATER_SETPOINT, 33)
     assert rig.tick() is None
     rig.submit(IntentKind.WATER_SETPOINT, 28)
-    command = rig.tick(1.0)
+    command = rig.tick(8.0)
     assert command is not None
     assert (command.kind, command.value) == (IntentKind.WATER_SETPOINT, 28)
     assert rig.adapter.view().queued == {IntentKind.MAX_PUMP_DUTY: 102}
@@ -602,6 +603,63 @@ def test_safety_hold_releases_only_setpoint_decreases() -> None:
     command = rig.tick(8.0)
     assert command is not None
     assert command.kind is IntentKind.MAX_PUMP_DUTY
+
+
+def safety_held(rig: Rig) -> None:
+    """Put the adapter into a safety hold (a low flow) and tick past the spacing."""
+    rig.adapter.safety_update(frozenset({AlarmCode.LOW_FLOW}), rig.clock())
+    assert rig.adapter.safety_hold == {AlarmCode.LOW_FLOW}
+    rig.tick(8.0)
+
+
+def test_safety_hold_ignores_a_forged_higher_reading() -> None:
+    """A forged ``Z1_Water_Target_Temp`` above a queued increase releases nothing."""
+    rig = Rig()
+    own(rig, 30)
+    safety_held(rig)
+    rig.submit(IntentKind.WATER_SETPOINT, 33)
+    assert rig.tick(1.0) is None
+    rig.pump.report(HeishaSignal.Z1_WATER_TARGET_TEMP, 36)
+    assert rig.tick(8.0) is None
+    assert rig.adapter.view().queued == {IntentKind.WATER_SETPOINT: 33}
+    assert rig.adapter.hold is None
+
+
+def test_safety_hold_releases_only_below_both_the_reading_and_the_verified_value() -> None:
+    """During a safety hold a setpoint must lie below the reading and ovenbird's verified value."""
+    rig = Rig()
+    own(rig, 30)
+    safety_held(rig)
+    rig.pump.report(HeishaSignal.Z1_WATER_TARGET_TEMP, 36)
+    rig.submit(IntentKind.WATER_SETPOINT, 30)
+    assert rig.tick(8.0) is None
+    rig.submit(IntentKind.WATER_SETPOINT, 29)
+    command = rig.tick(8.0)
+    assert command is not None
+    assert (command.kind, command.value) == (IntentKind.WATER_SETPOINT, 29)
+
+
+def test_safety_hold_without_a_verified_value_releases_nothing() -> None:
+    """Without a verified setpoint of ovenbird's no decrease can be told, so none goes out."""
+    rig = Rig()
+    safety_held(rig)
+    rig.submit(IntentKind.WATER_SETPOINT, 25)
+    assert rig.tick(8.0) is None
+    assert rig.adapter.view().queued == {IntentKind.WATER_SETPOINT: 25}
+    rig.adapter.safety_update(frozenset(), rig.clock())
+    command = rig.tick(8.0)
+    assert command is not None
+    assert (command.kind, command.value) == (IntentKind.WATER_SETPOINT, 25)
+
+
+def test_safety_hold_without_a_verified_value_releases_the_lowest_setpoint() -> None:
+    """After a restart the lowest allowed setpoint still goes out, below the reading only."""
+    rig = Rig()
+    safety_held(rig)
+    rig.submit(IntentKind.WATER_SETPOINT, 20)
+    command = rig.tick(8.0)
+    assert command is not None
+    assert (command.kind, command.value) == (IntentKind.WATER_SETPOINT, 20)
 
 
 def foreign_incident(rig: Rig, value: int) -> None:

@@ -119,14 +119,15 @@ def test_eviction_keeps_locked_keys() -> None:
     assert limiter.retry_after((SOURCE, "admin"), pinned=True) > 0
 
 
-def test_eviction_falls_back_to_the_oldest_when_all_are_locked() -> None:
-    """When every key is locked the oldest one is forgotten."""
+def test_eviction_falls_back_to_the_oldest_unpinned_for_a_new_pinned_key() -> None:
+    """When every key is locked a new pinned key replaces the oldest unpinned one."""
     limiter = FailedAuthLimiter(free_attempts=0, max_sources=3, clock=lambda: 0.0)
-    for index in range(5):
+    for index in range(3):
         limiter.failure((f"10.0.0.{index}", "root"))
+    limiter.failure(("10.0.0.4", "admin"), pinned=True)
     assert len(limiter) == 3
     assert limiter.retry_after(("10.0.0.0", "root")) == 0
-    assert limiter.retry_after(("10.0.0.4", "root")) > 0
+    assert limiter.retry_after(("10.0.0.4", "admin"), pinned=True) > 0
 
 
 def test_a_username_flood_never_blocks_the_admin(

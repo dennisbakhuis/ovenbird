@@ -210,6 +210,10 @@ def test_csv_cells_cannot_become_formulas() -> None:
     assert cell("=1+1") == "'=1+1"
     assert cell("-x") == "'-x"
     assert cell(-2.5) == -2.5
+    assert cell(" =1+1") == "' =1+1"
+    assert cell("  @SUM(A1)") == "'  @SUM(A1)"
+    assert cell("\n+1") == "'\n+1"
+    assert cell("hello =1") == "hello =1"
     assert cell(None) == ""
     assert cell({"b": 1, "a": [1]}) == '{"a":[1],"b":1}'
     text = csv_text(("a", "b"), [{"a": "@SUM", "b": True}])

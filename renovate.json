@@ -6,12 +6,23 @@
   "automerge": false,
   "prConcurrentLimit": 5,
   "labels": ["dependencies"],
-  "enabledManagers": ["github-actions", "dockerfile", "docker-compose", "pep621", "npm"],
+  "enabledManagers": ["github-actions", "dockerfile", "docker-compose", "pep621", "npm", "custom.regex"],
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": false,
     "schedule": ["before 6am on monday"]
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "BuildKit and QEMU binfmt images pinned by digest in workflow inputs",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "(?:image|driver-opts): (?:image=)?(?<depName>(?:moby/buildkit|tonistiigi/binfmt)):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
   "packageRules": [
     {
       "description": "GitHub Actions, pinned to SHAs with the digest and version comment kept current",

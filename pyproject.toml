@@ -17,6 +17,7 @@ ovenbird-core = { workspace = true }
 ovenbird = { workspace = true }
 ovenbird-sim = { workspace = true }
 ovenbird-harness = { workspace = true }
+ovenbird-mcp = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -78,6 +79,7 @@ known-first-party = [
     "ovenbird_core",
     "ovenbird_sim",
     "ovenbird_harness",
+    "ovenbird_mcp",
     "ovenbird_capture",
 ]
 
@@ -103,6 +105,8 @@ mypy_path = [
     "packages/service/src",
     "packages/sim/src",
     "packages/harness/src",
+    "packages/mcp/src",
+    "packages/mcp/tests",
     "capture/src",
 ]
 
@@ -118,6 +122,7 @@ testpaths = [
     "packages/service/tests",
     "packages/sim/tests",
     "packages/harness/tests",
+    "packages/mcp/tests",
 ]
 addopts = "-ra --strict-markers --import-mode=importlib"
 markers = [

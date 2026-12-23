@@ -65,8 +65,9 @@ stopped no power intent goes out, so a pump ovenbird switched off stays off. A "
 switch off" episode that is handed to a sending mode (shadow to auto, a resume) goes
 through the same checks as a new switch-off first (defrost, hot water, the compressor's
 minimum run, the minimum on time): until they pass, the note says "not yet" and no
-intent goes out. A holding tick repeats a switch-off only while the rule still allows
-its cause.
+intent goes out. A holding tick repeats a switch-off only after a controlled tick in a
+sending mode asked it, and only while the rule still allows its cause: a handed-over
+episode is never switched off by a hold.
 """
 
 from __future__ import annotations
@@ -778,9 +779,14 @@ def held_intent(state: OvenbirdState, cfg: PowerConfig | None) -> CommandIntent 
     """Return the power intent a holding tick repeats (``None`` outside an episode).
 
     A switch-on is repeated only after ovenbird's own verified switch-off. A switch-off
-    is repeated only while the rule still allows the episode's cause: once the cause
-    was switched off (or the rule removed) the hold repeats nothing, and the next
-    controlled tick switches the pump on at once (or hands the off to another cause).
+    is repeated only after a controlled tick in a sending mode asked it
+    (``power_sent``), and only while the rule still allows the episode's cause. A
+    "would switch off" episode of shadow or a pause, handed to a sending mode, is never
+    switched off by a hold: its first switch-off passes the checks of a controlled
+    tick (defrost, hot water, the compressor's minimum run, the minimum on time). Once
+    the cause was switched off (or the rule removed) the hold repeats nothing, and the
+    next controlled tick switches the pump on at once (or hands the off to another
+    cause).
 
     Parameters
     ----------
@@ -796,7 +802,7 @@ def held_intent(state: OvenbirdState, cfg: PowerConfig | None) -> CommandIntent 
         if not state.power_verified:
             return None
         return CommandIntent(IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON)
-    if cfg is None or not cfg.allows(owner):
+    if not state.power_sent or cfg is None or not cfg.allows(owner):
         return None
     return CommandIntent(IntentKind.PUMP_POWER, 0, CAUSE_REASON[owner])
 

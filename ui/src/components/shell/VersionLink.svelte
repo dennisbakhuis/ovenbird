@@ -24,7 +24,7 @@
 <span class="slot" class:prefix data-testid="{testid}-slot">
   {#if version !== null}
     <a
-      class="version"
+      class="version hit"
       href={buildHash('advanced', ['health'])}
       title={t('aboutTitle')}
       aria-label={t('menuVersion', { version: label })}

@@ -78,6 +78,30 @@
       "type": "boolean",
       "unit": null
     },
+    "auth": {
+      "display": null,
+      "editable": false,
+      "env": "OVENBIRD_AUTH",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": null,
+      "group": "installation",
+      "max": null,
+      "min": null,
+      "nullable": false,
+      "options": [
+        "on",
+        "off"
+      ],
+      "preset_default": false,
+      "read_only": true,
+      "soft_max": null,
+      "soft_min": null,
+      "step": null,
+      "tier": "expert",
+      "type": "enum",
+      "unit": null
+    },
     "board_alarms_enabled": {
       "display": null,
       "editable": true,
@@ -4664,6 +4688,26 @@
       "type": "boolean",
       "unit": null
     },
+    "trusted_proxies": {
+      "display": null,
+      "editable": false,
+      "env": "OVENBIRD_TRUSTED_PROXIES",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": null,
+      "group": "installation",
+      "max": null,
+      "min": null,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": true,
+      "soft_max": null,
+      "soft_min": null,
+      "step": null,
+      "tier": "expert",
+      "type": "list",
+      "unit": null
+    },
     "ui_dir": {
       "display": null,
       "editable": false,
@@ -5150,6 +5194,8 @@
         "admin_username",
         "admin_password",
         "http_allowed_origins",
+        "auth",
+        "trusted_proxies",
         "log_level",
         "ingress",
         "control_mode",

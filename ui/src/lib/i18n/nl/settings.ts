@@ -489,6 +489,11 @@ export const settings: Record<keyof typeof en, string> = {
   haTest_timeout: 'Home Assistant antwoordde niet op tijd.',
   haTest_websocket: 'De live verbinding met Home Assistant mislukte.',
   pickerSameDevice: 'zelfde apparaat als de kamersensor',
+  pickerFilterPlaceholder: 'Filter op naam, id of ruimte',
+  pickerFilterLabel: 'Filter de lijst',
+  pickerSelectedOnly: 'Alleen geselecteerde tonen',
+  pickerFilterCount: '{shown} van {total} getoond',
+  pickerFilterNone: 'Geen resultaten voor dit filter.',
   pickerMirrorGroup: 'Warmtepomp, via Home Assistant ({n})',
   pickerMirrorHint: 'ovenbird leest deze al rechtstreeks van HeishaMon via MQTT',
   pickerMirrorSelected:

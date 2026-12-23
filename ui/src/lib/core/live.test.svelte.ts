@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { health, makeSnapshot } from '$mock/fixtures';
-import { LiveStore, STALE_MS, type LiveDeps, type SocketLike } from './live.svelte';
+import {
+  LiveStore,
+  RECONNECT_CLOSE,
+  STALE_MS,
+  type LiveDeps,
+  type SocketLike,
+} from './live.svelte';
 import { onWake } from './wake';
 
 class FakeSocket implements SocketLike {
@@ -91,6 +97,37 @@ describe('LiveStore', () => {
     sockets[1]!.onclose?.({});
     expect(timers.find((t) => t.ms !== 1000)!.ms).toBe(1500);
     store.stop();
+  });
+
+  it('reconnects at once after the lifetime close without showing an outage', () => {
+    const { store, sockets, timers } = setup();
+    store.start();
+    sockets[0]!.onopen?.({});
+    store.attempt = 3;
+    sockets[0]!.onclose?.({ code: RECONNECT_CLOSE });
+    expect(store.lost).toBe(false);
+    expect(store.connected).toBe(false);
+    expect(store.attempt).toBe(0);
+    const retry = timers.find((t) => t.ms !== 1000)!;
+    expect(retry.ms).toBeLessThanOrEqual(1000);
+    retry.fn();
+    expect(sockets).toHaveLength(2);
+    sockets[1]!.onopen?.({});
+    expect(store.connected).toBe(true);
+    store.stop();
+  });
+
+  it('still reports an outage for another close code or none', () => {
+    const { store, sockets } = setup();
+    store.start();
+    sockets[0]!.onclose?.({ code: 1006 });
+    expect(store.lost).toBe(true);
+    store.stop();
+    const again = setup();
+    again.store.start();
+    again.sockets[0]!.onclose?.(undefined);
+    expect(again.store.lost).toBe(true);
+    again.store.stop();
   });
 
   it('reports a lost stream only after a connection ended, not while the first one opens', () => {

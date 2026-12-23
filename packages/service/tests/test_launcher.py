@@ -135,6 +135,21 @@ def test_repair_gives_a_root_owned_tree_to_the_service_user(tmp_path: Path) -> N
     assert (tmp_path / "outside.txt").read_text(encoding="utf-8") == "keep"
 
 
+def test_repair_skips_hard_linked_files(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """Repair leaves files with several hard links alone and logs them."""
+    data = root_owned_tree(tmp_path)
+    shared = tmp_path / "shared.txt"
+    shared.write_text("keep", encoding="utf-8")
+    os.link(shared, data / "hardlink.txt")
+    fake = FakeOs()
+    with caplog.at_level("WARNING", logger="ovenbird.launcher"):
+        changed = repair_ownership(data, SERVICE_UID, SERVICE_UID, fake.system())
+    names = sorted(Path(path).name for path, *_ in fake.chowned)
+    assert "hardlink.txt" not in names
+    assert changed == 6
+    assert "skipping hardlink.txt" in caplog.text
+
+
 def test_repair_leaves_a_correctly_owned_tree_alone(tmp_path: Path) -> None:
     """Repair changes nothing when the tree already belongs to the target user."""
     data = root_owned_tree(tmp_path)

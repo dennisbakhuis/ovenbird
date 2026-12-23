@@ -23,7 +23,23 @@ stack runs a scaled clock) and are `[from, to)`.
 |---|---|---|
 | read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except the nine admin-only ones: `config/export`, `config/signals`, `audit`, `diagnostics`, `export/archive`, `archive/months/{month}`, `archive/years/{year}`, `archive/seasons/{season}` and `system/heishamon/settings` |
 | operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
-| admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only) | everything |
+| admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only), or with `OVENBIRD_AUTH=off` any request from a local-network client | everything |
+
+With `OVENBIRD_AUTH=off` (a LAN-only install, never port-forwarded; see `docs/deploy.md`)
+there are no credentials: a request from a loopback, RFC 1918, link-local or IPv6 ULA
+client is served as admin (`via` `open`) and any other client gets `403` (a WebSocket is
+closed with `1008`). Its `Host` must be an IP address, a single-label or local-only name
+(`.local`, `.lan`, `.home.arpa`, `.internal`, `.localdomain`) or the host of an
+`OVENBIRD_HTTP_ALLOWED_ORIGINS` entry (`400` `invalid host`). A request with a forwarding
+header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `X-Forwarded-Host`) from a peer outside
+`OVENBIRD_TRUSTED_PROXIES` gets `403` (the detail names the setting), since a proxy's own
+private address would otherwise make a public route local. The request rules, the Origin
+check and the security headers below still apply.
+
+The client address is the connection's peer. Only for a peer in `OVENBIRD_TRUSTED_PROXIES`
+(CIDRs, empty by default) it is the right-most `X-Forwarded-For` hop that is not itself a
+trusted proxy (`unknown` for a malformed hop). This address is used for the lockout, the
+refusal audit, the audit names, the live-connection limits and the local-network check.
 
 A service without an admin password (loopback only) also checks the `Host` header: only
 `localhost`, a loopback address and the host of an `OVENBIRD_HTTP_ALLOWED_ORIGINS` entry
@@ -32,9 +48,13 @@ That stops a foreign web page from reaching the service through DNS rebinding. R
 with credentials, ingress requests and `health` are not checked.
 
 The lockout (`429`) counts failures per source and username: a source holds at most 32
-username keys, further usernames share one overflow key, and a locked entry is never
-evicted. The configured admin username and the bearer tokens (operate and read, which share
-one key per source) are always counted on their own.
+username keys and further usernames share one overflow key. When the table is full a key
+that is locked, is the configured admin username or has used up its free attempts is kept
+until its failures lapse (15 minutes); a new unprotected key is then not tracked. The
+configured admin username is always counted on its own. A locked Basic login gets `429`
+even with the right password, so the lockout never tells a right password from a wrong one.
+A valid bearer token (operate or read) is always served; wrong tokens are counted by their
+keyed fingerprint and, past 32 per source, under the overflow key.
 
 Wrong credentials or a wrong token get `401` (`429` while locked out, see the service
 README); a role that is too low gets `403` (for admin actions without a configured admin
@@ -52,8 +72,12 @@ returns `{"ticket": "<random>", "expires_in": 30}` with `Cache-Control: no-store
 `WS api/v1/ws?ticket=<ticket>` is then served with the role of the request that got the
 pass. A pass works for one handshake within 30 s; an unknown, used or expired pass falls
 back to the normal login check. The Origin check applies as well. At most 32 live
-connections are served in all, of which 4 slots are kept for the admin role; the read and
-operate roles get at most 8 per source. A handshake over a limit is closed with `1008`.
+connections are served in all: 4 slots are kept for the admin role and 4 more for operate,
+so the read role gets at most 24. Below admin (and with authentication off) one source and
+one principal hold at most 8 each; a bearer token is one principal wherever it connects
+from, a pass counts under the principal that fetched it. A handshake over a limit is closed
+with `1013`. Every connection is closed with `4000` ("connection lifetime reached") after
+at most an hour (a little less, at random); the UI reconnects at once.
 
 Every non-`GET` request must pass, in this order (also behind ingress):
 
@@ -68,8 +92,11 @@ Every non-`GET` request must pass, in this order (also behind ingress):
 5. the header `X-Ovenbird-Request: 1` (`403`). It forces a CORS preflight that is never
    granted: no CORS headers are sent at all.
 
-Refused state-changing requests are audited (`auth_refused`, a few per source and
-minute). The audit actor is `admin from <ip>`, `operate token from <ip>`, or under
+Refused state-changing requests are audited (`auth_refused`, at most 5 per source and
+principal a minute and 1000 a day in total). Rows of the actions the operate role can
+trigger (pause, resume, stove, boost, away, notification test) are kept to 100 per actor and
+500 in total a day; rows over a budget are dropped. The audit actor is `admin from <ip>`,
+`operate token from <ip>`, `open access from <ip>` (authentication off), or under
 ingress `<X-Remote-User-Name> (Home Assistant via ingress)` (the header is trusted only
 from the ingress source; without it `ingress (Home Assistant admin)`).
 
@@ -80,12 +107,14 @@ outside ingress) and `X-Content-Type-Options: nosniff`.
 ## `GET api/v1/auth/me` (read)
 
 ```json
-{"role": "operate", "via": "token", "admin_configured": true}
+{"role": "operate", "via": "token", "admin_configured": true, "auth": "on"}
 ```
 
 The role of the caller (`read`, `operate`, `admin`) and how it was granted (`ingress`,
 `basic`, `token` for either bearer token, `anonymous` for a loopback service without a
-password); `admin_configured` is whether an admin login exists (or ingress). No secret
+password, `open` with authentication off); `admin_configured` is whether an admin login
+exists (or ingress, or authentication is off); `auth` is `on`, or `off` with
+`OVENBIRD_AUTH=off` (the UI then warns that anyone on the network can control the pump). No secret
 is returned; sent with `Cache-Control: no-store`. The UI loads it at start and after a
 login to show or hide the controls a role cannot use; the service still decides every
 request.
@@ -102,7 +131,7 @@ A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.9.1", "api_version": 1,
+{"live": true, "ready": true, "version": "0.9.2", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1572,7 +1601,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.9.1", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.9.2", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -2868,7 +2897,7 @@ service.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.9.1", "api_version": 1, "service_time": "...",
+{"version": "0.9.2", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",

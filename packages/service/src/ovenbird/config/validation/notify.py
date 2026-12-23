@@ -112,14 +112,17 @@ def check_deadman_url(value: SecretStr | None) -> SecretStr | None:
     Raises
     ------
     ValueError
-        When it is not an http(s) URL.
+        When it is not an http(s) URL or holds a space or control character.
     """
     if value is None:
         return None
-    parts = urlsplit(value.get_secret_value().strip())
+    text = value.get_secret_value().strip()
+    if any(ord(char) <= 0x20 or 0x7F <= ord(char) <= 0x9F for char in text):
+        raise ValueError("notify_deadman_url must not contain spaces or control characters")
+    parts = urlsplit(text)
     if parts.scheme not in {"http", "https"} or not parts.netloc:
         raise ValueError("notify_deadman_url must be an http(s) URL")
-    return SecretStr(value.get_secret_value().strip())
+    return SecretStr(text)
 
 
 def check_notify(settings: Settings) -> None:

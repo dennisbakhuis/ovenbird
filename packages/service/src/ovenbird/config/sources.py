@@ -1,7 +1,8 @@
 """Where the settings come from: environment names, the options file and ingress defaults.
 
-Enabling commands must be an explicit, local decision, so :data:`ENV_ONLY_FIELDS` are
-never read from the options file. Secrets are listed in :data:`SECRET_FIELDS`.
+Enabling commands and switching authentication off must be explicit, local decisions, so
+:data:`ENV_ONLY_FIELDS` are never read from the options file. Secrets are listed in
+:data:`SECRET_FIELDS`.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ SUPERVISOR_HA_URL: Final = "http://supervisor/core"
 INGRESS_SOURCE: Final = "172.30.32.2"
 INGRESS_BIND_HOST: Final = "0.0.0.0"  # noqa: S104
 ENV_ONLY_FIELDS: Final = frozenset(
-    {"allow_commands", "command_brokers", "simulation", "operate_token", "read_token"}
+    {"allow_commands", "command_brokers", "simulation", "operate_token", "read_token", "auth"}
 )
 SECRET_FIELDS: Final = frozenset(
     {
@@ -66,8 +67,9 @@ class OptionsFileSource(JsonConfigSettingsSource):
     """The options file, without the fields that may only come from the environment.
 
     Enabling commands must be an explicit, local decision (``OVENBIRD_ALLOW_COMMANDS``
-    and ``OVENBIRD_COMMAND_BROKERS``); an options file written by an app supervisor or
-    copied from another installation can never switch publishing on.
+    and ``OVENBIRD_COMMAND_BROKERS``), and so is switching authentication off
+    (``OVENBIRD_AUTH``); an options file written by an app supervisor or copied from another
+    installation can never switch publishing on or the login off.
     """
 
     def __call__(self) -> dict[str, Any]:

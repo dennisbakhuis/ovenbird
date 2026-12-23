@@ -28,7 +28,14 @@ from ovenbird.configstore import (
 )
 from ovenbird.configstore import apply as apply_module
 from ovenbird.configstore.fields import FIELDS, STORED_CONNECTION, Tier
-from ovenbird.configstore.store import MIGRATIONS_PACKAGE, REFUSAL_RETENTION_S
+from ovenbird.configstore.store import (
+    AUDIT_DAY_S,
+    MAX_OPERATE_ROWS_PER_ACTOR_DAY,
+    MAX_OPERATE_ROWS_PER_DAY,
+    MAX_REFUSALS_PER_DAY,
+    MIGRATIONS_PACKAGE,
+    REFUSAL_RETENTION_S,
+)
 from ovenbird.history.schema import bundled_migrations, connect, migrate
 from ovenbird.testing import FakeClock
 
@@ -676,6 +683,43 @@ def test_prune_removes_old_refusals_only(base: Settings) -> None:
         store.audit(RECENT, "x", "auth_refused", {})
         assert store.prune_refusals() == 1
         assert audit_rows(store) == [("config_apply", OLD), ("auth_refused", RECENT)]
+    finally:
+        store.close()
+
+
+def test_refusal_rows_have_a_global_daily_cap(base: Settings) -> None:
+    """Past the daily cap new refusal rows are dropped, whatever their source (#18)."""
+    store, _ = ConfigStore.open(base.data_dir)
+    try:
+        for index in range(MAX_REFUSALS_PER_DAY):
+            assert store.audit(
+                NOW + index, f"anonymous from 10.0.{index // 250}.{index % 250}", "auth_refused", {}
+            )
+        assert not store.audit(NOW + 2000, "anonymous from 10.9.9.9", "auth_refused", {})
+        assert store.audit(NOW + 2000, "root", "config_apply", {})
+        assert store.audit(NOW + AUDIT_DAY_S + 1000, "x", "auth_refused", {})
+    finally:
+        store.close()
+
+
+def test_operate_rows_are_rate_limited_per_actor_and_in_total(base: Settings) -> None:
+    """Rows of operate actions are capped per actor and per day; admin rows are not (#18)."""
+    store, _ = ConfigStore.open(base.data_dir)
+    try:
+        noisy = "operate token from 10.0.0.5"
+        for index in range(MAX_OPERATE_ROWS_PER_ACTOR_DAY):
+            assert store.audit(NOW + index, noisy, "boost", {})
+        assert not store.audit(NOW + 200, noisy, "away", {})
+        assert store.audit(NOW + 200, "admin from 10.0.0.6", "boost", {})
+        written = MAX_OPERATE_ROWS_PER_ACTOR_DAY + 1
+        actor = 0
+        while written < MAX_OPERATE_ROWS_PER_DAY:
+            actor += 1
+            assert store.audit(NOW + 300, f"operate token from 10.1.0.{actor}", "boost_end", {})
+            written += 1
+        assert not store.audit(NOW + 300, "operate token from 10.2.0.1", "stove_request", {})
+        assert store.audit(NOW + 300, "admin from 10.0.0.6", "config_apply", {})
+        assert store.audit(NOW + AUDIT_DAY_S + 400, noisy, "boost", {})
     finally:
         store.close()
 

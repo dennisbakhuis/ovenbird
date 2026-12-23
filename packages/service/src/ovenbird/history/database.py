@@ -19,11 +19,16 @@ gap sample (``value`` ``None``, sent when a value became unavailable) ends the
 held interval at once.
 
 Retention never deletes a signal's most recent raw sample, so a raw query can
-always report the value a signal has held since its last change.
+always report the value a signal has held since its last change. It removes the
+signals left without raw samples, text samples and rollups.
+
+The database keeps at most :data:`MAX_SIGNALS` signals; samples of further signals are
+refused (:attr:`WriteResult.refused`).
 """
 
 from __future__ import annotations
 
+import logging
 import math
 import sqlite3
 from collections.abc import Iterable
@@ -49,10 +54,13 @@ from ovenbird_core import (
 )
 from ovenbird_core.derived import GRID_SURPLUS_SIGNAL, GridPower
 
+LOGGER = logging.getLogger("ovenbird.history")
 ROLLUP_STEPS: Final = (60, 900, 3600)
+MAX_SIGNALS: Final = 4096
 MINUTE: Final = ROLLUP_STEPS[0]
 COARSE_STEPS: Final = ROLLUP_STEPS[1:]
 SECONDS_PER_DAY: Final = 86_400.0
+FORECAST_KEEP_DAYS: Final = 400.0
 INCREMENTAL_VACUUM: Final = 2
 HEAT_SIGNAL: Final = "derived/heat_delivered_w"
 HEAT_UNIT: Final = "W"
@@ -74,6 +82,15 @@ DELETE_OLD_SAMPLES: Final = """
 DELETE FROM sample
 WHERE ts < ?
   AND ts < (SELECT max(newer.ts) FROM sample AS newer WHERE newer.signal_id = sample.signal_id)
+"""
+
+UNUSED_SIGNALS: Final = """
+SELECT id FROM signal
+WHERE NOT EXISTS (SELECT 1 FROM sample WHERE sample.signal_id = signal.id)
+  AND NOT EXISTS (SELECT 1 FROM text_sample WHERE text_sample.signal_id = signal.id)
+  AND NOT EXISTS (
+    SELECT 1 FROM rollup WHERE rollup.step IN (60, 900, 3600) AND rollup.signal_id = signal.id
+  )
 """
 
 DELETE_OLD_TEXTS: Final = """
@@ -413,12 +430,15 @@ class WriteResult:
         Samples older than the signal's previous one.
     texts
         Text samples inserted (text changes).
+    refused
+        Samples and text samples of new signals beyond :data:`MAX_SIGNALS`.
     """
 
     samples: int = 0
     rollup_rows: int = 0
     skipped: int = 0
     texts: int = 0
+    refused: int = 0
 
 
 @dataclass
@@ -438,6 +458,8 @@ class HistoryDatabase:
     _max_holds: dict[int, float] = field(default_factory=dict)
     _steps: dict[int, tuple[int, ...]] = field(default_factory=dict)
     _texts: dict[int, tuple[float, str]] = field(default_factory=dict)
+    _signal_count: int | None = None
+    _full_reported: bool = False
 
     def write_snapshot(self, target: Path) -> None:
         """Write a consistent copy of the database to ``target`` (see :mod:`.snapshot`)."""
@@ -456,8 +478,20 @@ class HistoryDatabase:
         row = self.conn.execute("SELECT id FROM signal WHERE name = ?", (name,)).fetchone()
         return None if row is None else int(row[0])
 
-    def _signal_id(self, sample: Sample | TextSample) -> int:
-        """Return the id of the sample's signal, storing or updating it when needed."""
+    def _signal_id(self, sample: Sample | TextSample) -> int | None:
+        """Return the id of the sample's signal, storing or updating it when needed.
+
+        Parameters
+        ----------
+        sample
+            Sample or text sample whose signal is looked up.
+
+        Returns
+        -------
+        int or None
+            The signal id; ``None`` when the signal is new and the database already
+            holds :data:`MAX_SIGNALS` signals.
+        """
         if isinstance(sample, TextSample):
             unit, kind = None, SampleKind.TEXT
         else:
@@ -466,6 +500,17 @@ class HistoryDatabase:
         known = self._signal_ids.get(sample.signal)
         if known is not None and self._signal_meta.get(sample.signal) == meta:
             return known
+        if known is None and self._known_signal_id(sample.signal) is None:
+            if self._signal_count is None:
+                self._signal_count = int(
+                    self.conn.execute("SELECT count(*) FROM signal").fetchone()[0]
+                )
+            if self._signal_count >= MAX_SIGNALS:
+                if not self._full_reported:
+                    LOGGER.warning("history holds %d signals; new signals are refused", MAX_SIGNALS)
+                    self._full_reported = True
+                return None
+            self._signal_count += 1
         self.conn.execute(
             "INSERT INTO signal (name, unit, kind) VALUES (?, ?, ?) "
             "ON CONFLICT (name) DO UPDATE SET unit = excluded.unit, kind = excluded.kind",
@@ -493,6 +538,9 @@ class HistoryDatabase:
         rows: list[tuple[int, float, str]] = []
         for item in texts:
             signal_id = self._signal_id(item)
+            if signal_id is None:
+                result.refused += 1
+                continue
             last = self._texts.get(signal_id)
             if last is not None and item.ts < last[0]:
                 result.skipped += 1
@@ -531,6 +579,9 @@ class HistoryDatabase:
                     self._end_hold(sample, aggregates)
                     continue
                 signal_id = self._signal_id(sample)
+                if signal_id is None:
+                    result.refused += 1
+                    continue
                 steps = self._steps[signal_id]
                 held = self._held.get(signal_id)
                 if held is not None and sample.ts < held.ts:
@@ -581,6 +632,7 @@ class HistoryDatabase:
             self._texts = texts_before
             self._signal_ids.clear()
             self._signal_meta.clear()
+            self._signal_count = None
             raise
         result.samples = len(raw_rows)
         result.texts = len(text_rows)
@@ -604,6 +656,8 @@ class HistoryDatabase:
 
     def apply_retention(self, retention: Retention, now: float) -> int:
         """Delete data older than the retention limits; a signal's newest raw sample stays.
+
+        Signals left without raw samples, text samples and rollups are removed too.
 
         Parameters
         ----------
@@ -631,12 +685,26 @@ class HistoryDatabase:
                 deleted += self.conn.execute(
                     "DELETE FROM rollup WHERE step = ? AND bucket + ? <= ?", (step, step, cutoff)
                 ).rowcount
+            unused = [int(row[0]) for row in self.conn.execute(UNUSED_SIGNALS)]
+            self.conn.executemany("DELETE FROM signal WHERE id = ?", [(item,) for item in unused])
             self.conn.execute("COMMIT")
         except BaseException:
             if self.conn.in_transaction:
                 self.conn.execute("ROLLBACK")
             raise
-        return deleted
+        if unused:
+            self._forget_signals(set(unused))
+        return deleted + len(unused)
+
+    def _forget_signals(self, ids: set[int]) -> None:
+        """Drop the cached state of the removed signals ``ids``."""
+        for name in [name for name, item in self._signal_ids.items() if item in ids]:
+            self._signal_ids.pop(name, None)
+            self._signal_meta.pop(name, None)
+        for cache in (self._held, self._max_holds, self._steps, self._texts):
+            for item in ids:
+                cache.pop(item, None)
+        self._signal_count = None
 
     def release_free_pages(self) -> None:
         """Give free pages back to the file system (in incremental auto-vacuum mode only)."""

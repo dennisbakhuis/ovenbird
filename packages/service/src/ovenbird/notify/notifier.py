@@ -393,12 +393,17 @@ class Notifier:
         return self.deadman.configured
 
     def secrets(self) -> tuple[str, ...]:
-        """Return every channel secret and the dead-man URL and its path (for redaction)."""
+        """Return every channel secret and the dead-man URL, path and query (for redaction)."""
         url = self.deadman.url
         values = [secret for channel in self.channels.values() for secret in channel.secrets()]
         values.append(url)
         if url is not None:
-            values.append(urlsplit(url).path.strip("/"))
+            parts = urlsplit(url)
+            values += [
+                parts.path.strip("/"),
+                parts.query,
+                f"{parts.path}?{parts.query}" if parts.query else "",
+            ]
         found = {value for value in values if value and len(value) >= MIN_SECRET}
         return tuple(sorted(found, key=len, reverse=True))
 

@@ -23,6 +23,7 @@ from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ovenbird import __version__
@@ -34,12 +35,13 @@ from ovenbird.api.auth import (
     Role,
     Via,
     origin_hosts,
+    scope_principal,
     scope_via,
 )
 from ovenbird.api.config_api import HaCheck, build_config_router
 from ovenbird.api.control_api import build_control_router
 from ovenbird.api.data_api import DataDeps, build_data_router
-from ovenbird.api.deps import RefusalAudit, SupervisionDeps, client_host, require_role
+from ovenbird.api.deps import RefusalAudit, SupervisionDeps, from_ingress, require_role
 from ovenbird.api.export import (
     ALARM_COLUMNS,
     COMMAND_COLUMNS,
@@ -393,14 +395,16 @@ def build_router(
 
     @router.get("/auth/me", **returns(AuthMe))
     async def auth_me(request: Request) -> JSONResponse:
-        """Return the role of the caller and how it was granted."""
+        """Return the role of the caller, how it was granted and whether authentication is on."""
         who = require_role(request, settings, Role.READ)
-        trusted = client_host(request) in settings.trusted_sources
-        via = Via.INGRESS if trusted else scope_via(request.scope)
+        via = Via.INGRESS if from_ingress(request, settings) else scope_via(request.scope)
         body = {
             "role": who.role.value,
             "via": via.value,
-            "admin_configured": settings.admin_password is not None or settings.ingress_mode,
+            "admin_configured": settings.admin_password is not None
+            or settings.ingress_mode
+            or settings.auth_off,
+            "auth": settings.auth,
         }
         return JSONResponse(body, headers=NO_STORE)
 
@@ -408,7 +412,10 @@ def build_router(
     async def live_ticket(request: Request) -> JSONResponse:
         """Issue a short-lived ticket for opening the WebSocket."""
         who = require_role(request, settings, Role.READ)
-        body = {"ticket": passes.issue(who.role), "expires_in": passes.ttl}
+        body = {
+            "ticket": passes.issue(who.role, scope_principal(request.scope)),
+            "expires_in": passes.ttl,
+        }
         return JSONResponse(body, headers=NO_STORE)
 
     @router.websocket("/ws")
@@ -417,6 +424,10 @@ def build_router(
         await broadcaster.serve(websocket)
 
     return router
+
+
+COMPRESS_MIN_BYTES: Final = 1000
+IMMUTABLE: Final = {"Cache-Control": "public, max-age=31536000, immutable"}
 
 
 def add_ui(app: FastAPI, ui_dir: Path) -> None:
@@ -430,6 +441,8 @@ def add_ui(app: FastAPI, ui_dir: Path) -> None:
         found = static_file(ui_dir, path) if path else None
         if found is not None:
             headers = NO_CACHE if found.name == "index.html" else None
+            if path.startswith("assets/") and found.name != "index.html":
+                headers = IMMUTABLE
             return FileResponse(found, headers=headers)
         last = path.rsplit("/", 1)[-1]
         index = static_file(ui_dir, "index.html")
@@ -592,6 +605,10 @@ def create_app(
             build_weather_router(settings, runtime, weather, control), prefix=API_PREFIX
         )
     add_ui(app, settings.ui_dir)
+    app.add_middleware(
+        GZipMiddleware,
+        minimum_size=COMPRESS_MIN_BYTES,
+    )
     password = settings.admin_password
     token = settings.operate_token
     read_token = settings.read_token
@@ -606,6 +623,8 @@ def create_app(
         required=settings.auth_required,
         tickets=tickets,
         allowed_hosts=origin_hosts(settings.http_allowed_origins),
+        trusted_proxies=settings.trusted_proxy_networks,
+        open_access=settings.auth_off,
     )
     app.add_middleware(
         OriginCheckMiddleware,

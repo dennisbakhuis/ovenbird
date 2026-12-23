@@ -291,8 +291,10 @@ the integrator for afterwards.
   a resume) passes the same checks as a new switch-off first (defrost, DHW, known power,
   the compressor's minimum run, `min_on_s`): until then the note says "… asks the pump
   off, but not yet: …" and no intent goes out. A holding tick repeats ovenbird's
-  switch-off only while the rule still allows its cause; once the cause was switched off
-  it repeats nothing and the next controlled tick switches the pump on at once.
+  switch-off only once a controlled tick in a sending mode asked it (`power_sent`), so a
+  handed-over episode is never switched off by a hold, and only while the rule still
+  allows its cause; once the cause was switched off it repeats nothing and the next
+  controlled tick switches the pump on at once.
 - **Ownership** (`OvenbirdState`): `power_owner` (`stove` | `summer` | `schedule`;
   set while ovenbird asks the pump off; it passes between causes without a switch-on,
   see Time schedules), `power_sent` (asked in a sending

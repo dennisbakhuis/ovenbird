@@ -72,6 +72,11 @@ Commands (``ovenbird.control.adapter``)
     - the time schedule (``schedule_power``): no ``pump_power`` intent with reason
       ``schedule`` unless the power-off rule lets the schedule switch the pump
       (``control_schedule_power``).
+    - asked switch-offs (``pump_power_unsent``): a decision outside ``shadow`` asks
+      ``pump_power`` 0 only with ``power_sent`` in its controller state (the switch-off
+      passed the checks of a controlled tick in a sending mode), and a holding decision
+      never repeats a switch-off without it, in any mode (a "would switch off" episode
+      handed to a sending mode during a hold is not switched off by the hold).
     - switch-off guards (``pump_power_off_guard``): no ``SetHeatpump 0`` is published
       within ``CyclingConfig.min_run_s`` after a compressor start (not a defrost
       restart), nor within the rule's ``min_on_s`` after the pump came on, as the plant
@@ -128,7 +133,7 @@ from ovenbird_core import (
     PumpAction,
     PumpSetting,
 )
-from ovenbird_core.control import IntentKind, LadderLevel, OvenbirdConfig, ReasonCode
+from ovenbird_core.control import IntentKind, LadderLevel, Mode, OvenbirdConfig, ReasonCode
 from ovenbird_core.control.record import DecisionRecord
 from ovenbird_core.control.safety import Bound
 
@@ -472,6 +477,7 @@ class InvariantChecker:
         self._check_envelope(row, record)
         self._check_queued_against(row, record)
         self._check_schedule_power(row, record)
+        self._check_unsent_off(row, record, state)
         feedback = self.config.feedback
         low, high = -feedback.integral_low_k, feedback.integral_high_k
         integral = _number(state.get("integral_k"))
@@ -503,6 +509,21 @@ class InvariantChecker:
                     row.ts,
                     f"pump_power {intent.value} for the schedule without control_schedule_power",
                 )
+
+    def _check_unsent_off(
+        self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
+    ) -> None:
+        """No switch-off outside shadow, nor on a hold, unless a sending tick asked it."""
+        if _intent(record, IntentKind.PUMP_POWER) != 0 or state.get("power_sent"):
+            return
+        if record.mode is Mode.SHADOW and record.ladder is not LadderLevel.HOLD:
+            return
+        self._fail(
+            "pump_power_unsent",
+            row.ts,
+            f"{record.ladder.value} decision in {record.mode.value} asks pump_power 0 for an "
+            "episode no sending tick switched off",
+        )
 
     def _observe(self, record: DecisionRecord) -> None:
         """Count the decision's ladder level, refusal or hold reason, defrost or DHW and binding."""

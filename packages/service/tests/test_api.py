@@ -17,13 +17,15 @@ from ovenbird import __version__
 from ovenbird.api.app import create_app
 from ovenbird.api.auth import (
     ROLE_SCOPE_KEY,
+    VIA_SCOPE_KEY,
     FailedAuthLimiter,
     LiveTickets,
     Role,
+    Via,
     credentials_match,
     origin_allowed,
 )
-from ovenbird.api.ws import Broadcaster, Channel
+from ovenbird.api.ws import RECONNECT_CLOSE, Broadcaster, Channel
 from ovenbird.config import Settings
 from ovenbird.history import HistoryDatabase, Sample, SampleKind, TextSample, open_history
 from ovenbird.runtime import Runtime
@@ -617,12 +619,14 @@ async def test_too_many_clients_are_refused(runtime: Runtime) -> None:
     assert socket.sent == []
 
 
-def _stuck(host: str, role: Role | None = None) -> StuckWebSocket:
+def _stuck(host: str, role: Role | None = None, via: Via | None = None) -> StuckWebSocket:
     """Return a stuck socket from ``host`` carrying the role the middleware would stamp."""
     socket = StuckWebSocket()
     socket.client = SimpleNamespace(host=host, port=1)
     if role is not None:
         socket.scope[ROLE_SCOPE_KEY] = role
+    if via is not None:
+        socket.scope[VIA_SCOPE_KEY] = via
     return socket
 
 
@@ -692,6 +696,59 @@ async def test_ninth_operate_connection_from_one_source_is_refused(runtime: Runt
     await asyncio.wait_for(broadcaster.serve(cast(WebSocket, ninth)), 2)
     assert ninth.closed_with == 1013
     await _stop_all(tasks)
+
+
+async def test_read_clients_leave_slots_for_operate(runtime: Runtime) -> None:
+    """The read role leaves four slots for operate besides the four admin slots (#17)."""
+    broadcaster = Broadcaster(runtime)
+    held = [_stuck(f"10.0.3.{i}", Role.READ) for i in range(24)]
+    tasks = await _serve_all(broadcaster, held)
+    assert all(s.closed_with is None for s in held)
+    extra = _stuck("10.0.4.1", Role.READ)
+    await asyncio.wait_for(broadcaster.serve(cast(WebSocket, extra)), 2)
+    assert extra.closed_with == 1013
+    operate = _stuck("10.0.4.2", Role.OPERATE)
+    tasks += await _serve_all(broadcaster, [operate])
+    assert operate.closed_with is None
+    await _stop_all(tasks)
+
+
+async def test_one_token_holds_at_most_eight_connections(runtime: Runtime) -> None:
+    """A bearer token is one principal however many addresses it connects from (#17)."""
+    broadcaster = Broadcaster(runtime)
+    held = [_stuck(f"10.0.5.{i}", Role.READ, Via.TOKEN) for i in range(8)]
+    tasks = await _serve_all(broadcaster, held)
+    assert all(s.closed_with is None for s in held)
+    ninth = _stuck("10.0.5.99", Role.READ, Via.TOKEN)
+    await asyncio.wait_for(broadcaster.serve(cast(WebSocket, ninth)), 2)
+    assert ninth.closed_with == 1013
+    anonymous = _stuck("10.0.5.100", Role.READ)
+    tasks += await _serve_all(broadcaster, [anonymous])
+    assert anonymous.closed_with is None
+    await _stop_all(tasks)
+
+
+async def test_open_access_admins_keep_the_per_source_cap(runtime: Runtime) -> None:
+    """With authentication off one LAN address cannot take every slot."""
+    broadcaster = Broadcaster(runtime)
+    held = [_stuck("192.168.1.5", Role.ADMIN, Via.OPEN) for _ in range(8)]
+    tasks = await _serve_all(broadcaster, held)
+    ninth = _stuck("192.168.1.5", Role.ADMIN, Via.OPEN)
+    await asyncio.wait_for(broadcaster.serve(cast(WebSocket, ninth)), 2)
+    assert ninth.closed_with == 1013
+    await _stop_all(tasks)
+
+
+async def test_a_connection_is_closed_after_its_lifetime(runtime: Runtime) -> None:
+    """A connection ends with the reconnect code after its lifetime and frees its slots."""
+    broadcaster = Broadcaster(runtime, max_lifetime=0.05, jitter=lambda: 0.0)
+    socket = _stuck("10.0.6.1", Role.READ, Via.TOKEN)
+    await asyncio.wait_for(broadcaster.serve(cast(WebSocket, socket)), 2)
+    assert socket.closed_with == RECONNECT_CLOSE == 4000
+    assert broadcaster.channels == set()
+    assert broadcaster._per_source == {}
+    assert broadcaster._per_principal == {}
+    assert broadcaster.disconnected_slow == 0
 
 
 async def test_a_failing_first_snapshot_releases_the_source_slot(
@@ -882,12 +939,13 @@ def test_limiter_backs_off_exponentially_and_forgets() -> None:
 
 
 def test_limiter_bounds_tracked_sources() -> None:
-    """The limiter forgets the oldest sources beyond its maximum."""
+    """The limiter tracks at most its maximum; locked keys are kept, new ones not tracked."""
     limiter = FailedAuthLimiter(free_attempts=0, max_sources=3)
     for index in range(10):
         limiter.failure(f"10.0.0.{index}")
-    assert limiter.retry_after("10.0.0.0") == 0
-    assert limiter.retry_after("10.0.0.9") > 0
+    assert len(limiter) == 3
+    assert limiter.retry_after("10.0.0.0") > 0
+    assert limiter.retry_after("10.0.0.9") == 0
 
 
 def test_failed_logins_are_rate_limited(

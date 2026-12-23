@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2 - 2026-12-23
+
+- Security fixes from a second audit: bounded HeishaMon, Home Assistant and weather input,
+  limits on exports and live connections, and a safer power and safety-hold path.
+- The Shadow page no longer reloads its data many times a second; replies are compressed and
+  the app's files are cached, so pages load faster.
+- Clearer energy charts, a filter for long sensor lists, and larger links on Home.
+
 ## 0.9.1 - 2026-12-22
 
 - The published version with the 0.9.0 changes below (0.9.0 was not published).

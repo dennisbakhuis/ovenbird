@@ -10,6 +10,7 @@ Index of the project documentation.
 | [design.md](design.md) | The approved design and phase plan |
 | [control-interface.md](control-interface.md) | The interface between the control algorithm and the service |
 | [api-v1.md](api-v1.md) | HTTP and WebSocket API contract |
+| [mcp.md](mcp.md) | The MCP server: ask an AI assistant about the heat pump, read-only by default |
 | [data-export.md](data-export.md) | What is recorded and the contract of a daily pull into the Datalake |
 | [deploy.md](deploy.md) | Running the container: image, environment, secrets, data, shadow first, upgrade, backup |
 | [upgrading-0.9.md](upgrading-0.9.md) | What changes for an installation that upgrades to 0.9 |

@@ -90,11 +90,19 @@ export async function fetchPeriods(by: PeriodBy, signal?: AbortSignal): Promise<
 }
 
 /**
- * The periods a chart shows: the last thirteen months of the month view, every period of the
- * others.
+ * The periods a chart shows: the last thirteen months of the month view, starting at the first
+ * month that `has` data (measured energy by default; degree days pass their own test), every
+ * period of the others.
  */
-export function chartPeriods(periods: PeriodRow[], by: PeriodBy): PeriodRow[] {
-  return by === 'month' ? periods.slice(-MONTH_CHART_LIMIT) : periods;
+export function chartPeriods(
+  periods: PeriodRow[],
+  by: PeriodBy,
+  has: (p: PeriodRow) => boolean = (p) =>
+    p.heat_kwh !== null || p.electric_kwh !== null || p.cop !== null,
+): PeriodRow[] {
+  if (by !== 'month') return periods;
+  const first = periods.findIndex(has);
+  return periods.slice(Math.max(first, 0)).slice(-MONTH_CHART_LIMIT);
 }
 
 /**
