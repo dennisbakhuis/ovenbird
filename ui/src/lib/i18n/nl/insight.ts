@@ -91,4 +91,10 @@ export const insight: Record<keyof typeof en, string> = {
   periodsPeriod: 'Periode',
   periodsBase: 'Graaddagen met basis {base} °C',
   periodsWeighted: 'Nederlandse weging',
+  energyWhy:
+    'Stroom en warmte per dag of week, met het gemiddelde rendement (COP). Een COP van 4 betekent 4 kWh warmte voor elke 1 kWh stroom.',
+  insightWhy:
+    'Deze grafieken tonen dezelfde dagen blok voor blok: wat de pomp gebruikte, wat hij leverde en hoe comfortabel het huis was. Wijzig de periode met de knoppen.',
+  periodsWhy:
+    'Weken en maanden naast elkaar, gecorrigeerd voor het weer met graaddagen, zodat een koude maand niet voor een slechtere maand wordt aangezien.',
 };

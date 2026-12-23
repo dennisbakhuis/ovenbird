@@ -150,6 +150,16 @@ describe('McpTab', () => {
     expect(document.body.textContent).not.toContain(secret);
   });
 
+  it('sends the chosen expiry with the mcp key', async () => {
+    render(McpTab);
+    await fireEvent.change(screen.getByTestId('mcp-expiry'), { target: { value: '90' } });
+    await fireEvent.click(screen.getByTestId('mcp-create'));
+    await screen.findByTestId('secret-value');
+    expect(keys[0]!.expires_at).not.toBeNull();
+    const days = (Date.parse(keys[0]!.expires_at!) - NOW) / 86_400_000;
+    expect(Math.round(days)).toBe(90);
+  });
+
   it('adds the actions flag and an operate key when actions are wanted', async () => {
     render(McpTab);
     await fireEvent.click(screen.getByTestId('mcp-mode-operate'));

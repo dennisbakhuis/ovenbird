@@ -145,6 +145,7 @@ export const access = {
   accPurposeLabel: 'Purpose',
   accPurposeHint: 'Only changes the help you see: an AI assistant gets ready-made setup commands.',
   accExpiryLabel: 'Expires',
+  accMcpExpiryHint: 'A key that expires stops working by itself. You can always revoke it earlier.',
   accExp_none: 'Never',
   accExp_30: 'In 30 days',
   accExp_90: 'In 90 days',

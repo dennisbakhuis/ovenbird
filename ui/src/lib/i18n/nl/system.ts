@@ -283,4 +283,14 @@ export const system: Record<keyof typeof en, string> = {
   notifyHealth_untested: 'Niet getest',
   notifyHealth_ok: 'Werkt',
   notifyHealth_failing: 'Mislukt',
+  healthWhy:
+    'Een snelle controle van alles waar ovenbird van afhangt: de broker, de pomp, de klok en de gegevens. Alles wat niet groen is wijst naar waar je moet kijken.',
+  signalsWhy:
+    'Elke waarde die ovenbird leest, gegroepeerd naar herkomst, met de laatste waarde en leeftijd. Gebruik het zoekveld en het aandachtsfilter om een verouderd of ontbrekend signaal te vinden.',
+  aboutWhy:
+    'De versie van ovenbird, het pompmodel en waar de gegevens staan. Handig als je hulp vraagt of een probleem meldt.',
+  notifyCardWhy:
+    'Of ovenbird je kan bereiken: welke kanalen zijn ingesteld en of het laatste bericht aankwam. Stel ze in onder Instellingen → Alarmen & meldingen.',
+  safetyNetWhy:
+    'Het vangnet op de HeishaMon zelf. Valt ovenbird uit, dan blijft de pomp op deze eenvoudige regel verwarmen en valt hij niet stil.',
 };

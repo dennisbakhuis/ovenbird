@@ -28,6 +28,7 @@
   import { buildHash } from '$lib/core/router.svelte';
   import { settings, t } from '$lib/core/settings.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Icon from '$ui/Icon.svelte';
   import Pill from '$ui/Pill.svelte';
 
@@ -111,6 +112,9 @@
 </script>
 
 <Card title={t('notifyTitle')} icon="bell" testid="notify-card" help="system.notifications">
+  {#snippet actions()}
+    <Why title={t('notifyTitle')}><p>{t('notifyCardWhy')}</p></Why>
+  {/snippet}
   {#if status === undefined}
     <p class="muted">{failed ? t('systemLoadFailed') : t('loading')}</p>
   {:else if status === null}

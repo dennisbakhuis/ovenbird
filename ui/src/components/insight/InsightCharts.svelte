@@ -174,6 +174,7 @@
 {#if insight.state.phase !== 'missing'}
   <Card title={title ?? t('insightTitle')} icon="chart" {testid} {help}>
     {#snippet actions()}
+      <Why title={title ?? t('insightTitle')}><p>{t('insightWhy')}</p></Why>
       {#if fixedSpan === undefined}
         <Segmented
           options={spanOptions}

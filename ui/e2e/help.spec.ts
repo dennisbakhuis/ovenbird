@@ -210,8 +210,8 @@ for (const viewport of VIEWPORTS) {
       const trigger = page.locator('[data-help] button[aria-haspopup="dialog"]:visible').first();
       let found = false;
       for (const hash of [
-        '#/home',
         '#/insights/why',
+        '#/home',
         '#/insights/pump',
         '#/insights/weather',
         '#/settings/comfort',

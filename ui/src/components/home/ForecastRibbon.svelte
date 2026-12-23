@@ -13,6 +13,7 @@
 <script lang="ts">
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Icon from '$ui/Icon.svelte';
   import { chartText } from '$lib/core/chartSummary';
   import { formatClock, formatNumber, timeLocale } from '$lib/core/format';
@@ -71,6 +72,7 @@
 {:else if hours.length > 0}
   <Card title={t('ribbonTitle')} icon="cloud" testid="forecast-ribbon" help="home.forecast">
     {#snippet actions()}
+      <Why title={t('ribbonTitle')}><p>{t('ribbonWhy')}</p></Why>
       <a class="more hit" href="#/insights/weather">{t('ribbonMore')}</a>
     {/snippet}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->

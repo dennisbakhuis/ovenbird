@@ -12,7 +12,7 @@ export const trial = {
   trialToDo: '{n} items to finish',
   trialCounts: '{ok} done · {warn} to check · {fail} missing',
   trialChecklistTitle: 'Go-live checklist',
-  trialServiceMessage: 'Message from the service',
+  trialCheckWhyLabel: 'About this check',
   trialServiceMessageLang: 'Message from the service',
   trialOpen: 'Open',
   trialStatus_ok: 'Done',
@@ -277,4 +277,25 @@ export const trial = {
   trialState_not_a_trial: 'Not a trial',
   trialSnapshotNoneCapture:
     'Nothing recorded yet. Capture what the pump has now to rehearse the hand-back before go-live; the go-live records its own.',
+  trialChecklistWhy:
+    'The go-live checklist: everything that must be true before ovenbird takes over from the other controller. Each line says what was measured and where to fix it.',
+  trialCriteriaWhy:
+    'The numbers the trial is judged on, such as the days compared and the largest gap. Green means the criterion is met.',
+  trialReleaseWhy:
+    'How to hand the pump back to the other controller if you want to stop. Rehearse it once before go-live, so you know it works.',
+  trialRunsWhy:
+    'How long the compressor runs per start. Long runs are good for the pump; many short runs wear it.',
+  trialCheckWhy_shadow_days:
+    'Enough days of Shadow show how ovenbird behaves next to the other controller.',
+  trialCheckWhy_divergence:
+    'The gap between ovenbird and the other controller must be small before you switch.',
+  trialCheckWhy_envelope_rule:
+    'The HeishaMon needs its fallback rule so the pump keeps heating when ovenbird stops.',
+  trialCheckWhy_notifications: 'You must be able to receive a message when something goes wrong.',
+  trialCheckWhy_release_plan: 'Know in advance how you hand the pump back.',
+  trialCheckWhy_alarms: 'Open alarms should be solved before ovenbird takes over.',
+  trialCheckWhy_room: 'A room temperature is what the control corrects on.',
+  trialCheckWhy_pump_snapshot: 'The pump settings at go-live are saved so they can be put back.',
+  trialCheckWhy_envelope_proof: 'Seeing the fallback rule act proves it works on your pump.',
+  trialCheckWhy_rollback_rehearsal: 'A rehearsed hand-back is one you can trust when it matters.',
 };

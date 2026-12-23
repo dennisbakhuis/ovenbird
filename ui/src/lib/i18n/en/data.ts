@@ -160,4 +160,12 @@ export const data = {
   archiveDeleted: '{period} deleted from the archive.',
   archiveDeleteForbidden: 'Deleting from the archive needs the admin login.',
   archiveDeleteOpen: 'The current month can be deleted once it is frozen.',
+  archiveWhy:
+    'A yearly archive keeps one compact file per month for the long term, while the detailed history is trimmed. It can be downloaded and kept.',
+  exportLead: 'Download signals and history as files.',
+  exportWhy:
+    'Export the recorded data as CSV or JSON for your own analysis or a backup. The files can contain private data about your home, so keep them safe.',
+  storageLead: 'How much room the history takes and how long it is kept.',
+  storageWhy:
+    'History is kept in tiers: fine detail for a short time, coarser detail for longer. This card shows the size and the retention, and lets you compact the file.',
 } as const;

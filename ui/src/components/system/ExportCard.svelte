@@ -8,6 +8,7 @@
   import ActionRow from '$ui/ActionRow.svelte';
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Checkbox from '$ui/Checkbox.svelte';
   import Icon from '$ui/Icon.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
@@ -135,7 +136,16 @@
   };
 </script>
 
-<Card title={t('exportTitle')} icon="download" testid="export-card" help="system/data.export">
+<Card
+  title={t('exportTitle')}
+  subtitle={t('exportLead')}
+  icon="download"
+  testid="export-card"
+  help="system/data.export"
+>
+  {#snippet actions()}
+    <Why title={t('exportTitle')}><p>{t('exportWhy')}</p></Why>
+  {/snippet}
   <InlineMessage tone="warn" icon testid="export-privacy">{t('exportPrivacy')}</InlineMessage>
 
   {#if phase === 'loading' && !signals}
@@ -307,7 +317,7 @@
       </ActionRow>
     </section>
 
-    <section class="more" data-help="system/data.capture">
+    <section class="more" data-help="system/data.export">
       <h3>{t('exportCapture')}</h3>
       <p class="caption muted">{t('exportCaptureText')}</p>
       <Checkbox

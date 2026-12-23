@@ -11,6 +11,7 @@
   import { QUALIFYING_DAYS, type InsightBasics } from '$lib/house/basics';
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import EmptyState from '$ui/EmptyState.svelte';
   import Icon from '$ui/Icon.svelte';
 
@@ -67,6 +68,9 @@
     help="house.basics"
     span={12}
   >
+    {#snippet actions()}
+      <Why title={t('houseCollectingTitle')}><p>{t('houseBasicsWhy')}</p></Why>
+    {/snippet}
     <p>{t('houseCollectingText', { need: QUALIFYING_DAYS })}</p>
     <div class="progress" data-testid="house-collecting-progress">
       <progress max={QUALIFYING_DAYS} value={days} aria-label={t('houseCollectingTitle')}

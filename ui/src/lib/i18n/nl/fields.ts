@@ -497,4 +497,62 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_summer_power_off.label': 'Pomp uitzetten in de zomer',
   'cfg.control_summer_power_off.help':
     'Zolang de zomerschakelaar aan staat zet ovenbird de pomp uit en weer aan als hij eindigt. Gebruikt de kortste tijden van het houtkachelblok. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
+  'cfg.command_daily_budget.help':
+    'Het maximale aantal opdrachten dat ovenbird per dag (UTC) naar de pomp mag sturen. Is het budget op, dan geeft ovenbird een alarm en stuurt het niets meer tot de volgende dag.',
+  'cfg.command_escalation_factor.help':
+    'De tweede wachttijd binnen het venster duurt zoveel keer de normale wachttijd. Bij herhaald gedoe wacht ovenbird dus langer.',
+  'cfg.command_escalation_hours.help':
+    'Het tijdvenster in uren waarin herhaalde wachttijden samen tellen en langer worden.',
+  'cfg.command_hold_s.help':
+    'Hoe lang ovenbird stil blijft, in seconden, nadat een opdracht niet bevestigd werd of iemand anders de pompinstelling wijzigde.',
+  'cfg.command_latch_after.help':
+    'Na zoveel incidenten binnen het venster blijft de wachttijd aan staan tot een beheerder hem opheft.',
+  'cfg.command_max_retries.help':
+    'Hoe vaak een opdracht opnieuw wordt gestuurd als de pomp hem niet bevestigt, voordat hij als mislukt telt en een wachttijd begint.',
+  'cfg.command_min_spacing_s.help':
+    'De kortste tijd, in seconden, tussen twee opdrachten aan de pomp. Zo wordt de pomp niet overspoeld.',
+  'cfg.command_setpoint_register.help':
+    'Het HeishaMon-commando waarmee ovenbird de watertemperatuur instelt. Wijzig dit alleen als je pomp een ander register nodig heeft.',
+  'cfg.command_verify_timeout_s.help':
+    'Hoe lang ovenbird, in seconden, wacht tot de pomp een opdracht terugmeldt voordat hij het opnieuw probeert.',
+  'cfg.control_cycling_decrease_headroom_k.help':
+    'Extra afstand in K tot de stopgrens die een verlaging moet aanhouden, zodat kleine schommelingen in de aanvoer het doel niet heen en weer laten springen.',
+  'cfg.control_envelope_above_k.help':
+    'Hoeveel K het doel voor het water boven de stooklijn mag liggen voordat de veiligheidsband het tegenhoudt.',
+  'cfg.control_envelope_below_k.help':
+    'Hoeveel K het doel voor het water onder de stooklijn mag liggen voordat de veiligheidsband het tegenhoudt.',
+  'cfg.control_feedback_max_integration_step_s.help':
+    'De langste tijdstap in seconden die de kamercorrectie in één keer optelt, zodat een gat in de metingen geen sprong veroorzaakt.',
+  'cfg.control_ramp_below_outlet_k.help':
+    'Hoeveel K onder de actuele aanvoertemperatuur de startrem het doel houdt, zodat de compressor dicht bij zijn laagste toerental blijft.',
+  'cfg.control_room_crosscheck_sustain_s.help':
+    'Hoe lang, in seconden, de twee kamersignalen het oneens moeten zijn voordat de kamerwaarde onwaarschijnlijk heet en de kamercorrectie stopt.',
+  'cfg.control_room_crosscheck_tau_s.help':
+    'Afvlaktijd in seconden van het verschil dat ovenbird leert tussen de kamersensor en de eigen kamerwaarde van de pomp.',
+  'cfg.control_room_crosscheck_threshold_k.help':
+    'Hoeveel K de kamersensor en de kamerwaarde van de pomp na het geleerde verschil mogen afwijken voordat het als verschil telt.',
+  'cfg.control_room_decay_start_s.help':
+    'Tijd in seconden dat een kamerwaarde ongewijzigd mag blijven voordat de invloed op afkoelbeslissingen begint af te nemen.',
+  'cfg.control_state_max_age_s.help':
+    'Een bewaarde regelaarstoestand die ouder is dan dit aantal seconden wordt na een herstart niet teruggezet; de regelaar begint opnieuw.',
+  'cfg.ha_entities.help':
+    "Extra Home Assistant-entiteiten om te lezen, naast die uit je instellingen. In te stellen in de omgeving, als lijst met komma's.",
+  'cfg.history_min_free_mb.help':
+    'Het opslaan van geschiedenis pauzeert zolang de dataschijf minder dan dit aantal MB vrij heeft, zodat de schijf nooit vol raakt.',
+  'cfg.history_queue_size.help':
+    'Hoeveel metingen wachten om in de geschiedenis te worden geschreven. Is de rij vol, dan vallen de oudste metingen weg; alarmen en beslissingen nooit.',
+  'cfg.history_snapshot_hours.help':
+    'Hoe vaak, in uren, ovenbird een consistente kopie van de geschiedenisdatabase maakt voor back-ups. Leeg betekent geen kopie.',
+  'cfg.safety_defrost_max_s.help':
+    'Een ontdooiing die langer duurt dan dit aantal seconden geeft een waarschuwing.',
+  'cfg.safety_flow_sustain_s.help':
+    'Hoe lang, in seconden, de doorstroming onder het minimum moet blijven terwijl de compressor draait voordat een kritiek alarm komt.',
+  'cfg.safety_interval_s.help':
+    'Hoe vaak, in seconden, de veiligheidsbewaking de pomp controleert.',
+  'cfg.safety_min_flow_lpm.help':
+    'De laagste waterdoorstroming in liter per minuut die nog goed is terwijl de compressor draait. Langer lager geeft een kritiek alarm.',
+  'cfg.safety_outlet_margin_k.help':
+    'Hoeveel K de aanvoertemperatuur boven de hoogst toegestane aanvoer mag komen voordat het alarm voor te hete aanvoer gaat tellen.',
+  'cfg.safety_outlet_sustain_s.help':
+    'Hoe lang, in seconden, de aanvoer te heet moet blijven voordat een kritiek alarm komt.',
 };

@@ -110,4 +110,24 @@ export const replay = {
   replayLimitationsTitle: 'Limits of this replay',
   replayLinkPeriodInvalid: 'The period in the link is not valid, so the default period is shown.',
   replayLinkDraftEmpty: 'No unsaved changes to replay; using the active settings.',
+  replayPeriodLead: 'Pick the stretch of recorded days to replay.',
+  replayPeriodWhy:
+    'Replay runs the controller again over days that were recorded, so you can see what it would have done. Pick a preset or your own dates.',
+  replayConfigLead: 'Choose which settings the replay runs with.',
+  replayConfigWhy:
+    'Run with your current settings, or change a few to try them out. Nothing is saved and nothing is sent to the pump.',
+  replayResultLead: 'What the replay did compared with what really happened.',
+  replayResultWhy:
+    'The figures sum up the replay: how often it would have differed and by how much. A replay is an estimate; read the limits at the bottom.',
+  replayChartLead: 'The replayed setpoint against the recorded one.',
+  replayChartWhy:
+    'The recorded line is what the other controller did; the replayed line is what ovenbird would have set with these settings.',
+  replaySharesLead: 'Which rules decided the setpoint, and for how long.',
+  replaySharesWhy:
+    'At every moment one rule sets the water temperature. The shares show how much of the time each rule decided.',
+  replayEpisodesLead: 'The stretches where the replay differed most.',
+  replayEpisodesWhy:
+    'Each episode is a period in which the replay and the recording stayed apart. Use them to see what a changed setting does.',
+  replayLimitationsWhy:
+    'What this replay cannot know, such as sensors that were not recorded. Keep these in mind before you trust a number.',
 };

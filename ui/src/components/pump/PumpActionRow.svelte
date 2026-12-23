@@ -88,7 +88,11 @@
   }
 </script>
 
-<div class="row" data-testid="pump-action-{action.id}">
+<div
+  class="row"
+  data-testid="pump-action-{action.id}"
+  data-help="pump.pro-{action.id.replaceAll('_', '-')}"
+>
   <div class="name">
     <strong>{name}</strong>
     <Why title={name} testid="pump-action-why-{action.id}">

@@ -86,4 +86,16 @@ export const shadow = {
   shadowExplainRemove: 'Remove mark',
   shadowExplainForbidden: 'Only an administrator can mark episodes.',
   shadowExplainFailed: 'The mark could not be saved. Try again.',
+  shadowSummaryLead: 'How closely ovenbird and the other controller agree over this period.',
+  shadowSummaryWhy:
+    'Shadow compares what ovenbird would set with what the other controller really set. A small mean and few hours over the limit mean ovenbird can take over safely.',
+  shadowChartLead: 'The two water temperatures over time, and the gap between them.',
+  shadowChartWhy:
+    'The line of ovenbird against the line of the other controller. Where they drift apart the gap is marked, so you can see when and how far they differed.',
+  shadowEpisodesLead: 'The longest stretches in which the two disagreed.',
+  shadowEpisodesWhy:
+    'An episode is a period in which the gap stayed above the limit. Look at the biggest ones to learn why ovenbird chose differently.',
+  shadowDaysLead: 'The same comparison, day by day.',
+  shadowDaysWhy:
+    'One row per day with the mean and largest gap and the hours over the limit. A day with a high value deserves a closer look.',
 };

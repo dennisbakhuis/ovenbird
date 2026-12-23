@@ -487,4 +487,61 @@ export const fields = {
   'cfg.control_summer_power_off.label': 'Switch the pump off in summer',
   'cfg.control_summer_power_off.help':
     'While the summer switch is on, ovenbird switches the pump off and on again when it ends. Uses the shortest times of the wood-stove block. The pump keeps its own frost protection while it has power.',
+  'cfg.command_daily_budget.help':
+    'The most commands ovenbird may send to the pump per day (UTC). When the budget is used up, ovenbird raises an alarm and stops sending until the next day.',
+  'cfg.command_escalation_factor.help':
+    'The second hold within the escalation window lasts this many times the normal hold. Repeated trouble makes ovenbird wait longer.',
+  'cfg.command_escalation_hours.help':
+    'The time window, in hours, in which repeated holds count together and get longer.',
+  'cfg.command_hold_s.help':
+    'How long ovenbird stays quiet, in seconds, after a command failed verification or someone else changed the pump setting.',
+  'cfg.command_latch_after.help':
+    'After this many incidents within the escalation window the hold stays on until an administrator releases it.',
+  'cfg.command_max_retries.help':
+    'How many times a command is sent again when the pump does not confirm it, before it counts as failed and a hold starts.',
+  'cfg.command_min_spacing_s.help':
+    'The shortest time, in seconds, between two commands to the pump. It keeps the pump from being flooded.',
+  'cfg.command_setpoint_register.help':
+    'The HeishaMon command that carries the water temperature ovenbird sets. Change it only if your pump needs another register.',
+  'cfg.command_verify_timeout_s.help':
+    'How long, in seconds, ovenbird waits for the pump to report a command back before it tries again.',
+  'cfg.control_cycling_decrease_headroom_k.help':
+    'Extra distance in K to the stop limit that a lowering must keep, so small outlet jitter cannot flip the setpoint up and down.',
+  'cfg.control_envelope_above_k.help':
+    'How far in K the water setpoint may sit above the heating curve before the safety envelope stops it.',
+  'cfg.control_envelope_below_k.help':
+    'How far in K the water setpoint may sit below the heating curve before the safety envelope stops it.',
+  'cfg.control_feedback_max_integration_step_s.help':
+    'The longest time step in seconds the room correction adds up in one go, so a gap in the readings cannot cause a jump.',
+  'cfg.control_ramp_below_outlet_k.help':
+    'How far in K below the current outlet temperature the slow start holds the setpoint, so the compressor stays near its lowest speed.',
+  'cfg.control_room_crosscheck_sustain_s.help':
+    'How long, in seconds, the two room signals must disagree before the room value is called implausible and room correction stops.',
+  'cfg.control_room_crosscheck_tau_s.help':
+    "Smoothing time in seconds of the offset ovenbird learns between the room sensor and the pump's own room value.",
+  'cfg.control_room_crosscheck_threshold_k.help':
+    "How many K the room sensor and the pump's room value may differ, after the learned offset, before it counts as a disagreement.",
+  'cfg.control_room_decay_start_s.help':
+    'Time in seconds a room value may stay unchanged before its say in cooling decisions starts to fade out.',
+  'cfg.control_state_max_age_s.help':
+    'A saved controller state older than this many seconds is not restored after a restart; the controller starts fresh.',
+  'cfg.ha_entities.help':
+    'Extra Home Assistant entities to read, next to the ones your settings already use. Set in the environment, as a comma-separated list.',
+  'cfg.history_min_free_mb.help':
+    'History writing pauses while the data disk has less than this many MB free, so the disk never runs full.',
+  'cfg.history_queue_size.help':
+    'How many samples wait to be written to history. When the queue is full the oldest samples are dropped; alarms and decisions are never dropped.',
+  'cfg.history_snapshot_hours.help':
+    'How often, in hours, ovenbird writes a consistent copy of the history database for backups. Empty means no copy.',
+  'cfg.safety_defrost_max_s.help':
+    'A defrost that lasts longer than this many seconds raises a warning.',
+  'cfg.safety_flow_sustain_s.help':
+    'How long, in seconds, the flow must stay below the minimum while the compressor runs before a critical alarm is raised.',
+  'cfg.safety_interval_s.help': 'How often, in seconds, the safety monitor checks the pump.',
+  'cfg.safety_min_flow_lpm.help':
+    'The lowest water flow in litres per minute that is fine while the compressor runs. Lower for long enough raises a critical alarm.',
+  'cfg.safety_outlet_margin_k.help':
+    'How many K the outlet temperature may exceed the highest allowed supply temperature before the outlet-too-hot alarm starts counting.',
+  'cfg.safety_outlet_sustain_s.help':
+    'How long, in seconds, the outlet must stay too hot before a critical alarm is raised.',
 };
