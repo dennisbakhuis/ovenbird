@@ -72,7 +72,7 @@ export const fields: Record<keyof typeof en, string> = {
     'Het meeste dat de ruimtecorrectie van de stooklijn mag aftrekken, in K, en ook het meeste dat ze mag optellen zolang er geen grens omhoog is ingesteld.',
   'cfg.control_feedback_upper_limit_k.label': 'Correctiegrens omhoog',
   'cfg.control_feedback_upper_limit_k.help':
-    'Het meeste dat de ruimtecorrectie bij de stooklijn mag optellen als de kamer te koud is, in K (tot 15). Leeg gebruikt de correctiegrens. HeishaMoNR verhoogt het water tot ongeveer 15 K als een kamer veel te koud is; boven 5 K is de pro-modus voor pompinstellingen nodig (Instellingen → Bescherming) en wordt om bevestiging gevraagd. De pro-modus kan niet uit zolang deze grens boven 5 K staat. De maximale aanvoertemperatuur en de veiligheidsband blijven gelden.',
+    'Het meeste dat de ruimtecorrectie bij de stooklijn mag optellen als de kamer te koud is, in K (tot 15). Leeg gebruikt de correctiegrens. HeishaMoNR verhoogt het water tot ongeveer 15 K als een kamer veel te koud is; boven 5 K is de pro-modus voor pompinstellingen nodig (Instellingen → Pompbescherming) en wordt om bevestiging gevraagd. De pro-modus kan niet uit zolang deze grens boven 5 K staat. De maximale aanvoertemperatuur en de veiligheidsband blijven gelden.',
   'cfg.control_feedback_integral_limit_k.label': 'Integratiegrens',
   'cfg.control_feedback_integral_limit_k.help':
     'Het meeste dat het integrerende deel mag bijdragen, in K. Het kan niet boven de correctiegrens uitkomen.',

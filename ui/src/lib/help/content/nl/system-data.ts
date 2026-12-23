@@ -24,7 +24,7 @@ export const topic: HelpTopic = {
       id: 'presets',
       kind: 'do',
       title: 'Kort, Standaard, Lang of Onbeperkt',
-      body: 'Instellingen → Data biedt vier keuzes, elk met de grootte die de database ermee bereikt. **Kort** bewaart ongeveer een maand detail, **Standaard** (de standaard) 90 dagen minuutdata, **Lang** een jaar detail, **Onbeperkt** alles. De kwartier- en uurgemiddelden blijven altijd, behalve bij Kort. Waarden die bij geen ervan passen heten **Eigen keuze**; de vijf velden onder **Geavanceerd** stellen elke resolutie apart in.',
+      body: 'Instellingen → Data & back-up biedt vier keuzes, elk met de grootte die de database ermee bereikt. **Kort** bewaart ongeveer een maand detail, **Standaard** (de standaard) 90 dagen minuutdata, **Lang** een jaar detail, **Onbeperkt** alles. De uurgemiddelden blijven in elke keuze altijd; de kwartiergemiddelden ook, behalve bij Kort (een jaar). Waarden die bij geen ervan passen heten **Eigen keuze**; de vijf velden onder **Geavanceerd** stellen elke resolutie apart in.',
     },
     {
       id: 'compact',
@@ -76,7 +76,7 @@ export const topic: HelpTopic = {
       id: 'yearly-switch',
       kind: 'do',
       title: 'Archief aan of uit',
-      body: 'De schakelaar op de kaart (of **Jaararchief** in Instellingen → Data) start of stopt het bevriezen van nieuwe maanden. Bewaarde maanden blijven tot je ze verwijdert. Schakelen vraagt de beheerderslogin. Weer aangezet haalt het archief eerst de maanden in die de historie nog heeft.',
+      body: 'De schakelaar op de kaart (of **Jaararchief** in Instellingen → Data & back-up) start of stopt het bevriezen van nieuwe maanden. Bewaarde maanden blijven tot je ze verwijdert. Schakelen vraagt de beheerderslogin. Weer aangezet haalt het archief eerst de maanden in die de historie nog heeft.',
       target: 'system/data.yearly-switch',
     },
     {

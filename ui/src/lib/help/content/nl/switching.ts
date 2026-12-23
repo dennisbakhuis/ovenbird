@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'mapping',
       kind: 'know',
       title: 'Waar je instellingen zitten',
-      body: '- **WAR** (weersafhankelijke regeling) → **Weersafhankelijke regeling** en haar [stooklijn](#/settings/heating?field=control_curve), met een eigen aan/uit-schakelaar\n- **RTC** (ruimtetemperatuurcorrectie) → ruimtecorrectie, bij [Verwarming](#/settings/heating?field=control_feedback_enabled), los aan of uit te zetten\n- **SoftStart** → **Zachte start**, bij [Pompbescherming](#/settings/protection)\n- **HEAT_SP_lower_limit** → **Minimale aanvoertemperatuur**, bij [Pompbescherming](#/settings/protection)\n- **NightReduction** → nog geen nachtverlaging; [Stille modus](#/settings/quiet) gaat alleen over geluid\n- **Pompsnelheid** (pump duty) → [Pompbescherming](#/settings/protection?field=control_pump_duty)\n\nImporteren kan niet: vul je waarden met de hand in.',
+      body: '- **WAR** (weersafhankelijke regeling) → **Weersafhankelijke regeling** en haar [stooklijn](#/settings/heating?field=control_curve), met een eigen aan/uit-schakelaar\n- **RTC** (ruimtetemperatuurcorrectie) → ruimtecorrectie, bij [Verwarming](#/settings/heating?field=control_feedback_enabled), los aan of uit te zetten\n- **SoftStart** → **Zachte start**, bij [Pompbescherming](#/settings/protection)\n- **HEAT_SP_lower_limit** → **Minimale aanvoertemperatuur**, bij [Pompbescherming](#/settings/protection)\n- **NightReduction** → nog geen nachtverlaging; [Stille modus](#/settings/quiet) gaat alleen over geluid\n- **Pompvermogen** (pump duty) → [Pompbescherming](#/settings/protection?field=control_pump_duty)\n\nImporteren kan niet: vul je waarden met de hand in.',
     },
     {
       id: 'curve',
@@ -41,7 +41,7 @@ export const topic: HelpTopic = {
     {
       id: 'import',
       q: 'Kan ovenbird de instellingen van mijn vorige regeling importeren?',
-      a: 'Nog niet. Vul je waarden met de hand in: de WAR-punten bij [Stooklijn](#/settings/heating?field=control_curve), je kamerdoel bij [Comfort & afwezig](#/settings/comfort), de waarden voor de pompsnelheid bij [Pompbescherming](#/settings/protection?field=control_pump_duty).',
+      a: 'Nog niet. Vul je waarden met de hand in: de WAR-punten bij [Stooklijn](#/settings/heating?field=control_curve), je kamerdoel bij [Comfort & afwezig](#/settings/comfort), de waarden voor het pompvermogen bij [Pompbescherming](#/settings/protection?field=control_pump_duty).',
     },
     {
       id: 'both',
@@ -55,8 +55,8 @@ export const topic: HelpTopic = {
     },
     {
       id: 'defrost-duty',
-      q: 'Waarom stuurt ovenbird geen pompsnelheid tijdens het ontdooien?',
-      a: 'Tijdens het ontdooien kiest de pomp haar eigen pompsnelheid en negeert ze de instelling. ovenbird stuurt dan niets en zet zijn waarde daarna weer.',
+      q: 'Waarom stuurt ovenbird geen pompvermogen tijdens het ontdooien?',
+      a: 'Tijdens het ontdooien kiest de pomp haar eigen pompvermogen en negeert ze de instelling. ovenbird stuurt dan niets en zet zijn waarde daarna weer.',
     },
   ],
   related: ['start', 'settings/curve', 'settings/room', 'settings/behaviour'],

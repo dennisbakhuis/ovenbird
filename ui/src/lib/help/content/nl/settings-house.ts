@@ -13,7 +13,7 @@ export const topic: HelpTopic = {
       body: 'Vul het verwarmde vloeroppervlak in m² in: de ruimtes die de warmtepomp verwarmt. Een ruwe schatting is goed genoeg.',
       steps: [
         'Typ de oppervlakte in **Verwarmd vloeroppervlak**.',
-        'Kies **Bekijken en toepassen** in de balk onderaan.',
+        'Kies **Controleren en toepassen** in de balk onderaan.',
       ],
       target: 'settings/house.area',
     },

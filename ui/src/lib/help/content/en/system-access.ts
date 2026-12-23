@@ -49,7 +49,7 @@ export const topic: HelpTopic = {
       id: 'auth-off-refusals',
       kind: 'know',
       title: 'When login off still refuses',
-      body: 'Even with the login off, ovenbird refuses a request when:\n\n- it carries a forwarding header (such as `X-Forwarded-For`) from a peer that is not a trusted proxy: a reverse proxy has a private address itself, so a public route through it would otherwise look local. The refusal says to set the trusted proxies;\n- it comes from a trusted proxy but has no `X-Forwarded-For`, or the forwarded client is not on the local network;\n- the `Host` is not a local IP address, a single-label or local-only name (`.local`, `.lan`, `.home.arpa`, `.internal`) or the host of an allowed origin. That keeps a foreign web page from reaching ovenbird through DNS rebinding.\n\nChanging requests also keep the same-origin rules, so a foreign web page in a browser on your network cannot act on ovenbird.',
+      body: 'Even with the login off, ovenbird refuses a request when:\n\n- it carries a forwarding header (such as `X-Forwarded-For`) from a peer that is not a trusted proxy: a reverse proxy has a private address itself, so a public route through it would otherwise look local. The refusal says to set the trusted proxies;\n- it comes from a trusted proxy but has no `X-Forwarded-For`, or the forwarded client is not on the local network;\n- the `Host` is not a local IP address, a single-label or local-only name (`.local`, `.lan`, `.home.arpa`, `.internal`, `.localdomain`) or the host of an allowed origin. That keeps a foreign web page from reaching ovenbird through DNS rebinding. If you open ovenbird directly (no reverse proxy), you can skip this.\n\nChanging requests also keep the same-origin rules, so a foreign web page in a browser on your network cannot act on ovenbird.',
     },
     {
       id: 'auth-off-keys',
@@ -61,7 +61,7 @@ export const topic: HelpTopic = {
       id: 'proxies',
       kind: 'know',
       title: 'Trusted proxies',
-      body: 'Behind a reverse proxy every request arrives from the proxy’s address, so the lockout, the audit log and the connection limits would treat all visitors as one. `OVENBIRD_TRUSTED_PROXIES` lists the proxy (an address or a network, comma-separated). Only for requests from those addresses ovenbird takes the visitor from the right-most `X-Forwarded-For` entry that is not itself a trusted proxy; from anywhere else the header is ignored, so nobody can pick their own address. Your proxy must add that header (Traefik and Caddy do; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). List only proxies you run: a trusted address can claim to be any visitor. The public address of the proxy goes in `OVENBIRD_HTTP_ALLOWED_ORIGINS`, so the browser’s changes and live connection are accepted.',
+      body: 'Behind a reverse proxy every request arrives from the proxy’s address, so the lockout, the audit log and the connection limits would treat all visitors as one. `OVENBIRD_TRUSTED_PROXIES` lists the proxy (an address or a network, comma-separated). Only for requests from those addresses ovenbird takes the visitor from the right-most `X-Forwarded-For` entry that is not itself a trusted proxy; from anywhere else the header is ignored, so nobody can pick their own address. Your proxy must add that header (Traefik and Caddy do; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). List only proxies you run: a trusted address can claim to be any visitor. The public address of the proxy goes in `OVENBIRD_HTTP_ALLOWED_ORIGINS`, so the browser’s changes and live connection are accepted. If you open ovenbird directly (no reverse proxy), you can skip this.',
     },
     {
       id: 'ingress',
@@ -73,7 +73,7 @@ export const topic: HelpTopic = {
       id: 'lockout',
       kind: 'know',
       title: 'Lockout after wrong passwords',
-      body: 'Wrong passwords, tokens and keys are counted per source and user name; an IPv6 visitor counts by its /64 network, since one household owns a whole /64. Enough failures lock that source until the failures lapse after 15 minutes: even the right password then gets a refusal (429), so the lockout never tells a right password from a wrong one. A valid token or key is always served.\n\nA user name is deliberately never locked across all sources, or anyone could lock the administrator out. Instead, when the administrator name fails from 20 or more sources within an hour, ovenbird logs a warning once an hour that someone may be guessing the password.',
+      body: 'Wrong passwords, tokens and keys are counted per source and user name; an IPv6 visitor counts by its /64 network, since one household owns a whole /64. Enough failures lock that source: from the fifth wrong try the wait starts at 1 second and doubles with every further failure, up to at most 5 minutes, and the count is forgotten after 15 minutes without a failure. Even the right password then gets a refusal (429), so the lockout never tells a right password from a wrong one. A valid token or key is always served.\n\nA user name is deliberately never locked across all sources, or anyone could lock the administrator out. Instead, when the administrator name fails from 20 or more sources within an hour, ovenbird logs a warning once an hour that someone may be guessing the password.',
     },
     {
       id: 'env-only',
@@ -147,7 +147,7 @@ export const topic: HelpTopic = {
     {
       id: 'locked-out',
       q: 'I am locked out. What now?',
-      a: 'Wait about 15 minutes: the lockout lapses by itself. Meanwhile a valid key or token still works. If you forgot the administrator password, set a new `OVENBIRD_ADMIN_PASSWORD` where ovenbird is started and restart it.',
+      a: 'Wait up to 5 minutes: the lockout lapses by itself (the wait never grows past that, and the count is forgotten after 15 minutes without a failure). Meanwhile a valid key or token still works. If you forgot the administrator password, set a new `OVENBIRD_ADMIN_PASSWORD` where ovenbird is started and restart it.',
     },
     {
       id: 'why-read',

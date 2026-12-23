@@ -70,7 +70,8 @@ export const activity: Record<keyof typeof en, string> = {
   cmdDetailNotApplied: 'niet doorgevoerd, de pomp meldt {value}',
   cmdDetailFailedAfter: 'niet doorgevoerd na {n} pogingen, de pomp meldt {value}',
   cmdDetailPaused: 'niet verstuurd: ovenbird is uitgezet',
-  cmdDetailDefrostDuty: 'niet verstuurd: tijdens het ontdooien regelt de pomp zelf de pompsnelheid',
+  cmdDetailDefrostDuty:
+    'niet verstuurd: tijdens het ontdooien regelt de pomp zelf het pompvermogen',
   cmdAttempt: 'poging {n}',
   cmdOpen: 'Nog niet afgerond.',
   hideSteps: 'Stappen verbergen',

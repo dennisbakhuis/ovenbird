@@ -10,7 +10,7 @@ export const topic: HelpTopic = {
       id: 'tabs',
       kind: 'see',
       title: 'De vier tabs',
-      body: '- [Jij en de login](#/advanced/access): je rol, of de login aan staat, de beheerder, vertrouwde proxy’s en de poorten die de warmtepomp bewaken. Alleen lezen.\n- [API-sleutels](#/advanced/access/keys): maak en trek de sleutels in die scripts en assistenten gebruiken.\n- [API](#/advanced/access/api): het adres, hoe je je aanmeldt, de WebSocket en een overzicht van elk endpoint.\n- [AI-assistent (MCP)](#/advanced/access/mcp): wat een assistent kan, en een sleutel met kant-en-klare installatiecommando’s.\n\nHet kleine label in de bovenbalk toont je rol (**admin**, **operate**, **read**) of **login uit**; het opent deze pagina.',
+      body: '- [Jij en de login](#/advanced/access): je rol, of de login aan staat, de beheerder, vertrouwde proxy’s en de poorten die de warmtepomp bewaken. Alleen lezen.\n- [API-sleutels](#/advanced/access/keys): maak en trek de sleutels in die scripts en assistenten gebruiken.\n- [API](#/advanced/access/api): het adres, hoe je je aanmeldt, de WebSocket en een overzicht van elk endpoint.\n- [AI-assistent (MCP)](#/advanced/access/mcp): wat een assistent kan, en een sleutel met kant-en-klare installatiecommando’s.\n\nHet kleine label in de bovenbalk toont je rol (**beheer**, **bedienen**, **lezen**) of **login uit**; het opent deze pagina.',
       target: 'system/access.tabs',
     },
     {
@@ -49,7 +49,7 @@ export const topic: HelpTopic = {
       id: 'auth-off-refusals',
       kind: 'know',
       title: 'Wanneer login uit toch weigert',
-      body: 'Ook met de login uit weigert ovenbird een verzoek als:\n\n- het een doorstuurheader (zoals `X-Forwarded-For`) heeft van een peer die geen vertrouwde proxy is: een reverse proxy heeft zelf een privéadres, dus een publieke route erdoor zou anders lokaal lijken. De weigering zegt dat je de vertrouwde proxy’s moet instellen;\n- het van een vertrouwde proxy komt maar geen `X-Forwarded-For` heeft, of de doorgestuurde client niet op het lokale netwerk zit;\n- de `Host` geen lokaal IP-adres is, geen naam van één label of alleen-lokale naam (`.local`, `.lan`, `.home.arpa`, `.internal`) en niet de host van een toegestane oorsprong. Zo kan een vreemde webpagina ovenbird niet via DNS-rebinding bereiken.\n\nVerzoeken die iets wijzigen houden ook de same-origin-regels, dus een vreemde webpagina in een browser op je netwerk kan niets doen met ovenbird.',
+      body: 'Ook met de login uit weigert ovenbird een verzoek als:\n\n- het een doorstuurheader (zoals `X-Forwarded-For`) heeft van een peer die geen vertrouwde proxy is: een reverse proxy heeft zelf een privéadres, dus een publieke route erdoor zou anders lokaal lijken. De weigering zegt dat je de vertrouwde proxy’s moet instellen;\n- het van een vertrouwde proxy komt maar geen `X-Forwarded-For` heeft, of de doorgestuurde client niet op het lokale netwerk zit;\n- de `Host` geen lokaal IP-adres is, geen naam van één label of alleen-lokale naam (`.local`, `.lan`, `.home.arpa`, `.internal`, `.localdomain`) en niet de host van een toegestane oorsprong. Zo kan een vreemde webpagina ovenbird niet via DNS-rebinding bereiken. Open je ovenbird rechtstreeks (zonder reverse proxy), dan kun je dit overslaan.\n\nVerzoeken die iets wijzigen houden ook de same-origin-regels, dus een vreemde webpagina in een browser op je netwerk kan niets doen met ovenbird.',
     },
     {
       id: 'auth-off-keys',
@@ -61,7 +61,7 @@ export const topic: HelpTopic = {
       id: 'proxies',
       kind: 'know',
       title: 'Vertrouwde proxy’s',
-      body: 'Achter een reverse proxy komt elk verzoek van het adres van de proxy, dus de blokkade, het auditlogboek en de verbindingslimieten zouden alle bezoekers als één zien. `OVENBIRD_TRUSTED_PROXIES` noemt de proxy (een adres of netwerk, kommagescheiden). Alleen voor verzoeken van die adressen neemt ovenbird de bezoeker uit de meest rechtse `X-Forwarded-For`-regel die zelf geen vertrouwde proxy is; van elders wordt de header genegeerd, zodat niemand zijn eigen adres kan kiezen. Je proxy moet die header toevoegen (Traefik en Caddy doen dat; nginx heeft `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` nodig). Noem alleen proxy’s die je zelf beheert: een vertrouwd adres kan elke bezoeker beweren te zijn. Het publieke adres van de proxy hoort in `OVENBIRD_HTTP_ALLOWED_ORIGINS`, zodat wijzigingen en de live verbinding van de browser worden geaccepteerd.',
+      body: 'Achter een reverse proxy komt elk verzoek van het adres van de proxy, dus de blokkade, het auditlogboek en de verbindingslimieten zouden alle bezoekers als één zien. `OVENBIRD_TRUSTED_PROXIES` noemt de proxy (een adres of netwerk, kommagescheiden). Alleen voor verzoeken van die adressen neemt ovenbird de bezoeker uit de meest rechtse `X-Forwarded-For`-regel die zelf geen vertrouwde proxy is; van elders wordt de header genegeerd, zodat niemand zijn eigen adres kan kiezen. Je proxy moet die header toevoegen (Traefik en Caddy doen dat; nginx heeft `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` nodig). Noem alleen proxy’s die je zelf beheert: een vertrouwd adres kan elke bezoeker beweren te zijn. Het publieke adres van de proxy hoort in `OVENBIRD_HTTP_ALLOWED_ORIGINS`, zodat wijzigingen en de live verbinding van de browser worden geaccepteerd. Open je ovenbird rechtstreeks (zonder reverse proxy), dan kun je dit overslaan.',
     },
     {
       id: 'ingress',
@@ -73,7 +73,7 @@ export const topic: HelpTopic = {
       id: 'lockout',
       kind: 'know',
       title: 'Blokkade na foute wachtwoorden',
-      body: 'Foute wachtwoorden, tokens en sleutels worden geteld per bron en gebruikersnaam; een IPv6-bezoeker telt per /64-netwerk, omdat één huishouden een hele /64 heeft. Genoeg mislukkingen blokkeren die bron totdat de mislukkingen na 15 minuten vervallen: ook het goede wachtwoord krijgt dan een weigering (429), zodat de blokkade nooit een goed van een fout wachtwoord onderscheidt. Een geldig token of een geldige sleutel wordt altijd bediend.\n\nEen gebruikersnaam wordt bewust nooit over alle bronnen geblokkeerd, anders kan iedereen de beheerder buitensluiten. In plaats daarvan logt ovenbird eens per uur één waarschuwing dat iemand het wachtwoord kan raden, als de beheerdersnaam binnen een uur vanaf 20 of meer bronnen faalt.',
+      body: 'Foute wachtwoorden, tokens en sleutels worden geteld per bron en gebruikersnaam; een IPv6-bezoeker telt per /64-netwerk, omdat één huishouden een hele /64 heeft. Genoeg mislukkingen blokkeren die bron: vanaf de vijfde foute poging begint het wachten bij 1 seconde en verdubbelt het bij elke volgende mislukking, tot hooguit 5 minuten, en de teller wordt vergeten na 15 minuten zonder mislukking. Ook het goede wachtwoord krijgt dan een weigering (429), zodat de blokkade nooit een goed van een fout wachtwoord onderscheidt. Een geldig token of een geldige sleutel wordt altijd bediend.\n\nEen gebruikersnaam wordt bewust nooit over alle bronnen geblokkeerd, anders kan iedereen de beheerder buitensluiten. In plaats daarvan logt ovenbird eens per uur één waarschuwing dat iemand het wachtwoord kan raden, als de beheerdersnaam binnen een uur vanaf 20 of meer bronnen faalt.',
     },
     {
       id: 'env-only',
@@ -147,7 +147,7 @@ export const topic: HelpTopic = {
     {
       id: 'locked-out',
       q: 'Ik ben buitengesloten. Wat nu?',
-      a: 'Wacht ongeveer 15 minuten: de blokkade verloopt vanzelf. Een geldige sleutel of een geldig token werkt intussen gewoon. Ben je het beheerderswachtwoord vergeten, stel dan een nieuw `OVENBIRD_ADMIN_PASSWORD` in waar ovenbird wordt gestart en start opnieuw.',
+      a: 'Wacht hooguit 5 minuten: de blokkade verloopt vanzelf (het wachten wordt nooit langer, en de teller wordt vergeten na 15 minuten zonder mislukking). Een geldige sleutel of een geldig token werkt intussen gewoon. Ben je het beheerderswachtwoord vergeten, stel dan een nieuw `OVENBIRD_ADMIN_PASSWORD` in waar ovenbird wordt gestart en start opnieuw.',
     },
     {
       id: 'why-read',

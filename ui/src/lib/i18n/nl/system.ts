@@ -179,7 +179,7 @@ export const system: Record<keyof typeof en, string> = {
     'De laatste melding is op een kanaal niet verstuurd. Controleer de instellingen en de internetverbinding.',
   notifyPending: '{n} meldingen wachten nog om verstuurd te worden',
   notifyDelivery: 'Bezorging',
-  notifyVerdictDeadman: 'De waakhond-ping mislukt: niemand zou merken dat ovenbird stopt.',
+  notifyVerdictDeadman: 'De waakhondping mislukt: niemand zou merken dat ovenbird stopt.',
   notifyVerdictUntested:
     'Ingesteld, maar nooit getest. Stuur een test om zeker te weten dat hij aankomt.',
   notifyVerdictNoDeadman:
@@ -189,7 +189,7 @@ export const system: Record<keyof typeof en, string> = {
   notifyNever: 'nooit',
   notifyTestOk: 'aangekomen',
   notifyTestBad: 'mislukt',
-  notifyDeadman: 'Waakhond-ping',
+  notifyDeadman: 'Waakhondping',
   notifyDeadmanOk: 'gezond',
   notifyDeadmanBad: 'mislukt',
   notifyDeadmanAt: '{server}, laatst gelukt {last}',
@@ -200,7 +200,7 @@ export const system: Record<keyof typeof en, string> = {
   notifyTestNotConfigured: 'Niets te testen: er is geen meldkanaal ingesteld.',
   notifyTestForbidden: 'Voor een test is het bedieningstoken of een beheerder nodig.',
   notifyWhere:
-    'Telegram en Home Assistant stel je in bij Instellingen. ntfy en de waakhond-ping stel je in bij de add-on-opties of de omgeving.',
+    'Telegram en Home Assistant stel je in bij Instellingen. ntfy en de waakhondping stel je in bij de add-on-opties of de omgeving.',
   safetyNetTitle: 'Vangnet',
   safetyNetMissing:
     'Deze service geeft het vangnet nog niet door. Werk ovenbird bij om het te zien.',

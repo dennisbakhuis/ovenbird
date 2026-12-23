@@ -214,7 +214,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Regeling teruggeven',
     short:
       'De pomp teruggeven: ovenbird stopt, zet de pompinstellingen terug die hij bij de overstap aantrof en blijft uitgezet.',
-    body: 'Bij de overstap legt ovenbird de watertemperatuur, de pompsnelheid en het fluisterniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna uitgezet, zodat een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Overstap](#/advanced/golive).',
+    body: 'Bij de overstap legt ovenbird de watertemperatuur, het pompvermogen en het stilteniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna uitgezet, zodat een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Overstap](#/advanced/golive).',
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['release control', 'terugzetten', 'rollback', 'teruggeven', 'fallback'],
   },
@@ -293,7 +293,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Waakhondping',
     short:
       'Een oproep die ovenbird elke paar minuten doet zolang het gezond is, zodat een externe dienst je waarschuwt als de oproepen stoppen.',
-    body: 'Ook wel dead-man-ping genoemd. Het is de enige melding die werkt als ovenbird zelf gestopt is. Stel hem in bij [Instellingen → Meldingen](#/settings/alerts).',
+    body: 'Ook wel dead-man-ping genoemd. Het is de enige melding die werkt als ovenbird zelf gestopt is. Stel hem in bij [Instellingen → Alarmen & meldingen](#/settings/alerts).',
     related: ['alarm'],
     aliases: ['watchdog', 'dead-man', 'deadman', 'hartslag', 'healthchecks'],
   },

@@ -280,7 +280,7 @@ export const trial = {
   trialChecklistWhy:
     'The go-live checklist: everything that must be true before ovenbird takes over from the other controller. Each line says what was measured and where to fix it.',
   trialCriteriaWhy:
-    'The numbers the trial is judged on, such as the days compared and the largest gap. Green means the criterion is met.',
+    'The numbers the trial is judged on, room average and lowest, short runs, pump errors, writes per day and water target changes. Green means the criterion is met.',
   trialReleaseWhy:
     'How to hand the pump back to the other controller if you want to stop. Rehearse it once before go-live, so you know it works.',
   trialRunsWhy:

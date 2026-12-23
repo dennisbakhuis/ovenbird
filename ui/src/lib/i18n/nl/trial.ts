@@ -52,8 +52,8 @@ export const trial: Record<keyof typeof en, string> = {
   trialMsg_notifications_test_failed: 'De laatste testmelding is mislukt',
   trialMsg_notifications_delivery_failed: 'De laatste melding is niet verstuurd',
   trialMsg_notifications_no_test: 'Nog geen testmelding verstuurd',
-  trialMsg_notifications_no_deadman: 'Geen waakhond-ping ingesteld (optioneel)',
-  trialMsg_notifications_deadman_pending: 'De waakhond-ping is nog niet gelukt',
+  trialMsg_notifications_no_deadman: 'Geen waakhondping ingesteld (optioneel)',
+  trialMsg_notifications_deadman_pending: 'De waakhondping is nog niet gelukt',
   trialMsg_rollback_rehearsal_ok: 'Geoefend in {duration}',
   trialMsg_rollback_rehearsal_fail: 'Nog niet geoefend',
   trialMsg_rollback_rehearsal_incomplete: 'De laatste oefening zette niet alles terug',
@@ -289,7 +289,7 @@ export const trial: Record<keyof typeof en, string> = {
   trialChecklistWhy:
     'De overstapchecklist: alles wat waar moet zijn voordat ovenbird overneemt van de andere regeling. Elke regel zegt wat is gemeten en waar je het herstelt.',
   trialCriteriaWhy:
-    'De cijfers waarop de proef wordt beoordeeld, zoals het aantal vergeleken dagen en het grootste verschil. Groen betekent dat aan het criterium is voldaan.',
+    'De cijfers waarop de proef wordt beoordeeld, kamergemiddelde en laagste kamertemperatuur, korte runs, pompstoringen, schrijfacties per dag en wijzigingen van de watertemperatuur. Groen betekent dat aan het criterium is voldaan.',
   trialReleaseWhy:
     'Hoe je de pomp teruggeeft aan de andere regeling als je wilt stoppen. Oefen dit één keer voor de overstap, zodat je weet dat het werkt.',
   trialRunsWhy:

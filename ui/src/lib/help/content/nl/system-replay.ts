@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'period',
       kind: 'do',
       title: 'Kies een periode',
-      body: 'Kies **24 u**, **7 dagen**, **30 dagen** of **Zelf kiezen**. De strook toont een vakje per dag: hoe voller het vakje, hoe meer beslissingen van die dag zijn opgeslagen. Tik op een dag om alleen die dag na te spelen. Beslissingen ouder dan hun bewaartermijn (Instellingen → Data) zijn weg en vallen niet na te spelen.',
+      body: 'Kies **24 u**, **7 dagen**, **30 dagen** of **Zelf kiezen**. De strook toont een vakje per dag: hoe voller het vakje, hoe meer beslissingen van die dag zijn opgeslagen. Tik op een dag om alleen die dag na te spelen. Beslissingen ouder dan hun bewaartermijn (Instellingen → Data & back-up) zijn weg en vallen niet na te spelen.',
       target: 'system/replay.period',
     },
     {

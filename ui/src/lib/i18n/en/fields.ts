@@ -70,7 +70,7 @@ export const fields = {
     'The most the room correction may take off the heating curve, in K, and also the most it may add unless an upward limit is set.',
   'cfg.control_feedback_upper_limit_k.label': 'Upward correction limit',
   'cfg.control_feedback_upper_limit_k.help':
-    'The most the room correction may add to the heating curve when the room is too cold, in K (up to 15). Empty uses the correction limit. HeishaMoNR raises the water by up to about 15 K when a room is far too cold; above 5 K needs pro mode for pump settings (Settings → Protection) and you are asked to confirm. Pro mode cannot be switched off while this limit is above 5 K. The maximum supply temperature and the safety band still apply.',
+    'The most the room correction may add to the heating curve when the room is too cold, in K (up to 15). Empty uses the correction limit. HeishaMoNR raises the water by up to about 15 K when a room is far too cold; above 5 K needs pro mode for pump settings (Settings → Pump protection) and you are asked to confirm. Pro mode cannot be switched off while this limit is above 5 K. The maximum supply temperature and the safety band still apply.',
   'cfg.control_feedback_integral_limit_k.label': 'Integral limit',
   'cfg.control_feedback_integral_limit_k.help':
     'The most the integral part may contribute, in K. It cannot exceed the correction limit.',

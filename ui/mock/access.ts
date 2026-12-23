@@ -28,6 +28,10 @@ export interface MockResult {
   body: unknown;
 }
 
+const RESERVED_IN_NAME = ' from ';
+
+const nameKey = (name: string) => name.normalize('NFKC').toLocaleLowerCase();
+
 const iso = (ms: number) => new Date(ms).toISOString();
 
 function key(
@@ -113,8 +117,14 @@ export function createKey(keys: MockKey[], body: Record<string, unknown>, now: n
   if (Object.keys(body).some((field) => !known.includes(field)))
     return refuse(422, 'unknown_field', 'unknown field');
   const name = body['name'];
-  if (typeof name !== 'string' || name.length < 1 || name.length > 64 || name !== name.trim())
-    return refuse(422, 'name_invalid', 'name must be 1 to 64 characters');
+  if (
+    typeof name !== 'string' ||
+    name.length < 1 ||
+    name.length > 64 ||
+    name !== name.trim() ||
+    name.toLowerCase().includes(RESERVED_IN_NAME)
+  )
+    return refuse(422, 'name_invalid', 'name must be 1 to 64 characters without " from "');
   if (body['role'] !== 'read' && body['role'] !== 'operate')
     return refuse(422, 'role_invalid', 'role must be read or operate');
   if (body['purpose'] !== 'api' && body['purpose'] !== 'mcp')
@@ -123,7 +133,7 @@ export function createKey(keys: MockKey[], body: Record<string, unknown>, now: n
   if (days !== null && (!Number.isInteger(days) || (days as number) < 1 || (days as number) > 3650))
     return refuse(422, 'expiry_invalid', 'expires_in_days must be 1 to 3650');
   const live = keys.filter((entry) => entry.state !== 'revoked');
-  if (live.some((entry) => entry.name.toLowerCase() === name.toLowerCase()))
+  if (live.some((entry) => nameKey(entry.name) === nameKey(name)))
     return refuse(409, 'name_taken', 'a key with this name exists');
   if (live.length >= MAX_ACTIVE) return refuse(409, 'key_limit', 'too many keys');
   const secret = `ovb_${randomBytes(32).toString('base64url')}`;
@@ -166,7 +176,7 @@ export function listKeys(keys: MockKey[], scenario: Scenario) {
   return {
     keys,
     environment: envTokens(scenario),
-    active: keys.filter((entry) => entry.state === 'active').length,
+    active: keys.filter((entry) => entry.state !== 'revoked').length,
     max_active: MAX_ACTIVE,
   };
 }
@@ -192,7 +202,7 @@ export function makeAccess(scenario: Scenario) {
       auth: off ? 'off' : 'on',
       admin_configured: true,
       admin_password: off ? 'unset' : 'set',
-      admin_username: admin ? (off ? null : 'admin') : null,
+      admin_username: admin ? 'admin' : null,
       ingress: false,
       trusted_proxies: off ? [] : ['192.168.1.2'],
       env: {

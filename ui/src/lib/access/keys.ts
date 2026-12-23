@@ -25,13 +25,13 @@ const KNOWN_REFUSALS = [
  * ----------
  * choice : ExpiryChoice
  *     The chosen option.
- * custom : string
- *     The text of the custom field.
+ * custom : string | number | null
+ *     The value of the custom field: text, or the number or null a number input binds.
  */
-export function expiryDays(choice: ExpiryChoice, custom: string): number | null {
+export function expiryDays(choice: ExpiryChoice, custom: string | number | null): number | null {
   if (choice === 'none') return null;
   if (choice !== 'custom') return Number(choice);
-  const days = Number(custom.trim());
+  const days = Number(String(custom ?? '').trim());
   return Number.isInteger(days) && days >= MIN_DAYS && days <= MAX_DAYS ? days : Number.NaN;
 }
 
