@@ -143,9 +143,11 @@ class Settings(
         ``on`` (default) or ``off``. Off serves every request from a loopback, private
         (RFC 1918), link-local or IPv6 ULA client as admin without credentials and refuses
         every other client with ``403``; only for an installation on a home network that is
-        never reachable from the internet. A local decision: environment or options file,
-        never the configuration store. Refused together with an admin password, a token or
-        the Home Assistant app.
+        never reachable from the internet. A local decision: environment only, never the
+        options file or the configuration store. Refused together with an admin password, a token or
+        the Home Assistant app. With authentication off a request carrying a forwarding header
+        (``X-Forwarded-For``, ``Forwarded``, ``X-Real-IP``, ``X-Forwarded-Host``) from a peer
+        outside ``trusted_proxies`` is refused with ``403``.
     trusted_proxies
         Reverse proxies (IP addresses or CIDR networks, comma-separated or a JSON list)
         whose ``X-Forwarded-For`` names the client: for a request from one of them the

@@ -13,8 +13,9 @@ installation serves one home: single-tenant. What ships: `packages/core`, `packa
 
 Deployment facts:
 - Standalone: the service refuses a non-loopback bind without an admin password, unless the
-  operator switched authentication off (`OVENBIRD_AUTH=off`, LAN only: local-network clients
-  act as admin, others get 403). It is reached on the LAN, or through a reverse proxy; it
+  operator switched authentication off (`OVENBIRD_AUTH=off`, environment only, LAN only:
+  local-network clients act as admin, others get 403, and so does a forwarded request from a
+  proxy outside `OVENBIRD_TRUSTED_PROXIES`). It is reached on the LAN, or through a reverse proxy; it
   trusts `X-Forwarded-For` only from the addresses in `OVENBIRD_TRUSTED_PROXIES` (empty by
   default) and never `X-Forwarded-Host`/`-Proto` outside ingress. Direct internet exposure
   without a proxy is not a supported setup (assumed), and never with authentication off.

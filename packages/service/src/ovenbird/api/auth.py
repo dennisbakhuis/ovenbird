@@ -64,6 +64,13 @@ LOCAL_NETWORKS: Final = tuple(
     for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fc00::/7")
 )
 LAN_SUFFIXES: Final = (".local", ".lan", ".home.arpa", ".internal", ".localdomain")
+FORWARDING_HEADERS: Final = frozenset(
+    {b"x-forwarded-for", b"forwarded", b"x-real-ip", b"x-forwarded-host"}
+)
+UNTRUSTED_PROXY_DETAIL: Final = (
+    "authentication is off and this request came through a proxy that is not trusted: "
+    "set OVENBIRD_TRUSTED_PROXIES to the proxy's address"
+)
 BEARER_KEY: Final = "\x00bearer"
 FINGERPRINT_BYTES: Final = 16
 TICKET_TTL_S: Final = 30.0
@@ -209,6 +216,11 @@ def _forwarded_hops(scope: Mapping[str, Any]) -> Iterator[str]:
     for key, value in scope.get("headers") or ():
         if key.lower() == b"x-forwarded-for":
             yield from bytes(value).decode("latin-1").split(",")
+
+
+def forwarded(scope: Mapping[str, Any]) -> bool:
+    """Whether a request carries a forwarding header (``X-Forwarded-For``, ``Forwarded``, ...)."""
+    return any(key.lower() in FORWARDING_HEADERS for key, _ in scope.get("headers") or ())
 
 
 def is_local_client(client: str) -> bool:
@@ -647,7 +659,9 @@ class BasicAuthMiddleware:
     (:func:`resolve_client`); it is stamped on the scope (:func:`scope_client`). With ``open``
     (authentication off) a request from a local-network client (:func:`is_local_client`)
     whose ``Host`` names a local machine (:func:`lan_host`) or an allowed origin is served
-    as admin; another client gets ``403``, another ``Host`` ``400``. With ``required``
+    as admin; another client gets ``403``, another ``Host`` ``400``, and a request with a
+    forwarding header from a peer outside ``trusted_proxies`` ``403`` (a reverse proxy has
+    a local address, so its route could otherwise be public). With ``required``
     (an admin password or app mode) requests without credentials get the ``401``
     challenge and do not count; without it they are served as ``read`` (a Basic header is
     then ignored, a wrong bearer token still refused). A WebSocket handshake with a valid
@@ -851,6 +865,10 @@ class BasicAuthMiddleware:
         source
             Resolved client address.
         """
+        trusted_peer = _within(parse_address(peer_address(scope)), self._proxies)
+        if not trusted_peer and forwarded(scope):
+            await _reject(send, scope, 403, UNTRUSTED_PROXY_DETAIL, [])
+            return
         if not is_local_client(source):
             detail = "authentication is off: only clients on the local network are served"
             await _reject(send, scope, 403, detail, [])

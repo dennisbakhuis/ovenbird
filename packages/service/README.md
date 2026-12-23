@@ -445,7 +445,7 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_HISTORY_SNAPSHOT_HOURS` | `6` | interval of the consistent `history.snapshot.db` copy used for backups |
 | `OVENBIRD_HTTP_ALLOWED_ORIGINS` | `[]` | extra browser origins allowed for the WebSocket (list a reverse proxy's public origin here) |
 | `OVENBIRD_TRUSTED_PROXIES` | `[]` | reverse proxies (addresses or CIDRs) whose `X-Forwarded-For` names the client: the right-most hop that is not a trusted proxy; ignored from every other address |
-| `OVENBIRD_AUTH` | `on` | `off` serves every loopback, private, link-local or ULA client as admin without a login and refuses others with `403`; LAN only, never port-forwarded; environment or options file only; refused with an admin password, a token or as the app (see `docs/deploy.md`) |
+| `OVENBIRD_AUTH` | `on` | `off` serves every loopback, private, link-local or ULA client as admin without a login and refuses others with `403`; LAN only, never port-forwarded; a forwarded request from a proxy outside `OVENBIRD_TRUSTED_PROXIES` gets `403`; environment only; refused with an admin password, a token or as the app (see `docs/deploy.md`) |
 | `OVENBIRD_INGRESS` | auto (on when `SUPERVISOR_TOKEN` is set) | HA app ingress mode: trust only the Supervisor ingress source without a password |
 | `OVENBIRD_UID` / `_GID` | `10001` / `10001` | user the launcher drops to after fixing `/data` ownership; run the container as this user directly (e.g. `user: "10001:10001"`, Kubernetes `runAsUser`) to skip the root phase |
 | `OVENBIRD_HISTORY_DECISION_DAYS` | `30` | retention of the decision and command logs |

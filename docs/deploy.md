@@ -127,7 +127,7 @@ Two kinds of settings:
 | `OVENBIRD_ADMIN_PASSWORD` | required for a non-loopback bind (secret), unless authentication is off (below); use at least 12 characters, a shorter one still starts but logs a warning and shows on Advanced → Health |
 | `OVENBIRD_HTTP_ALLOWED_ORIGINS` | the public origin behind a reverse proxy, e.g. `https://ovenbird.example` (the service does not trust `X-Forwarded-Host` or `-Proto`, so the browser's WebSocket and state-changing requests are checked against this list) |
 | `OVENBIRD_TRUSTED_PROXIES` | optional: the reverse proxy's address or network (CIDR, comma-separated), e.g. `10.0.0.5`. Only for requests from these addresses the client is taken from `X-Forwarded-For` (below); empty by default, so the header is ignored |
-| `OVENBIRD_AUTH` | `on` (default) or `off` for a LAN-only install without any login (below); environment or options file only |
+| `OVENBIRD_AUTH` | `on` (default) or `off` for a LAN-only install without any login (below); environment only, never the options file |
 | `OVENBIRD_CONFIG_SEED` | path of the seed file (below) |
 | `OVENBIRD_CONTROL_MODE`, `_ALLOW_COMMANDS`, `_COMMAND_BROKERS`, `_SIMULATION` | the shadow values above |
 | `OVENBIRD_NOTIFY_NTFY_URL` / `_NTFY_TOPIC` / `_NTFY_TOKEN`, `_DEADMAN_URL` | optional alarms and dead-man ping (optional, recommended; topic, token and URL are secrets) |
@@ -173,15 +173,24 @@ where everyone who can reach the service may control the heat pump anyway.
 
 Use it only when the service is reachable from your own network alone: never forward the
 port on your router or publish it through a public proxy route. The address check is a
-safety net, not a reason to expose it: behind a reverse proxy set `OVENBIRD_TRUSTED_PROXIES`,
-otherwise every request carries the proxy's private address and counts as local. Devices on
-a guest network or a VPN with a private address count as local too.
+safety net, not a reason to expose it. Devices on a guest network or a VPN with a private
+address count as local too.
+
+A reverse proxy has a private address itself, so its requests would look local. With
+authentication off the service therefore refuses (`403`, a WebSocket is closed with
+`1008`) every request that carries a forwarding header (`X-Forwarded-For`, `Forwarded`,
+`X-Real-IP` or `X-Forwarded-Host`) from a peer that is not in `OVENBIRD_TRUSTED_PROXIES`;
+the reason says to set it. With the proxy listed there, the forwarded client must be
+local, so a public route through it is refused while the same proxy still serves your LAN.
+A proxy that adds none of these headers is not recognised: make sure yours adds
+`X-Forwarded-For` (Traefik, nginx with `proxy_set_header`, Caddy).
 
 - A non-loopback bind (`OVENBIRD_HTTP_HOST=0.0.0.0`) needs no admin password then.
 - The service refuses to start when `OVENBIRD_AUTH=off` is combined with
   `OVENBIRD_ADMIN_PASSWORD`, `OVENBIRD_OPERATE_TOKEN` or `OVENBIRD_READ_TOKEN` (it would be
   unclear which you meant) and as the Home Assistant app (ingress has its own login).
-- It is a local decision: the environment or the options file, never the app or `config.db`.
+- It is a local decision: the environment only, like `OVENBIRD_ALLOW_COMMANDS`; the options
+  file, the app and `config.db` cannot switch it off.
 - The cross-site rules, the WebSocket origin check and the security headers stay, so a
   foreign web page in a browser on your network still cannot act on the service. The `Host`
   must be an IP address, a single-label name (`ovenbird`), a local-only name (`.local`,

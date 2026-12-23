@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -11,7 +12,7 @@ from starlette.websockets import WebSocketDisconnect
 from ovenbird.__main__ import main
 from ovenbird.api.app import create_app
 from ovenbird.api.auth import is_local_client
-from ovenbird.config import ConfigError, Settings, load_settings
+from ovenbird.config import ENV_ONLY_FIELDS, ConfigError, Settings, load_settings
 from ovenbird.configstore import NEVER_IN_STORE
 from ovenbird.runtime import Runtime
 from ovenbird.testing import FakeClock
@@ -136,6 +137,18 @@ def test_auth_off_comes_from_the_environment(
         load_settings(data_dir=tmp_path / "data", http_port=0)
 
 
+def test_auth_off_is_not_read_from_the_options_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Like ``allow_commands``, an options file cannot switch authentication off."""
+    options = tmp_path / "options.json"
+    options.write_text(json.dumps({"auth": "off"}), encoding="utf-8")
+    monkeypatch.setenv("OVENBIRD_OPTIONS_FILE", str(options))
+    assert "auth" in ENV_ONLY_FIELDS
+    settings = load_settings(data_dir=tmp_path / "data", http_port=0)
+    assert not settings.auth_off
+
+
 def test_auth_and_trusted_proxies_never_come_from_the_store() -> None:
     """The configuration store can neither hold nor change these local decisions."""
     assert {"auth", "trusted_proxies"} <= NEVER_IN_STORE
@@ -172,17 +185,55 @@ def test_a_public_client_cannot_open_the_websocket(runtime: Runtime, open_lan: S
         assert excinfo.value.code == 1008
 
 
-def test_forwarded_for_from_an_untrusted_peer_is_ignored(
+def test_forwarded_for_from_an_untrusted_peer_is_never_honoured(
     runtime: Runtime, open_lan: Settings
 ) -> None:
-    """Without a trusted proxy X-Forwarded-For changes nothing in either direction."""
-    app = create_app(runtime, open_lan)
-    with lan_client(app, PUBLIC) as client:
+    """Without a trusted proxy X-Forwarded-For never makes a public client local."""
+    with lan_client(create_app(runtime, open_lan), PUBLIC) as client:
         spoofed = client.get("/api/v1/snapshot", headers={"X-Forwarded-For": LAN})
         assert spoofed.status_code == 403
-    with lan_client(app, LAN) as client:
-        forwarded = client.get("/api/v1/snapshot", headers={"X-Forwarded-For": PUBLIC})
-        assert forwarded.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        {"X-Forwarded-For": PUBLIC},
+        {"Forwarded": f"for={PUBLIC}"},
+        {"X-Real-IP": PUBLIC},
+        {"X-Forwarded-Host": "ovenbird.example.org"},
+    ],
+)
+def test_a_forwarded_request_from_an_untrusted_proxy_is_refused(
+    runtime: Runtime, open_lan: Settings, header: dict[str, str]
+) -> None:
+    """A proxy route (private peer, forwarding header) is refused until the proxy is trusted."""
+    with lan_client(create_app(runtime, open_lan), PROXY) as client:
+        response = client.get("/api/v1/snapshot", headers=header)
+        assert response.status_code == 403
+        assert "OVENBIRD_TRUSTED_PROXIES" in response.json()["detail"]
+        assert client.get("/api/v1/snapshot").status_code == 200
+
+
+def test_a_forwarded_websocket_from_an_untrusted_proxy_is_closed(
+    runtime: Runtime, open_lan: Settings
+) -> None:
+    """A WebSocket handshake through an untrusted proxy is closed with 1008."""
+    with lan_client(create_app(runtime, open_lan), PROXY) as client:
+        with (
+            pytest.raises(WebSocketDisconnect) as excinfo,
+            client.websocket_connect("/api/v1/ws", headers={"X-Forwarded-For": LAN}) as ws,
+        ):
+            ws.receive_json()
+        assert excinfo.value.code == 1008
+
+
+def test_forwarding_headers_do_not_matter_with_auth_on(
+    runtime: Runtime, make_settings: Callable[..., Settings], ui_dir: Path
+) -> None:
+    """The proxy guard belongs to authentication off; a loopback service still serves."""
+    with TestClient(create_app(runtime, make_settings(ui_dir=ui_dir))) as client:
+        response = client.get("/api/v1/snapshot", headers={"X-Forwarded-For": PUBLIC})
+        assert response.status_code == 200
 
 
 def test_a_trusted_proxy_forwards_the_client_address(

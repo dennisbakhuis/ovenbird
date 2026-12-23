@@ -30,7 +30,10 @@ there are no credentials: a request from a loopback, RFC 1918, link-local or IPv
 client is served as admin (`via` `open`) and any other client gets `403` (a WebSocket is
 closed with `1008`). Its `Host` must be an IP address, a single-label or local-only name
 (`.local`, `.lan`, `.home.arpa`, `.internal`, `.localdomain`) or the host of an
-`OVENBIRD_HTTP_ALLOWED_ORIGINS` entry (`400` `invalid host`). The request rules, the Origin
+`OVENBIRD_HTTP_ALLOWED_ORIGINS` entry (`400` `invalid host`). A request with a forwarding
+header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `X-Forwarded-Host`) from a peer outside
+`OVENBIRD_TRUSTED_PROXIES` gets `403` (the detail names the setting), since a proxy's own
+private address would otherwise make a public route local. The request rules, the Origin
 check and the security headers below still apply.
 
 The client address is the connection's peer. Only for a peer in `OVENBIRD_TRUSTED_PROXIES`
