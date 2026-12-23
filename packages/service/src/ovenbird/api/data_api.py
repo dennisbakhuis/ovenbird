@@ -21,7 +21,7 @@ import tempfile
 import threading
 import time
 import zipfile
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import AsyncIterable, AsyncIterator, Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -396,8 +396,31 @@ def guarded_stream(
     except BaseException:
         release()
         raise
+    response.body_iterator = released_on_close(response.body_iterator, release)
     response.background = BackgroundTask(release)
     return response
+
+
+async def released_on_close(
+    body: AsyncIterable[str | bytes | memoryview], release: Callable[[], None]
+) -> AsyncIterator[str | bytes | memoryview]:
+    """Pass a response body on and call ``release`` as soon as it ends or is closed.
+
+    A client that disconnects closes the body between two pieces; the slot is then freed at
+    once instead of when the wrapped generators are collected.
+
+    Parameters
+    ----------
+    body
+        The streaming response's body iterator.
+    release
+        Called once the body is exhausted, fails or is closed (it must be idempotent).
+    """
+    try:
+        async for piece in body:
+            yield piece
+    finally:
+        release()
 
 
 def capture_lines(deps: DataDeps, start: float, end: float, carry: bool) -> Iterator[str]:

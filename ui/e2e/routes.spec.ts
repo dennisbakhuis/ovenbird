@@ -208,6 +208,7 @@ const PHONE_BUDGET: Record<string, number> = {
   'settings-house': 4000,
   'settings-data': 4000,
   'advanced-data': 3700,
+  'advanced-shadow': 2700,
   'advanced-access-api': 8100,
   'advanced-access-mcp': 3500,
 };
