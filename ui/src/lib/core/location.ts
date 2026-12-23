@@ -21,7 +21,15 @@ export const STATUS_TABS = ['alarms', 'holds', 'commands', 'audit'] as const;
 export type StatusTab = (typeof STATUS_TABS)[number];
 
 /** Tabs of Advanced; the first is the default and has no sub-path of its own. */
-export const ADVANCED_TABS = ['golive', 'shadow', 'replay', 'signals', 'health', 'data'] as const;
+export const ADVANCED_TABS = [
+  'golive',
+  'shadow',
+  'replay',
+  'signals',
+  'health',
+  'data',
+  'access',
+] as const;
 export type AdvancedTab = (typeof ADVANCED_TABS)[number];
 
 export interface Location {

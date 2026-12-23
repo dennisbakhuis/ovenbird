@@ -9,8 +9,8 @@ export const topic: HelpTopic = {
     {
       id: 'tabs',
       kind: 'see',
-      title: 'De zes tabbladen',
-      body: '- [Overstap](#/advanced/golive): de checklist voordat ovenbird overneemt, de eerste weken vergeleken met daarvoor, en de regeling teruggeven.\n- [Schaduw](#/advanced/shadow): wat ovenbird vraagt naast wat de pomp gebruikt, terwijl een andere regeling schrijft.\n- [Naspelen](#/advanced/replay): hoe een afgelopen periode eruit had gezien met andere instellingen.\n- [Signalen](#/advanced/signals): elke waarde die ovenbird leest, met hoe oud die is.\n- [Gezondheid](#/advanced/health): verbindingen, meldingen, het vangnet en de installatie.\n- [Data](#/advanced/data): grootte, bewaartermijn en downloads van de historie.',
+      title: 'De zeven tabbladen',
+      body: '- [Overstap](#/advanced/golive): de checklist voordat ovenbird overneemt, de eerste weken vergeleken met daarvoor, en de regeling teruggeven.\n- [Schaduw](#/advanced/shadow): wat ovenbird vraagt naast wat de pomp gebruikt, terwijl een andere regeling schrijft.\n- [Naspelen](#/advanced/replay): hoe een afgelopen periode eruit had gezien met andere instellingen.\n- [Signalen](#/advanced/signals): elke waarde die ovenbird leest, met hoe oud die is.\n- [Gezondheid](#/advanced/health): verbindingen, meldingen, het vangnet en de installatie.\n- [Data](#/advanced/data): grootte, bewaartermijn en downloads van de historie.\n- [Toegang & API](#/advanced/access): je rol, de login, API-sleutels, de API en de AI-assistent (MCP).',
       target: 'advanced.tabs',
     },
     {
@@ -34,6 +34,7 @@ export const topic: HelpTopic = {
     'system/replay',
     'system/signals',
     'system/data',
+    'system/access',
   ],
   aliases: ['expert', 'systeem'],
 };

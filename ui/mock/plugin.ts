@@ -19,6 +19,15 @@ import {
   type ConfigAt,
   type StoveMock,
 } from './decisions.ts';
+import {
+  createKey,
+  initialKeys,
+  listKeys,
+  makeAccess,
+  openApiText,
+  revokeKey,
+  type MockKey,
+} from './access.ts';
 import { makeBoardHistory, makeBoardSettings, makeHeishamon, withBoardAlarms } from './board.ts';
 import { powerStatus, withPowerAlarms, withPumpOff } from './power.ts';
 import {
@@ -769,6 +778,7 @@ export function mockApi(): Plugin {
   };
   const pausedKeys = new Set<string>();
   const stoveRequests = new Map<string, StoveRequestState>();
+  const keyStores = new Map<string, MockKey[]>();
   const boostRequests = new Map<string, BoostRequestState | null>();
   const awayRequests = new Map<string, AwayRequestState | null>();
   const brokers = new Map<string, MqttMock>();
@@ -787,6 +797,14 @@ export function mockApi(): Plugin {
     const to = param('to') ? Date.parse(param('to') as string) : now;
     const key = scenarioKey(req.headers.cookie);
     const configState = configFor(key, scenario);
+    const keysOf = () => {
+      let keys = keyStores.get(key);
+      if (!keys) {
+        keys = initialKeys(scenario, now);
+        keyStores.set(key, keys);
+      }
+      return keys;
+    };
     const release = () => releaseHold(key, now);
     const paused = () => pausedKeys.has(key) || release() === 'paused';
     const mode = () =>
@@ -931,6 +949,16 @@ export function mockApi(): Plugin {
       if (req.headers['x-ovenbird-request'] !== '1')
         return send({ detail: 'missing X-Ovenbird-Request header' }, 403);
       return void readBody(req).then((body) => {
+        if (path.includes('/api/v1/auth/keys')) {
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
+          const result =
+            req.method === 'POST'
+              ? createKey(keysOf(), body, now)
+              : req.method === 'DELETE'
+                ? revokeKey(keysOf(), decodeURIComponent(path.split('/').pop() ?? ''), now)
+                : { status: 405, body: { detail: 'Method Not Allowed' } };
+          return send(result.body, result.status);
+        }
         if (path.endsWith('/config/validate'))
           return send(validate(configState, (body['changes'] ?? {}) as Record<string, unknown>));
         if (path.endsWith('/config/preview')) {
@@ -1139,6 +1167,16 @@ export function mockApi(): Plugin {
       return send({ detail: 'format must be json or csv' }, 422);
 
     if (path.endsWith('/api/v1/health')) return send(health);
+    if (path.endsWith('/api/v1/system/access')) return send(makeAccess(scenario));
+    if (path.endsWith('/api/v1/auth/keys')) {
+      if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
+      return send(listKeys(keysOf(), scenario));
+    }
+    if (path.endsWith('/api/v1/openapi.json')) {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      return void res.end(openApiText());
+    }
     if (path.endsWith('/api/v1/auth/me')) {
       if (scenario.role === 'viewer') return send({ detail: 'not found' }, 404);
       if (scenario.auth === 'off')

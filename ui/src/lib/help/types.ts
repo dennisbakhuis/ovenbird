@@ -63,6 +63,7 @@ export type HelpTopicId =
   | 'system/trial'
   | 'system/replay'
   | 'system/data'
+  | 'system/access'
   | 'more'
   | 'house';
 

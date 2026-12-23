@@ -57,6 +57,7 @@ const ADVANCED_TOPICS: Record<AdvancedTab, HelpTopicId> = {
   signals: 'system/signals',
   health: 'system',
   data: 'system/data',
+  access: 'system/access',
 };
 
 const GUIDE_TOPICS: readonly HelpTopicId[] = ['start', 'switching'];
@@ -102,6 +103,7 @@ const ALL: Record<HelpTopicId, true> = {
   'system/trial': true,
   'system/replay': true,
   'system/data': true,
+  'system/access': true,
   more: true,
   house: true,
 };
@@ -145,6 +147,7 @@ const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
   'system/replay': '#/advanced/replay',
   'system/signals': '#/advanced/signals',
   'system/data': '#/advanced/data',
+  'system/access': '#/advanced/access',
   more: '#/more',
 };
 
