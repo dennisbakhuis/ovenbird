@@ -426,5 +426,7 @@ async def test_server_info_carries_the_package_version() -> None:
     from importlib.metadata import version
 
     async with connected(FakeApi()) as client:
-        assert client.server_info.version == version("ovenbird-mcp")
-        assert client.server_info.version != ""
+        info = client.server_info
+        assert info is not None
+        assert info.version == version("ovenbird-mcp")
+        assert info.version != ""
