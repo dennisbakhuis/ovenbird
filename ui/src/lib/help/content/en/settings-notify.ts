@@ -7,6 +7,13 @@ export const topic: HelpTopic = {
   art: 'settings',
   sections: [
     {
+      id: 'intro',
+      kind: 'see',
+      title: 'How alerts reach you',
+      body: 'When ovenbird raises an alarm (a cold room, a pump error, a start count that is too high, a board that keeps disconnecting), it shows it on [Status](#/status) and sends it to every channel you set up here: **ntfy**, **Telegram** and a **Home Assistant notify service**, in any combination. You hear about a problem when no page is open. The **watchdog ping** at the bottom is different: it tells you when ovenbird itself stops, which no alert can. Set up a channel, then press **Send test** on it to see that a message arrives.\n\nOnly an administrator can change the channels. The alarm that watches the number of compressor starts has its own help, under related topics.',
+      target: 'settings/notify.intro',
+    },
+    {
       id: 'ntfy',
       kind: 'do',
       title: 'Send alarms to ntfy',
@@ -50,7 +57,7 @@ export const topic: HelpTopic = {
       id: 'watchdog',
       kind: 'do',
       title: 'Know when ovenbird itself stops',
-      body: 'Alarms cannot tell you that ovenbird has stopped: then it sends nothing at all. The watchdog ping turns that silence into a warning. While ovenbird is healthy it calls one address every few minutes; whoever owns that address warns you when the calls stop. While ovenbird is unhealthy it holds the calls back on purpose. The ping is optional and recommended.',
+      body: 'Alarms cannot tell you that ovenbird has stopped: then it sends nothing at all. The [[watchdog-ping|watchdog ping]] turns that silence into a warning. While ovenbird is healthy it calls one address every few minutes (1 to 60, 5 by default); whoever owns that address warns you when the calls stop. While ovenbird is unhealthy it holds the calls back on purpose. The ping is optional and recommended. The topic Watchdog ping (under related topics) explains what it does and does not cover and has the Home Assistant recipe.',
       steps: [
         'Create a check at healthchecks.io, or in Home Assistant an automation with a **webhook** trigger that warns you when no call arrived for 15 minutes.',
         'Paste its address under **Watchdog address**. For a Home Assistant webhook on your home network (`http://…`), switch on **Allow plain http**.',
@@ -96,5 +103,5 @@ export const topic: HelpTopic = {
       a: 'Look at Advanced → Health: the Notifications card names the channel that failed and why. For Telegram, check the token and that you sent your bot a message first. For Home Assistant, check the service name and that ovenbird is connected to Home Assistant.',
     },
   ],
-  related: ['settings', 'settings/ha', 'system'],
+  related: ['settings/watchdog', 'starts-alarm', 'settings', 'settings/ha', 'system'],
 };

@@ -46,6 +46,12 @@ export const topic: HelpTopic = {
       target: 'system/data.export',
     },
     {
+      id: 'capture',
+      kind: 'do',
+      title: 'Capture file for replay',
+      body: 'The stored changes of the chosen range as a capture file (JSONL), the format the replay and simulation tools read. It holds the HeishaMon, Home Assistant and MQTT signals; derived values are left out. **Start with the value each signal had** starts the file with the value each signal held at the beginning of the range, so a range stands on its own. Switch it off when you pull one day after another, so no value repeats. The same exports are available to scripts, see the help on the API.',
+    },
+    {
       id: 'journals',
       kind: 'see',
       title: 'Journals',

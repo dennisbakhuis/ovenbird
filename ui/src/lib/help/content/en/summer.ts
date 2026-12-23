@@ -39,6 +39,6 @@ export const topic: HelpTopic = {
       a: 'The average is slow on purpose. When the days cool down, the average drops below the limit by the margin and heating returns. If it should come back sooner, raise **Heating off above** or shorten the **Averaging time**.',
     },
   ],
-  related: ['boost', 'away', 'pump', 'settings/room'],
+  related: ['boost', 'away', 'pump', 'pump-power', 'settings/room'],
   aliases: ['summer mode', 'heating off', 'zomerstand'],
 };

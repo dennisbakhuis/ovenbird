@@ -14,6 +14,18 @@ export const topic: HelpTopic = {
       target: 'starts-alarm.switch',
     },
     {
+      id: 'counting',
+      kind: 'know',
+      title: 'How starts are counted',
+      body: 'A start is counted when the compressor goes from stopped to running (at or above its lowest running frequency). The restart after a [[defrost]] is not counted: the pump picks up the run it interrupted, so a run counts once however many defrosts it has. A compressor that is already running when ovenbird starts is not a start. The start times of the last 24 hours are kept, so a restart of ovenbird does not reset the counts.\n\n**Per hour** looks at the last 60 minutes and the 60 minutes before them: the alarm goes off only when **both** hours are above the limit, so one busy hour does not trigger it. **Per day** looks at the last 24 hours. The defaults are 4 per hour and 30 per day.',
+    },
+    {
+      id: 'reading',
+      kind: 'see',
+      title: 'What the alarm shows',
+      body: 'On [Status](#/status) the alarm names the counts and the limit that was exceeded, with advice. It is a **warning**, sent to your notification channels when its severity is above your lowest severity to send ([Alerts](#/settings/alerts)), and it clears when the starts are back within the limits. It only watches: it never changes the heating or stops the pump. The [Pump](#/insights/pump) page shows the starts per day and the run lengths, and [Advanced → Go-live](#/advanced/golive) the share of short runs.',
+    },
+    {
       id: 'why',
       kind: 'know',
       title: 'Why starts matter',
@@ -21,6 +33,11 @@ export const topic: HelpTopic = {
     },
   ],
   questions: [
+    {
+      id: 'normal',
+      q: 'How many starts are normal?',
+      a: 'It depends on the weather and the house. In mild weather the pump may start and stop more; in cold weather it runs longer. Several starts an hour for hours on end is not normal: that is [[short-cycling|short cycling]]. The defaults (4 an hour, 30 a day) are a cautious starting point; change them only when you know your house.',
+    },
     {
       id: 'what-now',
       q: 'The alarm went off. What can I do?',

@@ -77,5 +77,14 @@ export const topic: HelpTopic = {
       a: 'Zet de [[wood-stove|houtkachelmodus]] aan bij [Houtkachel](#/settings/stove). ovenbird verlaagt de stooklijn dan met een vaste stap zolang de kachel brandt, in plaats van de ruimtecorrectie de watertemperatuur voor het hele huis te laten verlagen.',
     },
   ],
-  related: ['settings/curve', 'settings/stove', 'status', 'system/signals'],
+  related: [
+    'settings/curve',
+    'settings/stove',
+    'settings/schedule',
+    'boost',
+    'away',
+    'summer',
+    'status',
+    'system/signals',
+  ],
 };
