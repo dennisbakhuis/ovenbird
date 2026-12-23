@@ -1,6 +1,6 @@
 import { asCurve, curveWater } from '../src/lib/core/curve.ts';
 import type { ConfigDoc } from '../src/lib/core/types';
-import { MOCK_ENV_DEADMAN_HOST, MOCK_ENV_NOTIFY, type ConfigState } from './config.ts';
+import { MOCK_ENV_DEADMAN_HOST, MOCK_ENV_NOTIFY, MOCK_NOTIFY, type ConfigState } from './config.ts';
 import { health } from './fixtures.ts';
 import { notAdmin, type Scenario } from './scenario.ts';
 import type { MockResult } from './trial.ts';
@@ -272,7 +272,8 @@ export const NO_NOTIFY_INPUTS: NotifyInputs = {
 /**
  * The inputs of a browser's configuration: Telegram counts when the token and the chat id are
  * both stored (or the environment sets them under `notify:env`), Home Assistant when the service
- * is stored; it only sends when the connection exists too.
+ * is stored; it only sends when the connection exists too. The seeded watchdog counts as the
+ * scenario's own (pinging for a day); a host the browser stored itself has not pinged yet.
  */
 export function notifyInputs(state: ConfigState, scenario: Scenario): NotifyInputs {
   const env = scenario.notify === 'env';
@@ -290,9 +291,11 @@ export function notifyInputs(state: ConfigState, scenario: Scenario): NotifyInpu
     ntfyServer: ntfyUrl && topic ? hostOf(ntfyUrl) : null,
     deadman: env
       ? { server: MOCK_ENV_DEADMAN_HOST, intervalS }
-      : deadmanUrl
-        ? { server: hostOf(deadmanUrl), intervalS }
-        : null,
+      : deadmanUrl === MOCK_NOTIFY.deadman_url && intervalS === 300
+        ? undefined
+        : deadmanUrl
+          ? { server: hostOf(deadmanUrl), intervalS }
+          : null,
   };
 }
 
