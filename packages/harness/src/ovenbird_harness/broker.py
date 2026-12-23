@@ -71,15 +71,20 @@ class IngestClient(_Session):
     ----------
     broker
         The broker.
+    subscribed
+        Set at the first subscription (the driver starts the simulator then).
     """
 
-    def __init__(self, broker: MemoryBroker) -> None:
+    def __init__(self, broker: MemoryBroker, subscribed: asyncio.Event | None = None) -> None:
         self.broker = broker
         self.queue: asyncio.Queue[Delivery] = asyncio.Queue()
+        self.subscribed = subscribed
 
     async def subscribe(self, topic: str) -> None:
         """Subscribe."""
         self.broker.subscribe(topic, self.queue)
+        if self.subscribed is not None:
+            self.subscribed.set()
 
     async def messages(self) -> AsyncIterator[InboundMessage]:
         """Yield deliveries forever."""
