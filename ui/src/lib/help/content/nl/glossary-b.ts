@@ -252,4 +252,67 @@ export const glossary: GlossaryEntry[] = [
     related: ['heating-curve', 'room-feedback'],
     aliases: ['WAR', 'weather compensation', 'weersafhankelijk'],
   },
+  {
+    id: 'api-key',
+    term: 'API-sleutel',
+    short:
+      'Een lang geheim waarmee een script of een AI-assistent ovenbird kan gebruiken zonder het beheerderswachtwoord.',
+    body: 'Gemaakt bij [Geavanceerd → Toegang & API](#/advanced/access/keys), met een naam, een rol (lezen of bedienen) en eventueel een vervaldatum. Hij begint met `ovb_`, wordt maar één keer getoond en kan direct worden ingetrokken. Nooit beheerder.',
+    related: ['bearer-token', 'role', 'mcp'],
+    aliases: ['token', 'ovb_', 'geheime sleutel', 'api key'],
+  },
+  {
+    id: 'bearer-token',
+    term: 'Bearer-token',
+    short:
+      'Een geheim dat in de Authorization-header van een verzoek wordt meegestuurd: `Authorization: Bearer <geheim>`.',
+    body: 'Wie het heeft, komt binnen met de rol ervan, dus behandel het als een wachtwoord. ovenbird accepteert op deze manier API-sleutels en de twee tokens uit de omgeving.',
+    related: ['api-key', 'role'],
+    aliases: ['authorization header', 'bearer'],
+  },
+  {
+    id: 'mcp',
+    term: 'MCP',
+    short:
+      'Model Context Protocol: de gangbare manier waarop een AI-assistent als Claude tools gebruikt.',
+    body: 'Het MCP-programma van ovenbird maakt van de API tools die een assistent kan aanroepen, met een eigen sleutel. Zie [AI-assistent (MCP)](#/advanced/access/mcp).',
+    related: ['api-key', 'openapi'],
+    aliases: ['model context protocol', 'ai-assistent', 'claude'],
+  },
+  {
+    id: 'openapi',
+    term: 'OpenAPI',
+    short:
+      'Een standaard, door machines leesbare beschrijving van een API: elk endpoint, de parameters en de antwoorden.',
+    body: 'ovenbird biedt de eigen aan op `api/v1/openapi.json`; het [tabblad API](#/advanced/access/api) bouwt het overzicht erop. Client-generatoren en assistenten kunnen het lezen.',
+    related: ['api-key', 'mcp'],
+    aliases: ['swagger', 'openapi.json', 'api-overzicht'],
+  },
+  {
+    id: 'watchdog-ping',
+    term: 'Waakhondping',
+    short:
+      'Een oproep die ovenbird elke paar minuten doet zolang het gezond is, zodat een externe dienst je waarschuwt als de oproepen stoppen.',
+    body: 'Ook wel dead-man-ping genoemd. Het is de enige melding die werkt als ovenbird zelf gestopt is. Stel hem in bij [Instellingen → Meldingen](#/settings/alerts).',
+    related: ['alarm'],
+    aliases: ['watchdog', 'dead-man', 'deadman', 'hartslag', 'healthchecks'],
+  },
+  {
+    id: 'role',
+    term: 'Rol',
+    short:
+      'Wat een verzoek mag: lezen (kijken), bedienen (ook de dagelijkse bediening) of beheerder (alles).',
+    body: 'De rol hangt af van hoe je binnenkomt: de beheerderslogin, Home Assistant, een API-sleutel of een token. Een sleutel is nooit beheerder. Zie [Geavanceerd → Toegang & API](#/advanced/access).',
+    related: ['api-key', 'trusted-proxy'],
+    aliases: ['lezen', 'bedienen', 'beheerder', 'rechten', 'read', 'operate', 'admin'],
+  },
+  {
+    id: 'trusted-proxy',
+    term: 'Vertrouwde proxy',
+    short:
+      'Een reverse proxy voor ovenbird van wie de X-Forwarded-For-header wordt geloofd, zodat ovenbird de echte bezoeker ziet.',
+    body: 'Ingesteld met `OVENBIRD_TRUSTED_PROXIES`. Alleen verzoeken van die adressen mogen de bezoeker noemen; van elders wordt de header genegeerd. Noem alleen proxy’s die je zelf beheert.',
+    related: ['role'],
+    aliases: ['reverse proxy', 'x-forwarded-for', 'proxy'],
+  },
 ];

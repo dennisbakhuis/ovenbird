@@ -69,5 +69,5 @@ export const topic: HelpTopic = {
       a: 'By the **Setback** setting (2 K by default) under the comfort target. Each setback entry shows the resulting temperature. For another value, use a room target entry.',
     },
   ],
-  related: ['settings/room', 'settings/quiet', 'boost', 'away'],
+  related: ['settings/room', 'settings/quiet', 'boost', 'away', 'pump-power'],
 };

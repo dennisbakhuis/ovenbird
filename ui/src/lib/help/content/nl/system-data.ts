@@ -46,6 +46,12 @@ export const topic: HelpTopic = {
       target: 'system/data.export',
     },
     {
+      id: 'capture',
+      kind: 'do',
+      title: 'Capturebestand voor replay',
+      body: 'De opgeslagen wijzigingen van het gekozen bereik als capturebestand (JSONL), het formaat dat de replay- en simulatietools lezen. Het bevat de HeishaMon-, Home Assistant- en MQTT-signalen; afgeleide waarden blijven weg. **Begin met de waarde die elk signaal had** start het bestand met de waarde die elk signaal aan het begin van het bereik had, zodat een bereik op zichzelf staat. Zet het uit als je dag na dag ophaalt, zodat geen waarde zich herhaalt. Dezelfde exports zijn er voor scripts, zie de help over de API.',
+    },
+    {
       id: 'journals',
       kind: 'see',
       title: 'Logboeken',

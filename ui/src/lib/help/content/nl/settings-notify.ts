@@ -7,6 +7,13 @@ export const topic: HelpTopic = {
   art: 'settings',
   sections: [
     {
+      id: 'intro',
+      kind: 'see',
+      title: 'Hoe meldingen je bereiken',
+      body: 'Als ovenbird een alarm geeft (een koude kamer, een pompfout, te veel compressorstarts, een bord dat steeds de verbinding verliest), toont hij het op [Status](#/status) en stuurt hij het naar elk kanaal dat je hier instelt: **ntfy**, **Telegram** en een **meldingsdienst van Home Assistant**, in elke combinatie. Zo hoor je van een probleem als er geen pagina openstaat. De **waakhondping** onderaan is anders: die zegt je wanneer ovenbird zelf stopt, wat geen alarm kan. Stel een kanaal in en kies er **Test sturen** bij om te zien dat er een bericht aankomt.\n\nAlleen een beheerder kan de kanalen wijzigen. Het alarm dat het aantal compressorstarts bewaakt heeft een eigen help, bij de verwante onderwerpen.',
+      target: 'settings/notify.intro',
+    },
+    {
       id: 'ntfy',
       kind: 'do',
       title: 'Alarmen naar ntfy sturen',
@@ -50,7 +57,7 @@ export const topic: HelpTopic = {
       id: 'watchdog',
       kind: 'do',
       title: 'Weten wanneer ovenbird zelf stopt',
-      body: 'Alarmen kunnen je niet vertellen dat ovenbird is gestopt: dan stuurt het helemaal niets. De waakhondping maakt van die stilte een waarschuwing. Zolang ovenbird gezond is, roept het om de paar minuten één adres aan; wie dat adres beheert, waarschuwt je als de aanroepen stoppen. Is ovenbird niet gezond, dan houdt het de aanroepen bewust tegen. De ping is optioneel en aan te raden.',
+      body: 'Alarmen kunnen je niet vertellen dat ovenbird is gestopt: dan stuurt het helemaal niets. De [[watchdog-ping|waakhondping]] maakt van die stilte een waarschuwing. Zolang ovenbird gezond is, roept het om de paar minuten (1 tot 60, standaard 5) één adres aan; wie dat adres beheert, waarschuwt je als de aanroepen stoppen. Is ovenbird niet gezond, dan houdt het de aanroepen bewust tegen. De ping is optioneel en aan te raden. Het onderwerp Waakhondping (bij de verwante onderwerpen) legt uit wat hij wel en niet dekt en heeft het recept voor Home Assistant.',
       steps: [
         'Maak een check aan bij healthchecks.io, of in Home Assistant een automatisering met een **webhook**-trigger die je waarschuwt als er 15 minuten geen aanroep binnenkwam.',
         'Plak het adres bij **Waakhondadres**. Voor een Home Assistant-webhook in je thuisnetwerk (`http://…`) zet je **Gewoon http toestaan** aan.',
@@ -96,5 +103,5 @@ export const topic: HelpTopic = {
       a: 'Kijk bij Geavanceerd → Gezondheid: de kaart Meldingen noemt het kanaal dat mislukte en waarom. Controleer bij Telegram het token en of je je bot eerst een bericht stuurde. Controleer bij Home Assistant de naam van de dienst en of ovenbird met Home Assistant is verbonden.',
     },
   ],
-  related: ['settings', 'settings/ha', 'system'],
+  related: ['settings/watchdog', 'starts-alarm', 'settings', 'settings/ha', 'system'],
 };

@@ -85,6 +85,6 @@ export const topic: HelpTopic = {
       a: 'Once the room has cooled below the stop threshold, room correction carries on from the value it had before the fire, instead of from a value wound down by the hot room. The heating curve is back to normal.',
     },
   ],
-  related: ['home', 'settings/room', 'setpoint'],
+  related: ['home', 'settings/room', 'pump-power', 'setpoint'],
   aliases: ['stove', 'fireplace', 'kachel', 'houtkachel'],
 };
