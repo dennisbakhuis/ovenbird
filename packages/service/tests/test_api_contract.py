@@ -47,6 +47,7 @@ from ovenbird.api.models.insight import (
     PointUseName,
     RoomSourceName,
 )
+from ovenbird.api.models.keys import KeyPurposeName, KeyRoleName
 from ovenbird.api.models.pump import OwnerName
 from ovenbird.api.models.replay import ReplayKindName, ReplayStateName
 from ovenbird.api.models.supervision import (
@@ -62,6 +63,7 @@ from ovenbird.config import Settings
 from ovenbird.configstore import schema_payload
 from ovenbird.configstore.effective import Source
 from ovenbird.configstore.fields import Feature, Tier
+from ovenbird.configstore.keys import PURPOSES, ROLES
 from ovenbird.configstore.store import Origin
 from ovenbird.control.alarms import AlarmEventKind, Severity
 from ovenbird.control.features import FeatureState
@@ -199,6 +201,8 @@ def test_every_documented_route_exists(tmp_path: Path) -> None:
         (RoomSourceName, list(get_args(RoomSource.__value__))),
         (OutsideSourceName, list(get_args(OutsideSource.__value__))),
         (HeatNowReasonName, list(get_args(HeatNowReason.__value__))),
+        (KeyRoleName, list(ROLES)),
+        (KeyPurposeName, list(PURPOSES)),
     ],
 )
 def test_literals_mirror_their_enums(literal: Any, values: list[str]) -> None:

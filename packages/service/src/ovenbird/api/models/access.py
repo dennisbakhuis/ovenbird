@@ -13,7 +13,7 @@ from ovenbird.api.models.base import ApiModel
 from ovenbird.api.models.control import ModeName
 
 type RoleName = Literal["read", "operate", "admin"]
-type ViaName = Literal["ingress", "basic", "token", "ticket", "anonymous", "open"]
+type ViaName = Literal["ingress", "basic", "token", "key", "ticket", "anonymous", "open"]
 type SetName = Literal["set", "unset"]
 
 

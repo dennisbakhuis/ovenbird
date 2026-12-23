@@ -13,6 +13,9 @@ numbered migrations (:mod:`ovenbird.configstore.migrations`). Tables:
   Kept outside the versions on purpose: a rollback, an export or a seed never carries a
   connection or a secret, and no secret is part of a document the API returns. It does
   reach ``config.snapshot.db`` (backups).
+- ``api_key``: the API keys made in the app (:mod:`ovenbird.configstore.keys`). Only the
+  SHA-256 of a secret and its first characters are kept; a row is never deleted, a
+  revocation is final (both enforced by triggers).
 
 Unlike ``history.db`` it runs with ``synchronous = FULL``: every commit (a pause,
 the release run, the go-live snapshot) is on disk before the call returns, so a
@@ -79,7 +82,13 @@ OPERATE_ACTIONS: Final = frozenset(
 MAX_OPERATE_ROWS_PER_DAY: Final = 500
 OPERATE_ACTOR: Final = "operate token"
 OPEN_ACCESS_ACTOR: Final = "open access"
+KEY_ACTOR: Final = "key"
 BUDGETED_ACTORS: Final = (OPERATE_ACTOR, OPEN_ACCESS_ACTOR)
+ACTOR_SOURCE: Final = " from "
+KEY_COLUMNS: Final = (
+    "id, name, role, purpose, hash, prefix, created_at, created_by, expires_at, "
+    "last_used_at, last_used_from, revoked_at, revoked_by"
+)
 
 
 class StoreLoss(StrEnum):
@@ -190,6 +199,88 @@ class AuditEvent:
     source_ip: str | None
     action: str
     detail: dict[str, Any]
+
+
+class KeyLimitError(Exception):
+    """The store already holds the most keys that are not revoked."""
+
+
+class KeyNameTakenError(Exception):
+    """A key that is not revoked already has this name (case-insensitive)."""
+
+
+@dataclass(frozen=True, slots=True)
+class ApiKeyRow:
+    """One ``api_key`` row; it never holds the secret.
+
+    Parameters
+    ----------
+    id
+        Random, URL-safe identifier.
+    name
+        Name the admin gave it.
+    role
+        ``read`` or ``operate``.
+    purpose
+        ``api`` or ``mcp``.
+    hash
+        SHA-256 hex digest of the secret.
+    prefix
+        First characters of the secret, for recognising it.
+    created_at
+        Unix time of creation.
+    created_by
+        Audit name of the admin who made it.
+    expires_at
+        Unix time it stops working; ``None`` for never.
+    last_used_at
+        Unix time it was last seen (written at most once a minute).
+    last_used_from
+        Client address it was last seen from.
+    revoked_at
+        Unix time it was revoked; ``None`` while it is not.
+    revoked_by
+        Audit name of the admin who revoked it.
+    """
+
+    id: str
+    name: str
+    role: str
+    purpose: str
+    hash: str
+    prefix: str
+    created_at: float
+    created_by: str
+    expires_at: float | None = None
+    last_used_at: float | None = None
+    last_used_from: str | None = None
+    revoked_at: float | None = None
+    revoked_by: str | None = None
+
+    @classmethod
+    def from_row(cls, row: tuple[Any, ...]) -> ApiKeyRow:
+        """Build a key from an ``api_key`` row in :data:`KEY_COLUMNS` order."""
+        key_id, name, role, purpose, digest, prefix, created, by = row[:8]
+        expires, used, used_from, revoked, revoked_by = row[8:]
+        return cls(
+            id=str(key_id),
+            name=str(name),
+            role=str(role),
+            purpose=str(purpose),
+            hash=str(digest),
+            prefix=str(prefix),
+            created_at=float(created),
+            created_by=str(by),
+            expires_at=None if expires is None else float(expires),
+            last_used_at=None if used is None else float(used),
+            last_used_from=None if used_from is None else str(used_from),
+            revoked_at=None if revoked is None else float(revoked),
+            revoked_by=None if revoked_by is None else str(revoked_by),
+        )
+
+    def expired(self, now: float) -> bool:
+        """Whether the key has passed its expiry at unix time ``now``."""
+        return self.expires_at is not None and now >= self.expires_at
 
 
 class ConfigStore:
@@ -436,8 +527,9 @@ class ConfigStore:
         """Append one audit row, unless its action is over its daily budget.
 
         ``auth_refused`` rows are capped at :data:`MAX_REFUSALS_PER_DAY` in the day before
-        ``ts``; rows of the operate actions (:data:`OPERATE_ACTIONS`) of the operate token
-        and of open access at :data:`MAX_OPERATE_ROWS_PER_DAY` each, counted per principal
+        ``ts``; rows of the operate actions (:data:`OPERATE_ACTIONS`) of the operate token,
+        of open access and of each API key at :data:`MAX_OPERATE_ROWS_PER_DAY` each, counted
+        per principal (:func:`budgeted_principal`)
         whatever address it uses (the admin login and ingress are never capped), so no
         principal below an authenticated admin can grow the append-only table without bound.
 
@@ -491,9 +583,13 @@ class ConfigStore:
         )
         params: list[Any] = [since, *actions]
         if principal is not None:
-            query += " AND (actor = ? OR substr(actor, 1, ?) = ?)"
-            prefix = f"{principal} from "
-            params.extend([principal, len(prefix), prefix])
+            prefix = f"{principal}{ACTOR_SOURCE}"
+            query += (
+                " AND (actor = ? OR (substr(actor, 1, ?) = ?"
+                " AND instr(substr(actor, ? + 1), ?) = 0))"
+            )
+            exact = "" if principal.startswith(f"{KEY_ACTOR} ") else principal
+            params.extend([exact, len(prefix), prefix, len(prefix), ACTOR_SOURCE])
         return int(self._conn.execute(query, params).fetchone()[0])
 
     def prune_refusals(self) -> int:
@@ -567,6 +663,90 @@ class ConfigStore:
                     self._conn.execute("ROLLBACK")
                 raise
 
+    def api_keys(self) -> list[ApiKeyRow]:
+        """Return every stored API key, revoked ones included, oldest first."""
+        with self._lock:
+            rows = self._conn.execute(
+                sql("SELECT {columns} FROM api_key ORDER BY created_at, id", columns=KEY_COLUMNS)
+            ).fetchall()
+        return [ApiKeyRow.from_row(row) for row in rows]
+
+    def insert_api_key(self, key: ApiKeyRow, max_active: int) -> None:
+        """Store a new API key, unless ``max_active`` keys are not revoked or its name is taken.
+
+        Parameters
+        ----------
+        key
+            The new key (not revoked, never used).
+        max_active
+            Most keys that may be stored without being revoked.
+
+        Raises
+        ------
+        KeyLimitError
+            When ``max_active`` keys are not revoked.
+        KeyNameTakenError
+            When a key that is not revoked has the same name (case-insensitive).
+        """
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._conn.execute(
+                    "SELECT COUNT(*) FROM api_key WHERE revoked_at IS NULL"
+                ).fetchone()
+                if int(row[0]) >= max_active:
+                    raise KeyLimitError(max_active)
+                self._conn.execute(
+                    sql(
+                        "INSERT INTO api_key ({columns}) VALUES ({marks})",
+                        columns=KEY_COLUMNS,
+                        marks=13,
+                    ),
+                    (
+                        key.id,
+                        key.name,
+                        key.role,
+                        key.purpose,
+                        key.hash,
+                        key.prefix,
+                        key.created_at,
+                        key.created_by,
+                        key.expires_at,
+                        None,
+                        None,
+                        None,
+                        None,
+                    ),
+                )
+                self._conn.execute("COMMIT")
+            except sqlite3.IntegrityError as exc:
+                self._conn.execute("ROLLBACK")
+                if "api_key.name" in str(exc) or "api_key_active_name" in str(exc):
+                    raise KeyNameTakenError(key.name) from None
+                raise
+            except BaseException:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+
+    def revoke_api_key(self, key_id: str, at: float, by: str) -> bool:
+        """Revoke the key ``key_id`` at ``at`` by ``by``; ``False`` when unknown or revoked."""
+        with self._lock:
+            cursor = self._conn.execute(
+                "UPDATE api_key SET revoked_at = ?, revoked_by = ? "
+                "WHERE id = ? AND revoked_at IS NULL",
+                (at, by, key_id),
+            )
+        return cursor.rowcount == 1
+
+    def touch_api_key(self, key_id: str, at: float, source: str | None) -> None:
+        """Record that the key ``key_id`` was used at ``at`` from ``source``."""
+        with self._lock:
+            self._conn.execute(
+                "UPDATE api_key SET last_used_at = ?, last_used_from = ? WHERE id = ?",
+                (at, source, key_id),
+            )
+
     def runtime_get(self, key: str) -> str | None:
         """Return the runtime flag ``key``, if set."""
         with self._lock:
@@ -588,9 +768,12 @@ def budgeted_principal(actor: str) -> str | None:
     """Return the principal whose operate rows ``actor`` counts against, or ``None``.
 
     ``operate token from 10.0.0.5`` and ``operate token from 10.0.0.6`` are one
-    principal; the admin login and ingress have no budget.
+    principal; each API key (``key <name> from <ip>``) is a principal of its own, named
+    ``key <name>``; the admin login and ingress have no budget.
     """
     for principal in BUDGETED_ACTORS:
-        if actor == principal or actor.startswith(f"{principal} from "):
+        if actor == principal or actor.startswith(f"{principal}{ACTOR_SOURCE}"):
             return principal
+    if actor.startswith(f"{KEY_ACTOR} ") and ACTOR_SOURCE in actor:
+        return actor.rsplit(ACTOR_SOURCE, 1)[0]
     return None

@@ -419,6 +419,159 @@
         ],
         "type": "object"
       },
+      "ApiKeyCreated": {
+        "description": "``POST auth/keys``: the new key and its secret, shown this once.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ApiKeyEntry"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "secret"
+        ],
+        "type": "object"
+      },
+      "ApiKeyEntry": {
+        "description": "One API key as listed: who made it, when it was used, whether it still works.",
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_used_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/KeyPurposeName"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/KeyRoleName"
+          },
+          "state": {
+            "$ref": "#/components/schemas/KeyStateName"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "purpose",
+          "prefix",
+          "state",
+          "created_at",
+          "created_by",
+          "expires_at",
+          "last_used_at",
+          "last_used_from",
+          "revoked_at",
+          "revoked_by"
+        ],
+        "type": "object"
+      },
+      "ApiKeyList": {
+        "description": "``GET auth/keys``: the keys (newest first) and the environment tokens.",
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "environment": {
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentToken"
+            },
+            "type": "array"
+          },
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyEntry"
+            },
+            "type": "array"
+          },
+          "max_active": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "keys",
+          "environment",
+          "active",
+          "max_active"
+        ],
+        "type": "object"
+      },
+      "ApiKeyRevoked": {
+        "description": "``DELETE auth/keys/{id}``: the revoked key.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ApiKeyEntry"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
       "ApplyResult": {
         "description": "``PUT config`` and ``POST config/rollback``: the new version and configuration.",
         "properties": {
@@ -883,6 +1036,16 @@
             ],
             "type": "string"
           },
+          "key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthMeKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "role": {
             "enum": [
               "read",
@@ -896,6 +1059,7 @@
               "ingress",
               "basic",
               "token",
+              "key",
               "anonymous",
               "open"
             ],
@@ -907,6 +1071,49 @@
           "via",
           "admin_configured",
           "auth"
+        ],
+        "type": "object"
+      },
+      "AuthMeKey": {
+        "description": "The API key a caller of ``auth/me`` authenticated with; never its secret.",
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "api",
+              "mcp"
+            ],
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "read",
+              "operate"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "purpose",
+          "expires_at"
         ],
         "type": "object"
       },
@@ -4290,6 +4497,31 @@
         ],
         "type": "string"
       },
+      "EnvironmentToken": {
+        "description": "A bearer token from the service's environment: shown, never managed in the app.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/KeyRoleName"
+          },
+          "set": {
+            "type": "boolean"
+          },
+          "source": {
+            "const": "environment",
+            "type": "string"
+          },
+          "variable": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "role",
+          "variable",
+          "set"
+        ],
+        "type": "object"
+      },
       "Episode": {
         "description": "A run of minutes with a divergence above the threshold.",
         "properties": {
@@ -6666,6 +6898,28 @@
           "reason"
         ],
         "type": "object"
+      },
+      "KeyPurposeName": {
+        "enum": [
+          "api",
+          "mcp"
+        ],
+        "type": "string"
+      },
+      "KeyRoleName": {
+        "enum": [
+          "read",
+          "operate"
+        ],
+        "type": "string"
+      },
+      "KeyStateName": {
+        "enum": [
+          "active",
+          "expired",
+          "revoked"
+        ],
+        "type": "string"
       },
       "LayoutName": {
         "enum": [
@@ -12093,6 +12347,7 @@
           "ingress",
           "basic",
           "token",
+          "key",
           "ticket",
           "anonymous",
           "open"
@@ -12731,6 +12986,81 @@
           }
         },
         "summary": "Audit Events"
+      }
+    },
+    "/api/v1/auth/keys": {
+      "get": {
+        "description": "List the API keys (newest first, no secrets) and the environment tokens.",
+        "operationId": "list_keys_api_v1_auth_keys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Keys"
+      },
+      "post": {
+        "description": "Make an API key and return its secret, which is never shown again.",
+        "operationId": "create_key_api_v1_auth_keys_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Key"
+      }
+    },
+    "/api/v1/auth/keys/{key_id}": {
+      "delete": {
+        "description": "Revoke an API key at once and close what it holds open; the row is kept.",
+        "operationId": "revoke_key_api_v1_auth_keys__key_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyRevoked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Key"
       }
     },
     "/api/v1/auth/me": {

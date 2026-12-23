@@ -38,6 +38,7 @@ const LIB_FOLDERS = [
   'home',
   'house',
   'i18n',
+  'mcp',
   'notify',
   'pump',
   'replay',

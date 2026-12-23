@@ -1,9 +1,9 @@
 """Roles and the request rules every state-changing request must pass.
 
 Roles (stamped by :class:`~ovenbird.api.auth.BasicAuthMiddleware`): ``read`` (any
-authenticated request), ``operate`` (the bearer token) and ``admin`` (HTTP Basic
-admin, or the ingress proxy). :func:`require_role` checks a request against a role
-and, for every non-``GET`` request, the cross-site rules:
+authenticated request), ``operate`` (the operate token or an operate API key) and
+``admin`` (HTTP Basic admin, or the ingress proxy). :func:`require_role` checks a request
+against a role and, for every non-``GET`` request, the cross-site rules:
 
 1. a body of at most 64 kB (``413``);
 2. ``Sec-Fetch-Site``, when the browser sends it, is ``same-origin`` (``403``);
@@ -39,12 +39,13 @@ from ovenbird.api.auth import (
     own_origin_host,
     peer_address,
     scope_client,
+    scope_key,
     scope_role,
     scope_via,
 )
 from ovenbird.config import Settings
 from ovenbird.configstore import Actor
-from ovenbird.configstore.store import OPEN_ACCESS_ACTOR, OPERATE_ACTOR
+from ovenbird.configstore.store import KEY_ACTOR, OPEN_ACCESS_ACTOR, OPERATE_ACTOR
 
 if TYPE_CHECKING:
     from ovenbird.trial.supervision import Supervision
@@ -159,7 +160,14 @@ def principal(request: Request, settings: Settings) -> Principal:
     """Return the role and the audit name of ``request``.
 
     Under ingress the actor is the ``X-Remote-User-Name`` the Supervisor sends,
-    trusted only from the ingress source.
+    trusted only from the ingress source; an API key is ``key <name> from <ip>``.
+
+    Parameters
+    ----------
+    request
+        The request, with the role the middleware stamped.
+    settings
+        Settings (trusted sources, the admin username).
     """
     source = client_host(request)
     if from_ingress(request, settings):
@@ -167,6 +175,9 @@ def principal(request: Request, settings: Settings) -> Principal:
         name = f"{user} (Home Assistant via ingress)" if user else INGRESS_ACTOR
         return Principal(Role.ADMIN, Actor(name, source))
     role = scope_role(request.scope)
+    key = scope_key(request.scope)
+    if key is not None:
+        return Principal(role, Actor(f"{KEY_ACTOR} {key.name} from {source}", source))
     match role:
         case Role.ADMIN if scope_via(request.scope) is Via.OPEN:
             name = f"{OPEN_ACCESS_ACTOR} from {source}"
@@ -255,6 +266,7 @@ def require_role(
                 needed is Role.ADMIN
                 and settings.admin_password is None
                 and not settings.ingress_mode
+                and not settings.auth_off
             ):
                 raise HTTPException(
                     403, "this action requires OVENBIRD_ADMIN_PASSWORD to be configured"

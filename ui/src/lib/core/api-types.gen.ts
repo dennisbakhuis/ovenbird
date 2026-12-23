@@ -142,6 +142,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/keys': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Keys
+     * @description List the API keys (newest first, no secrets) and the environment tokens.
+     */
+    get: operations['list_keys_api_v1_auth_keys_get'];
+    put?: never;
+    /**
+     * Create Key
+     * @description Make an API key and return its secret, which is never shown again.
+     */
+    post: operations['create_key_api_v1_auth_keys_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/keys/{key_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Revoke Key
+     * @description Revoke an API key at once and close what it holds open; the row is kept.
+     */
+    delete: operations['revoke_key_api_v1_auth_keys__key_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/auth/me': {
     parameters: {
       query?: never;
@@ -1626,6 +1670,38 @@ export interface components {
       limit: number;
       to: string;
     };
+    /** @description ``POST auth/keys``: the new key and its secret, shown this once. */
+    ApiKeyCreated: {
+      key: components['schemas']['ApiKeyEntry'];
+      secret: string;
+    };
+    /** @description One API key as listed: who made it, when it was used, whether it still works. */
+    ApiKeyEntry: {
+      created_at: string;
+      created_by: string;
+      expires_at: string | null;
+      id: string;
+      last_used_at: string | null;
+      last_used_from: string | null;
+      name: string;
+      prefix: string;
+      purpose: components['schemas']['KeyPurposeName'];
+      revoked_at: string | null;
+      revoked_by: string | null;
+      role: components['schemas']['KeyRoleName'];
+      state: components['schemas']['KeyStateName'];
+    };
+    /** @description ``GET auth/keys``: the keys (newest first) and the environment tokens. */
+    ApiKeyList: {
+      active: number;
+      environment: components['schemas']['EnvironmentToken'][];
+      keys: components['schemas']['ApiKeyEntry'][];
+      max_active: number;
+    };
+    /** @description ``DELETE auth/keys/{id}``: the revoked key. */
+    ApiKeyRevoked: {
+      key: components['schemas']['ApiKeyEntry'];
+    };
     /** @description ``PUT config`` and ``POST config/rollback``: the new version and configuration. */
     ApplyResult: {
       /** @constant */
@@ -1719,10 +1795,21 @@ export interface components {
       admin_configured: boolean;
       /** @enum {string} */
       auth: 'on' | 'off';
+      key?: components['schemas']['AuthMeKey'] | null;
       /** @enum {string} */
       role: 'read' | 'operate' | 'admin';
       /** @enum {string} */
-      via: 'ingress' | 'basic' | 'token' | 'anonymous' | 'open';
+      via: 'ingress' | 'basic' | 'token' | 'key' | 'anonymous' | 'open';
+    };
+    /** @description The API key a caller of ``auth/me`` authenticated with; never its secret. */
+    AuthMeKey: {
+      expires_at: string | null;
+      id: string;
+      name: string;
+      /** @enum {string} */
+      purpose: 'api' | 'mcp';
+      /** @enum {string} */
+      role: 'read' | 'operate';
     };
     /** @enum {string} */
     AutoVacuumName: 'none' | 'full' | 'incremental';
@@ -2416,6 +2503,14 @@ export interface components {
     };
     /** @enum {string} */
     EnvelopeStateName: 'not_declared' | 'declared' | 'recorded' | 'proven';
+    /** @description A bearer token from the service's environment: shown, never managed in the app. */
+    EnvironmentToken: {
+      role: components['schemas']['KeyRoleName'];
+      set: boolean;
+      /** @constant */
+      source: 'environment';
+      variable: string;
+    };
     /** @description The environment variables of the two bearer tokens. */
     EnvTokensEnv: {
       operate: string;
@@ -2873,6 +2968,12 @@ export interface components {
       reason: string;
       value: number;
     };
+    /** @enum {string} */
+    KeyPurposeName: 'api' | 'mcp';
+    /** @enum {string} */
+    KeyRoleName: 'read' | 'operate';
+    /** @enum {string} */
+    KeyStateName: 'active' | 'expired' | 'revoked';
     /** @enum {string} */
     LayoutName: 'long' | 'wide';
     /** @description ``POST live/ticket``: a single-use pass for the WebSocket. */
@@ -4006,7 +4107,7 @@ export interface components {
       version: number | null;
     };
     /** @enum {string} */
-    ViaName: 'ingress' | 'basic' | 'token' | 'ticket' | 'anonymous' | 'open';
+    ViaName: 'ingress' | 'basic' | 'token' | 'key' | 'ticket' | 'anonymous' | 'open';
     /** @description The stored weather archive: switched on, its days and whether it has normals. */
     WeatherArchiveState: {
       days: number;
@@ -4262,6 +4363,77 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['AuditPage'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_keys_api_v1_auth_keys_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiKeyList'];
+        };
+      };
+    };
+  };
+  create_key_api_v1_auth_keys_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiKeyCreated'];
+        };
+      };
+    };
+  };
+  revoke_key_api_v1_auth_keys__key_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiKeyRevoked'];
         };
       };
       /** @description Validation Error */

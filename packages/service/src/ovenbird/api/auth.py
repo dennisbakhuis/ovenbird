@@ -1,14 +1,17 @@
-"""Authentication (admin Basic, operate and read tokens), roles, lockout and the Origin check.
+"""Authentication (admin Basic, tokens, API keys), roles, lockout and the Origin check.
 
 Requests from trusted source addresses (the Home Assistant ingress proxy) skip the
 credential check and act as admin. Every other source presents either the admin's
 HTTP Basic credentials (role ``admin``) or ``Authorization: Bearer
 <OVENBIRD_OPERATE_TOKEN>`` (role ``operate``) or ``Bearer <OVENBIRD_READ_TOKEN>`` (role
-``read``, for pulling data only); without a configured admin password a
+``read``, for pulling data only) or ``Bearer <API key>`` (the key's role, ``read`` or
+``operate``, :mod:`ovenbird.configstore.keys`); without a configured admin password a
 loopback-only service also serves requests without credentials (role ``read``), but
 only when their ``Host`` is a loopback name or the host of an allowed origin (DNS
 rebinding). With authentication off (``OVENBIRD_AUTH=off``) every request from a
-local-network client acts as admin (``Via.OPEN``) and every other client gets ``403``.
+local-network client acts as admin (``Via.OPEN``) and every other client gets ``403``;
+a request that presents a bearer key gets that key's role and never more, and a wrong,
+expired or revoked one gets ``401``.
 The role is stamped into the ASGI scope for the endpoints
 (:func:`scope_role`). A source that keeps sending wrong credentials for a username (or
 a wrong token) is locked out for that key with an exponential backoff; correct
@@ -24,6 +27,7 @@ the live connection with it.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -37,12 +41,15 @@ from collections.abc import Callable, Collection, Hashable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final, Protocol
 from urllib.parse import parse_qs, urlsplit
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ovenbird.config.network import is_loopback
+
+if TYPE_CHECKING:
+    from ovenbird.configstore.store import ApiKeyRow
 
 REALM: Final = "ovenbird"
 POLICY_VIOLATION: Final = 1008
@@ -59,6 +66,8 @@ ROLE_SCOPE_KEY: Final = "ovenbird.role"
 VIA_SCOPE_KEY: Final = "ovenbird.via"
 CLIENT_SCOPE_KEY: Final = "ovenbird.client"
 PRINCIPAL_SCOPE_KEY: Final = "ovenbird.principal"
+KEY_SCOPE_KEY: Final = "ovenbird.key"
+KEY_PRINCIPAL_PREFIX: Final = "key:"
 UNKNOWN_CLIENT: Final = "unknown"
 IPV6_CLIENT_PREFIX: Final = 64
 WATCH_WINDOW_S: Final = 3600.0
@@ -123,6 +132,7 @@ class Via(StrEnum):
     INGRESS = "ingress"
     BASIC = "basic"
     TOKEN = "token"  # noqa: S105
+    KEY = "key"
     TICKET = "ticket"
     ANONYMOUS = "anonymous"
     OPEN = "open"
@@ -150,6 +160,16 @@ def scope_client(scope: Mapping[str, Any]) -> str:
     """Return the client address the middleware resolved, else the connection's peer."""
     client = scope.get(CLIENT_SCOPE_KEY)
     return client if isinstance(client, str) else peer_address(scope)
+
+
+def key_principal(key_id: str) -> str:
+    """Return the principal key of an API key: one principal wherever it connects from."""
+    return f"{KEY_PRINCIPAL_PREFIX}{key_id}"
+
+
+def scope_key(scope: Mapping[str, Any]) -> ApiKeyRow | None:
+    """Return the API key the middleware authenticated a request with, if any."""
+    return scope.get(KEY_SCOPE_KEY)
 
 
 def principal_key(role: Role, via: Via, client: str) -> str:
@@ -524,6 +544,13 @@ class LiveTickets:
         entry = self._tickets.pop(ticket, None)
         return None if entry is None else (entry[1], entry[2])
 
+    def revoke(self, principal: str) -> int:
+        """Drop every outstanding pass of ``principal``; return how many there were."""
+        doomed = [ticket for ticket, entry in self._tickets.items() if entry[2] == principal]
+        for ticket in doomed:
+            del self._tickets[ticket]
+        return len(doomed)
+
 
 def _query_ticket(scope: Scope) -> str | None:
     """Return the WebSocket ticket in the query string, or ``None`` when absent."""
@@ -717,14 +744,57 @@ async def _reject(
     await send({"type": "http.response.body", "body": body})
 
 
+class KeyLookup(Protocol):
+    """What the middleware needs of the key store (:class:`~ovenbird.configstore.keys.ApiKeys`)."""
+
+    def lookup(self, token: bytes) -> ApiKeyRow | None:
+        """Return the valid key whose secret is ``token``, or ``None``."""
+        ...
+
+    def touch_due(self, key_id: str) -> bool:
+        """Whether a use of ``key_id`` should be written now; marks it."""
+        ...
+
+    def record_use(self, key_id: str, source: str | None) -> None:
+        """Write when and from where ``key_id`` was used."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class Grant:
+    """What a valid bearer credential grants.
+
+    Parameters
+    ----------
+    role
+        Role of the request.
+    via
+        ``token`` for an environment token, ``key`` for an API key.
+    principal
+        Principal key; built from the role and grant when ``None``.
+    key
+        The API key, for ``key``.
+    """
+
+    role: Role
+    via: Via
+    principal: str | None = None
+    key: ApiKeyRow | None = None
+
+
+BEARER_CHALLENGE: Final = f'Bearer realm="{REALM}", error="invalid_token"'.encode()
+
+
 class BasicAuthMiddleware:
     """ASGI middleware authenticating HTTP and WebSocket requests and stamping their role.
 
     Admin Basic credentials give ``admin``, the operate bearer token ``operate``, the read
     bearer token ``read`` (and nothing more), a trusted source (ingress) ``admin``. A request
     that carries wrong credentials (or a wrong token) counts as a failed login of its
-    ``(source address, username)`` key (a bearer token: its keyed fingerprint instead of the
-    username, so a failing token never locks out another one); a locked-out Basic key gets
+    ``(source address, username)`` key (a bearer token or API key: its keyed fingerprint
+    instead of the username, so a failing token never locks out another one); an API key
+    (``keys``) grants its own role, ``via`` ``key`` and principal ``key:<id>``, after the
+    environment tokens are checked; a locked-out Basic key gets
     ``429`` (WebSocket: close ``1008``) without its credentials being checked until the lockout
     ends, so a lockout never tells a right password from a wrong one. Failures under other
     usernames never lock out the configured one, and a valid bearer token is always served
@@ -735,7 +805,11 @@ class BasicAuthMiddleware:
     whose ``Host`` names a local machine (:func:`lan_host`) or an allowed origin is served
     as admin; another client gets ``403``, another ``Host`` ``400``, and a request with a
     forwarding header from a peer outside ``trusted_proxies`` ``403`` (a reverse proxy has
-    a local address, so its route could otherwise be public). With ``required``
+    a local address, so its route could otherwise be public). There a bearer credential
+    caps the role: a valid one is served with its own role, a wrong, expired or revoked one
+    gets ``401`` and counts toward the lockout (never a fallback to admin), a Basic header
+    is ignored, and a WebSocket pass bought with an API key keeps that key's role. With
+    ``required``
     (an admin password or app mode) requests without credentials get the ``401``
     challenge and do not count; without it they are served as ``read`` (a Basic header is
     then ignored, a wrong bearer token still refused). A WebSocket handshake with a valid
@@ -772,6 +846,8 @@ class BasicAuthMiddleware:
         Networks of reverse proxies whose ``X-Forwarded-For`` names the client.
     open_access
         Authentication is off: local-network clients act as admin, others are refused.
+    keys
+        API keys accepted as bearer credentials; ``None`` accepts none.
     """
 
     def __init__(
@@ -790,8 +866,10 @@ class BasicAuthMiddleware:
         allowed_hosts: Collection[str] = (),
         trusted_proxies: Networks = (),
         open_access: bool = False,
+        keys: KeyLookup | None = None,
     ) -> None:
         self.app = app
+        self._keys = keys
         self._proxies = tuple(trusted_proxies)
         self._open = open_access
         self._tickets = tickets
@@ -808,13 +886,42 @@ class BasicAuthMiddleware:
         self._trusted = frozenset(trusted_sources)
         self.limiter = limiter or FailedAuthLimiter()
 
-    def _bearer_role(self, header: bytes) -> Role | None:
-        """Return the role a valid ``Bearer`` header grants, or ``None``."""
+    def _bearer_role(self, header: bytes) -> Grant | None:
+        """Return what a valid ``Bearer`` header grants: an environment token, then a key."""
         if self._token is not None and bearer_matches(header, self._token):
-            return Role.OPERATE
+            return Grant(Role.OPERATE, Via.TOKEN)
         if self._read_token is not None and bearer_matches(header, self._read_token):
-            return Role.READ
-        return None
+            return Grant(Role.READ, Via.TOKEN)
+        if self._keys is None or not is_bearer(header):
+            return None
+        key = self._keys.lookup(bearer_token(header))
+        if key is None:
+            return None
+        return Grant(Role(key.role), Via.KEY, key_principal(key.id), key)
+
+    async def _serve_grant(
+        self, scope: Scope, receive: Receive, send: Send, grant: Grant, source: str
+    ) -> None:
+        """Serve a request with what its bearer credential grants; note a key's use.
+
+        Parameters
+        ----------
+        scope
+            ASGI connection scope.
+        receive
+            ASGI receive callable.
+        send
+            ASGI send callable.
+        grant
+            What the credential grants.
+        source
+            Resolved client address.
+        """
+        if grant.key is not None:
+            scope[KEY_SCOPE_KEY] = grant.key
+            if self._keys is not None and self._keys.touch_due(grant.key.id):
+                await asyncio.to_thread(self._keys.record_use, grant.key.id, source)
+        await self._serve(scope, receive, send, grant.role, grant.via, grant.principal)
 
     async def _serve(
         self,
@@ -898,10 +1005,10 @@ class BasicAuthMiddleware:
         header = _header(scope, b"authorization")
         if header is not None and (self._required or is_bearer(header)):
             key = limiter_key(source, header, self._fingerprint)
-            bearer_role = self._bearer_role(header)
-            if bearer_role is not None:
+            grant = self._bearer_role(header)
+            if grant is not None:
                 self.limiter.success(key)
-                await self._serve(scope, receive, send, bearer_role, Via.TOKEN)
+                await self._serve_grant(scope, receive, send, grant, source)
                 return
             pinned = key[1] in self._pinned
             wait = self.limiter.retry_after(key, pinned=pinned)
@@ -956,7 +1063,52 @@ class BasicAuthMiddleware:
         if not self._lan_host_allowed(scope):
             await _reject(send, scope, 400, "invalid host", [])
             return
+        header = _header(scope, b"authorization")
+        if header is not None and is_bearer(header):
+            await self._serve_open_bearer(scope, receive, send, source, header)
+            return
+        if scope["type"] == "websocket" and self._tickets is not None:
+            claimed = self._tickets.claim(_query_ticket(scope))
+            if claimed is not None and (claimed[1] or "").startswith(KEY_PRINCIPAL_PREFIX):
+                await self._serve(scope, receive, send, claimed[0], Via.TICKET, claimed[1])
+                return
         await self._serve(scope, receive, send, Role.ADMIN, Via.OPEN)
+
+    async def _serve_open_bearer(
+        self, scope: Scope, receive: Receive, send: Send, source: str, header: bytes
+    ) -> None:
+        """Serve a bearer request with authentication off: its own role, or ``401``.
+
+        A presented credential only ever caps the role; a wrong, expired or revoked one is
+        refused and counted like a wrong token with authentication on, never served as admin.
+
+        Parameters
+        ----------
+        scope
+            ASGI connection scope.
+        receive
+            ASGI receive callable.
+        send
+            ASGI send callable.
+        source
+            Resolved client address.
+        header
+            The ``Authorization`` header (``Bearer`` scheme).
+        """
+        key = limiter_key(source, header, self._fingerprint)
+        grant = self._bearer_role(header)
+        if grant is not None:
+            self.limiter.success(key)
+            await self._serve_grant(scope, receive, send, grant, source)
+            return
+        wait = self.limiter.retry_after(key)
+        if wait > 0:
+            retry = str(math.ceil(wait)).encode()
+            await _reject(send, scope, 429, "too many failed logins", [(b"retry-after", retry)])
+            return
+        self.limiter.failure(key)
+        detail = "the bearer key is not valid (wrong, expired or revoked)"
+        await _reject(send, scope, 401, detail, [(b"www-authenticate", BEARER_CHALLENGE)])
 
 
 SILENT_DESTINATIONS: Final = frozenset(

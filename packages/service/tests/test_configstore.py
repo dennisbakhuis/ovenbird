@@ -591,10 +591,10 @@ class TestStartOff:
 
 
 def test_store_schema_is_versioned(base: Settings) -> None:
-    """The config store uses schema version 3 in WAL mode."""
+    """The config store uses schema version 4 in WAL mode."""
     store, loss = ConfigStore.open(base.data_dir)
     assert loss is None
-    assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 4
     assert store._conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     store.close()
 
@@ -668,8 +668,28 @@ def test_migration_three_applies_to_an_existing_database(base: Settings, tmp_pat
     store, loss = ConfigStore.open(base.data_dir)
     try:
         assert loss is None
-        assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 4
         assert audit_rows(store) == [("auth_refused", OLD)]
+    finally:
+        store.close()
+
+
+def test_migration_four_adds_the_key_table_to_an_existing_database(base: Settings) -> None:
+    """Migration 0004 adds an empty ``api_key`` table to a version 3 store and keeps its rows."""
+    base.data_dir.mkdir(parents=True, exist_ok=True)
+    conn = connect(base.data_dir / "config.db", shared=True)
+    migrate(conn, bundled_migrations(MIGRATIONS_PACKAGE)[:3], label="config.db")
+    conn.execute(
+        "INSERT INTO audit (ts, actor, action, detail) VALUES (?, 'a', 'mode_pause', '{}')",
+        (RECENT,),
+    )
+    conn.close()
+    store, loss = ConfigStore.open(base.data_dir)
+    try:
+        assert loss is None
+        assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert audit_rows(store) == [("mode_pause", RECENT)]
+        assert store.api_keys() == []
     finally:
         store.close()
 

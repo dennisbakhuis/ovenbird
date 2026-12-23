@@ -34,7 +34,9 @@ from ovenbird.api.auth import (
     OriginCheckMiddleware,
     Role,
     Via,
+    key_principal,
     origin_hosts,
+    scope_key,
     scope_principal,
     scope_via,
 )
@@ -51,6 +53,7 @@ from ovenbird.api.export import (
     csv_response,
 )
 from ovenbird.api.insight_api import build_insight_router
+from ovenbird.api.keys_api import build_keys_router
 from ovenbird.api.models.app import (
     AlarmsPage,
     AuthMe,
@@ -75,6 +78,8 @@ from ovenbird.backoff import Backoff
 from ovenbird.clock import iso_from_unix, iso_z
 from ovenbird.config import Settings
 from ovenbird.configstore import ConfigManager
+from ovenbird.configstore.keys import ApiKeys
+from ovenbird.configstore.store import ApiKeyRow
 from ovenbird.control.loop import ControlLoop
 from ovenbird.hacheck import check_connection
 from ovenbird.history import HistoryWriter
@@ -398,7 +403,7 @@ def build_router(
         """Return the role of the caller, how it was granted and whether authentication is on."""
         who = require_role(request, settings, Role.READ)
         via = Via.INGRESS if from_ingress(request, settings) else scope_via(request.scope)
-        body = {
+        body: dict[str, Any] = {
             "role": who.role.value,
             "via": via.value,
             "admin_configured": settings.admin_password is not None
@@ -406,6 +411,15 @@ def build_router(
             or settings.auth_off,
             "auth": settings.auth,
         }
+        key = scope_key(request.scope)
+        if key is not None:
+            body["key"] = {
+                "id": key.id,
+                "name": key.name,
+                "role": key.role,
+                "purpose": key.purpose,
+                "expires_at": None if key.expires_at is None else iso_from_unix(key.expires_at),
+            }
         return JSONResponse(body, headers=NO_STORE)
 
     @router.post("/live/ticket", **returns(LiveTicket))
@@ -545,7 +559,26 @@ def create_app(
     app.state.broadcaster = fanout
     audit = RefusalAudit(config.audit if config is not None else None)
     tickets = LiveTickets()
+    keys = ApiKeys(config.store) if config is not None else None
+    app.state.keys = keys
+
+    def end_key(row: ApiKeyRow) -> None:
+        """Close the live connections and drop the passes of a revoked key."""
+        principal = key_principal(row.id)
+        closed = fanout.close_principal(principal)
+        dropped = tickets.revoke(principal)
+        LOGGER.warning(
+            "API key %r revoked: %d live connections closed, %d passes dropped",
+            row.name,
+            closed,
+            dropped,
+        )
+
     app.include_router(build_router(runtime, settings, fanout, control, tickets))
+    if config is not None and keys is not None:
+        app.include_router(
+            build_keys_router(settings, config, keys, audit, end_key), prefix=API_PREFIX
+        )
     app.include_router(
         build_control_router(
             settings,
@@ -625,6 +658,7 @@ def create_app(
         allowed_hosts=origin_hosts(settings.http_allowed_origins),
         trusted_proxies=settings.trusted_proxy_networks,
         open_access=settings.auth_off,
+        keys=keys,
     )
     app.add_middleware(
         OriginCheckMiddleware,

@@ -9,8 +9,9 @@ every controller command. State-changing endpoints: the configuration (`config/v
 `config/preview`, `PUT config`, `config/rollback`, `config/reset-ack`), the mode
 (`control/pause`, `control/resume`), wood-stove mode (`control/stove`), boost and away
 (`control/boost`, `control/away`), `control/release-hold`, `pump/settings/{id}`, `pump/actions/{id}`, release control (`control/release`,
-`control/snapshot`), `shadow/episodes/explain`, `notifications/test` and starting or
-cancelling a replay (`replay`, `replay/{id}/cancel`).
+`control/snapshot`), `shadow/episodes/explain`, `notifications/test`, starting or
+cancelling a replay (`replay`, `replay/{id}/cancel`) and making or revoking an API key
+(`POST auth/keys`, `DELETE auth/keys/{id}`).
 The response bodies are also described in `docs/openapi.json`, generated from the
 service's response models (`make api-schema`); the UI's TypeScript types are generated
 from it (`npm --prefix ui run api-types`), and `make api-check` fails when either is stale.
@@ -22,8 +23,8 @@ stack runs a scaled clock) and are `[from, to)`.
 
 | Role | How | May |
 |---|---|---|
-| read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except the nine admin-only ones: `config/export`, `config/signals`, `audit`, `diagnostics`, `export/archive`, `archive/months/{month}`, `archive/years/{year}`, `archive/seasons/{season}` and `system/heishamon/settings` |
-| operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
+| read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job), or `Authorization: Bearer <read API key>` (made in the app, see [API keys](#api-keys)); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except the ten admin-only ones: `auth/keys`, `config/export`, `config/signals`, `audit`, `diagnostics`, `export/archive`, `archive/months/{month}`, `archive/years/{year}`, `archive/seasons/{season}` and `system/heishamon/settings` |
+| operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic), or `Authorization: Bearer <operate API key>` | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
 | admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only), or with `OVENBIRD_AUTH=off` any request from a local-network client | everything |
 
 With `OVENBIRD_AUTH=off` (a LAN-only install, never port-forwarded; see `docs/deploy.md`)
@@ -36,6 +37,21 @@ header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `X-Forwarded-Host`) from a 
 `OVENBIRD_TRUSTED_PROXIES` gets `403` (the detail names the setting), since a proxy's own
 private address would otherwise make a public route local. The request rules, the Origin
 check and the security headers below still apply.
+
+With authentication off an API key only ever **caps** the role, never widens it. These
+network checks come first; then:
+
+| The request carries | It is served as |
+|---|---|
+| no `Authorization` header | admin (`via` `open`), as above |
+| `Bearer <valid API key>` | exactly the key's role (`read` or `operate`, `via` `key`); an admin action gets `403` |
+| `Bearer <wrong, expired or revoked key>` | `401` with `WWW-Authenticate: Bearer realm="ovenbird", error="invalid_token"`, counted toward the lockout like a wrong token (`429` once locked); never a fallback to admin |
+| `Basic ...` (or another scheme) | the header is ignored, as before: admin (`via` `open`). There is no admin password with authentication off, so there is nothing to check it against |
+
+The environment tokens cannot be set with authentication off (the service refuses to
+start), so the only bearer credentials there are API keys. A WebSocket pass bought with a key
+(`POST live/ticket` with the key) keeps the key's role and dies with the key; any other pass
+is ignored and the handshake is served as open admin.
 
 The client address is the connection's peer. Only for a peer in `OVENBIRD_TRUSTED_PROXIES`
 (CIDRs, empty by default) it is the right-most `X-Forwarded-For` hop that is not itself a
@@ -56,15 +72,17 @@ that is locked, is the configured admin username or has used up its free attempt
 until its failures lapse (15 minutes); a new unprotected key is then not tracked. The
 configured admin username is always counted on its own. A locked Basic login gets `429`
 even with the right password, so the lockout never tells a right password from a wrong one.
-A valid bearer token (operate or read) is always served; wrong tokens are counted by their
-keyed fingerprint and, past 32 per source, under the overflow key. A username is never
+A valid bearer token (operate or read) or API key is always served; wrong tokens and keys
+are counted by their keyed fingerprint and, past 32 per source, under the overflow key
+(one shared counter for tokens and keys: a guess is a guess, whatever it guesses). A username is never
 locked out across sources (anyone could then lock the admin out); instead, when the admin
 username fails from 20 or more sources within an hour, the service logs one warning per
 hour that someone may be guessing the password.
 
 Wrong credentials or a wrong token get `401` (`429` while locked out, see the service
 README); a role that is too low gets `403` (for admin actions without a configured admin
-password outside ingress: `403` "this action requires OVENBIRD_ADMIN_PASSWORD").
+password outside ingress, with authentication on: `403` "this action requires
+OVENBIRD_ADMIN_PASSWORD").
 
 The `401` carries the Basic challenge (`WWW-Authenticate`) except for background loads a
 browser makes on its own (`Sec-Fetch-Dest` `image`, `font`, `manifest`, `websocket`, `audio`,
@@ -80,9 +98,11 @@ pass. A pass works for one handshake within 30 s; an unknown, used or expired pa
 back to the normal login check. The Origin check applies as well. At most 32 live
 connections are served in all: 4 slots are kept for the admin role and 4 more for operate,
 so the read role gets at most 24. Below admin (and with authentication off) one source and
-one principal hold at most 8 each; a bearer token is one principal wherever it connects
-from, a pass counts under the principal that fetched it. A handshake over a limit is closed
-with `1013`. Every connection is closed with `4000` ("connection lifetime reached") after
+one principal hold at most 8 each; a bearer token, and each API key, is one principal
+wherever it connects from, a pass counts under the principal that fetched it. A handshake
+over a limit is closed with `1013`. Revoking an API key closes the live connections opened
+with it (or with a pass it fetched) with `4001` ("access revoked") and drops its
+outstanding passes. Every connection is closed with `4000` ("connection lifetime reached") after
 at most an hour (a little less, at random); the UI reconnects at once.
 
 Every non-`GET` request must pass, in this order (also behind ingress):
@@ -101,10 +121,11 @@ Every non-`GET` request must pass, in this order (also behind ingress):
 Refused state-changing requests are audited (`auth_refused`, at most 5 per source and
 principal a minute and 1000 a day in total). Rows of the actions the operate role can
 trigger (pause, resume, stove, boost, away, notification test) are kept to 500 a day for the
-operate token and 500 a day for open access, each counted over every address it uses; the
-admin login and ingress have no budget. Rows over a budget are dropped (the action still
-runs). The audit actor is `admin from <ip>`,
-`operate token from <ip>`, `open access from <ip>` (authentication off), or under
+operate token, 500 a day for open access and 500 a day for each API key, each counted over
+every address it uses; the admin login and ingress have no budget. Rows over a budget are
+dropped (the action still runs). The audit actor is `admin from <ip>`,
+`operate token from <ip>`, `read token from <ip>`, `key <name> from <ip>` (an API key),
+`open access from <ip>` (authentication off), or under
 ingress `<X-Remote-User-Name> (Home Assistant via ingress)` (the header is trusted only
 from the ingress source; without it `ingress (Home Assistant admin)`).
 
@@ -118,9 +139,17 @@ outside ingress) and `X-Content-Type-Options: nosniff`.
 {"role": "operate", "via": "token", "admin_configured": true, "auth": "on"}
 ```
 
+A caller with an API key also gets `key` (absent for every other caller):
+
+```json
+{"role": "read", "via": "key", "admin_configured": true, "auth": "off",
+ "key": {"id": "Xb3k...", "name": "MCP laptop", "role": "read", "purpose": "mcp",
+         "expires_at": "2027-03-23T10:00:00Z"}}
+```
+
 The role of the caller (`read`, `operate`, `admin`) and how it was granted (`ingress`,
-`basic`, `token` for either bearer token, `anonymous` for a loopback service without a
-password, `open` with authentication off); `admin_configured` is whether an admin login
+`basic`, `token` for either environment token, `key` for an API key, `anonymous` for a
+loopback service without a password, `open` with authentication off); `admin_configured` is whether an admin login
 exists (or ingress, or authentication is off); `auth` is `on`, or `off` with
 `OVENBIRD_AUTH=off` (the UI then warns that anyone on the network can control the pump). No secret
 is returned; sent with `Cache-Control: no-store`. The UI loads it at start and after a
@@ -135,6 +164,95 @@ request.
 
 A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 `Cache-Control: no-store`.
+
+## API keys
+
+Named bearer keys made and revoked in the app (Advanced → Access & API), next to the two
+environment tokens. A key has the role `read` or `operate`, never `admin`; a purpose `api` or
+`mcp` (for an AI assistant through [the MCP server](mcp.md); the purpose only changes the help
+the app shows); and an optional expiry in whole days (1 to 3650). It is sent like a token:
+`Authorization: Bearer ovb_...`.
+
+- **The secret** is `ovb_` and 43 URL-safe characters (256 random bits). It is in the answer
+  to `POST auth/keys` and nowhere else, ever: `config.db` keeps only its SHA-256 and its first
+  8 characters (`prefix`, to recognise it). It is never logged, never in an audit row, the
+  configuration export, a seed, the diagnostics bundle or any `GET`.
+- **Checking a key** never reads the database: the service hashes the presented token and
+  looks the digest up in memory (constant-time compare of the digest). A key that has expired
+  or is revoked is refused (`401`).
+- **Revoking** takes effect before `DELETE` answers: the next request with the key gets `401`,
+  its live connections close with `4001`, its WebSocket passes are dropped. The row stays,
+  listed as `revoked` (the newest 100 revoked keys are listed); a revocation cannot be undone.
+- **At most 32 keys** are not revoked at a time (an expired key keeps its slot and its name
+  until it is revoked). The name is 1 to 64 printable characters without leading or trailing
+  spaces, unique (ignoring case) among the keys that are not revoked.
+- **Last used** (time and client address) is written at most once a minute per key.
+- Making and revoking a key need **admin** and are audited (`key_create`, `key_revoke`, with
+  the id, name, role, purpose, prefix and expiry). What a key does is audited as
+  `key <name> from <ip>`, and each operate key has its own daily budget of audit rows.
+
+Refusals answer `{"detail": {"code": "<code>", "message": "<text>"}}`:
+
+| Status | `code` | When |
+|---|---|---|
+| 422 | `unknown_field` | a field other than `name`, `role`, `purpose`, `expires_in_days` |
+| 422 | `name_invalid` | name empty, longer than 64, padded with spaces or not printable |
+| 422 | `role_invalid` | role not `read` or `operate` (there are no admin keys) |
+| 422 | `purpose_invalid` | purpose not `api` or `mcp` |
+| 422 | `expiry_invalid` | `expires_in_days` not a whole number from 1 to 3650 or `null` |
+| 409 | `name_taken` | a key that is not revoked has this name |
+| 409 | `key_limit` | 32 keys are not revoked |
+| 404 | `not_found` | no key with this id |
+| 409 | `revoked` | the key is already revoked |
+
+### `GET api/v1/auth/keys` (admin)
+
+```json
+{
+  "keys": [
+    {"id": "Xb3kq0Jm9sT1aZ7c", "name": "MCP laptop", "role": "read", "purpose": "mcp",
+     "prefix": "ovb_Q2xa", "state": "active",
+     "created_at": "2026-12-23T10:00:00Z", "created_by": "open access from 192.168.1.20",
+     "expires_at": "2027-03-23T10:00:00Z",
+     "last_used_at": "2026-12-23T10:05:12Z", "last_used_from": "192.168.1.31",
+     "revoked_at": null, "revoked_by": null}
+  ],
+  "environment": [
+    {"source": "environment", "role": "operate", "variable": "OVENBIRD_OPERATE_TOKEN", "set": true},
+    {"source": "environment", "role": "read", "variable": "OVENBIRD_READ_TOKEN", "set": false}
+  ],
+  "active": 1,
+  "max_active": 32
+}
+```
+
+The keys newest first; `state` is `active`, `expired` or `revoked`; `active` counts the keys
+that are not revoked (expired ones included). `environment` lists the two environment tokens
+(set or not); they are changed in the service's environment only. No secret and no hash is
+ever part of the answer; sent with `Cache-Control: no-store`.
+
+### `POST api/v1/auth/keys` (admin)
+
+```json
+{"name": "MCP laptop", "role": "read", "purpose": "mcp", "expires_in_days": 90}
+```
+
+`purpose` defaults to `api`, `expires_in_days` to `null` (never). Answers `201`, with
+`Cache-Control: no-store`:
+
+```json
+{"key": {"id": "Xb3kq0Jm9sT1aZ7c", "name": "MCP laptop", "role": "read", "purpose": "mcp",
+         "prefix": "ovb_Q2xa", "state": "active", "...": "as listed"},
+ "secret": "ovb_Q2xa..."}
+```
+
+Store the secret now: it is never shown again. A lost secret cannot be recovered; revoke the
+key and make a new one.
+
+### `DELETE api/v1/auth/keys/{id}` (admin)
+
+Body `{}` (the request rules apply). Revokes the key at once (see above) and answers
+`{"key": {..., "state": "revoked", "revoked_at": "...", "revoked_by": "admin from 192.168.1.20"}}`.
 
 ## `GET api/v1/health`
 
