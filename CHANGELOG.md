@@ -4,7 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.10.1] - 2026-12-23
+
+### Fixed
+
+- `GET api/v1/openapi.json` (the API reference on Advanced → Access & API) answered `500` in
+  the Docker image: the contract build imported the test helpers, which the package leaves
+  out. A test now imports every module without them, and the CI image check calls the API.
+- Flaky tests fixed at the root: work and CPU-time budgets instead of wall-clock limits,
+  bounded property-test data, and the real-service comparison on a virtual-time event loop.
 
 ### Changed
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1 - 2026-12-23
+
+- The API reference on Advanced → Access & API loads again.
+
 ## 0.10.0 - 2026-12-23
 
 - Advanced → Access & API: create and revoke API keys, browse the API, and set up an AI
