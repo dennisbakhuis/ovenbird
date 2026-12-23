@@ -19,6 +19,8 @@ Deployment facts:
   trusts `X-Forwarded-For` only from the addresses in `OVENBIRD_TRUSTED_PROXIES` (empty by
   default) and never `X-Forwarded-Host`/`-Proto` outside ingress. Direct internet exposure
   without a proxy is not a supported setup (assumed), and never with authentication off.
+  With authentication off a presented API key caps the caller to its role; a wrong, expired
+  or revoked key gets 401, never the open admin.
 - App mode: ingress from `172.30.32.2` is served as admin; the direct port 8099 needs the
   admin password. Only Home Assistant admins open the panel (`panel_admin: true`).
 - The MQTT broker is shared with other devices of the home (assumed); its ACLs are a
@@ -45,6 +47,11 @@ Deployment facts:
   `operate` role.
 - P6b Read token holder: a scheduled data pull (`Authorization: Bearer <OVENBIRD_READ_TOKEN>`).
   Controls: nothing; it can read what the `read` role reads. Trusted for: the `read` role.
+- P6c API key holder: a script or an AI assistant (the MCP server) with a key an admin made in
+  the app (`Authorization: Bearer ovb_...`). Controls: what its role (`read` or `operate`,
+  never `admin`) allows; an assistant's requests can be steered by untrusted text it reads
+  (entity names, alarm texts). Trusted for: its key's role, until the key expires or is
+  revoked.
 - P7 Admin: HTTP Basic admin, or a Home Assistant admin through ingress. Controls: the whole
   configuration, release of holds, pump settings writes, archives. Trusted for: everything
   inside the publish gates and clamps.
@@ -56,7 +63,8 @@ Deployment facts:
 - A1 Command authority over the heat pump: setpoint, pump duty, quiet level, pump settings.
   Loss means discomfort, equipment wear or damage (`SECURITY.md`).
 - A2 Stored secrets: admin password, operate token, MQTT password, the Home Assistant token
-  (which can control the rest of the home), notification tokens, ntfy topic, dead-man URL.
+  (which can control the rest of the home), notification tokens, ntfy topic, dead-man URL,
+  API key secrets (stored only as SHA-256; the secret exists once, in the create answer).
 - A3 Home data: room temperatures, away periods, history and archives; they show when the
   house is empty.
 - A4 The safety state: holds, latches, the pause, shadow mode, the audit and decision journal.
@@ -69,7 +77,8 @@ Deployment facts:
 - W2 A command reaches the broker on a topic outside the allowlist, with a value outside its
   clamp, or while a publish gate does not hold. Where: S3. Why: `SECURITY.md` names topic
   allowlists and value clamps.
-- W3 A `read` or `operate` principal performs an admin action. Where: S1, S2, S7.
+- W3 A `read` or `operate` principal performs an admin action, or an API key gets more than
+  its role (also with authentication off). Where: S1, S2, S7.
 - W4 A stored secret (A2) leaves the service through an API response, the WebSocket, the
   diagnostics bundle, an export, an archive or a log line. Where: S1, S2, S7. (assumed)
 - W5 Forged input from P3, P4 or P5 drives the setpoint outside the safety envelope, defeats a
@@ -94,7 +103,7 @@ Deployment facts:
 ## Surfaces
 ### S1 HTTP API, WebSocket and authentication
 - paths: `packages/service/src/ovenbird/api/**`
-- reached by: P1, P2, P6, P7
+- reached by: P1, P2, P6, P6b, P6c, P7
 - input: method, path, query, headers (`Authorization`, `Origin`, `Sec-Fetch-Site`,
   `X-Remote-User-Name`), JSON bodies, WebSocket handshakes and `?ticket=`.
 - invariants:
@@ -119,6 +128,17 @@ Deployment facts:
     (`400`): no DNS rebinding. Enforced: `api/auth.py` `BasicAuthMiddleware._host_allowed`.
   - I29 At most 8 WebSockets per source below admin, 4 of 32 slots kept for admin. Enforced: `api/ws.py`
     `MAX_CLIENTS_PER_SOURCE`, `ADMIN_RESERVED_SLOTS`.
+  - I37 An API key grants at most its own role (`read` or `operate`; an admin key cannot be
+    made), with authentication on or off: with it off, a request without credentials stays
+    open admin, a valid key is served with exactly its role, and a wrong, expired or revoked
+    key gets 401 and counts toward the same fingerprint lockout as a wrong token, never a
+    fallback to admin. A Basic header is ignored with authentication off (there is no
+    password). Enforced: `api/auth.py` `BasicAuthMiddleware._bearer_role`, `_serve_open`,
+    `_serve_open_bearer`; `configstore/keys.py` `KeyRequest.parse`; the `api_key` role check.
+  - I38 Revoking a key takes effect before the answer: the in-memory lookup drops it, its live
+    connections close with 4001 and its WebSocket passes are dropped; an expired key is
+    refused at lookup. Enforced: `configstore/keys.py` `ApiKeys.revoke`, `ApiKeys.lookup`;
+    `api/ws.py` `Broadcaster.close_principal`; `api/auth.py` `LiveTickets.revoke`.
 - sinks: config store writes, control mode and holds, pump settings writes, archive delete,
   file responses.
 
@@ -144,6 +164,18 @@ Deployment facts:
     `ha.py` `HaInput._authenticate`.
   - I31 Refused-request audit rows hold at most 200 characters; only they are pruned (90 days).
     Enforced: `api/deps.py` `AUDIT_FIELD_CHARS`, `configstore/store.py` `prune_refusals`.
+  - I39 An API key's secret is never stored, logged, audited, exported or returned after its
+    creation: `config.db` (and so `config.snapshot.db` and backups) holds its SHA-256 and the
+    first 8 characters; the list, `auth/me`, the audit (`key_create`, `key_revoke`), the
+    configuration export, seeds and the diagnostics bundle carry neither secret nor hash.
+    Authentication hashes the presented token and compares digests in constant time; it never
+    reads SQLite. Rows are never deleted and a revocation cannot be undone (triggers). At most
+    32 keys are not revoked; creating and revoking need admin and pass the request rules.
+    Enforced: `configstore/keys.py` `ApiKeys`, `configstore/migrations/0004_api_keys.sql`,
+    `api/keys_api.py` `key_entry`, `audit_detail`.
+  - I40 Each API key is its own audit principal (`key <name> from <ip>`) with its own daily
+    budget of operate rows, so one key cannot use up another's or the operate token's.
+    Enforced: `configstore/store.py` `budgeted_principal`, `_count_since`.
 - sinks: `config.db`, settings that set clamps, safety limits and command timing.
 
 ### S3 Command path to the heat pump
