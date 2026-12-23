@@ -14,6 +14,33 @@ All notable changes to this project are documented here. The format follows
   season, the schedule preview, boost, away and features, and the caller's role. The action
   tools (boost, away, pause, wood stove) exist only with `OVENBIRD_MCP_ACTIONS=on` and need the
   operate token. It refuses a token over plain http to a public host. See `docs/mcp.md`.
+- **Authentication off for a LAN-only install**: `OVENBIRD_AUTH=off` (environment only) serves
+  every client on the local network (loopback, private, link-local and IPv6 ULA addresses) as
+  admin and refuses everyone else, a request through a proxy that is not in
+  `OVENBIRD_TRUSTED_PROXIES` included. It refuses to start together with an admin password or a
+  token, and in Home Assistant app mode. Advanced › Health shows a warning while it is off.
+- **`OVENBIRD_TRUSTED_PROXIES`**: the CIDRs of a reverse proxy in front of ovenbird. For those
+  peers the client address comes from `X-Forwarded-For`, so the lockout, the audit and the
+  WebSocket shares see the real client and not the proxy.
+
+### Performance
+
+- **The Shadow page no longer refetches in a loop**: it fetched its divergence data about 14
+  times a second while open (since 0.4.0). An expanded numeric signal row on Activity did the
+  same with its hour of history.
+- **Compressed replies**: JSON, JS, CSS, HTML and SVG of 1 kB or more are gzipped; the first
+  load drops from about 1.6 MB to under half a megabyte. The hashed files under `assets/` are
+  cached for a year (`immutable`); `index.html` is never cached.
+
+### Changed
+
+- Insights › Energy: the month charts start at the first month with data and label the highest
+  and the latest bar; COP has its own colour. The degree-days chart keeps archive-only months.
+- Settings › Sensors: a filter and a "Selected only" toggle for long Home Assistant entity
+  lists.
+- The schedule editor's headings no longer skip a level; the Weather, Insights and version links
+  on Home have a larger touch area.
+- Forecast rows are kept for 400 days by default instead of forever.
 
 ### Security
 
@@ -36,6 +63,30 @@ All notable changes to this project are documented here. The format follows
   `config.db` at most once a minute (and at shutdown).
 - **A failing configuration hook** (board alarms, notifier, HA, retention, MQTT, weather) is
   logged and no longer stops the hooks after it or the new configuration version.
+- **Admin lockout behind a proxy**: a valid token is never refused because of the lockout; a
+  locked Basic login keeps answering 429 even with the right password, so the lockout is no
+  password oracle. Locked and pinned keys are no longer evicted early, and the refusal-audit
+  quota counts per source and principal.
+- **Bounded API work**: at most two streamed exports at once (429 beyond), shared and cached
+  `insight/daily` runs, a per-principal share of the WebSocket slots with slots kept for
+  operate and admin and a lifetime of about an hour (the UI reconnects unnoticed), and a row
+  limit on the step-60 query of record-only signals. The audit table caps refused logins and
+  operate actions per day.
+- **Journal**: the end of a boost or away period names the actor, not the client address.
+- **Dead-man URL**: control characters are refused, and its path and query are redacted from
+  every notification status.
+- **Weather**: the forecast and archive fetch follow no redirect, keep only the requested days
+  and hours, refuse oversized replies and turn every decode failure into a normal retry. Weather
+  rows have their own journal queue, so they cannot crowd out decisions, commands and alarms.
+- **Notifications**: each channel and the dead-man ping have their own worker, and a send that
+  gets no answer is cut off after 15 s.
+- **Control**: a held pump switch-off is repeated only when ovenbird actually sent it, so a
+  Shadow-only episode handed to Auto during a hold goes through the switch-off checks first.
+  During a safety hold a queued water setpoint is released only when it is below both the
+  reported and ovenbird's own verified value, so a forged reading cannot release a higher one.
+- **Release and container**: the BuildKit and QEMU images of the release job are pinned by
+  digest; the ownership repair skips hard-linked files; a CSV cell is also neutralised when a
+  formula character follows leading whitespace.
 
 ## [0.9.1] - 2026-12-22
 
