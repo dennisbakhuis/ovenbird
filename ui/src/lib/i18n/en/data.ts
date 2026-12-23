@@ -66,6 +66,16 @@ export const data = {
   layout_wide: 'Wide',
   exportLayoutHint:
     'Long: one row per value (signal, unit, value; min and max for averages). Wide: one row per time, a column per signal.',
+  exportCarry: 'Start with the value each signal had',
+  exportCarryHint:
+    'Raw resolution only: the first row of each signal is the value it held when the range starts, so the file is complete on its own. Switch off for a daily pull that should not repeat values.',
+  exportCapture: 'Capture file for replay',
+  exportCaptureText:
+    'The stored changes of the range as a capture file (JSONL), the format the replay and simulation tools read. HeishaMon, Home Assistant and MQTT signals only; derived values are left out. Uses the range above.',
+  exportCaptureCarry: 'Start with the value each signal had',
+  exportCaptureCarryHint:
+    'Marks the first line of each signal as retained, as a broker would deliver it, so a replay starts with a full picture.',
+  exportCaptureButton: 'Download the capture file',
   exportFormat: 'Format',
   exportEstimate: 'About {rows} rows, {size} before compression.',
   exportEstimateNone: 'Nothing stored in this range at this resolution.',

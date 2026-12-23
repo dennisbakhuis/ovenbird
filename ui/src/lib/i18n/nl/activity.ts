@@ -131,6 +131,11 @@ export const activity: Record<keyof typeof en, string> = {
   csvHolds: 'De blokkadehistorie van deze periode downloaden als CSV',
   csvAlarms: 'Het alarmlogboek van deze periode downloaden als CSV',
   csvCommands: 'Het opdrachtenlogboek van deze periode downloaden als CSV',
+  csvSignal: 'Het laatste uur van {name} downloaden als CSV',
+  csvSignalHint: 'Het laatste uur, een waarde per minuut.',
+  csvDecisions: 'De beslissingen van deze periode downloaden als CSV',
+  csvDecisionsHint:
+    'De CSV-knop downloadt een rij per beslissing van deze periode, hoogstens {n}. Voor alles gebruik je Data → Exporteren.',
   csvAudit: 'Het auditlogboek van deze periode downloaden als CSV',
   csvForbidden: 'Niet toegestaan voor deze rol.',
   csvMissing: 'Deze service biedt nog geen CSV-export.',

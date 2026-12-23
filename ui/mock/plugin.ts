@@ -77,6 +77,7 @@ import {
   makeHistorySignals,
   makeStorage,
   sendDownload,
+  captureExport,
   seriesExport,
 } from './data.ts';
 import { archiveDelete, archiveDownload, makeArchive } from './archive.ts';
@@ -158,6 +159,7 @@ const WAVE3_PATHS = [
   '/history/storage',
   '/history/compact',
   '/export/series',
+  '/export/capture',
   '/export/archive',
   '/replay/coverage',
   '/replay',
@@ -1431,7 +1433,23 @@ export function mockApi(): Plugin {
     if (path.endsWith('/api/v1/system/heishamon')) return send(makeHeishamon(now, scenario));
     if (path.endsWith('/api/v1/diagnostics')) {
       const format = param('format') ?? 'json';
-      if (format !== 'json') return send({ detail: 'the mock serves format=json only' }, 422);
+      if (!['json', 'zip'].includes(format))
+        return send({ detail: 'format must be json or zip' }, 422);
+      const items = Number(param('items') ?? 100);
+      if (!Number.isInteger(items) || items < 1 || items > 1000)
+        return send({ detail: 'items must be between 1 and 1000' }, 422);
+      if (format === 'zip') {
+        if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
+        const empty = new Uint8Array(22);
+        empty.set([0x50, 0x4b, 0x05, 0x06]);
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="ovenbird-diagnostics-${new Date(now).toISOString().slice(0, 10)}.zip"`,
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        return void res.end(empty);
+      }
       res.setHeader(
         'Content-Disposition',
         `attachment; filename="ovenbird-diagnostics-${new Date(now).toISOString().slice(0, 10)}.json"`,
@@ -1451,6 +1469,8 @@ export function mockApi(): Plugin {
     if (path.endsWith('/api/v1/history/storage')) return send(makeStorage(now, doc(), key));
     if (path.endsWith('/api/v1/export/series'))
       return sendDownload(res, seriesExport(url.searchParams, now));
+    if (path.endsWith('/api/v1/export/capture'))
+      return sendDownload(res, captureExport(url.searchParams, now));
     if (path.endsWith('/api/v1/export/archive'))
       return sendDownload(res, archiveExport(now, scenario));
     if (path.endsWith('/api/v1/archive')) return send(makeArchive(now, doc(), key, scenario));

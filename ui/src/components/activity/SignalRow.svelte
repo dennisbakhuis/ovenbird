@@ -13,6 +13,8 @@
   import { freshness, humanizeId, proofAge, shortId, valueLabelKey } from '$lib/core/signalView';
   import { settings, t, tOpt } from '$lib/core/settings.svelte';
   import type { Signal } from '$lib/core/types';
+  import DownloadCsv from '$components/activity/DownloadCsv.svelte';
+  import { DOWNLOAD_PREFIX } from '$lib/core/brand';
   import Sparkline from '$components/charts/Sparkline.svelte';
   import Icon from '$ui/Icon.svelte';
 
@@ -29,6 +31,7 @@
 
   let expanded = $derived(open);
   let points = $state<[number, number][] | null>(null);
+  let csvPath = $state('');
   let historyState = $state<'idle' | 'loading' | 'none' | 'failed'>('idle');
 
   const fresh = $derived(freshness(signal));
@@ -60,11 +63,14 @@
     historyState = 'loading';
     const controller = new AbortController();
     const to = new Date(clockNow());
-    fetchHistory([id], controller.signal, {
-      from: new Date(to.getTime() - 3_600_000),
-      to,
-      step: 60,
-    })
+    const from = new Date(to.getTime() - 3_600_000);
+    csvPath = `api/v1/history?${new URLSearchParams({
+      signals: id,
+      from: from.toISOString(),
+      to: to.toISOString(),
+      step: '60',
+    }).toString()}`;
+    fetchHistory([id], controller.signal, { from, to, step: 60 })
       .then((history) => {
         const series = history.series[id];
         const found = (series?.points ?? [])
@@ -159,6 +165,15 @@
             step={signal.max_age !== null && signal.max_age !== undefined && signal.max_age >= 3600}
             minMax
           />
+          <p class="csv-line">
+            <DownloadCsv
+              path={csvPath}
+              name={`${DOWNLOAD_PREFIX}${shortId(id).replaceAll('/', '-')}.csv`}
+              label={t('csvSignal', { name })}
+              testid="csv-signal"
+            />
+            <span class="caption muted">{t('csvSignalHint')}</span>
+          </p>
         {:else if historyState === 'loading'}
           <p class="caption">{t('loading')}</p>
         {:else if historyState === 'none'}
@@ -172,6 +187,13 @@
 </li>
 
 <style>
+  .csv-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-1) 0 0;
+  }
   .signal {
     border-bottom: 1px solid var(--border);
   }

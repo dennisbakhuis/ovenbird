@@ -265,6 +265,10 @@ export const system = {
   aboutSimulationOn: 'yes, clock {speed}× real time',
   diagnosticsDownload: 'Download diagnostics',
   diagnosticsHint: 'For an issue report; passwords, tokens and addresses are left out.',
+  diagnosticsZip: 'Download diagnostics (zip)',
+  diagnosticsItems: 'Journal items per section',
+  diagnosticsZipHint:
+    'The same redacted bundle as a zip with the newest journal items of each section; more items make a bigger file. Administrators only.',
   diagnosticsForbidden: 'Only an administrator can download diagnostics.',
   diagnosticsMissing: 'This service does not offer a diagnostics bundle yet.',
   notifyTestRate: 'Too many tests in a row; wait {s} s.',

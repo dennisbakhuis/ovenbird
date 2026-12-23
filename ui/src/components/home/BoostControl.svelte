@@ -81,6 +81,13 @@
           <p class="muted" data-testid="home-boost-left">
             {t('homeBoostLeft', { left: formatDuration(left, locale) })}
           </p>
+          <p class="muted" data-testid="home-boost-by">
+            {t('homeRequestBy', {
+              actor: boost.request.actor,
+              since: formatDateTime(boost.request.at, locale, live.clock),
+              until: formatDateTime(boost.request.until, locale, live.clock),
+            })}
+          </p>
           {#if boost.paused === 'stove' || boost.paused === 'summer'}
             <p class="muted" data-testid="home-boost-paused">
               <Icon name="pause" size={16} />{t(

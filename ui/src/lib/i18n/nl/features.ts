@@ -57,6 +57,7 @@ export const features: Record<keyof typeof en, string> = {
   homeBoostStart: 'Start',
   homeBoostActive: 'Kamerdoel {offset} K tot {until}',
   homeBoostLeft: 'nog {left}',
+  homeRequestBy: 'Gevraagd door {actor}, sinds {since}, tot {until}',
   homeBoostStop: 'Boost stoppen',
   homeBoostPaused_stove: 'Gepauzeerd zolang de houtkachelmodus actief is. De tijd loopt door.',
   homeBoostPaused_summer: 'Gepauzeerd door de zomerstand. De tijd loopt door.',

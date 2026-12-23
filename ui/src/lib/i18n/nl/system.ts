@@ -271,6 +271,10 @@ export const system: Record<keyof typeof en, string> = {
   aboutSimulationOn: 'ja, klok {speed}× zo snel',
   diagnosticsDownload: 'Diagnose downloaden',
   diagnosticsHint: 'Voor een probleemmelding; wachtwoorden, tokens en adressen worden weggelaten.',
+  diagnosticsZip: 'Diagnose downloaden (zip)',
+  diagnosticsItems: 'Logboekregels per onderdeel',
+  diagnosticsZipHint:
+    'Dezelfde ingekorte bundel als zip met de nieuwste logboekregels van elk onderdeel; meer regels geven een groter bestand. Alleen voor beheerders.',
   diagnosticsForbidden: 'Alleen een beheerder kan de diagnose downloaden.',
   diagnosticsMissing: 'Deze service biedt nog geen diagnosebundel.',
   notifyTestRate: 'Te veel tests achter elkaar; wacht {s} s.',
