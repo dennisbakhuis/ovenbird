@@ -257,9 +257,10 @@ def test_archive_request_and_parsing() -> None:
     for part in ("temperature_2m_mean", "latitude=52.37", "start_date=2020-01-01"):
         assert part in url
     body = {"daily": {"time": ["2020-01-01", "2020-01-02"], "temperature_2m_mean": [3.5, None]}}
-    assert parse_archive(body) == {date(2020, 1, 1): 3.5}
+    first, last = date(2020, 1, 1), date(2020, 1, 3)
+    assert parse_archive(body, first, last) == {date(2020, 1, 1): 3.5}
     with pytest.raises(WeatherError):
-        parse_archive({})
+        parse_archive({}, first, last)
     assert archive_chunks(date(1991, 1, 1), date(1991, 1, 5)) == [
         (date(1991, 1, 1), date(1991, 1, 5))
     ]
@@ -527,3 +528,41 @@ def test_endpoint_answers_for_every_grouping_and_refuses_others(client: TestClie
         assert body["periods"]
     assert client.get("/api/v1/insight/periods").json()["by"] == "month"
     assert client.get("/api/v1/insight/periods", params={"by": "week"}).status_code == 422
+
+
+def test_archive_parser_keeps_only_the_requested_days() -> None:
+    """Days outside the requested range, far-future ones included, are dropped."""
+    body = {
+        "daily": {
+            "time": ["2019-12-31", "2020-01-02", "2020-01-04", "9999-12-31"],
+            "temperature_2m_mean": [1.0, 2.0, 3.0, 4.0],
+        }
+    }
+    assert parse_archive(body, date(2020, 1, 1), date(2020, 1, 3)) == {date(2020, 1, 2): 2.0}
+
+
+def test_archive_gap_caps_a_stored_far_future_day(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    """A stored 9999-12-31 neither crashes the gap nor stops the backfill."""
+    path = tmp_path / "history.db"
+    conn = open_history(path)
+    write_weather_days(
+        conn,
+        [WeatherDayRow(date(9999, 12, 31), 1.0, 0.0, latitude=52.1, longitude=4.3)],
+    )
+    conn.close()
+    service, _ = weather_service(make_settings, path, FakeArchive())
+    now = datetime(2027, 2, 1, 12, tzinfo=UTC).timestamp()
+    assert service.archive_gap(now) is None
+
+
+def test_archive_fetch_drops_far_future_days_from_a_hostile_reply() -> None:
+    """A reply with a far-future day stores nothing outside the range asked for."""
+    body = json.dumps(
+        {"daily": {"time": ["2020-01-01", "9999-12-31"], "temperature_2m_mean": [1.0, 2.0]}}
+    ).encode()
+    days = OpenMeteoArchive(lambda _: body).fetch_daily(
+        52.0, 4.0, date(2020, 1, 1), date(2020, 1, 3)
+    )
+    assert days == {date(2020, 1, 1): 1.0}

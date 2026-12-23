@@ -1,9 +1,10 @@
 """Single history writer thread fed by bounded, drop-oldest queues.
 
 The event loop only ever calls :meth:`HistoryWriter.offer` (and its journal
-siblings), which never block beyond a short lock. Samples and journal rows have
-separate lanes (:class:`HistoryQueue`): a flood of samples drops only the oldest
-samples and never a decision, command, alarm, state or forecast row. The thread
+siblings), which never block beyond a short lock. Samples, journal rows and rows from
+an outside source (forecasts, weather days) have separate lanes (:class:`HistoryQueue`):
+a flood of samples or of weather rows drops only the oldest of its own kind and never a
+decision, command, alarm or state row. The thread
 drains the queue in batches (journal rows first), commits each batch in one
 transaction (decision and command log rows in a second one), applies retention
 periodically, writes a consistent snapshot for backups periodically and pauses
@@ -77,25 +78,29 @@ REOPEN_INTERVAL_S: Final = 60.0
 SNAPSHOT_INTERVAL_S: Final = 6 * 3600.0
 RESUME_FACTOR: Final = 1.1
 JOURNAL_QUEUE_SIZE: Final = 20_000
+WEATHER_QUEUE_SIZE: Final = 8_000
+FORECAST_KEEP_DAYS: Final = 400.0
 
 DAILY_INTERVAL_S: Final = 900.0
 
 COMPACT_FREE_SHARE: Final = 0.25
 COMPACT_MIN_FREE_BYTES: Final = 1024 * 1024
 
-type JournalItem = DecisionRow | CommandRow | AlarmRow | StateRow | ForecastRow | WeatherDayRow
+type JournalItem = DecisionRow | CommandRow | AlarmRow | StateRow
+type WeatherItem = ForecastRow | WeatherDayRow
 type SampleItem = Sample | TextSample
-type Item = SampleItem | JournalItem
+type Item = SampleItem | JournalItem | WeatherItem
 
 
-class HistoryQueue[S, J]:
-    """Thread-safe queue with a bounded, drop-oldest lane for samples and one for journal rows.
+class HistoryQueue[S, J, W = J]:
+    """Thread-safe queue with a bounded, drop-oldest lane each for samples, journal and weather.
 
     Samples arrive once per reading and a broker client can flood them; journal rows
-    (decisions, commands, alarms, controller state, forecasts) arrive about once a
-    minute. Each lane drops only its own oldest item when full, so a sample flood
-    never evicts a journal row. :meth:`drain` returns journal rows before samples;
-    each lane keeps its own order.
+    (decisions, commands, alarms, controller state) arrive about once a minute; weather
+    rows (forecasts, archive days) come in bulk from an outside source. Each lane drops
+    only its own oldest item when full, so neither a sample flood nor a weather flood
+    evicts a journal row. :meth:`drain` returns journal rows first, then weather rows,
+    then samples; each lane keeps its own order.
 
     Parameters
     ----------
@@ -103,13 +108,20 @@ class HistoryQueue[S, J]:
         Capacity of the sample lane.
     journal_size
         Capacity of the journal lane.
+    weather_size
+        Capacity of the weather lane.
     """
 
-    def __init__(self, sample_size: int, journal_size: int) -> None:
+    def __init__(
+        self, sample_size: int, journal_size: int, weather_size: int = WEATHER_QUEUE_SIZE
+    ) -> None:
         self._samples: deque[S] = deque()
         self._journal: deque[J] = deque()
+        self._weather: deque[W] = deque()
         self._sample_size = sample_size
         self._journal_size = journal_size
+        self._weather_size = weather_size
+        self.dropped_weather = 0
         self._cond = threading.Condition()
         self._closed = False
         self.dropped_samples = 0
@@ -135,14 +147,32 @@ class HistoryQueue[S, J]:
             self._journal.append(item)
             self._cond.notify()
 
-    def drain(self, timeout: float, limit: int) -> list[S | J]:
-        """Wait up to ``timeout`` seconds for items and return at most ``limit``, journal first."""
+    def put_weather(self, item: W) -> None:
+        """Append a weather row; drops (and counts) the oldest weather row when the lane is full."""
         with self._cond:
-            if not self._samples and not self._journal and not self._closed:
+            if len(self._weather) >= self._weather_size:
+                self._weather.popleft()
+                self.dropped_weather += 1
+                if self.dropped_weather == 1:
+                    LOGGER.warning(
+                        "history weather queue full; the oldest weather rows are dropped"
+                    )
+            self._weather.append(item)
+            self._cond.notify()
+
+    def drain(self, timeout: float, limit: int) -> list[S | J | W]:
+        """Wait up to ``timeout`` seconds for items and return at most ``limit``.
+
+        Journal rows come first, then weather rows, then samples.
+        """
+        with self._cond:
+            if not self._samples and not self._journal and not self._weather and not self._closed:
                 self._cond.wait(timeout)
             journal = min(limit, len(self._journal))
-            items: list[S | J] = [self._journal.popleft() for _ in range(journal)]
-            samples = min(limit - journal, len(self._samples))
+            items: list[S | J | W] = [self._journal.popleft() for _ in range(journal)]
+            weather = min(limit - journal, len(self._weather))
+            items.extend(self._weather.popleft() for _ in range(weather))
+            samples = min(limit - journal - weather, len(self._samples))
             items.extend(self._samples.popleft() for _ in range(samples))
             return items
 
@@ -161,7 +191,7 @@ class HistoryQueue[S, J]:
     def __len__(self) -> int:
         """Return the number of queued items in both lanes."""
         with self._cond:
-            return len(self._samples) + len(self._journal)
+            return len(self._samples) + len(self._journal) + len(self._weather)
 
 
 class DailySteps(Protocol):
@@ -290,6 +320,7 @@ class HistoryWriter:
         *,
         queue_size: int = 20_000,
         journal_queue_size: int = JOURNAL_QUEUE_SIZE,
+        weather_queue_size: int = WEATHER_QUEUE_SIZE,
         min_free_bytes: int = 256 * 1024 * 1024,
         flush_interval: float = FLUSH_INTERVAL_S,
         retention_interval: float = RETENTION_INTERVAL_S,
@@ -322,8 +353,8 @@ class HistoryWriter:
         self._next_archive = 0.0
         self.daily = daily
         self._next_daily = 0.0
-        self._queue: HistoryQueue[SampleItem, JournalItem] = HistoryQueue(
-            queue_size, journal_queue_size
+        self._queue: HistoryQueue[SampleItem, JournalItem, WeatherItem] = HistoryQueue(
+            queue_size, journal_queue_size, weather_queue_size
         )
         self._thread: threading.Thread | None = None
         self._db: HistoryDatabase | None = None
@@ -403,12 +434,12 @@ class HistoryWriter:
     def offer_forecast(self, rows: Sequence[ForecastRow]) -> None:
         """Queue the rows of one forecast issue."""
         for row in rows:
-            self._queue.put_journal(row)
+            self._queue.put_weather(row)
 
     def offer_weather_days(self, rows: Sequence[WeatherDayRow]) -> None:
         """Queue archive days (daily mean temperatures)."""
         for row in rows:
-            self._queue.put_journal(row)
+            self._queue.put_weather(row)
 
     def start(self) -> None:
         """Start the writer thread (again, if it died)."""
@@ -724,9 +755,8 @@ class HistoryWriter:
                 cutoff = now - self.journal_days * SECONDS_PER_DAY
                 deleted += delete_journal_before(self._db.conn, cutoff)
             hour_days = self.retention.hour_days
-            if hour_days is not None:
-                cutoff = now - hour_days * SECONDS_PER_DAY
-                deleted += delete_forecast_before(self._db.conn, cutoff)
+            keep_days = FORECAST_KEEP_DAYS if hour_days is None else hour_days
+            deleted += delete_forecast_before(self._db.conn, now - keep_days * SECONDS_PER_DAY)
             if deleted:
                 self._db.release_free_pages()
         except Exception:

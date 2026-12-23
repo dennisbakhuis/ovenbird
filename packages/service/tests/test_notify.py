@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import socket
 import threading
 import time
 from collections.abc import Awaitable, Callable
@@ -19,6 +20,7 @@ from ovenbird.configstore.store import MARKER_NAME
 from ovenbird.control.alarms import AlarmBoard, AlarmCode
 from ovenbird.notify import deadman as deadman_module
 from ovenbird.notify import notifier as notifier_module
+from ovenbird.notify import transport as transport_module
 from ovenbird.notify.notifier import (
     CLEAR_HOLD_S,
     FAILING_AFTER,
@@ -28,7 +30,7 @@ from ovenbird.notify.notifier import (
     TEST_SPACING_S,
     Notifier,
 )
-from ovenbird.notify.transport import OPENER, HttpRequest, _NoRedirect
+from ovenbird.notify.transport import OPENER, HttpRequest, NotifyError, RequestRunner, _NoRedirect
 from ovenbird.runtime import Runtime
 from ovenbird.service import build_service
 from ovenbird.system.facts import Facts
@@ -566,10 +568,10 @@ class BlockingTransport(FakeTransport):
         return super().__call__(request)
 
 
-def test_hung_sends_use_at_most_two_threads_and_never_block_other_work(
+def test_hung_sends_use_one_thread_per_key_and_never_block_other_work(
     make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Repeated hung sends and pings stay on two notify threads; the default pool is free."""
+    """Repeated hung sends and pings stay on one notify thread per channel and the dead-man ping."""
     monkeypatch.setattr(notifier_module, "SEND_DEADLINE_S", 0.05)
     monkeypatch.setattr(deadman_module, "SEND_DEADLINE_S", 0.05)
     transport = BlockingTransport()
@@ -597,7 +599,7 @@ def test_hung_sends_use_at_most_two_threads_and_never_block_other_work(
 
     try:
         asyncio.run(scenario())
-        assert 1 <= len(transport.threads) <= 2
+        assert len(transport.threads) == 3
         assert all(name.startswith("notify") for name in transport.threads)
     finally:
         transport.gate.set()
@@ -654,3 +656,59 @@ def test_the_floor_alarm_message_names_ovenbirds_pump_off(rig: Rig) -> None:
     lines = transport.bodies()[0]["message"].splitlines()
     assert any(line.startswith("You:") and "schedule" in line for line in lines)
     assert any(line.startswith("ovenbird:") and "schedule" in line for line in lines)
+
+
+def test_a_hung_channel_does_not_delay_another_channel_or_the_deadman_ping() -> None:
+    """Two keys held by hung requests leave a third key's worker free."""
+    gate = threading.Event()
+    runner = RequestRunner()
+
+    async def scenario() -> int:
+        """Hang two keys, then send on a third."""
+        for key in ("ntfy", "telegram"):
+            with pytest.raises(NotifyError, match="no answer"):
+                await runner.run(key, lambda: int(gate.wait(10)) or 200, 0.05)
+        return await runner.run("deadman", lambda: 200, 1.0)
+
+    try:
+        assert asyncio.run(scenario()) == 200
+    finally:
+        gate.set()
+        runner.close()
+
+
+def test_the_transport_enforces_a_total_wall_clock_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A server that keeps dripping bytes cannot hold the request past the total deadline."""
+    release = threading.Event()
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+
+    def drip() -> None:
+        """Accept one client and send its status line a byte at a time."""
+        conn, _ = listener.accept()
+        with conn:
+            conn.recv(4096)
+            try:
+                for byte in b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok":
+                    if release.wait(0.2):
+                        return
+                    conn.sendall(bytes([byte]))
+            except OSError:
+                return
+
+    threading.Thread(target=drip, daemon=True).start()
+    monkeypatch.setattr(transport_module, "TOTAL_DEADLINE_S", 0.6)
+    monkeypatch.setattr(transport_module, "TIMEOUT_S", 5.0)
+    started = time.monotonic()
+    try:
+        with pytest.raises(NotifyError, match="no answer"):
+            transport_module.urllib_transport(
+                HttpRequest("GET", f"http://127.0.0.1:{listener.getsockname()[1]}/ping")
+            )
+        assert time.monotonic() - started < 3.0
+    finally:
+        release.set()
+        listener.close()

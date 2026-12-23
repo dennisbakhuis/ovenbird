@@ -6,6 +6,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import Iterator
+from datetime import date, timedelta
 from pathlib import Path
 from typing import cast
 
@@ -26,10 +27,12 @@ from ovenbird.history import (
     schema,
 )
 from ovenbird.history.database import gap_sample
+from ovenbird.history.forecast import ForecastRow
 from ovenbird.history.journal import AlarmRow, CommandRow, DecisionRow
 from ovenbird.history.schema import Migration, bundled_migrations, migrate, user_version
 from ovenbird.history.snapshot import restore_snapshot, write_snapshot
-from ovenbird.history.writer import HistoryQueue
+from ovenbird.history.weatherdays import WeatherDayRow
+from ovenbird.history.writer import FORECAST_KEEP_DAYS, HistoryQueue
 from ovenbird.system.diagnostics import history_writer_stats
 from ovenbird.testing import FakeClock
 from ovenbird_core import ParseError, ParseErrorKind, Reading, SourceKind, StalenessPolicy
@@ -393,6 +396,52 @@ def test_sample_flood_never_evicts_journal_rows(db_path: Path) -> None:
         alarms = int(conn.execute("SELECT count(*) FROM alarm").fetchone()[0])
     assert (decisions, commands, alarms) == (rounds, rounds, rounds)
     assert raw_count(db_path) == 20_000
+
+
+def test_weather_flood_never_evicts_journal_rows(db_path: Path) -> None:
+    """A flood of weather rows with the writer stalled drops weather rows, never journal rows."""
+    writer = HistoryWriter(db_path, Retention(), min_free_bytes=0, weather_queue_size=100)
+    writer.offer_decision(journal_decision(T0, 0))
+    writer.offer_command(journal_command(T0, 0))
+    writer.offer_alarm(AlarmRow(T0, "code", "warning", "raised", "m", "{}"))
+    writer.offer_forecast(
+        [ForecastRow(T0, T0 + i * 3600.0, 1.0, 0.0, 50.0, 2.0) for i in range(60)]
+    )
+    days = [WeatherDayRow(date(2000, 1, 1) + timedelta(days=i), 1.0, T0) for i in range(200)]
+    writer.offer_weather_days(days)
+    assert writer.dropped_journal == 0
+    assert writer.backlog() == 3 + 100
+    writer.start()
+    writer.stop()
+    with sqlite3.connect(db_path) as conn:
+        counts = [
+            int(conn.execute(query).fetchone()[0])
+            for query in (
+                "SELECT count(*) FROM decision",
+                "SELECT count(*) FROM command",
+                "SELECT count(*) FROM alarm",
+            )
+        ]
+    assert counts == [1, 1, 1]
+
+
+def test_forecast_rows_get_a_default_retention(db_path: Path) -> None:
+    """Without a 1 h retention, forecasts older than the default keep time are deleted."""
+    now = T0 + 1000 * 86_400.0
+    writer = HistoryWriter(db_path, Retention(), min_free_bytes=0, wall=lambda: now)
+    old = now - (FORECAST_KEEP_DAYS + 1) * 86_400.0
+    recent = now - 10 * 86_400.0
+    writer.offer_forecast(
+        [
+            ForecastRow(old, old + 3600, 1.0, 0.0, 50.0, 2.0),
+            ForecastRow(recent, recent, 1.0, 0.0, 5.0, 2.0),
+        ]
+    )
+    writer.start()
+    writer.stop()
+    with sqlite3.connect(db_path) as conn:
+        issued = [row[0] for row in conn.execute("SELECT issued_ts FROM forecast")]
+    assert issued == [recent]
 
 
 def wait_for(condition: object, timeout: float = 5.0) -> None:

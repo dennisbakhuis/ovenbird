@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+import http.client
 import json
+import threading
+import urllib.request
+from collections.abc import Iterator
+from datetime import date
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -12,6 +19,7 @@ from ovenbird.weather import providers
 from ovenbird.weather.providers import (
     ForecastHour,
     HourlySeries,
+    OpenMeteoArchive,
     OpenMeteoProvider,
     SimulatedProvider,
     WeatherError,
@@ -38,9 +46,9 @@ def test_rounded_keeps_two_decimals() -> None:
 
 def test_parse_sorts_hours_and_keeps_missing_values_as_none() -> None:
     """Parsing sorts the hours by time and keeps missing values as None."""
-    body = _body([7200, 3600], temperature_2m=[2.0, None])
+    body = _body([ISSUED + 7200, ISSUED + 3600], temperature_2m=[2.0, None])
     forecast = parse_open_meteo(body, ISSUED)
-    assert [hour.target_ts for hour in forecast.hours] == [3600.0, 7200.0]
+    assert [hour.target_ts for hour in forecast.hours] == [ISSUED + 3600, ISSUED + 7200]
     assert forecast.hours[0].temp_c is None
     assert forecast.hours[1].temp_c == 2.0
     assert forecast.hours[0].wind_ms is None
@@ -49,20 +57,20 @@ def test_parse_sorts_hours_and_keeps_missing_values_as_none() -> None:
 
 def test_parse_skips_hours_without_a_valid_time() -> None:
     """Parsing skips entries whose time is missing, not a number or a boolean."""
-    forecast = parse_open_meteo(_body([3600, None, "x", True]), ISSUED)
-    assert [hour.target_ts for hour in forecast.hours] == [3600.0]
+    forecast = parse_open_meteo(_body([ISSUED + 3600, None, "x", True]), ISSUED)
+    assert [hour.target_ts for hour in forecast.hours] == [ISSUED + 3600]
 
 
 def test_parse_converts_wind_from_kmh() -> None:
     """Wind speed in km/h is converted to m/s."""
-    body = _body([3600], wind_speed_10m=[36.0])
+    body = _body([ISSUED], wind_speed_10m=[36.0])
     body["hourly_units"] = {"wind_speed_10m": "km/h"}
     assert parse_open_meteo(body, ISSUED).hours[0].wind_ms == pytest.approx(10.0)
 
 
 def test_parse_keeps_wind_in_ms() -> None:
     """Wind speed already in m/s is kept as is."""
-    body = _body([3600], wind_speed_10m=[4.25])
+    body = _body([ISSUED], wind_speed_10m=[4.25])
     body["hourly_units"] = {"wind_speed_10m": "m/s"}
     assert parse_open_meteo(body, ISSUED).hours[0].wind_ms == 4.25
 
@@ -104,6 +112,99 @@ def test_default_opener_refuses_plain_http() -> None:
     """The default opener refuses URLs that are not HTTPS."""
     with pytest.raises(WeatherError, match="https"):
         providers._urlopen("http://example.invalid/forecast")
+
+
+def test_parse_keeps_only_hours_inside_the_window() -> None:
+    """Hours far in the past or the future are dropped."""
+    day = 86_400.0
+    times: list[object] = [
+        ISSUED - 30 * day,
+        ISSUED - 3600,
+        ISSUED,
+        ISSUED + 3600,
+        ISSUED + 30 * day,
+    ]
+    forecast = parse_open_meteo(_body(times), ISSUED)
+    assert [hour.target_ts for hour in forecast.hours] == times[1:4]
+
+
+def test_parse_refuses_a_reply_with_too_many_hours() -> None:
+    """A reply above the maximum hour count is refused, not trimmed."""
+    times: list[object] = [ISSUED + index * 3600.0 for index in range(providers.MAX_HOURS + 1)]
+    with pytest.raises(WeatherError, match="too many"):
+        parse_open_meteo(_body(times), ISSUED)
+    parse_open_meteo(_body(times[:-1]), ISSUED)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        http.client.IncompleteRead(b"x"),
+        http.client.LineTooLong("status line"),
+        RecursionError(),
+        OverflowError(),
+        UnicodeDecodeError("utf-8", b"", 0, 1, "bad"),
+    ],
+)
+def test_fetch_turns_decode_and_framing_failures_into_weather_errors(error: Exception) -> None:
+    """Failures that are not OSError or ValueError still reach the backoff as WeatherError."""
+
+    def opener(url: str) -> bytes:
+        """Fail like a bad reply."""
+        raise error
+
+    with pytest.raises(WeatherError):
+        OpenMeteoProvider(opener).fetch(52.0, 5.0, ISSUED)
+    with pytest.raises(WeatherError):
+        OpenMeteoArchive(opener).fetch_daily(52.0, 5.0, date(2020, 1, 1), date(2020, 1, 2))
+
+
+def test_deeply_nested_json_is_a_weather_error() -> None:
+    """Deeply nested JSON raises RecursionError inside json, which is a weather error here."""
+    body = b"[" * 200_000 + b"]" * 200_000
+    with pytest.raises(WeatherError):
+        OpenMeteoProvider(lambda _: body).fetch(52.0, 5.0, ISSUED)
+
+
+class _Redirecting(BaseHTTPRequestHandler):
+    """Answers every request with a redirect and records that the target was asked."""
+
+    hits: ClassVar[list[str]] = []
+
+    def do_GET(self) -> None:
+        """Redirect, or record a request that followed one."""
+        if self.path == "/target":
+            self.hits.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"{}")
+            return
+        self.send_response(302)
+        self.send_header("Location", "/target")
+        self.end_headers()
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Stay quiet."""
+
+
+@pytest.fixture
+def redirecting_server() -> Iterator[str]:
+    """Serve redirects on a local port."""
+    _Redirecting.hits = []
+    server = HTTPServer(("127.0.0.1", 0), _Redirecting)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}/start"
+    server.shutdown()
+    server.server_close()
+
+
+def test_default_opener_does_not_follow_redirects(redirecting_server: str) -> None:
+    """A redirect from the weather endpoint is an error and its target is never requested."""
+    request = urllib.request.Request(redirecting_server)  # noqa: S310
+    with pytest.raises(OSError, match="302"):
+        providers.OPENER.open(request, timeout=5.0)
+    assert _Redirecting.hits == []
 
 
 def _series() -> HourlySeries:
