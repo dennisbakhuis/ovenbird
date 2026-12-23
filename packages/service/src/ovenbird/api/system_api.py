@@ -52,17 +52,25 @@ async def access(deps: SupervisionDeps, request: Request) -> JSONResponse:
     return JSONResponse(body, headers=NO_STORE)
 
 
-async def openapi_document(deps: SupervisionDeps) -> Response:
+async def openapi_document(deps: SupervisionDeps, request: Request) -> Response:
     """``GET openapi.json``: the API v1 contract, the document ``docs/openapi.json`` holds.
 
     Built once per process in a worker thread from a scratch app with default settings,
     so it is the same for every installation. The contract module builds this app, so
     it is imported here, at the first request, not when the router module loads.
     """
-    from ovenbird.api.openapi import served_document
+    from ovenbird.api.openapi import FAILURE_RETRY_S, ContractUnavailableError, served_document
 
+    require_role(request, deps.settings, Role.READ)
     data_dir = deps.settings.data_dir
-    body = await asyncio.to_thread(served_document, data_dir if data_dir.is_dir() else None)
+    try:
+        body = await asyncio.to_thread(served_document, data_dir if data_dir.is_dir() else None)
+    except ContractUnavailableError as exc:
+        return JSONResponse(
+            {"detail": str(exc)},
+            status_code=503,
+            headers={**NO_CACHE, "Retry-After": str(int(FAILURE_RETRY_S))},
+        )
     return Response(body, media_type="application/json", headers=NO_CACHE)
 
 

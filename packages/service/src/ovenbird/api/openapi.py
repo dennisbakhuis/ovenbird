@@ -24,6 +24,9 @@ import re
 import sys
 import tempfile
 import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -45,6 +48,9 @@ from ovenbird.service import build_control
 from ovenbird.testing import FakeClock
 from ovenbird.weather import OpenMeteoProvider, WeatherService
 
+LOGGER = logging.getLogger(__name__)
+FAILURE_RETRY_S: Final = 60.0
+UNAVAILABLE_DETAIL: Final = "the API contract could not be built; try again in a minute"
 DEFAULT_PATH: Final = Path(__file__).resolve().parents[5] / "docs" / "openapi.json"
 REF_TEMPLATE: Final = REF_PREFIX + "{model}"
 NUMPY_SECTION: Final = re.compile(
@@ -101,6 +107,10 @@ class ContractSettings(Settings):
         return (init_settings,)
 
 
+class ContractUnavailableError(RuntimeError):
+    """The served contract could not be built; it is tried again after a minute."""
+
+
 class OtherThreads(logging.Filter):
     """Drops the log records of one thread.
 
@@ -119,35 +129,38 @@ class OtherThreads(logging.Filter):
         return record.thread != self.thread
 
 
-def contract_app(data_dir: Path) -> FastAPI:
-    """Return the application with every optional router, on a scratch data directory.
+@contextmanager
+def contract_app(data_dir: Path) -> Iterator[FastAPI]:
+    """Yield the application with every optional router, on a scratch data directory.
 
     The settings are the defaults: the environment, the options file and the Home
-    Assistant supervisor are never read, so the contract is the same everywhere.
+    Assistant supervisor are never read, so the contract is the same everywhere. The
+    scratch configuration store is closed when the block ends.
     """
     settings = ContractSettings(
         data_dir=data_dir, ui_dir=data_dir / "ui", http_port=0, ingress=False
     )
     clock = FakeClock()
     manager = ConfigManager.open(settings, clock, locked={})
-    runtime = Runtime(clock=clock)
-    loop, _ = build_control(manager.settings, runtime, None, sleep=_no_sleep, hold=manager.hold)
-    pumps = PumpSettings(runtime, loop.guard, loop.adapter, manager, manager.settings.history_path)
-    weather = WeatherService(
-        manager.settings,
-        clock,
-        OpenMeteoProvider(_no_network),
-        history_path=manager.settings.history_path,
-    )
-    return create_app(
-        runtime,
-        manager.settings,
-        control=loop,
-        config=manager,
-        pumps=pumps,
-        weather=weather,
-        signals=lambda: EMPTY_SIGNALS,
-    )
+    try:
+        runtime = Runtime(clock=clock)
+        loop, _ = build_control(manager.settings, runtime, None, sleep=_no_sleep, hold=manager.hold)
+        history = manager.settings.history_path
+        pumps = PumpSettings(runtime, loop.guard, loop.adapter, manager, history)
+        weather = WeatherService(
+            manager.settings, clock, OpenMeteoProvider(_no_network), history_path=history
+        )
+        yield create_app(
+            runtime,
+            manager.settings,
+            control=loop,
+            config=manager,
+            pumps=pumps,
+            weather=weather,
+            signals=lambda: EMPTY_SIGNALS,
+        )
+    finally:
+        manager.close()
 
 
 def routes(app: FastAPI) -> list[tuple[str, str, Any]]:
@@ -229,8 +242,11 @@ def contract(scratch_root: Path | None = None) -> dict[str, Any]:
         Folder the scratch data directory is made in; the system's temporary folder
         when ``None``.
     """
-    with tempfile.TemporaryDirectory(prefix="ovenbird-openapi-", dir=scratch_root) as scratch:
-        document = contract_app(Path(scratch)).openapi()
+    with (
+        tempfile.TemporaryDirectory(prefix="ovenbird-openapi-", dir=scratch_root) as scratch,
+        contract_app(Path(scratch)) as app,
+    ):
+        document = app.openapi()
     document["info"]["version"] = str(API_VERSION)
     schemas = document.setdefault("components", {}).setdefault("schemas", {})
     component(schemas, "ServerMessage", ServerMessage)
@@ -247,41 +263,68 @@ def render(document: dict[str, Any]) -> str:
     return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-_served: dict[str, bytes] = {}
+_served: dict[str, bytes | float] = {}
 _served_lock = threading.Lock()
 
 
-def served_document(scratch_root: Path | None = None) -> bytes:
+def served_document(
+    scratch_root: Path | None = None, *, clock: Callable[[], float] = time.monotonic
+) -> bytes:
     """Return the rendered contract for ``GET api/v1/openapi.json``, built once per process.
 
     The scratch app logs as a real one would (store migrations, the publish guard); its
     records are dropped from the root handlers while it is built, so the service log
-    never shows them as the service's own. Blocking: call it in a worker thread.
+    never shows them as the service's own. A failed build is logged and remembered for
+    :data:`FAILURE_RETRY_S`, so repeated requests answer at once instead of rebuilding
+    under the lock. Blocking: call it in a worker thread.
 
     Parameters
     ----------
     scratch_root
         Folder for the scratch data directory (the service's data directory, which is
         always writable); the system's temporary folder when ``None``.
+    clock
+        Monotonic clock the failure is remembered by.
 
     Returns
     -------
     bytes
         The UTF-8 text of :func:`render`, equal to the committed ``docs/openapi.json``.
+
+    Raises
+    ------
+    ContractUnavailableError
+        When the document could not be built, now or within the last minute.
     """
     with _served_lock:
         cached = _served.get("document")
-        if cached is not None:
+        if isinstance(cached, bytes):
             return cached
+        failed = _served.get("failed_at")
+        if isinstance(failed, float) and clock() - failed < FAILURE_RETRY_S:
+            raise ContractUnavailableError(UNAVAILABLE_DETAIL)
         mute = OtherThreads(threading.get_ident())
         handlers = list(logging.getLogger().handlers)
         for handler in handlers:
             handler.addFilter(mute)
+        failure: Exception | None = None
+        body = b""
         try:
             body = render(contract(scratch_root)).encode()
+        except Exception as exc:
+            failure = exc
         finally:
             for handler in handlers:
                 handler.removeFilter(mute)
+        if failure is not None:
+            _served["failed_at"] = float(clock())
+            LOGGER.warning(
+                "the API contract for GET api/v1/openapi.json could not be built; "
+                "tried again in %.0f s",
+                FAILURE_RETRY_S,
+                exc_info=failure,
+            )
+            raise ContractUnavailableError(UNAVAILABLE_DETAIL) from failure
         _served["document"] = body
         return body
 

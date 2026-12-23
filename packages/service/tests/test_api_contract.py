@@ -123,7 +123,8 @@ def documented() -> set[str]:
 
 def registered(tmp_path: Path) -> set[str]:
     """Return the routes registered on the contract app."""
-    return {normalised(method, path) for method, path, _ in routes(contract_app(tmp_path))}
+    with contract_app(tmp_path) as app:
+        return {normalised(method, path) for method, path, _ in routes(app)}
 
 
 def test_the_committed_openapi_document_is_current() -> None:
@@ -143,11 +144,8 @@ def test_every_reference_resolves() -> None:
 
 def test_every_route_has_a_response_model(tmp_path: Path) -> None:
     """Every route except the download endpoints and websockets declares a response model."""
-    found = {
-        f"{method} {path}": model
-        for method, path, model in routes(contract_app(tmp_path))
-        if method != "WS"
-    }
+    with contract_app(tmp_path) as app:
+        found = {f"{method} {path}": model for method, path, model in routes(app) if method != "WS"}
     missing = {route for route, model in found.items() if model is None} - DOWNLOADS
     assert not missing, f"routes without a response model: {sorted(missing)}"
     assert set(found) >= DOWNLOADS

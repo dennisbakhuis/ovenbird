@@ -46,12 +46,14 @@ network checks come first; then:
 | no `Authorization` header | admin (`via` `open`), as above |
 | `Bearer <valid API key>` | exactly the key's role (`read` or `operate`, `via` `key`); an admin action gets `403` |
 | `Bearer <wrong, expired or revoked key>` | `401` with `WWW-Authenticate: Bearer realm="ovenbird", error="invalid_token"`, counted toward the lockout like a wrong token (`429` once locked); never a fallback to admin |
-| `Basic ...` (or another scheme) | the header is ignored, as before: admin (`via` `open`). There is no admin password with authentication off, so there is nothing to check it against |
+| a well-formed `Basic <base64 user:password>` | the header is ignored, as before: admin (`via` `open`). There is no admin password with authentication off, so there is nothing to check it against |
+| anything else that is not blank (another scheme, a malformed `Bearer`, a bare `ovb_…` without a scheme, a malformed `Basic`) | `401` with the same `Bearer` challenge, counted toward the lockout; never a fallback to admin. A blank header is the same as none |
 
 The environment tokens cannot be set with authentication off (the service refuses to
 start), so the only bearer credentials there are API keys. A WebSocket pass bought with a key
-(`POST live/ticket` with the key) keeps the key's role and dies with the key; any other pass
-is ignored and the handshake is served as open admin.
+(`POST live/ticket` with the key) keeps the key's role, ends at the key's expiry like a
+connection opened with the key, and dies with the key; any other pass is ignored and the
+handshake is served as open admin.
 
 The client address is the connection's peer. Only for a peer in `OVENBIRD_TRUSTED_PROXIES`
 (CIDRs, empty by default) it is the right-most `X-Forwarded-For` hop that is not itself a
@@ -122,7 +124,9 @@ Refused state-changing requests are audited (`auth_refused`, at most 5 per sourc
 principal a minute and 1000 a day in total). Rows of the actions the operate role can
 trigger (pause, resume, stove, boost, away, notification test) are kept to 500 a day for the
 operate token, 500 a day for open access and 500 a day for each API key, each counted over
-every address it uses; the admin login and ingress have no budget. Rows over a budget are
+every address it uses; the admin login and ingress have no budget. The budget follows what
+authenticated the request (an API key by its id), never the text of the audit actor, so an
+admin user name that reads like a key never counts against one. Rows over a budget are
 dropped (the action still runs). The audit actor is `admin from <ip>`,
 `operate token from <ip>`, `read token from <ip>`, `key <name> from <ip>` (an API key),
 `open access from <ip>` (authentication off), or under
@@ -185,7 +189,9 @@ the app shows); and an optional expiry in whole days (1 to 3650). It is sent lik
   listed as `revoked` (the newest 100 revoked keys are listed); a revocation cannot be undone.
 - **At most 32 keys** are not revoked at a time (an expired key keeps its slot and its name
   until it is revoked). The name is 1 to 64 printable characters without leading or trailing
-  spaces, unique (ignoring case) among the keys that are not revoked.
+  spaces and without ` from ` (any case), so the audit actor `key <name> from <ip>` reads one
+  way; it is unique among the keys that are not revoked, compared after Unicode
+  normalisation (NFKC) and case folding (`Straße` and `STRASSE` are the same name).
 - **Last used** (time and client address) is written at most once a minute per key.
 - Making and revoking a key need **admin** and are audited (`key_create`, `key_revoke`, with
   the id, name, role, purpose, prefix and expiry). What a key does is audited as
@@ -196,11 +202,11 @@ Refusals answer `{"detail": {"code": "<code>", "message": "<text>"}}`:
 | Status | `code` | When |
 |---|---|---|
 | 422 | `unknown_field` | a field other than `name`, `role`, `purpose`, `expires_in_days` |
-| 422 | `name_invalid` | name empty, longer than 64, padded with spaces or not printable |
+| 422 | `name_invalid` | name empty, longer than 64, padded with spaces, not printable, or containing ` from ` |
 | 422 | `role_invalid` | role not `read` or `operate` (there are no admin keys) |
 | 422 | `purpose_invalid` | purpose not `api` or `mcp` |
 | 422 | `expiry_invalid` | `expires_in_days` not a whole number from 1 to 3650 or `null` |
-| 409 | `name_taken` | a key that is not revoked has this name |
+| 409 | `name_taken` | a key that is not revoked has this name (ignoring case and Unicode composition) |
 | 409 | `key_limit` | 32 keys are not revoked |
 | 404 | `not_found` | no key with this id |
 | 409 | `revoked` | the key is already revoked |
@@ -3160,8 +3166,9 @@ The OpenAPI 3.1 document of API v1, byte for byte the committed `docs/openapi.js
 every route with its parameters and response model, and the WebSocket messages as the
 component `ServerMessage`. It is built once per process from a scratch app with default
 settings (the environment is never read), so it is the same on every installation and
-describes every optional route; sent with `Cache-Control: no-cache`. The service has no
-Swagger or ReDoc page.
+describes every optional route; sent with `Cache-Control: no-cache`. When it cannot be
+built (for example a full disk) the answer is `503` with `Retry-After: 60` and no rebuild is
+tried for a minute. The service has no Swagger or ReDoc page.
 
 ### `GET api/v1/diagnostics?format=json|zip&items=100` (admin)
 

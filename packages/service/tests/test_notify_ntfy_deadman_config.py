@@ -572,3 +572,40 @@ def test_the_diagnostics_hold_no_ntfy_or_dead_man_secret(
     finally:
         manager.close()
     assert leaks(text) == []
+
+
+def test_an_invalid_stored_notify_group_keeps_the_broker_login(
+    make_settings: Callable[..., Settings], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A stored http ping the environment no longer allows drops only the alert settings."""
+    stored = ConfigManager.open(make_settings(), FakeClock(), locked={})
+    stored.store.set_connection(
+        {
+            "mqtt_host": "broker.local",
+            "mqtt_username": "heat",
+            "mqtt_password": PASSWORD,
+            "notify_deadman_url": WEBHOOK,
+            "notify_deadman_allow_http": "true",
+            "notify_telegram_chat_id": "1",
+        },
+        0.0,
+    )
+    stored.close()
+    locked = {"notify_deadman_allow_http": Source.ENV}
+    settings = make_settings(notify_deadman_allow_http=False)
+    with caplog.at_level("WARNING", logger="ovenbird.configstore"):
+        manager = ConfigManager.open(settings, FakeClock(), locked=locked)
+    try:
+        assert manager.settings.mqtt_host == "broker.local"
+        assert manager.settings.mqtt_username == "heat"
+        assert manager.settings.mqtt_password is not None
+        assert manager.settings.mqtt_password.get_secret_value() == PASSWORD
+        assert manager.settings.notify_deadman_url is None
+        assert manager.connection.get("mqtt_password") == PASSWORD
+        assert "notify_deadman_url" not in manager.connection
+        warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+        assert any("notification" in message for message in warnings)
+        assert not [r for r in caplog.records if r.levelname == "CRITICAL"]
+        assert leaks(caplog.text) == []
+    finally:
+        manager.close()

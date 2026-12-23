@@ -23,6 +23,7 @@ from ovenbird.api.auth import (
     PRINCIPAL_SCOPE_KEY,
     ROLE_SCOPE_KEY,
     VIA_SCOPE_KEY,
+    LiveTickets,
     Role,
     Via,
     key_principal,
@@ -41,7 +42,6 @@ from ovenbird.configstore.store import (
     MAX_OPERATE_ROWS_PER_DAY,
     ApiKeyRow,
     ConfigStore,
-    budgeted_principal,
 )
 from ovenbird.runtime import Runtime
 from ovenbird.service import build_control
@@ -371,7 +371,7 @@ def test_a_name_is_unique_among_keys_that_are_not_revoked(client: TestClient) ->
     again = create(client, "MCP laptop")
     assert again["key"]["id"] != first["key"]["id"]
     assert len(create(client, "x" * 64)["key"]["name"]) == 64
-    assert create(client, "Ünïcode ✓ from home")["key"]["name"] == "Ünïcode ✓ from home"
+    assert create(client, "Ünïcode ✓ at home")["key"]["name"] == "Ünïcode ✓ at home"
 
 
 def test_at_most_32_keys_are_active(service: Service, client: TestClient) -> None:
@@ -705,18 +705,25 @@ def test_login_off_revoking_closes_the_keys_websocket(lan: TestClient) -> None:
         assert admin.receive_json()["type"] == "health"
 
 
-@pytest.mark.parametrize(
-    ("actor", "principal"),
-    [
-        ("key mcp from 10.0.0.5", "key mcp"),
-        ("key mcp from home from fd00::1", "key mcp from home"),
-        ("key mcp", None),
-        ("keyboard from 10.0.0.5", None),
-    ],
-)
-def test_each_key_is_its_own_budgeted_principal(actor: str, principal: str | None) -> None:
-    """A key's operate rows count against ``key <name>`` whatever address it uses."""
-    assert budgeted_principal(actor) == principal
+def test_each_principal_is_budgeted_by_what_authenticated_it(
+    service: Service, client: TestClient
+) -> None:
+    """A key's rows carry its id, the operate token's its name; the admin's carry none."""
+    made = create(client, "ha automation", "operate")
+    resume = "/api/v1/control/resume"
+    assert (
+        client.post(PAUSE, json={}, headers={**WRITE, **bearer(made["secret"])}).status_code == 200
+    )
+    assert client.post(resume, json={}, headers={**WRITE, **bearer(OPERATE)}).status_code == 200
+    assert client.post(PAUSE, json={}, headers={**WRITE, **basic()}).status_code == 200
+    rows = service.manager.store._conn.execute(
+        "SELECT action, principal FROM audit WHERE action LIKE 'mode_%' ORDER BY id"
+    ).fetchall()
+    assert rows == [
+        ("mode_pause", key_principal(made["key"]["id"])),
+        ("mode_resume", "operate token"),
+        ("mode_pause", None),
+    ]
 
 
 def test_operate_keys_have_separate_daily_budgets(service: Service) -> None:
@@ -724,13 +731,14 @@ def test_operate_keys_have_separate_daily_budgets(service: Service) -> None:
     store = service.manager.store
     now = time.time()
     for index in range(MAX_OPERATE_ROWS_PER_DAY):
-        assert store.audit(
-            now + index, f"key a from 10.0.{index // 250}.{index % 250}", "boost", {}
-        )
-    assert not store.audit(now + 600, "key a from 10.9.9.9", "boost", {})
-    assert store.audit(now + 600, "key a from home from 10.9.9.9", "boost", {})
-    assert store.audit(now + 600, "key b from 10.9.9.9", "boost", {})
-    assert store.audit(now + 600, "operate token from 10.9.9.9", "boost", {})
+        actor = f"key a from 10.0.{index // 250}.{index % 250}"
+        assert store.audit(now + index, actor, "boost", {}, budget="key:a")
+    assert not store.audit(now + 600, "key a from 10.9.9.9", "boost", {}, budget="key:a")
+    assert store.audit(now + 600, "key a from 10.9.9.9", "boost", {}, budget="key:b")
+    assert store.audit(now + 600, "key a from 10.9.9.9", "boost", {})
+    assert store.audit(
+        now + 600, "operate token from 10.9.9.9", "boost", {}, budget="operate token"
+    )
 
 
 class QuietWebSocket:
@@ -796,3 +804,214 @@ async def test_close_principal_ends_only_that_principals_connections() -> None:
     assert broadcaster.close_principal("key:a") == 0
     tasks[2].cancel()
     await asyncio.gather(tasks[2], return_exceptions=True)
+
+
+def no_space() -> None:
+    """Fail like a full disk."""
+    raise OSError(28, "No space left on device")
+
+
+def test_a_failed_snapshot_never_stops_a_revoke(
+    service: Service,
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """With the snapshot failing, a revoke still closes the key's sockets and is audited."""
+    made = create(client)
+    monkeypatch.setattr(service.manager.store, "snapshot", no_space)
+    with client.websocket_connect("/api/v1/ws", headers=bearer(made["secret"])) as ws:
+        assert ws.receive_json()["type"] == "snapshot"
+        with caplog.at_level(logging.WARNING, logger="ovenbird.configstore.keys"):
+            response = revoke(client, made["key"]["id"])
+        assert response.status_code == 200
+        assert receive_until_closed(ws) == 4001
+    assert client.get("/api/v1/snapshot", headers=bearer(made["secret"])).status_code == 401
+    assert [e.detail["id"] for e in service.manager.store.latest_audit("key_revoke")] == [
+        made["key"]["id"]
+    ]
+    assert any("snapshot" in record.getMessage() for record in caplog.records)
+
+
+def test_a_failed_snapshot_never_loses_a_new_key(
+    service: Service,
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """With the snapshot failing, a new key is still answered with its secret and audited."""
+    monkeypatch.setattr(service.manager.store, "snapshot", no_space)
+    with caplog.at_level(logging.WARNING, logger="ovenbird.configstore.keys"):
+        made = create(client, "kept", "operate")
+    assert client.get("/api/v1/snapshot", headers=bearer(made["secret"])).status_code == 200
+    assert [e.detail["id"] for e in service.manager.store.latest_audit("key_create")] == [
+        made["key"]["id"]
+    ]
+    assert any("snapshot" in record.getMessage() for record in caplog.records)
+    assert made["secret"] not in caplog.text
+
+
+def test_a_pass_bought_with_a_key_carries_the_key(client: TestClient) -> None:
+    """A WebSocket opened with a key's pass is that key's: its scope names the key."""
+    made = create(client, "pass holder", expires_in_days=1)
+    ticket = client.post(
+        "/api/v1/live/ticket", json={}, headers={**WRITE, **bearer(made["secret"])}
+    ).json()["ticket"]
+    seen: dict[str, Any] = {}
+    app = cast(Any, client.app)
+    serve = app.state.broadcaster.serve
+
+    async def spy(websocket: WebSocket) -> None:
+        """Note the key the middleware stamped, then serve."""
+        seen["key"] = websocket.scope.get(KEY_SCOPE_KEY)
+        seen["via"] = websocket.scope.get(VIA_SCOPE_KEY)
+        await serve(websocket)
+
+    app.state.broadcaster.serve = spy
+    with client.websocket_connect(f"/api/v1/ws?ticket={ticket}") as ws:
+        assert ws.receive_json()["type"] == "snapshot"
+    assert seen["via"] is Via.TICKET
+    assert seen["key"] is not None
+    assert seen["key"].id == made["key"]["id"]
+    assert seen["key"].expires_at is not None
+
+
+def test_login_off_a_pass_bought_with_a_key_carries_the_key(lan: TestClient) -> None:
+    """With login off a key's pass also stamps the key, so its expiry ends the socket."""
+    made = create(lan, "assistant", headers={}, expires_in_days=1)
+    ticket = lan.post(
+        "/api/v1/live/ticket", json={}, headers={**WRITE, **bearer(made["secret"])}
+    ).json()["ticket"]
+    seen: dict[str, Any] = {}
+    app = cast(Any, lan.app)
+    serve = app.state.broadcaster.serve
+
+    async def spy(websocket: WebSocket) -> None:
+        """Note the role and key the middleware stamped, then serve."""
+        seen["role"] = websocket.scope.get(ROLE_SCOPE_KEY)
+        seen["key"] = websocket.scope.get(KEY_SCOPE_KEY)
+        await serve(websocket)
+
+    app.state.broadcaster.serve = spy
+    with lan.websocket_connect(f"/api/v1/ws?ticket={ticket}") as ws:
+        assert ws.receive_json()["type"] == "snapshot"
+    assert seen["role"] is Role.READ
+    assert seen["key"].id == made["key"]["id"]
+
+
+async def test_a_pass_opened_socket_ends_when_its_key_expires() -> None:
+    """A connection opened with a key's pass closes with the reconnect code at the expiry."""
+    key = ApiKeyRow(
+        "k2", "short", "read", "api", "1" * 64, "ovb_efgh", 0.0, "admin", time.time() + 0.05
+    )
+    passes = LiveTickets()
+    claimed = passes.claim(passes.issue(Role.READ, key_principal(key.id), key))
+    assert claimed is not None
+    assert claimed.key is key
+    socket = QuietWebSocket(
+        {
+            CLIENT_SCOPE_KEY: "10.0.0.8",
+            ROLE_SCOPE_KEY: claimed.role,
+            VIA_SCOPE_KEY: Via.TICKET,
+            PRINCIPAL_SCOPE_KEY: claimed.principal,
+            KEY_SCOPE_KEY: claimed.key,
+        }
+    )
+    broadcaster = Broadcaster(Runtime(clock=FakeClock(), history=OkHistory()))
+    await asyncio.wait_for(broadcaster.serve(cast(WebSocket, socket)), 2)
+    assert socket.closed_with == RECONNECT_CLOSE
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "Bearer\tabc",
+        "Token abc",
+        "Bearerx abc",
+        "ovb_" + "C" * 43,
+        "Digest username=x",
+        "Basic abc",
+        "Basic " + base64.b64encode(b"no-colon").decode(),
+    ],
+)
+def test_login_off_a_header_that_is_not_basic_or_a_key_is_401(lan: TestClient, header: str) -> None:
+    """With login off any other credential is refused with the Bearer challenge, not admin."""
+    response = lan.get("/api/v1/auth/me", headers={"Authorization": header})
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"].startswith("Bearer ")
+
+
+def test_login_off_malformed_headers_count_toward_the_lockout(lan: TestClient) -> None:
+    """Repeated malformed credentials are locked out like a wrong key."""
+    header = {"Authorization": "Token abc"}
+    codes = [lan.get("/api/v1/auth/me", headers=header).status_code for _ in range(7)]
+    assert codes[:5] == [401] * 5
+    assert codes[-1] == 429
+
+
+def test_login_off_an_empty_header_is_no_credential(lan: TestClient) -> None:
+    """An empty or blank Authorization header is the same as none: open admin."""
+    for header in ("", "   "):
+        body = lan.get("/api/v1/auth/me", headers={"Authorization": header}).json()
+        assert (body["role"], body["via"]) == ("admin", "open")
+
+
+@pytest.mark.parametrize("name", ["laptop from home", "x FROM y", "a From b"])
+def test_a_name_never_holds_from(client: TestClient, name: str) -> None:
+    """A name with `` from `` would make the audit actor ambiguous: refused."""
+    response = client.post(KEYS, json={"name": name, "role": "read"}, headers={**WRITE, **basic()})
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "name_invalid"
+    assert "from" in response.json()["detail"]["message"]
+
+
+def test_names_are_unique_under_unicode_case_folding(client: TestClient) -> None:
+    """Names differing only in Unicode case (or composition) are the same name."""
+    create(client, "Café")
+    create(client, "Straße")
+    for twin in ("CAFÉ", "cafe\u0301", "STRASSE"):
+        taken = client.post(KEYS, json={"name": twin, "role": "read"}, headers={**WRITE, **basic()})
+        assert taken.status_code == 409, twin
+        assert taken.json()["detail"]["code"] == "name_taken"
+    assert create(client, "Cafe")["key"]["name"] == "Cafe"
+
+
+def test_an_admin_named_like_a_key_is_never_budgeted(
+    make_settings: Callable[..., Settings], ui_dir: Path
+) -> None:
+    """The budget follows the authenticated principal, not the text of the audit actor.
+
+    An admin named ``key a`` and a key named ``a`` are both audited as ``key a from
+    <ip>``: the admin's rows never use up the key's budget and the key's full budget
+    never drops the admin's rows.
+    """
+    service = build(
+        make_settings(
+            http_host="0.0.0.0",
+            admin_username="key a",
+            admin_password=PASSWORD,
+            control_mode="auto",
+            ui_dir=ui_dir,
+        )
+    )
+    admin = {"Authorization": "Basic " + base64.b64encode(f"key a:{PASSWORD}".encode()).decode()}
+    try:
+        with TestClient(service.app) as client:
+            made = create(client, "a", "operate", headers=admin)
+            key = bearer(made["secret"])
+            store = service.manager.store
+            now = service.manager.clock().wall.timestamp()
+            for index in range(MAX_OPERATE_ROWS_PER_DAY):
+                assert store.audit(now - 600 + index / 10, "key a from testclient", "boost", {})
+            assert client.post(PAUSE, json={}, headers={**WRITE, **key}).status_code == 200
+            assert len(store.latest_audit("mode_pause")) == 1
+            budget = key_principal(made["key"]["id"])
+            for index in range(MAX_OPERATE_ROWS_PER_DAY):
+                store.audit(now - 300 + index / 10, "key a from testclient", "boost", budget=budget)
+            resume = "/api/v1/control/resume"
+            assert client.post(resume, json={}, headers={**WRITE, **admin}).status_code == 200
+            assert len(store.latest_audit("mode_resume")) == 1
+            assert client.post(PAUSE, json={}, headers={**WRITE, **key}).status_code == 200
+            assert len(store.latest_audit("mode_pause")) == 1
+    finally:
+        service.manager.close()

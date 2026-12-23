@@ -1,8 +1,10 @@
 """The read tools: the request each one makes and how it trims the reply."""
 
 import json
+import logging
 from urllib.parse import parse_qs
 
+import pytest
 from canned import (
     ALARMS,
     AWAY,
@@ -18,6 +20,9 @@ from canned import (
     history,
 )
 from fakes import FakeApi, connected, error_text, payload
+
+from ovenbird_mcp.config import Settings
+from ovenbird_mcp.server import warn_without_key
 
 EXPECTED_READ_TOOLS = {
     "get_status",
@@ -380,3 +385,37 @@ async def test_requests_do_not_follow_redirects() -> None:
     async with connected(api, token="t" * 40) as client:
         result = await client.call_tool("get_access", {})
     assert result.is_error
+
+
+async def test_get_access_warns_when_the_assistant_is_admin(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Without a key against a login-off ovenbird the answer and the log say: admin, add a key."""
+    open_me = {"role": "admin", "via": "open", "admin_configured": True, "auth": "off"}
+    api = FakeApi({"GET auth/me": (200, open_me)})
+    with caplog.at_level(logging.WARNING, logger="ovenbird_mcp"):
+        async with connected(api) as client:
+            data = payload(await client.call_tool("get_access", {}))
+    assert data["via"] == "open"
+    assert "admin" in data["warning"]
+    assert "Advanced → Access & API" in data["warning"]
+    assert any("Access & API" in record.getMessage() for record in caplog.records)
+
+
+async def test_get_access_has_no_warning_with_a_key() -> None:
+    """A key caller gets no warning."""
+    api = FakeApi({"GET auth/me": (200, {**ME, "via": "key"})})
+    async with connected(api, token="k" * 40) as client:
+        data = payload(await client.call_tool("get_access", {}))
+    assert "warning" not in data
+
+
+def test_a_start_without_a_key_warns(caplog: pytest.LogCaptureFixture) -> None:
+    """Starting without OVENBIRD_TOKEN warns that a login-off ovenbird makes it admin."""
+    with caplog.at_level(logging.WARNING, logger="ovenbird_mcp"):
+        warn_without_key(Settings(url="http://ovenbird.local:8080"))
+    assert any("Access & API" in record.getMessage() for record in caplog.records)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="ovenbird_mcp"):
+        warn_without_key(Settings(url="http://ovenbird.local:8080", token="k" * 40))
+    assert not caplog.records

@@ -81,6 +81,11 @@ expired or revoked key gets `401` there too, never a fallback to admin. A servic
 an admin password that only listens on loopback serves keyless requests with the read
 role, so actions need an operate key there.
 
+Without `OVENBIRD_TOKEN` the server warns on stderr at start that, against an ovenbird with
+its login off, the assistant acts as admin. When `get_access` then reports `via` `open`, its
+reply carries a `warning` saying the same, and the server logs it again: create a key in
+Advanced → Access & API and set it as `OVENBIRD_TOKEN`.
+
 What the tools return (sensor names, alarm texts, decision notes, Home Assistant entity
 names) reaches the assistant as it is. Anyone who can name an entity in Home Assistant or
 publish to the broker can put text there, so keep `OVENBIRD_MCP_ACTIONS` off unless you want

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import sqlite3
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -19,6 +20,7 @@ from ovenbird.api.app import create_app
 from ovenbird.api.models.access import SystemAccess
 from ovenbird.api.openapi import DEFAULT_PATH, contract, render
 from ovenbird.config import Settings
+from ovenbird.configstore import ConfigManager
 from ovenbird.control.guard import ModeHold
 from ovenbird.runtime import Runtime
 from ovenbird.service import build_control
@@ -298,3 +300,68 @@ def test_building_the_served_contract_logs_nothing(
     assert [record.getMessage() for record in caplog.records] == ["still logged"]
     assert openapi.served_document(tmp_path) is built[0]
     assert not list(tmp_path.iterdir())
+
+
+def test_building_the_contract_closes_its_scratch_store(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The scratch configuration store is closed once the document is built."""
+    opened: list[ConfigManager] = []
+    real_open = ConfigManager.open
+
+    def tracked(*args: Any, **kwargs: Any) -> ConfigManager:
+        """Open a manager and remember it."""
+        manager = real_open(*args, **kwargs)
+        opened.append(manager)
+        return manager
+
+    monkeypatch.setattr(openapi, "_served", {})
+    monkeypatch.setattr(ConfigManager, "open", tracked)
+    openapi.served_document(tmp_path)
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError):
+        opened[0].store._conn.execute("SELECT 1")
+
+
+def test_a_failed_build_is_not_retried_for_a_minute(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failure answers at once for a minute without rebuilding, then is tried again."""
+    calls: list[Path | None] = []
+    now = [100.0]
+
+    def broken(scratch_root: Path | None = None) -> dict[str, Any]:
+        """Fail like a full disk."""
+        calls.append(scratch_root)
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(openapi, "_served", {})
+    monkeypatch.setattr(openapi, "contract", broken)
+    with caplog.at_level(logging.WARNING, logger="ovenbird.api.openapi"):
+        for _ in range(3):
+            with pytest.raises(openapi.ContractUnavailableError):
+                openapi.served_document(tmp_path, clock=lambda: now[0])
+    assert len(calls) == 1
+    assert any("contract" in record.getMessage() for record in caplog.records)
+    now[0] += openapi.FAILURE_RETRY_S + 1
+    with pytest.raises(openapi.ContractUnavailableError):
+        openapi.served_document(tmp_path, clock=lambda: now[0])
+    assert len(calls) == 2
+
+
+def test_an_unavailable_contract_answers_503(
+    monkeypatch: pytest.MonkeyPatch, runtime: Runtime, secured: Settings
+) -> None:
+    """The route answers 503 with a retry hint while the document cannot be built."""
+
+    def broken(scratch_root: Path | None = None) -> dict[str, Any]:
+        """Fail."""
+        raise OSError("no scratch directory")
+
+    monkeypatch.setattr(openapi, "_served", {})
+    monkeypatch.setattr(openapi, "contract", broken)
+    with TestClient(create_app(runtime, secured)) as client:
+        reply = client.get(OPENAPI, headers=bearer(READ))
+    assert reply.status_code == 503
+    assert reply.headers["retry-after"] == str(int(openapi.FAILURE_RETRY_S))
+    assert "contract" in reply.json()["detail"]
