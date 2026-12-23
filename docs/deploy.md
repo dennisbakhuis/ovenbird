@@ -523,6 +523,13 @@ controllers on: ovenbird holds when it sees another writer, but that is a safety
 The config store moves to schema 3 (the audit prune trigger). A 0.6.x image refuses a
 `config.db` of schema 3, so a downgrade needs the copy from step 2 as well.
 
+Upgrading to 0.10: the config store moves to schema 4 (the `api_key` table and the
+audit's budget column). A 0.9.x image refuses a `config.db` of schema 4
+(`SchemaTooNewError`), so a downgrade needs the copy from step 2. API keys live in
+`config.db` and so in `config.snapshot.db`: restoring an older copy brings back the keys as
+they were then, including a key revoked after that copy was made. After any restore, check
+Advanced → Access & API → API keys and revoke again what should not be there.
+
 Upgrading to 0.9: see [upgrading-0.9.md](upgrading-0.9.md) (schema 7 to 10, new alarms, the
 Open-Meteo archive, checking the wall-panel detection in Shadow).
 

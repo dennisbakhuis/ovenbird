@@ -427,7 +427,9 @@ def build_router(
         """Issue a short-lived ticket for opening the WebSocket."""
         who = require_role(request, settings, Role.READ)
         body = {
-            "ticket": passes.issue(who.role, scope_principal(request.scope)),
+            "ticket": passes.issue(
+                who.role, scope_principal(request.scope), scope_key(request.scope)
+            ),
             "expires_in": passes.ttl,
         }
         return JSONResponse(body, headers=NO_STORE)

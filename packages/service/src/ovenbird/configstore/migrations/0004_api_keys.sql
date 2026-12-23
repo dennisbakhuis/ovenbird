@@ -36,3 +36,7 @@ BEFORE DELETE ON api_key
 BEGIN
     SELECT RAISE(ABORT, 'api_key rows are kept');
 END;
+
+ALTER TABLE audit ADD COLUMN principal TEXT;
+
+CREATE INDEX audit_principal_ts ON audit (principal, ts) WHERE principal IS NOT NULL;

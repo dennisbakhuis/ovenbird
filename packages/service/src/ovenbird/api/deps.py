@@ -34,6 +34,7 @@ from fastapi import HTTPException, Request
 from ovenbird.api.auth import (
     Role,
     Via,
+    key_principal,
     origin_allowed,
     origin_key,
     own_origin_host,
@@ -160,7 +161,10 @@ def principal(request: Request, settings: Settings) -> Principal:
     """Return the role and the audit name of ``request``.
 
     Under ingress the actor is the ``X-Remote-User-Name`` the Supervisor sends,
-    trusted only from the ingress source; an API key is ``key <name> from <ip>``.
+    trusted only from the ingress source; an API key is ``key <name> from <ip>``. The
+    actor's budget comes from what authenticated the request, never from its name: an
+    API key by its id, the operate token, open access, the read token and anonymous
+    callers by kind; the admin login and ingress have none.
 
     Parameters
     ----------
@@ -177,18 +181,19 @@ def principal(request: Request, settings: Settings) -> Principal:
     role = scope_role(request.scope)
     key = scope_key(request.scope)
     if key is not None:
-        return Principal(role, Actor(f"{KEY_ACTOR} {key.name} from {source}", source))
+        name = f"{KEY_ACTOR} {key.name} from {source}"
+        return Principal(role, Actor(name, source, key_principal(key.id)))
+    budget: str
     match role:
         case Role.ADMIN if scope_via(request.scope) is Via.OPEN:
-            name = f"{OPEN_ACCESS_ACTOR} from {source}"
+            budget = OPEN_ACCESS_ACTOR
         case Role.ADMIN:
-            name = f"{settings.admin_username} from {source}"
+            return Principal(role, Actor(f"{settings.admin_username} from {source}", source))
         case Role.OPERATE:
-            name = f"{OPERATE_ACTOR} from {source}"
+            budget = OPERATE_ACTOR
         case Role.READ:
-            via = "read token" if scope_via(request.scope) is Via.TOKEN else "anonymous"
-            name = f"{via} from {source}"
-    return Principal(role, Actor(name, source))
+            budget = "read token" if scope_via(request.scope) is Via.TOKEN else "anonymous"
+    return Principal(role, Actor(f"{budget} from {source}", source, budget))
 
 
 def check_request_rules(request: Request, settings: Settings) -> None:

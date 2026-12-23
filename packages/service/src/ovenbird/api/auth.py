@@ -11,7 +11,7 @@ only when their ``Host`` is a loopback name or the host of an allowed origin (DN
 rebinding). With authentication off (``OVENBIRD_AUTH=off``) every request from a
 local-network client acts as admin (``Via.OPEN``) and every other client gets ``403``;
 a request that presents a bearer key gets that key's role and never more, and a wrong,
-expired or revoked one gets ``401``.
+expired or revoked one, or any other credential that is not a Basic login, gets ``401``.
 The role is stamped into the ASGI scope for the endpoints
 (:func:`scope_role`). A source that keeps sending wrong credentials for a username (or
 a wrong token) is locked out for that key with an exponential backoff; correct
@@ -486,12 +486,31 @@ def _group(key: Hashable) -> Hashable | None:
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class LivePass:
+    """What a redeemed WebSocket pass grants.
+
+    Parameters
+    ----------
+    role
+        Role of the request that bought it.
+    principal
+        Principal key it is counted under; ``None`` to build one from the role.
+    key
+        The API key it was bought with, so the connection ends at the key's expiry.
+    """
+
+    role: Role
+    principal: str | None = None
+    key: ApiKeyRow | None = None
+
+
 class LiveTickets:
     """Single-use passes that open the live connection (WebSocket) for an authenticated page.
 
-    A pass carries the role and the principal key (:func:`principal_key`) of the request
-    that got it, is valid for ``ttl`` seconds and for one handshake. At most ``capacity``
-    passes are outstanding; the oldest is dropped first.
+    A pass carries the role, the principal key (:func:`principal_key`) and the API key of
+    the request that got it, is valid for ``ttl`` seconds and for one handshake. At most
+    ``capacity`` passes are outstanding; the oldest is dropped first.
 
     Parameters
     ----------
@@ -513,19 +532,19 @@ class LiveTickets:
         self.ttl = ttl
         self.capacity = capacity
         self._clock = clock
-        self._tickets: OrderedDict[str, tuple[float, Role, str | None]] = OrderedDict()
+        self._tickets: OrderedDict[str, tuple[float, LivePass]] = OrderedDict()
 
     def _prune(self, now: float) -> None:
         """Drop the expired tickets from the front of the (oldest-first) store."""
         while self._tickets and next(iter(self._tickets.values()))[0] <= now:
             self._tickets.popitem(last=False)
 
-    def issue(self, role: Role, principal: str | None = None) -> str:
-        """Return a new pass for ``role``, counted under ``principal`` once redeemed."""
+    def issue(self, role: Role, principal: str | None = None, key: ApiKeyRow | None = None) -> str:
+        """Return a new pass for ``role``, counted under ``principal`` and tied to ``key``."""
         now = self._clock()
         self._prune(now)
         ticket = secrets.token_urlsafe(32)
-        self._tickets[ticket] = (now + self.ttl, role, principal)
+        self._tickets[ticket] = (now + self.ttl, LivePass(role, principal, key))
         while len(self._tickets) > self.capacity:
             self._tickets.popitem(last=False)
         return ticket
@@ -533,20 +552,22 @@ class LiveTickets:
     def redeem(self, ticket: str | None) -> Role | None:
         """Use up ``ticket`` and return its role, or ``None`` when it is unknown or expired."""
         claimed = self.claim(ticket)
-        return None if claimed is None else claimed[0]
+        return None if claimed is None else claimed.role
 
-    def claim(self, ticket: str | None) -> tuple[Role, str | None] | None:
-        """Use up ``ticket`` and return its role and principal key, ``None`` when invalid."""
+    def claim(self, ticket: str | None) -> LivePass | None:
+        """Use up ``ticket`` and return what it grants, ``None`` when invalid."""
         if not ticket:
             return None
         now = self._clock()
         self._prune(now)
         entry = self._tickets.pop(ticket, None)
-        return None if entry is None else (entry[1], entry[2])
+        return None if entry is None else entry[1]
 
     def revoke(self, principal: str) -> int:
         """Drop every outstanding pass of ``principal``; return how many there were."""
-        doomed = [ticket for ticket, entry in self._tickets.items() if entry[2] == principal]
+        doomed = [
+            ticket for ticket, entry in self._tickets.items() if entry[1].principal == principal
+        ]
         for ticket in doomed:
             del self._tickets[ticket]
         return len(doomed)
@@ -611,6 +632,16 @@ def bearer_matches(header: bytes | None, token: str) -> bool:
 def is_bearer(header: bytes | None) -> bool:
     """Whether an ``Authorization`` header uses the ``Bearer`` scheme."""
     return header is not None and header.partition(b" ")[0].lower() == b"bearer"
+
+
+def presents_credential(header: bytes | None) -> bool:
+    """Whether an ``Authorization`` header is anything but absent, blank or a valid Basic one.
+
+    With authentication off such a header must be a valid bearer credential: a Basic login
+    is ignored (there is no password), every other value is refused rather than served as
+    open admin.
+    """
+    return header is not None and bool(header.strip()) and _decode_basic(header) is None
 
 
 class TokenFingerprint:
@@ -807,8 +838,9 @@ class BasicAuthMiddleware:
     forwarding header from a peer outside ``trusted_proxies`` ``403`` (a reverse proxy has
     a local address, so its route could otherwise be public). There a bearer credential
     caps the role: a valid one is served with its own role, a wrong, expired or revoked one
-    gets ``401`` and counts toward the lockout (never a fallback to admin), a Basic header
-    is ignored, and a WebSocket pass bought with an API key keeps that key's role. With
+    gets ``401`` and counts toward the lockout (never a fallback to admin), as does any
+    other non-blank ``Authorization`` value; a valid Basic header is ignored, and a
+    WebSocket pass bought with an API key keeps that key's role and expiry. With
     ``required``
     (an admin password or app mode) requests without credentials get the ``401``
     challenge and do not count; without it they are served as ``read`` (a Basic header is
@@ -1000,7 +1032,7 @@ class BasicAuthMiddleware:
         if scope["type"] == "websocket" and self._tickets is not None:
             claimed = self._tickets.claim(_query_ticket(scope))
             if claimed is not None:
-                await self._serve(scope, receive, send, claimed[0], Via.TICKET, claimed[1])
+                await self._serve_pass(scope, receive, send, claimed)
                 return
         header = _header(scope, b"authorization")
         if header is not None and (self._required or is_bearer(header)):
@@ -1064,15 +1096,35 @@ class BasicAuthMiddleware:
             await _reject(send, scope, 400, "invalid host", [])
             return
         header = _header(scope, b"authorization")
-        if header is not None and is_bearer(header):
+        if header is not None and presents_credential(header):
             await self._serve_open_bearer(scope, receive, send, source, header)
             return
         if scope["type"] == "websocket" and self._tickets is not None:
             claimed = self._tickets.claim(_query_ticket(scope))
-            if claimed is not None and (claimed[1] or "").startswith(KEY_PRINCIPAL_PREFIX):
-                await self._serve(scope, receive, send, claimed[0], Via.TICKET, claimed[1])
+            if claimed is not None and claimed.key is not None:
+                await self._serve_pass(scope, receive, send, claimed)
                 return
         await self._serve(scope, receive, send, Role.ADMIN, Via.OPEN)
+
+    async def _serve_pass(
+        self, scope: Scope, receive: Receive, send: Send, claimed: LivePass
+    ) -> None:
+        """Serve a WebSocket handshake with a redeemed pass: its role, principal and key.
+
+        Parameters
+        ----------
+        scope
+            ASGI connection scope.
+        receive
+            ASGI receive callable.
+        send
+            ASGI send callable.
+        claimed
+            What the pass grants.
+        """
+        if claimed.key is not None:
+            scope[KEY_SCOPE_KEY] = claimed.key
+        await self._serve(scope, receive, send, claimed.role, Via.TICKET, claimed.principal)
 
     async def _serve_open_bearer(
         self, scope: Scope, receive: Receive, send: Send, source: str, header: bytes
@@ -1093,7 +1145,7 @@ class BasicAuthMiddleware:
         source
             Resolved client address.
         header
-            The ``Authorization`` header (``Bearer`` scheme).
+            The ``Authorization`` header: anything but blank or a valid Basic login.
         """
         key = limiter_key(source, header, self._fingerprint)
         grant = self._bearer_role(header)
@@ -1107,7 +1159,7 @@ class BasicAuthMiddleware:
             await _reject(send, scope, 429, "too many failed logins", [(b"retry-after", retry)])
             return
         self.limiter.failure(key)
-        detail = "the bearer key is not valid (wrong, expired or revoked)"
+        detail = "the bearer key is not valid (wrong, expired or revoked, or not a Bearer key)"
         await _reject(send, scope, 401, detail, [(b"www-authenticate", BEARER_CHALLENGE)])
 
 

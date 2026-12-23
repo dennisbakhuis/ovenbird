@@ -42,6 +42,7 @@ TOUCH_INTERVAL_S: Final = 60.0
 MAX_LISTED_REVOKED: Final = 100
 ROLES: Final = ("read", "operate")
 PURPOSES: Final = ("api", "mcp")
+RESERVED_IN_NAME: Final = " from "
 FIELDS: Final = frozenset({"name", "role", "purpose", "expires_in_days"})
 
 
@@ -119,6 +120,13 @@ class KeyRequest:
                 "name_invalid",
                 f"name must be 1 to {MAX_NAME} printable characters without leading or "
                 "trailing spaces",
+            )
+        if RESERVED_IN_NAME in name.casefold():
+            raise KeyRefusedError(
+                422,
+                "name_invalid",
+                "name must not contain the word from between spaces: the audit names a key "
+                "as key <name> from <address>",
             )
         role = body.get("role")
         if role not in ROLES:
@@ -252,7 +260,8 @@ class ApiKeys:
         Raises
         ------
         KeyRefusedError
-            ``409`` when :attr:`max_active` keys are not revoked or the name is taken.
+            ``409`` when :attr:`max_active` keys are not revoked or the name is taken
+            (compared after Unicode normalisation and case folding).
         """
         secret = new_secret()
         now = self.now()
@@ -281,7 +290,7 @@ class ApiKeys:
                 409, "name_taken", "a key that is not revoked already has this name"
             ) from None
         self.reload()
-        self.store.snapshot()
+        self._snapshot()
         return row, secret
 
     def revoke(self, key_id: str, actor: str) -> ApiKeyRow:
@@ -311,5 +320,20 @@ class ApiKeys:
         if not self.store.revoke_api_key(key_id, at, actor):
             raise KeyRefusedError(409, "revoked", "the key is already revoked")
         self.reload()
-        self.store.snapshot()
+        self._snapshot()
         return replace(found, revoked_at=at, revoked_by=actor)
+
+    def _snapshot(self) -> None:
+        """Write ``config.snapshot.db``; a failure is logged, the change stands and goes on.
+
+        The key is already stored (or revoked) and in effect, so a full disk must not stop
+        the answer, the closing of a revoked key's connections or the audit row.
+        """
+        try:
+            self.store.snapshot()
+        except OSError, sqlite3.Error:
+            LOGGER.warning(
+                "the API key change is stored and in effect, but config.snapshot.db could not "
+                "be written",
+                exc_info=True,
+            )

@@ -33,13 +33,16 @@ from ovenbird.configstore.store import (
     MAX_OPERATE_ROWS_PER_DAY,
     MAX_REFUSALS_PER_DAY,
     MIGRATIONS_PACKAGE,
+    OPEN_ACCESS_ACTOR,
+    OPERATE_ACTOR,
     REFUSAL_RETENTION_S,
-    budgeted_principal,
 )
 from ovenbird.history.schema import bundled_migrations, connect, migrate
 from ovenbird.testing import FakeClock
 
 ADMIN = Actor("admin from 127.0.0.1", "127.0.0.1")
+OPERATE = OPERATE_ACTOR
+OPEN = OPEN_ACCESS_ACTOR
 
 
 @pytest.fixture
@@ -728,13 +731,17 @@ def test_operate_rows_are_capped_per_principal_whatever_its_address(base: Settin
     try:
         for index in range(MAX_OPERATE_ROWS_PER_DAY):
             actor = f"operate token from 10.0.{index // 250}.{index % 250}"
-            assert store.audit(NOW + index, actor, "boost", {})
-        assert not store.audit(NOW + 600, "operate token from 10.9.9.9", "away", {})
-        assert store.audit(NOW + 600, "open access from 192.168.1.20", "mode_pause", {})
+            assert store.audit(NOW + index, actor, "boost", {}, budget=OPERATE)
+        assert not store.audit(NOW + 600, "operate token from 10.9.9.9", "away", {}, budget=OPERATE)
+        assert store.audit(
+            NOW + 600, "open access from 192.168.1.20", "mode_pause", {}, budget=OPEN
+        )
         for _ in range(MAX_OPERATE_ROWS_PER_DAY + 10):
             assert store.audit(NOW + 700, "admin from 10.0.0.6", "boost", {})
+        assert store.audit(NOW + 700, "operate token from 10.0.0.6", "boost", {})
         assert store.audit(NOW + 700, "pump (Home Assistant via ingress)", "boost", {})
-        assert store.audit(NOW + AUDIT_DAY_S + 1000, "operate token from 10.0.0.5", "boost", {})
+        later = NOW + AUDIT_DAY_S + 1000
+        assert store.audit(later, "operate token from 10.0.0.5", "boost", {}, budget=OPERATE)
     finally:
         store.close()
 
@@ -745,27 +752,25 @@ def test_open_access_rows_have_their_own_cap(base: Settings) -> None:
     try:
         for index in range(MAX_OPERATE_ROWS_PER_DAY):
             actor = f"open access from 192.168.{index // 250}.{index % 250}"
-            assert store.audit(NOW + index, actor, "boost", {})
-        assert not store.audit(NOW + 600, "open access from 192.168.5.5", "boost", {})
-        assert store.audit(NOW + 600, "operate token from 10.0.0.5", "boost", {})
+            assert store.audit(NOW + index, actor, "boost", {}, budget=OPEN)
+        assert not store.audit(NOW + 600, "open access from 192.168.5.5", "boost", {}, budget=OPEN)
+        assert store.audit(NOW + 600, "operate token from 10.0.0.5", "boost", {}, budget=OPERATE)
     finally:
         store.close()
 
 
-@pytest.mark.parametrize(
-    ("actor", "principal"),
-    [
-        ("operate token from 10.0.0.5", "operate token"),
-        ("operate token", "operate token"),
-        ("open access from fd00::1", "open access"),
-        ("admin from 10.0.0.5", None),
-        ("operate tokens from 10.0.0.5", None),
-        ("pump (Home Assistant via ingress)", None),
-    ],
-)
-def test_budgeted_principal(actor: str, principal: str | None) -> None:
-    """Only the operate token and open access are budgeted, by name without address."""
-    assert budgeted_principal(actor) == principal
+def test_the_budget_is_the_given_principal_not_the_actor_text(base: Settings) -> None:
+    """Rows count against the principal they were written for, whatever the actor reads."""
+    store, _ = ConfigStore.open(base.data_dir)
+    try:
+        for index in range(MAX_OPERATE_ROWS_PER_DAY):
+            assert store.audit(NOW + index, "key a from 10.0.0.5", "boost", {}, budget="key:1")
+        assert not store.audit(NOW + 600, "key a from 10.0.0.6", "boost", {}, budget="key:1")
+        assert store.audit(NOW + 600, "key a from 10.0.0.6", "boost", {}, budget="key:2")
+        assert store.audit(NOW + 600, "key a from 10.0.0.6", "boost", {})
+        assert store.audit(NOW + 600, "operate token from 10.0.0.6", "boost", {}, budget=OPERATE)
+    finally:
+        store.close()
 
 
 async def test_maintain_survives_a_prune_error(
