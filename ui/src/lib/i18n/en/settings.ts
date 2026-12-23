@@ -526,7 +526,11 @@ export const settings = {
   quietZoneMore: 'Time zone: {zone}',
   fixedTitle: 'Set by the installation',
   fixedHint:
-    'These options act in this section but are set in the environment or the settings file, not here.',
+    'These options act in this section but are set in the environment or the settings file, not here. Change them there and restart.',
+  fixedShow: 'Show the installation options',
+  fixedEnvNote: 'Set in the environment: {name}',
+  fixedSecretSet: 'set',
+  fixedSecretUnset: 'not set',
   savesStraightAway: 'Saves straight away',
   alertsMonitorsTitle: 'Alarms ovenbird raises',
   alertsRoomCold: 'Room too cold',

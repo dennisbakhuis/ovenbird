@@ -21,6 +21,7 @@
     JOURNALS,
     STEPS,
     downloadArchive,
+    captureUrl,
     estimateSeries,
     formatBytes,
     journalUrl,
@@ -51,6 +52,8 @@
   let step = $state<ExportStep>('900');
   let layout = $state<ExportLayout>('long');
   let format = $state<ExportFormat>('csv');
+  let carry = $state(true);
+  let captureCarry = $state(false);
   let filter = $state('');
   let unchosen = $state<string[]>([]);
   let archiveBusy = $state(false);
@@ -100,6 +103,7 @@
       step,
       layout,
       format,
+      carry,
     }),
   );
   const seriesReady = $derived(chosen.length > 0 && !rangeInvalid);
@@ -253,6 +257,16 @@
       </fieldset>
     </div>
     <p class="caption muted">{t('exportLayoutHint')}</p>
+    <div class="carry">
+      <Checkbox
+        checked={carry}
+        onchange={(e) => (carry = e.currentTarget.checked)}
+        data-testid="export-carry"
+      >
+        {t('exportCarry')}
+      </Checkbox>
+      <p class="caption muted">{t('exportCarryHint')}</p>
+    </div>
 
     <p class="estimate" data-testid="export-estimate" aria-live="polite">
       {estimate.rows > 0
@@ -290,6 +304,30 @@
             <Icon name="download" size={16} />{t(`journal_${kind}` as 'journal_decisions')}
           </Button>
         {/each}
+      </ActionRow>
+    </section>
+
+    <section class="more" data-help="system/data.capture">
+      <h3>{t('exportCapture')}</h3>
+      <p class="caption muted">{t('exportCaptureText')}</p>
+      <Checkbox
+        checked={captureCarry}
+        onchange={(e) => (captureCarry = e.currentTarget.checked)}
+        data-testid="export-capture-carry"
+      >
+        {t('exportCaptureCarry')}
+      </Checkbox>
+      <p class="caption muted">{t('exportCaptureCarryHint')}</p>
+      <ActionRow>
+        <Button
+          size="sm"
+          href={rangeInvalid ? undefined : captureUrl(range.from, range.to, captureCarry)}
+          disabled={rangeInvalid}
+          download
+          data-testid="export-capture"
+        >
+          <Icon name="download" size={16} />{t('exportCaptureButton')}
+        </Button>
       </ActionRow>
     </section>
   {/if}
@@ -360,6 +398,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--space-5);
+  }
+  .carry {
+    margin-top: var(--space-2);
+  }
+  .carry p {
+    margin: 0 0 0 var(--space-5);
   }
   .estimate {
     margin: var(--space-3) 0 var(--space-2);

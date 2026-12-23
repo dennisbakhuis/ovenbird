@@ -196,11 +196,23 @@ export const fields = {
   'cfg.history_retention_days.label': 'History retention',
   'cfg.history_retention_days.help': 'How many days of history are kept.',
   'cfg.admin_password.label': 'Admin password',
+  'cfg.admin_password.help':
+    'The password of the admin login. Only whether it is set is shown, never the password itself. Use at least 12 characters.',
   'cfg.admin_username.label': 'Admin user name',
+  'cfg.admin_username.help':
+    'The user name of the admin login (HTTP Basic). The password goes with it.',
   'cfg.allow_commands.label': 'Send commands to the pump',
+  'cfg.allow_commands.help':
+    'One of the four conditions for sending anything to the pump. While this is off, ovenbird only computes and records its decisions. It can never be switched on from here, the UI or the API.',
   'cfg.clock_speed.label': 'Simulation clock speed',
+  'cfg.clock_speed.help':
+    'How many times faster than real time the simulated clock runs. Only used while the simulation is on.',
   'cfg.clock_start.label': 'Simulation clock start',
+  'cfg.clock_start.help':
+    'The date and time at which the simulated clock starts. Only used while the simulation is on.',
   'cfg.command_brokers.label': 'Command brokers',
+  'cfg.command_brokers.help':
+    'The MQTT brokers ovenbird may send commands to. A broker that is not listed here is never written to. Empty means none.',
   'cfg.command_daily_budget.label': 'Daily write budget',
   'cfg.command_escalation_factor.label': 'Retry escalation factor',
   'cfg.command_escalation_hours.label': 'Retry escalation window',
@@ -211,12 +223,16 @@ export const fields = {
   'cfg.command_setpoint_register.label': 'Setpoint register',
   'cfg.command_verify_timeout_s.label': 'Verification timeout',
   'cfg.config_seed.label': 'Configuration seed file',
+  'cfg.config_seed.help':
+    'A settings file read once, on the very first start, to give the first version of the settings. After that it is ignored.',
   'cfg.control_cycling_decrease_headroom_k.label': 'Cycling model: decrease headroom',
   'cfg.control_cycling_max_raise_k.label': 'Cycling model: largest raise',
   'cfg.control_envelope_above_k.label': 'Safety envelope above the curve',
   'cfg.control_envelope_below_k.label': 'Safety envelope below the curve',
   'cfg.control_feedback_max_integration_step_s.label': 'Longest integration step',
   'cfg.control_mode.label': 'Control mode ceiling',
+  'cfg.control_mode.help':
+    'The highest control mode this installation allows: shadow (compute only) or auto. The UI and the API can switch down from it and back, never above it.',
   'cfg.control_ramp_below_outlet_k.label': 'Slow start: below outlet',
   'cfg.control_room_crosscheck_sustain_s.label': 'Cross-check duration',
   'cfg.control_room_crosscheck_tau_s.label': 'Cross-check smoothing',
@@ -224,6 +240,17 @@ export const fields = {
   'cfg.control_room_decay_start_s.label': 'Room trust fades from',
   'cfg.control_state_max_age_s.label': 'Oldest controller state to restore',
   'cfg.data_dir.label': 'Data folder',
+  'cfg.trusted_proxies.label': 'Trusted proxies',
+  'cfg.trusted_proxies.help':
+    'The addresses of your reverse proxy. Only for requests from these addresses the client address is read from X-Forwarded-For; without it the header is ignored. Needed for the login lockout and for auth off behind a proxy.',
+  'cfg.auth.label': 'Login',
+  'cfg.auth.help':
+    'on asks for a login (the default). off switches every login off for a network that only you use; anyone who can reach the page can then control the pump. Never port-forward an installation with the login off.',
+  'cfg.envelope_rule_installed.label': 'Safety band rule installed',
+  'cfg.envelope_rule_installed.help':
+    'Whether you declared that the safety band rule is installed on the pump side (HeishaMon or Node-RED). It only feeds the go-live checklist; it does not install anything.',
+  'cfg.data_dir.help':
+    'The folder where ovenbird keeps its database, history and journals. Back this folder up.',
   'cfg.ha_entities.label': 'Home Assistant entities',
   'cfg.ha_token.label': 'Home Assistant token',
   'cfg.ha_url.label': 'Home Assistant address',
@@ -253,10 +280,19 @@ export const fields = {
     'How long every raw sample stays, as it arrived. Older data stays as averages.',
   'cfg.history_snapshot_hours.label': 'History snapshot interval',
   'cfg.http_allowed_origins.label': 'Allowed web origins',
+  'cfg.http_allowed_origins.help':
+    'The web addresses (origins) from which a browser may use ovenbird, for example the public address behind a reverse proxy. Requests from other origins are refused.',
   'cfg.http_host.label': 'Web server address',
+  'cfg.http_host.help':
+    'The network address the web server listens on. 0.0.0.0 means every network interface; 127.0.0.1 only this machine.',
   'cfg.http_port.label': 'Web server port',
+  'cfg.http_port.help': 'The port the web server listens on.',
   'cfg.ingress.label': 'Home Assistant ingress',
+  'cfg.ingress.help':
+    'Whether ovenbird runs behind the Home Assistant ingress (the app panel). Requests through the ingress count as admin.',
   'cfg.log_level.label': 'Log level',
+  'cfg.log_level.help':
+    'How much the service writes to its log: DEBUG is the most, ERROR the least. INFO suits normal use.',
   'cfg.mqtt_ca_file.label': 'MQTT CA certificate',
   'cfg.mqtt_client_id.label': 'MQTT client id',
   'cfg.mqtt_host.label': 'MQTT broker',
@@ -266,7 +302,11 @@ export const fields = {
   'cfg.mqtt_tls.label': 'MQTT over TLS',
   'cfg.mqtt_username.label': 'MQTT user name',
   'cfg.operate_token.label': 'Operate token',
+  'cfg.operate_token.help':
+    'The token of the fixed operate role, for scripts that may switch modes and send actions. Only whether it is set is shown. API keys made under Access are the better way.',
   'cfg.read_token.label': 'Read-only token',
+  'cfg.read_token.help':
+    'The token of the fixed read-only role, for scripts that only look. Only whether it is set is shown. API keys made under Access are the better way.',
   'cfg.safety_defrost_max_s.label': 'Longest defrost',
   'cfg.safety_flow_sustain_s.label': 'Low flow duration',
   'cfg.safety_interval_s.label': 'Safety check interval',
@@ -274,8 +314,14 @@ export const fields = {
   'cfg.safety_outlet_margin_k.label': 'Outlet margin',
   'cfg.safety_outlet_sustain_s.label': 'Outlet too hot duration',
   'cfg.simulation.label': 'Simulation',
+  'cfg.simulation.help':
+    'Runs against a simulated clock and weather for development and tests. Never use it on a real installation; it only accepts a local or development broker.',
   'cfg.ui_dir.label': 'Web UI folder',
+  'cfg.ui_dir.help':
+    'The folder that holds the built web interface the service serves. Empty means the one that came with the install.',
   'cfg.weather_sim_file.label': 'Simulated weather file',
+  'cfg.weather_sim_file.help':
+    'The file with the simulated weather the simulation replays. Only used while the simulation is on.',
   'cfg.control_stove_enabled.label': 'Wood-stove mode',
   'cfg.control_stove_enabled.help':
     'When a wood stove heats the room with the sensor, ovenbird backs the heating off instead of letting the room correction cool the whole house.',

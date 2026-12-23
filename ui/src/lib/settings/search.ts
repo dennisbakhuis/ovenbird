@@ -2,7 +2,7 @@ import { SECTIONS, type SectionId } from '$lib/core/schema';
 import type { ConfigSchema } from '$lib/core/types';
 import { fold, matchQuality } from '$lib/help/search';
 import type { Language } from '$lib/i18n';
-import { isFixed, sectionFields, fixedFields } from './sections';
+import { isFixed, sectionFields, visibleFixedFields } from './sections';
 
 /**
  * Words people use for a setting that its label does not contain, in English and Dutch. A
@@ -112,7 +112,7 @@ function synonymsOf(target: string): string[] {
 export function buildIndex(
   schema: ConfigSchema,
   dictionaries: Dictionaries,
-  options: { expert?: boolean } = {},
+  options: { expert?: boolean; simulation?: boolean } = {},
 ): SearchEntry[] {
   const entries: SearchEntry[] = [];
   for (const { id: section } of SECTIONS) {
@@ -127,7 +127,10 @@ export function buildIndex(
     });
     const ids = [
       ...sectionFields(schema, section),
-      ...(options.expert ? fixedFields(schema, section) : []),
+      ...visibleFixedFields(schema, section, {
+        expert: options.expert ?? false,
+        simulation: options.simulation ?? false,
+      }),
     ];
     for (const id of ids) {
       const fixed = isFixed(schema, id);

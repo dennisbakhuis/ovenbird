@@ -92,6 +92,15 @@
               time: formatDateTime(away.comfort_from, locale, live.clock),
             })}
           </p>
+          {#if away.request}
+            <p class="muted" data-testid="home-away-by">
+              {t('homeRequestBy', {
+                actor: away.request.actor,
+                since: formatDateTime(away.request.at, locale, live.clock),
+                until: formatDateTime(away.request.until, locale, live.clock),
+              })}
+            </p>
+          {/if}
           {#if away.paused === 'stove' || away.paused === 'summer'}
             <p class="muted" data-testid="home-away-paused">
               <Icon name="pause" size={16} />{t(

@@ -536,7 +536,11 @@ export const settings: Record<keyof typeof en, string> = {
   quietZoneMore: 'Tijdzone: {zone}',
   fixedTitle: 'Vastgelegd door de installatie',
   fixedHint:
-    'Deze opties werken in dit onderdeel, maar worden in de omgeving of het instellingenbestand gezet, niet hier.',
+    'Deze opties werken in deze sectie, maar worden in de omgeving of het instellingenbestand ingesteld, niet hier. Pas ze daar aan en start opnieuw.',
+  fixedShow: 'Toon de installatie-opties',
+  fixedEnvNote: 'Ingesteld in de omgeving: {name}',
+  fixedSecretSet: 'ingesteld',
+  fixedSecretUnset: 'niet ingesteld',
   savesStraightAway: 'Slaat meteen op',
   alertsMonitorsTitle: 'Alarmen die ovenbird geeft',
   alertsRoomCold: 'Kamer te koud',

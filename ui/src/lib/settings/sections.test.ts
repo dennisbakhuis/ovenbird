@@ -9,9 +9,11 @@ import {
   fixedFields,
   GROUP_SECTION,
   isFixed,
+  isInstallationField,
   sectionChanges,
   sectionFields,
   sectionOfField,
+  visibleFixedFields,
 } from './sections';
 
 const schema = schemaJson as unknown as ConfigSchema;
@@ -47,6 +49,47 @@ describe('field to section mapping', () => {
     expect(sectionOfField(schema, 'notify_deadman_url')).toBe('alerts');
     expect(sectionOfField(schema, 'control_envelope_curve')).toBe('heating');
     expect(sectionOfField(schema, 'history_queue_size')).toBe('data');
+  });
+
+  it('shows the environment and installation options without expert view, in their section', () => {
+    const view = { expert: false, simulation: false };
+    const shown = SECTIONS.flatMap(({ id }) => visibleFixedFields(schema, id, view));
+    for (const id of [
+      'allow_commands',
+      'command_brokers',
+      'simulation',
+      'operate_token',
+      'read_token',
+      'auth',
+      'admin_username',
+      'admin_password',
+      'http_host',
+      'http_port',
+      'http_allowed_origins',
+      'trusted_proxies',
+      'ingress',
+      'log_level',
+      'data_dir',
+      'ui_dir',
+      'config_seed',
+      'envelope_rule_installed',
+      'control_mode',
+    ])
+      expect(shown, id).toContain(id);
+    for (const id of ['command_daily_budget', 'safety_min_flow_lpm', 'control_envelope_curve'])
+      expect(shown, id).not.toContain(id);
+    expect(shown).not.toContain('clock_speed');
+    expect(visibleFixedFields(schema, 'data', { expert: false, simulation: true })).toEqual(
+      expect.arrayContaining(['clock_speed', 'clock_start', 'weather_sim_file']),
+    );
+    expect(sectionOfField(schema, 'auth')).toBe('connections');
+    expect(sectionOfField(schema, 'trusted_proxies')).toBe('connections');
+    expect(sectionOfField(schema, 'envelope_rule_installed')).toBe('heating');
+    expect(isInstallationField('http_port', false)).toBe(true);
+    expect(isInstallationField('clock_speed', false)).toBe(false);
+    expect(visibleFixedFields(schema, 'protection', { expert: true, simulation: false })).toContain(
+      'command_daily_budget',
+    );
   });
 
   it('follows the plan: each section holds what its table row says', () => {

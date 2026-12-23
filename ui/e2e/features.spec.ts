@@ -239,7 +239,10 @@ test('advanced settings sit in a closed block; expert view opens them and lists 
   await expect(page.locator('#field-control_dayshift_min_sun_wm2')).toHaveCount(0);
   await page.getByTestId('advanced-dayshift').locator('summary').click();
   await expect(page.locator('#field-control_dayshift_min_sun_wm2')).toBeVisible();
-  await expect(page.getByTestId('fixed-heating')).toHaveCount(0);
+  await expect(
+    page.getByTestId('fixed-heating').getByTestId('fixed-envelope_rule_installed'),
+  ).toBeVisible();
+  await expect(page.getByTestId('fixed-control_envelope_above_k')).toHaveCount(0);
   await expect(page.getByTestId('field-key-control_dayshift_min_sun_wm2')).toHaveCount(0);
 
   await page.evaluate(() => localStorage.setItem('ovenbird.expert', 'on'));

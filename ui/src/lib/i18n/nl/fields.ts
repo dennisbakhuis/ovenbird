@@ -203,11 +203,23 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.history_retention_days.label': 'Bewaartijd geschiedenis',
   'cfg.history_retention_days.help': 'Hoeveel dagen geschiedenis worden bewaard.',
   'cfg.admin_password.label': 'Beheerderswachtwoord',
+  'cfg.admin_password.help':
+    'Het wachtwoord van de beheerderslogin. Alleen zichtbaar of het is ingesteld, nooit het wachtwoord zelf. Gebruik minstens 12 tekens.',
   'cfg.admin_username.label': 'Gebruikersnaam beheerder',
+  'cfg.admin_username.help':
+    'De gebruikersnaam van de beheerderslogin (HTTP Basic). Het wachtwoord hoort erbij.',
   'cfg.allow_commands.label': 'Opdrachten naar de warmtepomp sturen',
+  'cfg.allow_commands.help':
+    'Een van de vier voorwaarden om iets naar de warmtepomp te sturen. Zolang dit uit staat, berekent en bewaart ovenbird alleen zijn beslissingen. Het kan nooit vanuit de UI of de API worden aangezet.',
   'cfg.clock_speed.label': 'Snelheid simulatieklok',
+  'cfg.clock_speed.help':
+    'Hoeveel keer sneller dan echte tijd de gesimuleerde klok loopt. Alleen in gebruik als de simulatie aan staat.',
   'cfg.clock_start.label': 'Start simulatieklok',
+  'cfg.clock_start.help':
+    'Datum en tijd waarop de gesimuleerde klok begint. Alleen in gebruik als de simulatie aan staat.',
   'cfg.command_brokers.label': 'Brokers voor opdrachten',
+  'cfg.command_brokers.help':
+    "De MQTT-brokers waarnaar ovenbird commando's mag sturen. Een broker die hier niet staat, krijgt nooit iets. Leeg betekent geen enkele.",
   'cfg.command_daily_budget.label': 'Dagbudget voor schrijfacties',
   'cfg.command_escalation_factor.label': 'Escalatiefactor bij herhalen',
   'cfg.command_escalation_hours.label': 'Escalatieperiode bij herhalen',
@@ -218,12 +230,16 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.command_setpoint_register.label': 'Register voor de aanvoertemperatuur',
   'cfg.command_verify_timeout_s.label': 'Wachttijd voor verificatie',
   'cfg.config_seed.label': 'Startbestand voor de configuratie',
+  'cfg.config_seed.help':
+    'Een instellingenbestand dat één keer wordt gelezen, bij de allereerste start, voor de eerste versie van de instellingen. Daarna wordt het genegeerd.',
   'cfg.control_cycling_decrease_headroom_k.label': 'Pendelmodel: ruimte bij verlagen',
   'cfg.control_cycling_max_raise_k.label': 'Pendelmodel: grootste verhoging',
   'cfg.control_envelope_above_k.label': 'Veiligheidsband boven de stooklijn',
   'cfg.control_envelope_below_k.label': 'Veiligheidsband onder de stooklijn',
   'cfg.control_feedback_max_integration_step_s.label': 'Langste integratiestap',
   'cfg.control_mode.label': 'Hoogste regelmodus',
+  'cfg.control_mode.help':
+    'De hoogste regelmodus die deze installatie toestaat: shadow (alleen berekenen) of auto. De UI en de API kunnen eronder schakelen en terug, nooit erboven.',
   'cfg.control_ramp_below_outlet_k.label': 'Startrem: onder aanvoer',
   'cfg.control_room_crosscheck_sustain_s.label': 'Duur van de kruiscontrole',
   'cfg.control_room_crosscheck_tau_s.label': 'Afvlakking van de kruiscontrole',
@@ -231,6 +247,17 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_room_decay_start_s.label': 'Vertrouwen in kamer neemt af vanaf',
   'cfg.control_state_max_age_s.label': 'Oudste regelaarstatus om te herstellen',
   'cfg.data_dir.label': 'Gegevensmap',
+  'cfg.trusted_proxies.label': "Vertrouwde proxy's",
+  'cfg.trusted_proxies.help':
+    'De adressen van je reverse proxy. Alleen voor verzoeken van deze adressen wordt het clientadres uit X-Forwarded-For gelezen; zonder wordt de header genegeerd. Nodig voor de inlogblokkade en voor auth off achter een proxy.',
+  'cfg.auth.label': 'Login',
+  'cfg.auth.help':
+    'on vraagt om een login (standaard). off zet elke login uit voor een netwerk dat alleen jij gebruikt; wie de pagina kan bereiken kan dan de warmtepomp bedienen. Zet een installatie zonder login nooit open naar internet.',
+  'cfg.envelope_rule_installed.label': 'Regel voor veiligheidsband geplaatst',
+  'cfg.envelope_rule_installed.help':
+    'Of je hebt aangegeven dat de regel voor de veiligheidsband aan de pompkant staat (HeishaMon of Node-RED). Het voedt alleen de go-live-checklist; het installeert niets.',
+  'cfg.data_dir.help':
+    'De map waarin ovenbird zijn database, historie en journalen bewaart. Maak hier een back-up van.',
   'cfg.ha_entities.label': 'Home Assistant-entiteiten',
   'cfg.ha_token.label': 'Home Assistant-token',
   'cfg.ha_url.label': 'Adres van Home Assistant',
@@ -261,10 +288,19 @@ export const fields: Record<keyof typeof en, string> = {
     'Hoe lang elke ruwe meting blijft, zoals hij binnenkwam. Oudere data blijft als gemiddelden.',
   'cfg.history_snapshot_hours.label': 'Interval voor geschiedenis-snapshot',
   'cfg.http_allowed_origins.label': 'Toegestane web-origins',
+  'cfg.http_allowed_origins.help':
+    'De webadressen (origins) waarvandaan een browser ovenbird mag gebruiken, bijvoorbeeld het publieke adres achter een reverse proxy. Verzoeken van andere origins worden geweigerd.',
   'cfg.http_host.label': 'Adres van de webserver',
+  'cfg.http_host.help':
+    'Het netwerkadres waarop de webserver luistert. 0.0.0.0 betekent alle netwerkaansluitingen; 127.0.0.1 alleen deze machine.',
   'cfg.http_port.label': 'Poort van de webserver',
+  'cfg.http_port.help': 'De poort waarop de webserver luistert.',
   'cfg.ingress.label': 'Home Assistant-ingress',
+  'cfg.ingress.help':
+    'Of ovenbird achter de Home Assistant-ingress draait (het app-paneel). Verzoeken via de ingress tellen als beheerder.',
   'cfg.log_level.label': 'Logniveau',
+  'cfg.log_level.help':
+    'Hoeveel de service in zijn logboek schrijft: DEBUG het meest, ERROR het minst. INFO past bij normaal gebruik.',
   'cfg.mqtt_ca_file.label': 'MQTT CA-certificaat',
   'cfg.mqtt_client_id.label': 'MQTT-client-id',
   'cfg.mqtt_host.label': 'MQTT-broker',
@@ -274,7 +310,11 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.mqtt_tls.label': 'MQTT via TLS',
   'cfg.mqtt_username.label': 'MQTT-gebruikersnaam',
   'cfg.operate_token.label': 'Bedieningstoken',
+  'cfg.operate_token.help':
+    'Het token van de vaste bedienrol, voor scripts die modi mogen schakelen en acties mogen sturen. Alleen zichtbaar of het is ingesteld. API-sleutels onder Toegang zijn de betere weg.',
   'cfg.read_token.label': 'Alleen-lezen-token',
+  'cfg.read_token.help':
+    'Het token van de vaste leesrol, voor scripts die alleen meekijken. Alleen zichtbaar of het is ingesteld. API-sleutels onder Toegang zijn de betere weg.',
   'cfg.safety_defrost_max_s.label': 'Langste ontdooiing',
   'cfg.safety_flow_sustain_s.label': 'Duur van te lage doorstroming',
   'cfg.safety_interval_s.label': 'Interval van de veiligheidscontrole',
@@ -282,8 +322,14 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.safety_outlet_margin_k.label': 'Marge op de aanvoer',
   'cfg.safety_outlet_sustain_s.label': 'Duur van te hete aanvoer',
   'cfg.simulation.label': 'Simulatie',
+  'cfg.simulation.help':
+    'Draait met een gesimuleerde klok en gesimuleerd weer voor ontwikkeling en tests. Gebruik dit nooit op een echte installatie; alleen een lokale of ontwikkelbroker wordt geaccepteerd.',
   'cfg.ui_dir.label': 'Map van de webinterface',
+  'cfg.ui_dir.help':
+    'De map met de gebouwde webinterface die de service aanbiedt. Leeg betekent die van de installatie.',
   'cfg.weather_sim_file.label': 'Bestand met gesimuleerd weer',
+  'cfg.weather_sim_file.help':
+    'Het bestand met gesimuleerd weer dat de simulatie afspeelt. Alleen in gebruik als de simulatie aan staat.',
   'cfg.control_stove_enabled.label': 'Houtkachelmodus',
   'cfg.control_stove_enabled.help':
     'Als een houtkachel de kamer met de sensor verwarmt, schakelt ovenbird de verwarming terug in plaats van het hele huis af te laten koelen door de ruimtecorrectie.',

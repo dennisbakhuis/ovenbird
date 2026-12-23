@@ -302,6 +302,53 @@ export function seriesExport(params: URLSearchParams, now: number): Download {
   };
 }
 
+/**
+ * `GET export/capture`: capture-format JSONL (a header line, then one record per change) for
+ * the window, with `carry` marking the opening values as retained. The mock writes a day at
+ * most, from the stored signals.
+ */
+export function captureExport(params: URLSearchParams, now: number): Download {
+  const carry = params.get('carry') ?? 'false';
+  if (carry !== 'true' && carry !== 'false') return refusal(422, 'carry must be true or false');
+  const range = windowOf(params, now);
+  if ('status' in range) return range;
+  const to = Math.min(range.to, now);
+  const from = Math.max(range.from, to - DAY);
+  const base = 'panasonic_heat_pump';
+  const ids = STORED_SIGNALS.filter((id) => id.startsWith('main/')).slice(0, 12);
+  const history = makeHistory(ids, from, to, 900, {} as Scenario, now);
+  const lines = [
+    JSON.stringify({
+      v: 1,
+      name: 'ovenbird',
+      broker: null,
+      filters: [`${base}/#`],
+      recorder: 'ovenbird mock',
+      started: iso(from),
+      to: iso(to),
+    }),
+  ];
+  for (const id of ids) {
+    const points = history.series[id]?.points ?? [];
+    points.forEach(([at, value], index) => {
+      if (value === null) return;
+      const record: Record<string, unknown> = {
+        t: Math.round(Date.parse(at)) / 1000,
+        k: `${base}/${id}`,
+        p: String(value),
+      };
+      if (carry === 'true' && index === 0) record['r'] = true;
+      lines.push(JSON.stringify(record));
+    });
+  }
+  return {
+    status: 200,
+    type: 'application/x-ndjson',
+    filename: `ovenbird-capture-${stamp(range.from)}.jsonl`,
+    body: `${lines.join('\n')}\n`,
+  };
+}
+
 const JOURNAL_CSV: Record<string, CsvExport | null> = {
   decisions: 'decisions',
   commands: 'commands',

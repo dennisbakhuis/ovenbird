@@ -25,6 +25,7 @@ export interface SeriesRequest {
   step: ExportStep;
   layout: ExportLayout;
   format: ExportFormat;
+  carry?: boolean;
 }
 
 export interface Estimate {
@@ -55,7 +56,18 @@ export function seriesUrl(request: SeriesRequest): string {
   query.set('step', request.step);
   query.set('layout', request.layout);
   query.set('format', request.format);
+  if (request.carry !== undefined) query.set('carry', String(request.carry));
   return `api/v1/export/series?${query.toString()}`;
+}
+
+/**
+ * Path of `GET export/capture`: the stored changes as capture-format JSONL for the replay and
+ * simulation tools; `carry` starts the window with each signal's value at its start.
+ */
+export function captureUrl(from: Date | null, to: Date | null, carry: boolean): string {
+  const query = windowParams(from, to);
+  query.set('carry', String(carry));
+  return `api/v1/export/capture?${query.toString()}`;
 }
 
 /**

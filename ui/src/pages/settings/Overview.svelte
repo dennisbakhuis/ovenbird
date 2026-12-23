@@ -59,7 +59,12 @@
   $effect(() => {
     void loadAllLanguages().then((all) => (dictionaries = all));
   });
-  const index = $derived(buildIndex(schema, dictionaries, { expert: settings.expert }));
+  const index = $derived(
+    buildIndex(schema, dictionaries, {
+      expert: settings.expert,
+      simulation: config.fields['simulation']?.value === true,
+    }),
+  );
   const hits = $derived(searchSettings(index, query));
   const searching = $derived(query.trim().length >= 2);
   const hitHref = (section: SectionId, field: string | null) =>

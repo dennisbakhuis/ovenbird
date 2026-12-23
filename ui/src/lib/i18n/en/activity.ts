@@ -128,6 +128,11 @@ export const activity = {
   csvHolds: 'Download the hold history of this range as CSV',
   csvAlarms: 'Download the alarm journal of this range as CSV',
   csvCommands: 'Download the command journal of this range as CSV',
+  csvSignal: 'Download the last hour of {name} as CSV',
+  csvSignalHint: 'The last hour, one value per minute.',
+  csvDecisions: 'Download the decisions of this range as CSV',
+  csvDecisionsHint:
+    'The CSV button downloads one row per decision of this range, {n} at most. For everything use Data → Export.',
   csvAudit: 'Download the audit trail of this range as CSV',
   csvForbidden: 'Not allowed for this role.',
   csvMissing: 'This service does not offer CSV exports yet.',

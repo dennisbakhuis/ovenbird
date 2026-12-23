@@ -68,6 +68,16 @@ export const data: Record<keyof typeof en, string> = {
   layout_wide: 'Breed',
   exportLayoutHint:
     'Lang: een rij per waarde (signaal, eenheid, waarde; min en max bij gemiddelden). Breed: een rij per tijdstip, een kolom per signaal.',
+  exportCarry: 'Begin met de waarde die elk signaal had',
+  exportCarryHint:
+    'Alleen bij ruwe resolutie: de eerste rij per signaal is de waarde die het had bij het begin van de periode, zodat het bestand op zichzelf compleet is. Zet uit voor een dagelijkse download die geen waarden moet herhalen.',
+  exportCapture: 'Opnamebestand voor replay',
+  exportCaptureText:
+    'De opgeslagen wijzigingen van de periode als opnamebestand (JSONL), het formaat dat de replay- en simulatietools lezen. Alleen HeishaMon-, Home Assistant- en MQTT-signalen; afgeleide waarden blijven weg. Gebruikt de periode hierboven.',
+  exportCaptureCarry: 'Begin met de waarde die elk signaal had',
+  exportCaptureCarryHint:
+    'Markeert de eerste regel van elk signaal als retained, zoals een broker die zou leveren, zodat een replay met een volledig beeld begint.',
+  exportCaptureButton: 'Download het opnamebestand',
   exportFormat: 'Formaat',
   exportEstimate: 'Ongeveer {rows} rijen, {size} vóór compressie.',
   exportEstimateNone: 'Niets opgeslagen in deze periode bij deze resolutie.',
