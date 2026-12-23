@@ -757,4 +757,7 @@ def build_service(
         notifier,
     )
     notifier.runner = functools.partial(service.start_component, Component("notify", notifier.run))
+    notifier.deadman_runner = functools.partial(
+        service.start_component, Component("deadman", notifier.run_deadman)
+    )
     return service

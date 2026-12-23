@@ -420,6 +420,8 @@ export const settings = {
   quietZoneDiffers: "This differs from your browser's time zone, {browser}.",
   quietUseZone: 'Use {zone}',
   group_ha: 'Home Assistant connection',
+  check_https_required:
+    'This address starts with http://. Switch on Allow plain http, or use an https:// address.',
   check_password_locked:
     'The broker password comes from the deployment ({env}) and never goes to another host or port, without TLS or with another CA file. Change the broker in the deployment.',
   check_connection_field:

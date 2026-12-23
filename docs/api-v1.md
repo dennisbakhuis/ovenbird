@@ -1162,8 +1162,12 @@ dynamic bounds follow the current emitter and limits).
   gone: a stored value is ignored with a warning in the log, a change that sets one is
   `unknown_field`), `ha`, `mqtt` (the broker
   connection of `config/mqtt` and `mqtt_inputs`), `notify` (the notification channels of
-  `config/notify`: `notify_telegram_token` (type `secret`), `notify_telegram_chat_id`,
-  `notify_ha_service`; and three ordinary fields set with `PUT config`:
+  `config/notify`: `notify_ntfy_url`, `notify_ntfy_topic` and `notify_ntfy_token` (both type
+  `secret`), `notify_telegram_token` (type `secret`), `notify_telegram_chat_id`,
+  `notify_ha_service`, and the dead-man ping `notify_deadman_url` (type `secret`),
+  `notify_deadman_interval_s` (60 to 3600 s, default 300, unit `s`, shown in `min`) and
+  `notify_deadman_allow_http` (boolean, default `false`); and three ordinary fields set
+  with `PUT config`:
   `notify_min_severity` (`info`, `warning`, `critical`; default `warning`),
   `notify_events` (boolean, default `false`) and `notify_language` (`en`, `nl`; default
   `en`); all basic), `controller`, `commands`, `safety`,
@@ -1325,8 +1329,9 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 |---|---|---|---|
 | `unknown_field` | error | `path` (nested keys only) | not a settings field, or an unknown key inside one |
 | `not_editable` | error | - | never stored, or an expert field |
-| `connection_field` | error | - | a connection field in a configuration change: `ha_url`/`ha_token` are set with `PUT api/v1/config/ha`, the broker fields with `PUT api/v1/config/mqtt`, `notify_telegram_token`/`notify_telegram_chat_id`/`notify_ha_service` with `PUT api/v1/config/notify` |
+| `connection_field` | error | - | a connection field in a configuration change: `ha_url`/`ha_token` are set with `PUT api/v1/config/ha`, the broker fields with `PUT api/v1/config/mqtt`, `notify_telegram_token`/`notify_telegram_chat_id`/`notify_ha_service`, `notify_ntfy_url`/`_topic`/`_token` and `notify_deadman_url`/`_interval_s`/`_allow_http` with `PUT api/v1/config/notify` |
 | `ca_file_missing` | error | - | `mqtt_ca_file` is not a readable file (`config/mqtt`) |
+| `https_required` | error | - | `notify_deadman_url` is plain `http` while `notify_deadman_allow_http` is off (`config/notify`) |
 | `password_locked` | error | `source`, `env` | the broker password comes from the deployment (`OVENBIRD_MQTT_PASSWORD` or the options file) and the change would send it elsewhere: another effective host or port, TLS switched off or another CA file (`config/mqtt`) |
 | `locked` | error | `source`, `env` | set by the environment or the options file |
 | `type` | error | `path` (nested values only) | wrong type |
@@ -1562,36 +1567,53 @@ without a unit outside a metric unit system). `error` is a human-readable Englis
 
 ### `PUT api/v1/config/notify` (admin)
 
-Sets the notification channels that can be configured in the app: body with any of
+Sets the notification channels and the dead-man ping that can be configured in the app:
+body with any of
 
 | Key | Field | Value |
 |---|---|---|
+| `ntfy_url` | `notify_ntfy_url` | the ntfy server, an `http(s)` URL without credentials, query or fragment (a trailing `/` is dropped), e.g. `https://ntfy.sh` |
+| `ntfy_topic` | `notify_ntfy_topic` | the ntfy topic, 1-64 letters, digits, `-` or `_`; a secret (anyone who knows it can read the messages) |
+| `ntfy_token` | `notify_ntfy_token` | optional ntfy access token (sent as `Authorization: Bearer`); a secret |
 | `telegram_token` | `notify_telegram_token` | Telegram bot token as BotFather gives it: `<digits>:<key>` (`[0-9]{1,20}:[A-Za-z0-9_-]{20,128}`); a secret |
 | `telegram_chat_id` | `notify_telegram_chat_id` | the chat the bot writes to: a number (negative for a group; a JSON number or string) or `@channelname` |
 | `ha_service` | `notify_ha_service` | a Home Assistant notify service or notify entity, `notify.<name>` (`notify.[a-z0-9_]{1,128}`), e.g. `notify.mobile_app_phone`. Before each send `GET api/states/notify.<name>` on Home Assistant tells which it is: an entity (it has a state) is called with `notify.send_message` and `entity_id`, a service by its own name; when that question fails the send fails |
+| `deadman_url` | `notify_deadman_url` | the dead-man ping: an `http(s)` URL with a host, without spaces, control characters or a user name or password (`https` unless `deadman_allow_http`); a secret, because the address (a healthchecks.io check or a Home Assistant webhook id) is its only protection |
+| `deadman_interval_s` | `notify_deadman_interval_s` | seconds between pings, a JSON number from 60 to 3600 |
+| `deadman_allow_http` | `notify_deadman_allow_http` | `true` to accept a plain `http://` dead-man URL (a webhook on the LAN) |
 
 An absent key keeps the stored value; `null` or a blank string removes it, which
-unconfigures that channel. Surrounding spaces are stripped. Any other key: `400`. The
-same request rules as `config/ha` (admin, `X-Ovenbird-Request`). Token and chat id belong
-together: after the change (counting a value the environment sets) one without the other
-is refused with `missing` on the absent field. The Home Assistant channel uses the HA
-connection (`ha_url`, `ha_token`, from `config/ha` or the environment) and counts as
-configured only when the service and that URL and token are all present; storing the
-service without a connection is allowed. The values live in `config.db` (table
-`connection`, outside the configuration versions, like the HA connection, in the store
-snapshot); the bot token is **write-only** (`"set"`/`"unset"` in `GET config` and the
-audit, never in an export, the diagnostics or a log), the chat id and the service are
-plain fields of `GET config` (`fields.notify_telegram_chat_id`,
-`fields.notify_ha_service`). A field set by `OVENBIRD_NOTIFY_TELEGRAM_TOKEN`,
-`OVENBIRD_NOTIFY_TELEGRAM_CHAT_ID`, `OVENBIRD_NOTIFY_HA_SERVICE` or the options file is
-locked and wins (a stored value stays, inactive); an empty variable locks nothing.
+unconfigures that channel (or the ping; the interval and the http switch go back to
+their defaults). Surrounding spaces are stripped; a text longer than 4096 characters is
+`too_long`. Any other key: `400`. The same request rules as `config/ha` (admin,
+`X-Ovenbird-Request`). Token and chat id belong together, and so do the ntfy URL and
+topic: after the change (counting a value the environment sets) one without the other
+is refused with `missing` on the absent field. A plain `http` dead-man URL without
+`deadman_allow_http` (counting a value the environment sets) is `https_required`. The
+Home Assistant channel uses the HA connection (`ha_url`, `ha_token`, from `config/ha` or
+the environment) and counts as configured only when the service and that URL and token
+are all present; storing the service without a connection is allowed. The values live
+in `config.db` (table `connection`, outside the configuration versions, like the HA
+connection, in the store snapshot); the bot token, the ntfy topic and token and the
+dead-man URL are **write-only** (`"set"`/`"unset"` in `GET config` and the audit, never
+in an export, the diagnostics or a log; the status shows the dead-man host only), the
+other values are plain fields of `GET config` (`fields.notify_telegram_chat_id`,
+`fields.notify_ha_service`, `fields.notify_ntfy_url`, `fields.notify_deadman_interval_s`,
+...). A field set by its variable (`OVENBIRD_NOTIFY_NTFY_URL`, `_NTFY_TOPIC`,
+`_NTFY_TOKEN`, `_TELEGRAM_TOKEN`, `_TELEGRAM_CHAT_ID`, `_HA_SERVICE`, `_DEADMAN_URL`,
+`_DEADMAN_INTERVAL_S`, `_DEADMAN_ALLOW_HTTP`) or the options file is locked and wins (a
+stored value stays, inactive; a change is `locked` with `params.env` naming the
+variable); an empty variable locks nothing.
 
-The change applies at once: audited as `notify_connection` (without the token), the
-notifier takes the channels without a restart (a channel whose values changed starts
-afresh: its streak and last outcome reset, and it is offered the queued messages again;
-the first configured channel starts the delivery loop and offers the active alarms), and
-the control loop gets the settings at its next tick. Nothing is sent; use
-`POST notifications/test`.
+The change applies at once: audited as `notify_connection` (detail: `changed`, the
+secrets as `set`/`unset`, the chat id's last three characters, `ha_service`, `ntfy_url`,
+`deadman_interval_s`, `deadman_allow_http`), the notifier takes the channels without a
+restart (a channel whose values changed starts afresh: its streak and last outcome
+reset, and it is offered the queued messages again; the first configured channel starts
+the delivery loop and offers the active alarms), a changed dead-man URL or interval
+retargets the ping (its counters start afresh, the first ping goes out at once; the
+first URL starts the ping loop, removing it stops the pings), and the control loop gets
+the settings at its next tick. No message is sent; use `POST notifications/test`.
 
 - `200` `{"config": <as GET config>}`;
 - `422` `{"errors": [...], "warnings": []}` with the validation codes `locked`, `type`
@@ -2522,18 +2544,20 @@ Commands journal with `detail` starting `release: <actor>: `.
 
 ## Notifications
 
-Three channels, any combination: **ntfy** (environment or options file only:
-`OVENBIRD_NOTIFY_NTFY_URL` (no credentials, query or fragment), `_NTFY_TOPIC`,
-`_NTFY_TOKEN`), **Telegram** (`notify_telegram_token` and `notify_telegram_chat_id`)
-and a **Home Assistant** notify service (`notify_ha_service`, through the HA connection);
-the last two from the environment (`OVENBIRD_NOTIFY_TELEGRAM_TOKEN`,
+Three channels, any combination: **ntfy** (`notify_ntfy_url` (no credentials, query or
+fragment), `notify_ntfy_topic`, `notify_ntfy_token`), **Telegram**
+(`notify_telegram_token` and `notify_telegram_chat_id`) and a **Home Assistant** notify
+service (`notify_ha_service`, through the HA connection); each from the environment
+(`OVENBIRD_NOTIFY_NTFY_URL`, `_NTFY_TOPIC`, `_NTFY_TOKEN`, `_TELEGRAM_TOKEN`,
 `_TELEGRAM_CHAT_ID`, `_HA_SERVICE`) or `PUT api/v1/config/notify`. What is sent:
 `notify_min_severity`, `notify_events`, `notify_language` (`en`/`nl`), ordinary
 configuration fields (group `notify`, `PUT api/v1/config`) or the environment
 (`OVENBIRD_NOTIFY_MIN_SEVERITY`, `_EVENTS`, `_LANGUAGE`, which lock them). The dead-man
-ping stays environment only: `_DEADMAN_URL` (`https` unless `_DEADMAN_ALLOW_HTTP`),
-`_DEADMAN_INTERVAL_S` (see the service README). A change of the channels, of the HA
-connection or of these three settings reaches the notifier without a restart.
+ping: `notify_deadman_url` (`https` unless `notify_deadman_allow_http`) and
+`notify_deadman_interval_s`, from the environment (`OVENBIRD_NOTIFY_DEADMAN_URL`,
+`_DEADMAN_INTERVAL_S`, `_DEADMAN_ALLOW_HTTP`) or `PUT api/v1/config/notify` (see the
+service README). A change of the channels, of the dead-man ping, of the HA connection or
+of these three settings reaches the notifier without a restart.
 
 Requests: ntfy `POST <url>` with JSON `topic`, `title`, `message`, `priority`, `tags`
 (the token as `Authorization: Bearer`); Telegram
@@ -2635,15 +2659,24 @@ has never sent anything since it was set: `reason` "nothing sent to Telegram yet
 
 ### `POST api/v1/notifications/test` (operate)
 
-Body `{}`. Sends a test message now to every configured channel; `200` `{"test":
-<last_test>, "status": <as above>}`, also when sending failed: `test.ok` is true only
-when every configured channel accepted it, `test.error` joins the failed channels'
-redacted errors (`"Telegram: OSError: HTTP Error 401: Unauthorized"`), and
-`test.channels` has `{"ok", "error"}` per configured channel (absent in a test kept from
-before this version). At most one test per 30 s and 10 per hour, its own limit (it never
-uses the alarms' budget): `429` `{"detail": {"code": "test_rate", "message": "...",
-"retry_after_s": 12}}` with `Retry-After`. `409` only when no channel is configured.
-Audited `notify_test`. Operate rather than admin so the Home Assistant integration can
+Body `{}` or `{"channel": <name>}`. Without `channel` (or `null`) it sends a test message
+now to every configured channel; `200` `{"test": <last_test>, "status": <as above>}`,
+also when sending failed: `test.ok` is true only when every configured channel accepted
+it, `test.error` joins the failed channels' redacted errors (`"Telegram: OSError: HTTP
+Error 401: Unauthorized"`), and `test.channels` has `{"ok", "error"}` per configured
+channel (absent in a test kept from before this version). With `channel` `ntfy`,
+`telegram` or `home_assistant` only that channel is tried (`test.channels` holds that
+one, `test.channel` names it; kept as `last_test` like a full test). With `channel`
+`deadman` one dead-man ping is sent now, exactly as the loop sends it: `test` is `{"at",
+"ok", "error", "by", "channel": "deadman"}`, `error` the redacted failure, or `"not sent:
+the service is not healthy (<reason>)"` while the service is unhealthy (a ping would
+claim a health it does not have); the outcome shows in `status.deadman` (`pings`,
+`last_ok`, `last_error`, `last_skip`), not in `last_test`. At most one test per 30 s and
+10 per hour, its own limit (it never uses the alarms' budget; messages and pings have one
+each): `429` `{"detail": {"code": "test_rate", "message": "...", "retry_after_s": 12}}`
+with `Retry-After`. `409` when no channel is configured, or when the named channel or
+the dead-man ping is not; `400` for another `channel`. Audited `notify_test` (detail
+`ok`, `error`, `channels` (`name: ok`), and `channel` for one target). Operate rather than admin so the Home Assistant integration can
 test the channels; the limit keeps a misused token from exhausting a channel's quota.
 
 ## Data

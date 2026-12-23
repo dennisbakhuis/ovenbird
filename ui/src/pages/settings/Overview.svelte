@@ -84,6 +84,9 @@
   );
   const notifyChannels = $derived(
     [
+      storedText(config, 'notify_ntfy_url') && config.fields['notify_ntfy_topic']?.value === 'set'
+        ? t('notifyChannel_ntfy')
+        : '',
       config.fields['notify_telegram_token']?.value === 'set' &&
       storedText(config, 'notify_telegram_chat_id')
         ? t('notifyChannel_telegram')

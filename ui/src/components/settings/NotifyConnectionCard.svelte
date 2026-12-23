@@ -2,7 +2,7 @@
   NotifyConnectionCard: one notification channel that is set up in the app, saved with its own
   `PUT config/notify`: Telegram (bot token, write-only, and chat id) or the Home Assistant notify
   service. A token that is stored shows as such; typing a new one replaces it, "Remove" deletes
-  the channel. Values set by the installation are locked and show their variable. A refused change
+  the channel, "Send test" sends a test to this channel only. Values set by the installation are locked and show their variable. A refused change
   lists the service's reasons under the buttons. The Home Assistant channel says when the Home
   Assistant connection it needs is missing and links to it.
 -->
@@ -14,6 +14,7 @@
   import InlineMessage from '$ui/InlineMessage.svelte';
   import Pill from '$ui/Pill.svelte';
   import SectionHeader from '$ui/SectionHeader.svelte';
+  import NotifyTestButton from './NotifyTestButton.svelte';
   import SaveNowTag from './SaveNowTag.svelte';
   import TextInput from '$ui/TextInput.svelte';
   import { ApiError, failureKind, saveNotifyConnection } from '$lib/core/api';
@@ -34,15 +35,17 @@
     tokenProblem,
     type NotifyBody,
   } from '$lib/settings/notify';
+  import type { NotificationStatus } from '$lib/system/about';
 
   interface Props {
     channel: 'telegram' | 'home_assistant';
     config: ConfigDoc;
     schema: ConfigSchema;
     onsaved?: (config: ConfigDoc) => void;
+    ontested?: (status: NotificationStatus) => void;
   }
 
-  let { channel, config, schema, onsaved }: Props = $props();
+  let { channel, config, schema, onsaved, ontested }: Props = $props();
 
   const telegram = $derived(channel === 'telegram');
   const tokenField = $derived(config.fields['notify_telegram_token']);
@@ -297,6 +300,7 @@
         >{telegram ? t('notifyRemoveTelegram') : t('notifyRemoveService')}</Button
       >
     {/if}
+    <NotifyTestButton {channel} disabled={!active || saving} {ontested} />
   </ActionRow>
 
   {#if notice}

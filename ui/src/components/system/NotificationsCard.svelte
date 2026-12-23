@@ -5,7 +5,7 @@
   "Send test", the result on that channel; the external watchdog ping (optional) and "Send test"
   (operate role). Without a channel the card says so and links to Settings → Alerts. A
   service older than the channels reports only ntfy: it shows as one channel.
-  Telegram and Home Assistant are set in Settings; ntfy and the watchdog in the environment.
+  The channels and the watchdog are set in Settings → Alerts (or locked by the environment).
 
   Props: status (NotificationStatus; null when the service does not offer it, undefined while
   loading), failed (the last load failed), ontest() -> null or the failure (kind, seconds to wait

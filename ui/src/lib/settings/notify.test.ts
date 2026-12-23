@@ -6,7 +6,16 @@ import { CONNECTION_FIELDS, SECTIONS, sectionOf } from '$lib/core/schema';
 import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
 import {
   chatProblem,
+  deadmanBody,
+  deadmanMinutes,
+  deadmanUrlProblem,
   haConnectionSet,
+  ntfyBody,
+  ntfyTopicProblem,
+  ntfyUrlProblem,
+  removeDeadman,
+  removeNtfy,
+  secretIsSet,
   serviceProblem,
   storedText,
   telegramBody,
@@ -53,11 +62,65 @@ describe('notification field checks', () => {
   });
 });
 
+describe('ntfy and watchdog field checks', () => {
+  it('checks an ntfy server and topic as the service does', () => {
+    expect(ntfyUrlProblem('https://ntfy.sh')).toBeNull();
+    expect(ntfyUrlProblem('http://192.168.1.5:8080/')).toBeNull();
+    expect(ntfyUrlProblem('')).toBeNull();
+    expect(ntfyUrlProblem('ntfy.sh')).toBe('ntfy_url');
+    expect(ntfyUrlProblem('https://ntfy.sh/?x=1')).toBe('ntfy_url');
+    expect(ntfyUrlProblem('https://me:pw@ntfy.sh')).toBe('ntfy_credentials');
+    expect(ntfyTopicProblem('ovenbird-x_1')).toBeNull();
+    expect(ntfyTopicProblem('a b')).toBe('ntfy_topic');
+    expect(ntfyTopicProblem('x'.repeat(65))).toBe('ntfy_topic');
+  });
+
+  it('checks a watchdog address: https unless http is allowed, no credentials', () => {
+    expect(deadmanUrlProblem('https://hc-ping.com/abc', false)).toBeNull();
+    expect(deadmanUrlProblem('http://ha.local:8123/api/webhook/x', false)).toBe('deadman_http');
+    expect(deadmanUrlProblem('http://ha.local:8123/api/webhook/x', true)).toBeNull();
+    expect(deadmanUrlProblem('https://u:p@hc-ping.com/x', false)).toBe('deadman_credentials');
+    expect(deadmanUrlProblem('https://hc-ping.com/a b', false)).toBe('deadman_url');
+    expect(deadmanUrlProblem('ftp://hc-ping.com/x', true)).toBe('deadman_url');
+  });
+
+  it('sends only what changed, and removes only what is stored and unlocked', () => {
+    const state = initialConfigState(NOW);
+    const doc = configDoc(state, false);
+    expect(secretIsSet(doc, 'notify_ntfy_topic')).toBe(true);
+    expect(ntfyBody(doc, 'https://ntfy.sh/', '', '')).toEqual({});
+    expect(ntfyBody(doc, 'https://ntfy.example', 'topic-1', '')).toEqual({
+      ntfy_url: 'https://ntfy.example',
+      ntfy_topic: 'topic-1',
+    });
+    expect(deadmanMinutes(doc)).toBe(5);
+    expect(deadmanBody(doc, '', 5, false)).toEqual({});
+    expect(deadmanBody(doc, ' https://hc-ping.com/new ', 10, true)).toEqual({
+      deadman_url: 'https://hc-ping.com/new',
+      deadman_interval_s: 600,
+      deadman_allow_http: true,
+    });
+    expect(removeNtfy(doc)).toEqual({ ntfy_url: null, ntfy_topic: null, ntfy_token: null });
+    expect(removeDeadman(doc)).toEqual({ deadman_url: null });
+    expect(removeDeadman(withNotifyEnv(doc, true))).toEqual({});
+  });
+});
+
 describe('the settings registry', () => {
   it('has an Alerts section and keeps the connection fields out of drafts', () => {
     expect(sectionOf('alerts')).toMatchObject({ icon: 'bell' });
     expect(SECTIONS.map((s) => s.id)).toContain('alerts');
-    for (const id of ['notify_telegram_token', 'notify_telegram_chat_id', 'notify_ha_service'])
+    for (const id of [
+      'notify_telegram_token',
+      'notify_telegram_chat_id',
+      'notify_ha_service',
+      'notify_ntfy_url',
+      'notify_ntfy_topic',
+      'notify_ntfy_token',
+      'notify_deadman_url',
+      'notify_deadman_interval_s',
+      'notify_deadman_allow_http',
+    ])
       expect(CONNECTION_FIELDS.has(id), id).toBe(true);
     expect(CONNECTION_FIELDS.has('notify_min_severity')).toBe(false);
   });
@@ -129,8 +192,51 @@ describe('mock PUT config/notify', () => {
     expect(result.errors[0]?.message).toContain('config/notify');
   });
 
+  it('stores ntfy and the watchdog write-only and refuses what the service refuses', () => {
+    const state = initialConfigState(NOW);
+    const done = setNotify(
+      state,
+      {
+        ntfy_topic: 'a-new-secret-topic',
+        deadman_url: 'http://ha.local:8123/api/webhook/hidden-id',
+        deadman_allow_http: true,
+        deadman_interval_s: 600,
+      },
+      false,
+    );
+    expect(done.status).toBe(200);
+    const fields = (done.body as { config: ConfigDoc }).config.fields;
+    expect(fields['notify_ntfy_topic']).toMatchObject({ value: 'set', stored: 'set' });
+    expect(fields['notify_deadman_url']).toMatchObject({ value: 'set', source: 'store' });
+    expect(fields['notify_deadman_interval_s']?.value).toBe(600);
+    expect(JSON.stringify(done.body)).not.toContain('hidden-id');
+    expect(JSON.stringify(done.body)).not.toContain('a-new-secret-topic');
+    expect(codes(setNotify(state, { deadman_allow_http: false }, false))).toEqual([
+      'notify_deadman_url:https_required',
+    ]);
+    expect(codes(setNotify(state, { ntfy_topic: null }, false))).toEqual([
+      'notify_ntfy_topic:missing',
+    ]);
+    expect(codes(setNotify(state, { deadman_interval_s: 30 }, false))).toEqual([
+      'notify_deadman_interval_s:below_min',
+    ]);
+    expect(codes(setNotify(state, { deadman_interval_s: '300' }, false))).toEqual([
+      'notify_deadman_interval_s:type',
+    ]);
+    expect(codes(setNotify(state, { ntfy_url: 'https://u:p@x.test' }, false))).toEqual([
+      'notify_ntfy_url:invalid',
+    ]);
+    expect(codes(setNotify(state, { deadman_url: 'https://x.test/' }, false, true))).toEqual([
+      'notify_deadman_url:locked',
+    ]);
+    const locked = withNotifyEnv(configDoc(state, false), true).fields['notify_deadman_url'];
+    expect(locked).toMatchObject({ locked: true, source: 'env', value: 'set' });
+  });
+
   it('keeps the schema texts in step: the plain settings are editable in the notify group', () => {
     for (const id of ['notify_min_severity', 'notify_events', 'notify_language'])
       expect(schema.fields[id]).toMatchObject({ group: 'notify', editable: true });
+    for (const id of ['notify_ntfy_topic', 'notify_ntfy_token', 'notify_deadman_url'])
+      expect(schema.fields[id]).toMatchObject({ group: 'notify', editable: true, type: 'secret' });
   });
 });

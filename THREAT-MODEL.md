@@ -243,6 +243,13 @@ Deployment facts:
     Enforced: `notify/transport.py` `urllib_transport`, `_NoRedirect`.
   - I34 A notification or dead-man send has a total deadline and runs on its own two threads,
     one at a time per channel. Enforced: `notify/transport.py` `SEND_DEADLINE_S`, `RequestRunner`.
+  - I37 The notification secrets set in the app (bot token, ntfy topic and token, dead-man URL)
+    are write-only: `GET config`, the audit, exports and diagnostics show `set`/`unset`; only an
+    admin sets them, an environment value locks the field, and a dead-man URL with a user name
+    or password, or plain http without `notify_deadman_allow_http`, is refused. A test (operate)
+    reaches only the configured channels and URL, with its own limit. Enforced:
+    `configstore/effective.py` `validate_notify`, `field_views`, `configstore/apply.py`
+    `set_notify`, `config/validation/notify.py` `check_deadman_url`, `api/notify_api.py`.
 - sinks: outbound requests carrying tokens, forecast values that feed the decision.
 
 ### S7 History, export and archive

@@ -31,9 +31,15 @@ export function fetchNotifications(signal?: AbortSignal): Promise<NotificationSt
   return getOptional<NotificationStatus>('api/v1/notifications/status', signal);
 }
 
+/** What a test goes to: one channel, or `deadman` for one watchdog ping. */
+export type NotifyTestTarget = Schemas['NotifyTestTarget'];
+
 /**
- * Send a test notification now (operate).
+ * Send a test notification now (operate): to every configured channel, or only to `channel`
+ * (`deadman` sends one watchdog ping).
  */
-export function sendTestNotification(): Promise<{ test: NotifyTest; status: NotificationStatus }> {
-  return postJson('api/v1/notifications/test', {});
+export function sendTestNotification(
+  channel?: NotifyTestTarget,
+): Promise<{ test: NotifyTest; status: NotificationStatus }> {
+  return postJson('api/v1/notifications/test', channel ? { channel } : {});
 }

@@ -41,6 +41,12 @@ export const CONNECTION_FIELDS: ReadonlySet<string> = new Set([
   'notify_telegram_token',
   'notify_telegram_chat_id',
   'notify_ha_service',
+  'notify_ntfy_url',
+  'notify_ntfy_topic',
+  'notify_ntfy_token',
+  'notify_deadman_url',
+  'notify_deadman_interval_s',
+  'notify_deadman_allow_http',
 ]);
 
 /**

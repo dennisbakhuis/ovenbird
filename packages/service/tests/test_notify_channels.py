@@ -579,6 +579,12 @@ def test_the_channels_are_stored_outside_the_versions(
         "telegram_token": "set",
         "telegram_chat_id": "…321",
         "ha_service": SERVICE,
+        "ntfy_url": None,
+        "ntfy_topic": "unset",
+        "ntfy_token": "unset",
+        "deadman_url": "unset",
+        "deadman_interval_s": 300.0,
+        "deadman_allow_http": False,
     }
     everything = json.dumps(
         [
@@ -618,7 +624,8 @@ def test_the_channels_are_stored_outside_the_versions(
         ),
         ({"notify_ha_service": "mobile_app_phone"}, "notify_ha_service", "invalid"),
         ({"notify_ha_service": 5}, "notify_ha_service", "type"),
-        ({"notify_ntfy_url": "https://x.test"}, "notify_ntfy_url", "unknown_field"),
+        ({"notify_ntfy_url": "https://x.test"}, "notify_ntfy_topic", "missing"),
+        ({"notify_min_severity": "info"}, "notify_min_severity", "unknown_field"),
     ],
 )
 def test_invalid_channels_are_refused(
@@ -722,11 +729,17 @@ def test_a_configuration_change_refuses_channel_fields(
     schema = schema_payload(manager.settings)
     group = next(g for g in schema["groups"] if g["id"] == "notify")
     assert group["fields"] == [
+        "notify_ntfy_url",
+        "notify_ntfy_topic",
+        "notify_ntfy_token",
         "notify_telegram_token",
         "notify_telegram_chat_id",
         "notify_ha_service",
         "notify_min_severity",
         "notify_events",
+        "notify_deadman_url",
+        "notify_deadman_interval_s",
+        "notify_deadman_allow_http",
         "notify_language",
     ]
     for name in group["fields"]:

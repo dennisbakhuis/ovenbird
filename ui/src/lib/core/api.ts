@@ -449,6 +449,12 @@ export const saveNotifyConnection = (body: {
   telegram_token?: string | null;
   telegram_chat_id?: string | null;
   ha_service?: string | null;
+  ntfy_url?: string | null;
+  ntfy_topic?: string | null;
+  ntfy_token?: string | null;
+  deadman_url?: string | null;
+  deadman_interval_s?: number | null;
+  deadman_allow_http?: boolean | null;
 }) => sendJson<NotifyConnectionResult>('PUT', 'api/v1/config/notify', body);
 
 /**
