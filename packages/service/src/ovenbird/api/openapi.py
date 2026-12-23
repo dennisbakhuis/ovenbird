@@ -27,6 +27,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -45,11 +46,12 @@ from ovenbird.payloads import API_VERSION
 from ovenbird.pump.settings import PumpSettings
 from ovenbird.runtime import Runtime
 from ovenbird.service import build_control
-from ovenbird.testing import FakeClock
 from ovenbird.weather import OpenMeteoProvider, WeatherService
+from ovenbird_core import Instant
 
 LOGGER = logging.getLogger(__name__)
 FAILURE_RETRY_S: Final = 60.0
+CONTRACT_TIME: Final = 1_800_000_000.0
 UNAVAILABLE_DETAIL: Final = "the API contract could not be built; try again in a minute"
 DEFAULT_PATH: Final = Path(__file__).resolve().parents[5] / "docs" / "openapi.json"
 REF_TEMPLATE: Final = REF_PREFIX + "{model}"
@@ -129,6 +131,11 @@ class OtherThreads(logging.Filter):
         return record.thread != self.thread
 
 
+def contract_clock() -> Instant:
+    """Return the fixed instant the contract app runs at, so the document never varies."""
+    return Instant(CONTRACT_TIME, datetime.fromtimestamp(CONTRACT_TIME, UTC))
+
+
 @contextmanager
 def contract_app(data_dir: Path) -> Iterator[FastAPI]:
     """Yield the application with every optional router, on a scratch data directory.
@@ -140,7 +147,7 @@ def contract_app(data_dir: Path) -> Iterator[FastAPI]:
     settings = ContractSettings(
         data_dir=data_dir, ui_dir=data_dir / "ui", http_port=0, ingress=False
     )
-    clock = FakeClock()
+    clock = contract_clock
     manager = ConfigManager.open(settings, clock, locked={})
     try:
         runtime = Runtime(clock=clock)

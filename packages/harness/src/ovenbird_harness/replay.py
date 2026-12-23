@@ -30,8 +30,9 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
+from ovenbird.clock import ScaledClock
 from ovenbird.config import Settings
 from ovenbird.control.adapter import Command
 from ovenbird.ha import HaInput
@@ -46,6 +47,7 @@ from ovenbird_harness.system import System
 from ovenbird_sim.heishamon import runner
 from ovenbird_sim.heishamon.board import SimulatedHeishaMon
 
+SUBSCRIBE_TIMEOUT_S: Final = 30.0
 ROW_FIELDS = (
     "ts",
     "controller",
@@ -328,6 +330,14 @@ async def run_service(
 ) -> tuple[Service, Recording | None]:
     """Run the assembled service and the simulator's runner through an in-memory broker.
 
+    The service clock is a :class:`~ovenbird.clock.ScaledClock` on the running event
+    loop's time and the runner paces on the same loop time, so on a
+    :class:`~ovenbird_harness.clock.VirtualTimeLoop`
+    (:func:`~ovenbird_harness.clock.run_virtual`) the plant and the service share one
+    simulated time that no CPU stall moves. The simulator starts as soon as the
+    service's ingest has subscribed; the service's first tick comes before the board's
+    first publication and refuses (``heishamon_dead``), as a real service does at boot.
+
     Parameters
     ----------
     settings
@@ -335,7 +345,7 @@ async def run_service(
     board
         The simulated HeishaMon.
     seconds
-        Real seconds to run.
+        Seconds of loop time to run (virtual seconds on a virtual-time loop).
     record
         Tap the service (:func:`tap`).
     on_cycle
@@ -358,11 +368,14 @@ async def run_service(
         holder: list[Callable[[], Instant]] = []
         home = MemoryHomeAssistant(lambda: holder[0]().wall.timestamp(), ha_units or {})
         connector = home.connect
+    subscribed = asyncio.Event()
+    loop = asyncio.get_running_loop()
     service = build_service(
         settings,
-        mqtt_connect=lambda: IngestClient(broker),
+        mqtt_connect=lambda: IngestClient(broker, subscribed),
         ha_connector=connector,
         command_connect=lambda: LinkClient(broker),
+        clock=ScaledClock(settings.clock_speed, settings.clock_start, monotonic=loop.time),
     )
     if ha_topics is not None:
         holder.append(service.runtime.clock)
@@ -384,7 +397,7 @@ async def run_service(
     )
     stop = asyncio.Event()
     service_task = asyncio.create_task(service.run(stop))
-    await asyncio.sleep(0.2)
+    await asyncio.wait_for(subscribed.wait(), SUBSCRIBE_TIMEOUT_S)
     config = runner.RunnerConfig(host="localhost", port=1883, speed=settings.clock_speed)
     sim_task = asyncio.create_task(
         runner.run(board, config, client_factory=functools.partial(SimClient, broker))

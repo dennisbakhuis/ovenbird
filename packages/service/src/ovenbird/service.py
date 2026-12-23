@@ -583,6 +583,7 @@ def build_service(
     command_connect: Callable[[], CommandSender] | None = None,
     weather_provider: WeatherProvider | None = None,
     notify_transport: Transport | None = None,
+    clock: Clock | None = None,
 ) -> Service:
     """Wire settings, state, inputs, history and HTTP together.
 
@@ -603,13 +604,17 @@ def build_service(
         Open-Meteo otherwise.
     notify_transport
         HTTP transport of the notifier (tests pass a fake); the stdlib one otherwise.
+    clock
+        Service clock (the harness passes a scaled clock on its event loop's virtual
+        time); built from ``clock_speed`` and ``clock_start`` otherwise.
 
     Returns
     -------
     Service
         Ready to :meth:`Service.run`.
     """
-    clock = build_clock(settings.clock_speed, settings.clock_start)
+    if clock is None:
+        clock = build_clock(settings.clock_speed, settings.clock_start)
     manager = ConfigManager.open(settings, clock)
     settings = manager.settings
     facts = Facts(manager.store)

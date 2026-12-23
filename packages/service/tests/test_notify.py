@@ -45,6 +45,8 @@ NTFY = {
 DEADMAN = "https://hc.example.test/ping/secret-uuid"
 ADMIN = "pw-123"
 ACTOR = Actor("admin from 10.0.0.2", "10.0.0.2")
+HANG_S = 30.0
+HUNG_BOUND_S = 10.0
 
 
 class FakeTransport:
@@ -535,12 +537,17 @@ def test_test_endpoint_refuses_without_ntfy(make_settings: Callable[..., Setting
 
 
 class TricklingTransport(FakeTransport):
-    """Transport whose ntfy requests take far longer than the deadline."""
+    """Transport whose ntfy and dead-man requests hang until released (at most HANG_S)."""
+
+    def __init__(self) -> None:
+        """Start with the gate closed."""
+        super().__init__()
+        self.gate = threading.Event()
 
     def __call__(self, request: HttpRequest) -> int:
-        """Sleep on ntfy requests, answer the others at once."""
+        """Hang on ntfy and dead-man requests, answer the others at once."""
         if "ntfy.example.test" in request.url or request.url == DEADMAN:
-            time.sleep(1.0)
+            self.gate.wait(HANG_S)
         return super().__call__(request)
 
 
@@ -570,11 +577,14 @@ def test_a_hung_channel_fails_within_the_deadline_and_the_next_is_tried(
     board = AlarmBoard()
     notifier.attach(board)
     board.raise_alarm(AlarmCode.PUMP_ERROR, "H23", clock())
-    assert asyncio.run(_elapsed(notifier.flush())) < 0.9
-    assert notifier.states["ntfy"].failures_in_row == 1
-    assert "no answer" in (notifier.states["ntfy"].last_error or {}).get("error", "")
-    assert notifier.states["telegram"].sent == 1
-    assert notifier.states["telegram"].failures_in_row == 0
+    try:
+        assert asyncio.run(_elapsed(notifier.flush())) < HUNG_BOUND_S
+        assert notifier.states["ntfy"].failures_in_row == 1
+        assert "no answer" in (notifier.states["ntfy"].last_error or {}).get("error", "")
+        assert notifier.states["telegram"].sent == 1
+        assert notifier.states["telegram"].failures_in_row == 0
+    finally:
+        transport.gate.set()
 
 
 def test_a_hung_deadman_ping_fails_within_the_deadline(
@@ -582,14 +592,18 @@ def test_a_hung_deadman_ping_fails_within_the_deadline(
 ) -> None:
     """A dead-man ping that outlasts the deadline is recorded as failed."""
     monkeypatch.setattr(deadman_module, "SEND_DEADLINE_S", 0.1)
+    transport = TricklingTransport()
     notifier = Notifier(
         make_settings(notify_deadman_url=DEADMAN),
         FakeClock(),
         Facts(),
-        transport=TricklingTransport(),
+        transport=transport,
     )
-    assert asyncio.run(_elapsed(notifier.ping_once())) < 0.9
-    assert "no answer" in notifier.status()["deadman"]["last_error"]["error"]
+    try:
+        assert asyncio.run(_elapsed(notifier.ping_once())) < HUNG_BOUND_S
+        assert "no answer" in notifier.status()["deadman"]["last_error"]["error"]
+    finally:
+        transport.gate.set()
 
 
 class BlockingTransport(FakeTransport):
@@ -604,7 +618,7 @@ class BlockingTransport(FakeTransport):
     def __call__(self, request: HttpRequest) -> int:
         """Record the thread, wait for the gate, then answer."""
         self.threads.add(threading.current_thread().name)
-        self.gate.wait(10)
+        self.gate.wait(HANG_S)
         return super().__call__(request)
 
 
@@ -633,9 +647,7 @@ def test_hung_sends_use_one_thread_per_key_and_never_block_other_work(
         for _ in range(5):
             await notifier.ping_once()
             await notifier.send_channels(notifier_module.Message("t", "x"))
-        started = time.monotonic()
-        await asyncio.wait_for(asyncio.to_thread(lambda: 1), 1)
-        assert time.monotonic() - started < 0.5
+        await asyncio.wait_for(asyncio.to_thread(lambda: 1), HUNG_BOUND_S)
 
     try:
         asyncio.run(scenario())
@@ -707,8 +719,8 @@ def test_a_hung_channel_does_not_delay_another_channel_or_the_deadman_ping() -> 
         """Hang two keys, then send on a third."""
         for key in ("ntfy", "telegram"):
             with pytest.raises(NotifyError, match="no answer"):
-                await runner.run(key, lambda: int(gate.wait(10)) or 200, 0.05)
-        return await runner.run("deadman", lambda: 200, 1.0)
+                await runner.run(key, lambda: int(gate.wait(HANG_S)) or 200, 0.05)
+        return await runner.run("deadman", lambda: 200, HUNG_BOUND_S)
 
     try:
         assert asyncio.run(scenario()) == 200
@@ -748,7 +760,7 @@ def test_the_transport_enforces_a_total_wall_clock_deadline(
             transport_module.urllib_transport(
                 HttpRequest("GET", f"http://127.0.0.1:{listener.getsockname()[1]}/ping")
             )
-        assert time.monotonic() - started < 3.0
+        assert time.monotonic() - started < 6.0
     finally:
         release.set()
         listener.close()

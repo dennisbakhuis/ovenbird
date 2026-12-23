@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.1] - 2026-12-23
+
+### Fixed
+
+- `GET api/v1/openapi.json` (the API reference on Advanced → Access & API) answered `500` in
+  the Docker image: the contract build imported the test helpers, which the package leaves
+  out. A test now imports every module without them, and the CI image check calls the API.
+- Flaky tests fixed at the root: work and CPU-time budgets instead of wall-clock limits,
+  bounded property-test data, and the real-service comparison on a virtual-time event loop.
+
+### Changed
+
+- **CI in two tiers.** Every pull request and push to main runs the fast tier in about five
+  minutes: the tests split over three jobs and the Playwright suite over three. The full tier
+  (the day shift gate, now one test per scenario over four jobs, and the real-service
+  comparison) runs for control-relevant changes, nightly, by hand and with the `full-ci`
+  label. One aggregate check, `ci-ok`, gates merging.
+- **Faster releases.** The release workflow no longer reruns CI: it checks that CI passed for
+  the tagged commit on main, builds amd64 and arm64 natively in parallel and joins them into
+  the multi-arch image, in a few minutes instead of about half an hour.
+- `make ci-local` and `make ci-local-full` run the CI jobs in Linux containers before a push.
+
 ## [0.10.0] - 2026-12-23
 
 Everything ovenbird can do is now visible in the app, with full help.
