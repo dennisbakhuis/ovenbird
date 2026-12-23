@@ -109,10 +109,16 @@ def chat_hint(chat_id: str | None) -> str | None:
 def check_deadman_url(value: SecretStr | None) -> SecretStr | None:
     """Return the dead-man URL stripped of surrounding spaces.
 
+    Parameters
+    ----------
+    value
+        The URL as given (a secret), or ``None``.
+
     Raises
     ------
     ValueError
-        When it is not an http(s) URL or holds a space or control character.
+        When it is not an http(s) URL with a host and a valid port, holds a space or
+        control character, or carries a user name or password (no message repeats it).
     """
     if value is None:
         return None
@@ -120,8 +126,17 @@ def check_deadman_url(value: SecretStr | None) -> SecretStr | None:
     if any(ord(char) <= 0x20 or 0x7F <= ord(char) <= 0x9F for char in text):
         raise ValueError("notify_deadman_url must not contain spaces or control characters")
     parts = urlsplit(text)
-    if parts.scheme not in {"http", "https"} or not parts.netloc:
+    try:
+        host = parts.hostname
+        port = parts.port
+    except ValueError:
+        raise ValueError("notify_deadman_url has an invalid port") from None
+    if parts.scheme not in {"http", "https"} or not host:
         raise ValueError("notify_deadman_url must be an http(s) URL")
+    if port == 0:
+        raise ValueError("notify_deadman_url has an invalid port")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError("notify_deadman_url must not contain a user name or password")
     return SecretStr(text)
 
 

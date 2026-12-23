@@ -1,9 +1,9 @@
 """Notifications: alarm and event messages on every configured channel, and a dead-man ping.
 
 **Channels** (:mod:`ovenbird.notify.channels`): ntfy (``OVENBIRD_NOTIFY_NTFY_URL`` +
-``_TOPIC``, optional ``_TOKEN``; environment or options file only), Telegram (bot token
-and chat id) and a Home Assistant notify service (through the HA connection); the last
-two come from the environment or the configuration store (``PUT api/v1/config/notify``).
+``_TOPIC``, optional ``_TOKEN``), Telegram (bot token and chat id) and a Home Assistant
+notify service (through the HA connection); each comes from the environment or the
+configuration store (``PUT api/v1/config/notify``).
 Any combination may be configured. Every raised alarm at or above
 ``notify_min_severity`` (``warning``) is sent as one message to every configured
 channel, its clearing too when the raise was sent. Titles and bodies are in
@@ -40,11 +40,13 @@ naming the channel, also while another channel still delivers; it clears once no
 configured channel is at that streak any more. :meth:`Notifier.health` is ``failing``
 while any configured channel's last send failed, and is the one verdict the status tile
 and the trial checklist both read. ``POST api/v1/notifications/test`` sends a test to
-every configured channel at once, at most one per :data:`TEST_SPACING_S` and
+every configured channel at once (or to one), at most one per :data:`TEST_SPACING_S` and
 :data:`TEST_PER_HOUR` per hour; its outcome (per channel) is kept across restarts.
 
 **Dead-man ping** (:mod:`ovenbird.notify.deadman`): an HTTP ``GET`` every interval
-while the service is healthy; the notifier runs it and reports its status.
+while the service is healthy; the notifier runs it, retargets it when its URL or
+interval changes in the app and reports its status. A test sends one ping now (its own
+rate limit).
 
 All HTTP goes through a :data:`~ovenbird.notify.transport.Transport` (stdlib
 ``urllib`` by default, only ``http``/``https``, redirects are not followed); tests
@@ -126,7 +128,14 @@ RAISED: Final = "raised"
 CLEARED: Final = "cleared"
 BRIEF: Final = "brief"
 NOT_CONFIGURED: Final = "no notification channel is configured (ntfy, Telegram or Home Assistant)"
+DEADMAN: Final = "deadman"
+DEADMAN_NOT_CONFIGURED: Final = "the dead-man ping is not configured"
+TEST_TARGETS: Final = (*CHANNELS, DEADMAN)
 BOT_PATH: Final = re.compile(r"/bot[0-9]+:[^/\s]+")
+
+
+class ChannelNotConfiguredError(LookupError):
+    """A test asked for one channel (or the dead-man ping) that is not configured."""
 
 
 class TestLimitError(Exception):
@@ -288,6 +297,7 @@ class Notifier:
         self.min_severity = Severity(settings.notify_min_severity)
         self.events = settings.notify_events
         self.runner: Callable[[], None] | None = None
+        self.deadman_runner: Callable[[], None] | None = None
         self.deadman = DeadmanPing(
             None if deadman is None else deadman.get_secret_value(),
             settings.notify_deadman_interval_s,
@@ -296,8 +306,10 @@ class Notifier:
         self.pending: dict[str, Message] = {}
         self.event_queue: deque[Message] = deque()
         self._wake = asyncio.Event()
+        self._deadman_wake = asyncio.Event()
         self._sent_times: dict[Severity, deque[float]] = {s: deque() for s in RATE_LIMITS}
         self._test_times: deque[float] = deque()
+        self._deadman_tests: deque[float] = deque()
         self._notified = self._load_notified()
         delivery = facts.get(DELIVERY_KEY)
         stored = delivery if isinstance(delivery, dict) else {}
@@ -350,19 +362,23 @@ class Notifier:
         ]
 
     def reconfigure(self, settings: Settings) -> None:
-        """Take changed channels, severity, events and language (a reconfigure hook).
+        """Take changed channels, severity, events, language and dead-man ping (a hook).
 
         A channel whose values changed starts afresh (its streak and last outcome
         reset, and queued messages are offered to it again); dropping the last channel
         empties the outbox. Active alarms that were not told yet are offered when the
         notifier becomes configured or the minimum severity is lowered, and the
-        delivery loop is started through :attr:`runner` when it was not running.
+        delivery loop is started through :attr:`runner` when it was not running. A
+        changed dead-man URL or interval retargets the ping, which is sent at once;
+        the ping loop is started through :attr:`deadman_runner` once a URL is set, and
+        idles while none is.
 
         Parameters
         ----------
         settings
             The new effective settings.
         """
+        self._retarget_deadman(settings)
         was_configured = self.configured
         old_min = self.min_severity
         channels = build_channels(settings)
@@ -386,6 +402,19 @@ class Notifier:
         if self.runner is not None:
             self.runner()
         self._wake.set()
+
+    def _retarget_deadman(self, settings: Settings) -> None:
+        """Take the dead-man URL and interval of ``settings``, waking the ping loop on a change."""
+        url = settings.notify_deadman_url
+        target = None if url is None else url.get_secret_value()
+        if self.deadman.retarget(target, settings.notify_deadman_interval_s):
+            LOGGER.info(
+                "dead-man ping %s",
+                "set to " + str(self.deadman.status(None)["server"]) if target else "removed",
+            )
+            self._deadman_wake.set()
+        if self.deadman.configured and self.deadman_runner is not None:
+            self.deadman_runner()
 
     @property
     def deadman_configured(self) -> bool:
@@ -869,9 +898,9 @@ class Notifier:
             except TimeoutError:
                 pass
 
-    def _check_test_rate(self, now: float) -> None:
-        """Raise when a test message was sent too recently."""
-        times = self._test_times
+    @staticmethod
+    def _check_test_rate(times: deque[float], now: float) -> None:
+        """Raise when a test (message or ping) was sent too recently."""
         while times and now - times[0] >= RATE_WINDOW_S:
             times.popleft()
         if times and now - times[-1] < TEST_SPACING_S:
@@ -879,21 +908,37 @@ class Notifier:
         if len(times) >= TEST_PER_HOUR:
             raise TestLimitError(times[0] + RATE_WINDOW_S - now)
 
-    async def send_test(self, actor: Actor) -> dict[str, Any]:
-        """Send a test message to every configured channel now and keep its outcome.
+    async def send_test(self, actor: Actor, channel: str | None = None) -> dict[str, Any]:
+        """Send a test now: to every configured channel, to one, or one dead-man ping.
 
-        ``POST api/v1/notifications/test``: ``ok`` when every configured channel
-        accepted it, ``error`` the failed channels' errors, ``channels`` the outcome per
-        configured channel.
+        ``POST api/v1/notifications/test``: ``ok`` when every channel tried accepted
+        it, ``error`` the failed channels' errors, ``channels`` the outcome per channel
+        tried and, for one target, ``channel``. A message test is kept (``last_test``);
+        a dead-man test (``channel`` ``deadman``) is one real ping, not sent while the
+        service is unhealthy, and shows in the dead-man status only. Messages and pings
+        have a rate limit each.
+
+        Parameters
+        ----------
+        actor
+            Who asks for the test.
+        channel
+            One of :data:`TEST_TARGETS`; ``None`` tests every configured channel.
 
         Raises
         ------
+        ChannelNotConfiguredError
+            When the named channel or the dead-man ping is not configured.
         TestLimitError
             Within :data:`TEST_SPACING_S` of the last test or after
             :data:`TEST_PER_HOUR` tests in the last hour.
         """
+        if channel == DEADMAN:
+            return await self._test_deadman(actor)
+        if channel is not None and not self.channels[channel].configured:
+            raise ChannelNotConfiguredError(f"{LABELS[channel]} is not configured")
         now = self._monotonic()
-        self._check_test_rate(now)
+        self._check_test_rate(self._test_times, now)
         self._test_times.append(now)
         lang = self.language
         who = public_name(actor.name)
@@ -903,12 +948,15 @@ class Notifier:
             3,
             ("white_check_mark",),
         )
-        results = await self.send_channels(message) if self.configured else {}
+        if channel is not None:
+            results: dict[str, str | None] = {channel: await self._send(channel, message)}
+        else:
+            results = await self.send_channels(message) if self.configured else {}
         errors = [f"{LABELS[name]}: {error}" for name, error in results.items() if error]
         error = "; ".join(errors) if errors else None
         if not self.configured:
             error = NOT_CONFIGURED
-        result = {
+        result: dict[str, Any] = {
             "at": self._now_iso(),
             "ok": error is None,
             "error": error,
@@ -917,8 +965,40 @@ class Notifier:
                 name: {"ok": failed is None, "error": failed} for name, failed in results.items()
             },
         }
+        if channel is not None:
+            result["channel"] = channel
         self.facts.set(TEST_KEY, result)
         return result
+
+    async def _test_deadman(self, actor: Actor) -> dict[str, Any]:
+        """Send one dead-man ping now and return its outcome (see :meth:`send_test`).
+
+        Raises
+        ------
+        ChannelNotConfiguredError
+            When no dead-man URL is configured.
+        TestLimitError
+            When pings were tested too often.
+        """
+        if not self.deadman.configured:
+            raise ChannelNotConfiguredError(DEADMAN_NOT_CONFIGURED)
+        now = self._monotonic()
+        self._check_test_rate(self._deadman_tests, now)
+        self._deadman_tests.append(now)
+        error: str | None = None
+        if not await self.ping_once():
+            skip = self.deadman.last_skip
+            if skip is not None:
+                error = f"not sent: the service is not healthy ({skip})"
+            else:
+                error = (self.deadman.last_error or {}).get("error") or "the ping failed"
+        return {
+            "at": self._now_iso(),
+            "ok": error is None,
+            "error": error,
+            "by": public_name(actor.name),
+            "channel": DEADMAN,
+        }
 
     def last_test(self) -> dict[str, Any] | None:
         """Return the last test's outcome (kept across restarts; the name without address)."""
@@ -992,10 +1072,22 @@ class Notifier:
         self._runner.close()
 
     async def run_deadman(self) -> None:
-        """Ping every interval forever (a supervised component)."""
+        """Ping every interval forever (a supervised component); idle while no URL is set."""
         while True:
+            self._deadman_wake.clear()
             await self.ping_once()
-            await self._sleep(self.deadman.interval_s)
+            await self._deadman_pause()
+
+    async def _deadman_pause(self) -> None:
+        """Wait for the interval, or until the dead-man URL or interval changes."""
+        waits: list[asyncio.Future[Any]] = [asyncio.ensure_future(self._deadman_wake.wait())]
+        if self.deadman.configured:
+            waits.append(asyncio.ensure_future(self._sleep(self.deadman.interval_s)))
+        try:
+            await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for waiting in waits:
+                waiting.cancel()
 
     def channel_status(self, name: str) -> dict[str, Any]:
         """Return the status of channel ``name`` (no secrets).

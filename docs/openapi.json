@@ -7067,7 +7067,7 @@
         "type": "string"
       },
       "NotifyTest": {
-        "description": "The outcome of a test notification; ``channels`` per configured channel.\n\n``channels`` is absent in a test kept from before there were several channels.",
+        "description": "The outcome of a test notification or dead-man ping; ``channels`` per channel tried.\n\n``channels`` is absent in a test kept from before there were several channels and in\na dead-man test; ``channel`` names the one target of a test that asked for one.",
         "properties": {
           "at": {
             "type": "string"
@@ -7081,6 +7081,9 @@
                 "type": "null"
               }
             ]
+          },
+          "channel": {
+            "$ref": "#/components/schemas/NotifyTestTarget"
           },
           "channels": {
             "additionalProperties": {
@@ -7128,6 +7131,15 @@
           "status"
         ],
         "type": "object"
+      },
+      "NotifyTestTarget": {
+        "enum": [
+          "ntfy",
+          "telegram",
+          "home_assistant",
+          "deadman"
+        ],
+        "type": "string"
       },
       "NtfyStatus": {
         "description": "ntfy, and the notifier's counters, settings and outcomes; ``configured`` alone without one.\n\n``configured``, ``server`` and ``token`` are ntfy's own; the other keys describe the\nnotifier as a whole, across all channels.",
@@ -12697,7 +12709,7 @@
     },
     "/api/v1/config/notify": {
       "put": {
-        "description": "Store the Telegram bot token and chat id and the Home Assistant notify service.",
+        "description": "Store the notification channels (Telegram, HA, ntfy) and the dead-man ping.",
         "operationId": "notify_connection_api_v1_config_notify_put",
         "responses": {
           "200": {
@@ -14105,7 +14117,7 @@
     },
     "/api/v1/notifications/test": {
       "post": {
-        "description": "``POST notifications/test``: send a test notification at once.",
+        "description": "``POST notifications/test``: send a test notification or dead-man ping at once.",
         "operationId": "notifications_test_api_v1_notifications_test_post",
         "responses": {
           "200": {

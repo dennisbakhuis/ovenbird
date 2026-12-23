@@ -21,8 +21,8 @@ change is validated like an apply (pairing, the ``ha/`` signals still known), au
 without the token, and handed to the connection listeners at once (the HA input
 reconnects) and to the control loop at its next tick. The notification channels
 (:meth:`ConfigManager.set_notify`: the Telegram bot token and chat id, the Home Assistant
-notify service) live in the same table and follow the same path, handed to the notify
-listeners at once.
+notify service, ntfy and the dead-man ping) live in the same table and follow the same
+path, handed to the notify listeners at once.
 
 Modes: the environment's ``control_mode`` is the ceiling. Pause turns an ``auto``
 installation into shadow (the publish guard's :class:`~ovenbird.control.guard.ModeHold`);
@@ -806,19 +806,21 @@ class ConfigManager:
         return {"config": self.payload()}
 
     def set_notify(self, changes: Mapping[str, Any], actor: Actor) -> dict[str, Any]:
-        """Change the notification channels (Telegram bot token and chat id, HA notify service).
+        """Change the notification channels and the dead-man ping.
 
         The new values are stored, audited (``notify_connection``: the changed fields,
-        the token as ``set``/``unset``, the chat id shortened to its last three
-        characters) and handed to the notify listeners at once; the control loop gets
-        the settings at its next tick. No configuration version is written.
+        every secret as ``set``/``unset``, the chat id shortened to its last three
+        characters) and handed to the notify listeners at once (the notifier takes the
+        channels and retargets the dead-man ping); the control loop gets the settings
+        at its next tick. No configuration version is written.
 
         Parameters
         ----------
         changes
-            ``notify_telegram_token``, ``notify_telegram_chat_id`` and/or
-            ``notify_ha_service``; ``None`` or a blank string removes the stored value,
-            an absent field keeps it.
+            Fields of :data:`~ovenbird.configstore.fields.NOTIFY_FIELDS` (Telegram, the
+            HA notify service, ntfy, the dead-man URL, interval and http switch);
+            ``None`` or a blank string removes the stored value, an absent field keeps
+            it.
         actor
             Who changes them.
 
@@ -853,9 +855,15 @@ class ConfigManager:
             "notify_connection",
             {
                 "changed": changed,
-                "telegram_token": "set" if candidate.get("notify_telegram_token") else "unset",
+                "telegram_token": _set(candidate, "notify_telegram_token"),
                 "telegram_chat_id": chat_hint(candidate.get("notify_telegram_chat_id")),
                 "ha_service": candidate.get("notify_ha_service"),
+                "ntfy_url": candidate.get("notify_ntfy_url"),
+                "ntfy_topic": _set(candidate, "notify_ntfy_topic"),
+                "ntfy_token": _set(candidate, "notify_ntfy_token"),
+                "deadman_url": _set(candidate, "notify_deadman_url"),
+                "deadman_interval_s": settings.notify_deadman_interval_s,
+                "deadman_allow_http": settings.notify_deadman_allow_http,
             },
         )
         self.connection = candidate
@@ -1082,6 +1090,11 @@ def _start_off(store: ConfigStore, mode: Mode, now: float) -> None:
         LOGGER.warning("first start in auto (last start: %s): control is switched off", previous)
     if previous != mode.value:
         store.runtime_set(MODE_KEY, mode.value)
+
+
+def _set(values: Mapping[str, Any], name: str) -> str:
+    """Return ``set`` or ``unset`` for a secret of the stored connection (audit)."""
+    return "set" if values.get(name) else "unset"
 
 
 def _stored_connection(

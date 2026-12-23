@@ -140,6 +140,7 @@ VALIDATION_ERRORS: Final = (
     "connection_field",
     "ca_file_missing",
     "password_locked",
+    "https_required",
     "warning_not_acknowledged",
     "no_change",
     "comment_too_long",
@@ -1102,44 +1103,83 @@ def _mqtt_text(name: str, value: Any) -> tuple[str | None, Issue | None]:
     return (value if name == "mqtt_password" else text), None
 
 
-NOTIFY_PAIR: Final = ("notify_telegram_token", "notify_telegram_chat_id")
+NOTIFY_PAIRS: Final = (
+    (
+        "notify_telegram_token",
+        "notify_telegram_chat_id",
+        "a Telegram bot token needs the chat id to write to",
+        "a Telegram chat id needs the bot token",
+    ),
+    (
+        "notify_ntfy_url",
+        "notify_ntfy_topic",
+        "an ntfy server needs the topic to post to",
+        "an ntfy topic needs the server URL",
+    ),
+)
+"""Notification fields that only work together: first, second and the issue of each absent."""
+NOTIFY_NUMBER: Final = "notify_deadman_interval_s"
+NOTIFY_SWITCH: Final = "notify_deadman_allow_http"
+HTTPS_RULE: Final = "notify_deadman_url must be https"
 
 
 def _notify_text(name: str, value: Any) -> tuple[str | None, Issue | None]:
-    """Return the stored text of one notification channel field, or the issue with it.
+    """Return the stored text of one notification field, or the issue with it.
 
     Parameters
     ----------
     name
-        Channel field (``notify_telegram_token``, ``notify_telegram_chat_id``,
-        ``notify_ha_service``).
+        Notification field (a channel value, the dead-man URL, interval or http switch).
     value
-        Value from the request; a chat id may also be a whole number.
+        Value from the request; a chat id may also be a whole number, the interval is a
+        number and the http switch a boolean.
     """
     if value is None:
         return None, None
-    chat = name == "notify_telegram_chat_id"
-    if chat and isinstance(value, int) and not isinstance(value, bool):
+    if name == NOTIFY_SWITCH:
+        if not isinstance(value, bool):
+            return None, Issue(name, "type", f"{name} must be true or false")
+        return ("true" if value else "false"), None
+    if name == NOTIFY_NUMBER:
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            return None, Issue(name, "type", f"{name} must be a number of seconds")
+        return str(value), None
+    if name == "notify_telegram_chat_id" and isinstance(value, int) and not isinstance(value, bool):
         return str(value), None
     if not isinstance(value, str):
         return None, Issue(name, "type", f"{name} must be a string or null")
-    return value.strip() or None, None
+    text = value.strip()
+    if len(text) > MAX_TOKEN:
+        return None, Issue(name, "too_long", f"{name} is longer than {MAX_TOKEN} characters")
+    return text or None, None
 
 
-def _pair_issue(
+def _pair_issues(
     base: Settings, locked: Mapping[str, Source], candidate: Mapping[str, Any]
-) -> Issue | None:
-    """Return the issue when the Telegram token and chat id would not come together."""
-    present = {
-        name: (getattr(base, name) if name in locked else candidate.get(name)) is not None
-        for name in NOTIFY_PAIR
-    }
-    token, chat = NOTIFY_PAIR
-    if present[token] and not present[chat]:
-        return Issue(chat, "missing", "a Telegram bot token needs the chat id to write to")
-    if present[chat] and not present[token]:
-        return Issue(token, "missing", "a Telegram chat id needs the bot token")
-    return None
+) -> list[Issue]:
+    """Return the issues of the notification fields that would not come together."""
+    issues: list[Issue] = []
+    for first, second, needs_second, needs_first in NOTIFY_PAIRS:
+        present = {
+            name: (getattr(base, name) if name in locked else candidate.get(name)) is not None
+            for name in (first, second)
+        }
+        if present[first] and not present[second]:
+            issues.append(Issue(second, "missing", needs_second))
+        elif present[second] and not present[first]:
+            issues.append(Issue(first, "missing", needs_first))
+    return issues
+
+
+def _notify_issue(issue: Issue) -> Issue:
+    """Return a settings issue of the notification rules, named after its field."""
+    if issue.field is None and HTTPS_RULE in issue.message:
+        return Issue(
+            "notify_deadman_url",
+            "https_required",
+            "the dead-man URL must be https unless notify_deadman_allow_http is on",
+        )
+    return issue
 
 
 def validate_notify(
@@ -1162,23 +1202,26 @@ def validate_notify(
     connection
         The stored connection now (HA, broker and channel values).
     changes
-        ``notify_telegram_token``, ``notify_telegram_chat_id`` and/or
-        ``notify_ha_service`` to new values; ``None`` (or a blank string) removes the
-        stored value, an absent field keeps it.
+        Fields of :data:`~ovenbird.configstore.fields.NOTIFY_FIELDS` to new values;
+        ``None`` (or a blank string) removes the stored value, an absent field keeps it.
 
     Returns
     -------
     tuple
-        The errors, the candidate connection and its merged settings (``None`` when
-        invalid). The bot token and the chat id must come together (``missing`` on the
-        absent one, counting a value the environment sets); no error repeats a value.
+        The errors, the candidate connection (stored text values) and its merged
+        settings (``None`` when invalid). The bot token and the chat id, and the ntfy
+        URL and topic, must come together (``missing`` on the absent one, counting a
+        value the environment sets); a plain http dead-man URL needs
+        ``notify_deadman_allow_http`` (``https_required``); no error repeats a value.
     """
     errors: list[Issue] = []
     candidate = dict(connection)
     for name, value in changes.items():
         if name not in NOTIFY_FIELDS:
             errors.append(
-                Issue(name, "unknown_field", f"{name} is not a notification channel field")
+                Issue(
+                    name, "unknown_field", f"{name} is not a notification channel or dead-man field"
+                )
             )
             continue
         if name in locked:
@@ -1193,12 +1236,12 @@ def validate_notify(
             candidate[name] = cleaned
     if errors:
         return errors, candidate, None
-    pair = _pair_issue(base, locked, candidate)
-    if pair is not None:
-        return [pair], candidate, None
+    pairs = _pair_issues(base, locked, candidate)
+    if pairs:
+        return pairs, candidate, None
     try:
         settings = merge(base, locked, doc, candidate)
     except ValidationError as exc:
-        return validation_issues(exc), candidate, None
+        return [_notify_issue(issue) for issue in validation_issues(exc)], candidate, None
     errors = store_rules(settings, doc, locked)
     return errors, candidate, None if errors else settings

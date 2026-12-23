@@ -459,6 +459,7 @@
     "connection_field",
     "ca_file_missing",
     "password_locked",
+    "https_required",
     "warning_not_acknowledged",
     "no_change",
     "comment_too_long"

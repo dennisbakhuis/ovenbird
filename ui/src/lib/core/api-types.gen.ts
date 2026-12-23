@@ -320,7 +320,7 @@ export interface paths {
     get?: never;
     /**
      * Notify Connection
-     * @description Store the Telegram bot token and chat id and the Home Assistant notify service.
+     * @description Store the notification channels (Telegram, HA, ntfy) and the dead-man ping.
      */
     put: operations['notify_connection_api_v1_config_notify_put'];
     post?: never;
@@ -1125,7 +1125,7 @@ export interface paths {
     put?: never;
     /**
      * Notifications Test
-     * @description ``POST notifications/test``: send a test notification at once.
+     * @description ``POST notifications/test``: send a test notification or dead-man ping at once.
      */
     post: operations['notifications_test_api_v1_notifications_test_post'];
     delete?: never;
@@ -2896,13 +2896,15 @@ export interface components {
     /** @enum {string} */
     NotifyStateName: 'not_configured' | 'untested' | 'ok' | 'failing';
     /**
-     * @description The outcome of a test notification; ``channels`` per configured channel.
+     * @description The outcome of a test notification or dead-man ping; ``channels`` per channel tried.
      *
-     *     ``channels`` is absent in a test kept from before there were several channels.
+     *     ``channels`` is absent in a test kept from before there were several channels and in
+     *     a dead-man test; ``channel`` names the one target of a test that asked for one.
      */
     NotifyTest: {
       at: string;
       by: string | null;
+      channel?: components['schemas']['NotifyTestTarget'];
       channels?: {
         [key: string]: components['schemas']['ChannelTest'];
       };
@@ -2914,6 +2916,8 @@ export interface components {
       status: components['schemas']['NotificationStatus'];
       test: components['schemas']['NotifyTest'];
     };
+    /** @enum {string} */
+    NotifyTestTarget: 'ntfy' | 'telegram' | 'home_assistant' | 'deadman';
     /** @description A go-live item that is not ok. */
     NotReady: {
       id: string;
