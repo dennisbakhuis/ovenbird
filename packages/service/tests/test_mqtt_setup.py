@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import secrets
 import socket
-import time
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -28,6 +27,7 @@ from ovenbird.testing import until as settle
 from ovenbird_core import StateStore
 
 ADMIN = Actor("admin", "192.0.2.5")
+RECONNECT_LIMIT_S = 60.0
 
 
 async def no_sleep(_: float) -> None:
@@ -681,7 +681,11 @@ async def test_a_confirmed_trial_is_not_watched_again(old_broker: Settings) -> N
 async def test_a_reconfigure_wakes_the_reconnect_delay(
     make_settings: Callable[..., Settings],
 ) -> None:
-    """A reconfigure interrupts the reconnect delay so the new broker is used at once."""
+    """A reconfigure interrupts the reconnect delay so the new broker is used at once.
+
+    The delay is an hour, so connecting within :data:`RECONNECT_LIMIT_S` (a bound a
+    loaded machine cannot reach) proves the wake-up.
+    """
     runtime = Runtime(StateStore(), clock=FakeClock(1_800_000_000.0))
     clients: list[FakeMqttClient] = []
 
@@ -703,10 +707,8 @@ async def test_a_reconfigure_wakes_the_reconnect_delay(
     run = asyncio.create_task(ingest.run())
     await settle(lambda: len(clients) == 1)
     await turns()
-    started = time.monotonic()
     ingest.reconfigure(make_settings(mqtt_host="broker.up"))
-    await settle(lambda: runtime.mqtt_connected, limit=2.0)
-    assert time.monotonic() - started < 2.0
+    await settle(lambda: runtime.mqtt_connected, limit=RECONNECT_LIMIT_S)
     assert ingest.heishamon_live > 0
     run.cancel()
     with pytest.raises(asyncio.CancelledError):
