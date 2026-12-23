@@ -1,6 +1,6 @@
 [project]
 name = "ovenbird-mcp"
-version = "0.9.1"
+version = "0.9.2"
 description = "A stdio MCP server that lets an AI assistant read an ovenbird heat pump controller."
 readme = "README.md"
 requires-python = ">=3.14"

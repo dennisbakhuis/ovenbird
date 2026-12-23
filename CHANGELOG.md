@@ -4,7 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.9.2] - 2026-12-23
+
+The fixes of security audit run 2 (29 findings, none critical or high) and of a live UI audit,
+the end of the Shadow page's refetch loop, compressed and cached replies, an option to run
+without authentication on a home network, and an MCP server for AI assistants.
 
 ### Added
 
