@@ -33,7 +33,7 @@ INSTRUCTIONS: Final = (
 )
 CONFIRM = (
     " This changes the real heat pump's behaviour: describe the change and confirm it with "
-    "the user before calling. Needs the operate token."
+    "the user before calling. Needs an operate key."
 )
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 CHANGES = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
@@ -176,9 +176,15 @@ def register_read_tools(server: MCPServer, api: OvenbirdApi) -> None:
 
     @server.tool(annotations=READ_ONLY)
     async def get_access() -> dict[str, Any]:
-        """Return the role (read, operate, admin), how it was granted and whether login is on."""
+        """Return the role (read, operate, admin), how it was granted and whether login is on.
+
+        With an API key it also names the key (name, role, expiry).
+        """
         reply = await api.get("auth/me")
-        return {key: reply.get(key) for key in ("role", "via", "admin_configured", "auth")}
+        access = {key: reply.get(key) for key in ("role", "via", "admin_configured", "auth")}
+        if isinstance(reply.get("key"), dict):
+            access["key"] = reply["key"]
+        return access
 
 
 def register_action_tools(server: MCPServer, api: OvenbirdApi) -> None:

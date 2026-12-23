@@ -7,8 +7,13 @@ now, why did the setpoint change, how much energy did it use last month. It is a
 no data of its own.
 
 It reads by default. The tools that change something (boost, away, pause, wood stove) exist
-only when you switch them on, and they still need the operate token. There are no tools for
+only when you switch them on, and they still need an operate key. There are no tools for
 the configuration, the pump's settings or anything admin-only.
+
+The UI lists the same tools and settings under Advanced → Access & API, from
+`ui/src/lib/mcp/tools.gen.json`. That file is generated from the server itself (`make
+mcp-tools`; `make mcp-tools-check` and CI fail when it is stale), so the list there and the
+tables below never drift from what the server registers.
 
 ## Tools
 
@@ -48,24 +53,33 @@ cut to a few hundred characters, history thinned to a point budget.
 | Variable | Meaning |
 | --- | --- |
 | `OVENBIRD_URL` | Required. Where ovenbird runs, e.g. `http://ovenbird.local:8080` |
-| `OVENBIRD_TOKEN` | The read token, or the operate token with actions on. Leave it out when authentication on your ovenbird is off |
+| `OVENBIRD_TOKEN` | The API key: a read key for questions, an operate key with actions on. Created in Advanced → Access & API |
 | `OVENBIRD_MCP_ACTIONS` | `on` registers the action tools. Default off |
 | `OVENBIRD_MCP_TIMEOUT_S` | Timeout of every request. Default 15 |
 
-Which token: use the **read token** (`OVENBIRD_READ_TOKEN` of the service) for questions. The
-**operate token** (`OVENBIRD_OPERATE_TOKEN`) only together with `OVENBIRD_MCP_ACTIONS=on`.
-Both are set in the service's environment, see [deploy.md](deploy.md). `get_access` shows
-which role the assistant ended up with.
+Which key: create one for the assistant in **Advanced → Access & API** (an admin can; the
+secret is shown once, so copy it into the assistant's configuration straight away). Use a
+**read** key for questions; an **operate** key only together with
+`OVENBIRD_MCP_ACTIONS=on`. Give every assistant its own key, so you can revoke one without
+touching the others: a revoked or expired key is refused at once. The bearer tokens from
+the service's environment (`OVENBIRD_READ_TOKEN`, `OVENBIRD_OPERATE_TOKEN`, see
+[deploy.md](deploy.md)) work as well, but cannot be revoked from the UI. `get_access` shows
+which role the assistant ended up with (and, with a key, the key's name and expiry).
 
-The token is sent as `Authorization: Bearer ...` and is never logged or shown in a tool
-reply. The server refuses to start when a token would go over plain `http` to a host that is
+The key is sent as `Authorization: Bearer ...` on every request whenever it is set, and is
+never logged or shown in a tool reply. The server refuses to start when a key would go over plain `http` to a host that is
 not on this machine or a private network (loopback, private and link-local addresses,
 single-label names and `.local`, `.lan`, `.home.arpa` or `.internal` names). Use `https` for
-anything else. Redirects are not followed. A service started with `OVENBIRD_AUTH=off`
-(see [deploy](deploy.md#authentication-off-lan-only)) needs no token: it serves every client
-on the local network as admin, so the read tools and, with actions on, the action tools work
-without one. A service without an admin password that only listens on loopback serves
-tokenless requests with the read role, so actions need the operate token there.
+anything else. Redirects are not followed.
+
+With the login off (`OVENBIRD_AUTH=off`, see
+[deploy](deploy.md#authentication-off-lan-only)) a request without a key is served as admin
+from the local network. Still give the assistant a key: a presented key always caps the
+role, also with the login off, so the assistant can do no more than its key allows (read,
+or operate with actions on), whatever text in a sensor name or alarm steers it. A wrong,
+expired or revoked key gets `401` there too, never a fallback to admin. A service without
+an admin password that only listens on loopback serves keyless requests with the read
+role, so actions need an operate key there.
 
 What the tools return (sensor names, alarm texts, decision notes, Home Assistant entity
 names) reaches the assistant as it is. Anyone who can name an entity in Home Assistant or
@@ -96,13 +110,14 @@ uvx --from "git+https://github.com/dennisbakhuis/ovenbird#subdirectory=packages/
 ```sh
 claude mcp add ovenbird \
   --env OVENBIRD_URL=http://ovenbird.local:8080 \
-  --env OVENBIRD_TOKEN=<read token> \
+  --env OVENBIRD_TOKEN=<read key> \
   -- uvx --from "git+https://github.com/dennisbakhuis/ovenbird#subdirectory=packages/mcp" ovenbird-mcp
 ```
 
 From a checkout, replace the command after `--` with
 `uv run --directory /path/to/ovenbird --package ovenbird-mcp ovenbird-mcp`. To allow the
-actions, add `--env OVENBIRD_MCP_ACTIONS=on` and use the operate token.
+actions, add `--env OVENBIRD_MCP_ACTIONS=on` and use an operate key. Advanced → Access & API
+shows this command with your ovenbird's address and the new key filled in.
 
 ### Claude Desktop
 
@@ -120,7 +135,7 @@ In `claude_desktop_config.json`:
       ],
       "env": {
         "OVENBIRD_URL": "http://ovenbird.local:8080",
-        "OVENBIRD_TOKEN": "<read token>"
+        "OVENBIRD_TOKEN": "<read key>"
       }
     }
   }
@@ -129,8 +144,8 @@ In `claude_desktop_config.json`:
 
 ## Errors
 
-A failure comes back as a tool error the assistant can read: a `401` says the token is
-missing or wrong, a `403` that the role is too low (reads need the read token, actions the
-operate token), a `429` that the client is locked out and for how long, a timeout or an
+A failure comes back as a tool error the assistant can read: a `401` says the key is
+missing, or wrong, expired or revoked (create a new one in Advanced → Access & API), a `403`
+that the key's role is too low (reads need a read key, actions an operate key), a `429` that the client is locked out and for how long, a timeout or an
 unreachable service names the URL. A `409` such as "boost is off" is passed on in the
 service's own words.

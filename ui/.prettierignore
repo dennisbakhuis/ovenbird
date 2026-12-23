@@ -7,3 +7,4 @@ mock/fixtures/config.json
 mock/fixtures/schema.json
 mock/fixtures/codes.json
 dist-mock/
+src/lib/mcp/tools.gen.json

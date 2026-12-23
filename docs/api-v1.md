@@ -14,6 +14,7 @@ cancelling a replay (`replay`, `replay/{id}/cancel`).
 The response bodies are also described in `docs/openapi.json`, generated from the
 service's response models (`make api-schema`); the UI's TypeScript types are generated
 from it (`npm --prefix ui run api-types`), and `make api-check` fails when either is stale.
+The running service serves the same document at `GET api/v1/openapi.json` (read).
 Default time windows end at the service clock's "now" (the simulated time when the dev
 stack runs a scaled clock) and are `[from, to)`.
 
@@ -2955,6 +2956,61 @@ when the envelope curve, the band, the minimum setpoint or the maximum supply ch
 when the admin password is shorter than 12 characters and the caller is the admin (it is
 always `false` for other roles); the service still starts, logs a
 warning, and Advanced → Health shows it.
+
+### `GET api/v1/system/access` (read)
+
+What the UI's Access & API area shows: how requests log in, which bearer tokens are set,
+the publish gates and where the API lives. All of it is set in the environment (in the
+Home Assistant app partly in its options) and read-only here; every part names its
+variables in `env`, so the UI can say how to change a value.
+
+```json
+{"login": {"auth": "on", "admin_configured": true, "admin_password": "set",
+           "admin_username": "admin", "ingress": false,
+           "trusted_proxies": ["192.168.1.2"],
+           "env": {"auth": "OVENBIRD_AUTH", "admin_username": "OVENBIRD_ADMIN_USERNAME",
+                   "admin_password": "OVENBIRD_ADMIN_PASSWORD",
+                   "trusted_proxies": "OVENBIRD_TRUSTED_PROXIES",
+                   "ingress": "OVENBIRD_INGRESS"}},
+ "env_tokens": {"operate": "set", "read": "unset",
+                "env": {"operate": "OVENBIRD_OPERATE_TOKEN", "read": "OVENBIRD_READ_TOKEN"}},
+ "gates": {"control_mode": "auto", "effective_mode": "shadow", "allow_commands": true,
+           "command_brokers": ["mosquitto.lan"], "broker_listed": true,
+           "simulation": false, "publishing": false, "refusals": ["control is paused"],
+           "env": {"control_mode": "OVENBIRD_CONTROL_MODE",
+                   "allow_commands": "OVENBIRD_ALLOW_COMMANDS",
+                   "command_brokers": "OVENBIRD_COMMAND_BROKERS",
+                   "simulation": "OVENBIRD_SIMULATION"}},
+ "api": {"version": 1, "base_path": "api/v1/", "openapi_path": "api/v1/openapi.json",
+         "websocket_path": "api/v1/ws", "ticket_path": "api/v1/live/ticket"},
+ "caller": {"role": "admin", "via": "basic"}}
+```
+
+`login`: `auth` is `off` with `OVENBIRD_AUTH=off`; `admin_configured` as in `auth/me`
+(a password, ingress, or authentication off); `admin_password` is only `set` or
+`unset`; `admin_username` is the configured user name for an admin caller and `null` for
+every other role; `ingress` is the Home Assistant app mode; `trusted_proxies` the
+networks whose `X-Forwarded-For` is honoured. `env_tokens`: whether
+`OVENBIRD_OPERATE_TOKEN` and `OVENBIRD_READ_TOKEN` are set, never their values. `gates`:
+the conditions of the publish guard (see `docs/deploy.md`): `control_mode` is the
+installation's mode (the ceiling), `effective_mode` the one the loop runs in (`shadow`
+while paused or after a configuration reset), `broker_listed` whether the connected broker
+is one of `command_brokers` (exact names, `host` or `host:port`), `publishing` whether a
+command may be published now and `refusals` every reason it may not (empty when it may).
+`api`: the paths, relative to the page like every path here. `caller`: the role and `via`
+of the request, as in `auth/me`. No password, token or key is ever part of it; sent with
+`Cache-Control: no-store`. None of these can be changed through the API: a switch in the
+UI would let one admin session (or one script injected into it) remove the login or
+open the way to the pump.
+
+### `GET api/v1/openapi.json` (read)
+
+The OpenAPI 3.1 document of API v1, byte for byte the committed `docs/openapi.json`:
+every route with its parameters and response model, and the WebSocket messages as the
+component `ServerMessage`. It is built once per process from a scratch app with default
+settings (the environment is never read), so it is the same on every installation and
+describes every optional route; sent with `Cache-Control: no-cache`. The service has no
+Swagger or ReDoc page.
 
 ### `GET api/v1/diagnostics?format=json|zip&items=100` (admin)
 

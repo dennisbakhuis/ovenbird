@@ -97,8 +97,14 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: ui/package-lock.json
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+          python-version-file: .python-version
       - run: npm ci --ignore-scripts
       - run: npm run api-types:check
+      - name: MCP tool catalogue is current (make mcp-tools-check)
+        run: uv run --frozen --package ovenbird-mcp python -m ovenbird_mcp.catalogue --check src/lib/mcp/tools.gen.json
       - run: npm run check
       - run: npm run lint
       - run: npm test

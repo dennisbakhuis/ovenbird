@@ -346,6 +346,34 @@ async def test_token_is_sent_as_bearer_on_every_request() -> None:
     assert "authorization" not in api.last().headers
 
 
+async def test_the_key_is_sent_when_login_is_off() -> None:
+    """With ovenbird's login off a configured key is still sent, so it caps the role."""
+    open_me = {"role": "read", "via": "token", "admin_configured": True, "auth": "off"}
+    api = FakeApi(
+        {
+            "GET auth/me": (200, open_me),
+            "GET snapshot": (200, SNAPSHOT),
+            "GET decisions/latest": (200, LATEST),
+        }
+    )
+    async with connected(api, token="k" * 40) as client:
+        access = payload(await client.call_tool("get_access", {}))
+        await client.call_tool("get_status", {})
+    assert access["auth"] == "off"
+    assert access["role"] == "read"
+    assert api.requests
+    assert all(r.headers["authorization"] == "Bearer " + "k" * 40 for r in api.requests)
+
+
+async def test_get_access_names_the_key() -> None:
+    """A key caller's ``key`` object from auth/me is passed on."""
+    key = {"name": "claude desktop", "role": "read", "expires_at": None}
+    api = FakeApi({"GET auth/me": (200, {**ME, "via": "key", "key": key})})
+    async with connected(api, token="k" * 40) as client:
+        data = payload(await client.call_tool("get_access", {}))
+    assert data["key"] == key
+
+
 async def test_requests_do_not_follow_redirects() -> None:
     """A redirect is an error, so the token never travels to another host."""
     api = FakeApi({"GET auth/me": (302, {})})

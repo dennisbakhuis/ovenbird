@@ -1134,6 +1134,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/openapi.json': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Openapi Document
+     * @description ``GET openapi.json``: the API v1 contract, the document ``docs/openapi.json`` holds.
+     *
+     *     Built once per process in a worker thread from a scratch app with default settings,
+     *     so it is the same for every installation. The contract module builds this app, so
+     *     it is imported here, at the first request, not when the router module loads.
+     */
+    get: operations['openapi_document_api_v1_openapi_json_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/pump/actions/{action_id}': {
     parameters: {
       query?: never;
@@ -1356,6 +1380,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/system/access': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Access
+     * @description ``GET system/access``: the login, the tokens, the publish gates and the API paths.
+     *
+     *     Read-only: every value is set in the environment, and each part names its
+     *     variables. No secret is returned; the admin user name only to an admin.
+     */
+    get: operations['access_api_v1_system_access_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/system/heishamon': {
     parameters: {
       query?: never;
@@ -1471,6 +1518,61 @@ export interface components {
       releasing: boolean;
       restored_state: boolean;
       ticks: number;
+    };
+    /** @description Where the API lives, relative to the page (it also works behind a path prefix). */
+    AccessApi: {
+      base_path: string;
+      openapi_path: string;
+      ticket_path: string;
+      version: number;
+      websocket_path: string;
+    };
+    /** @description The role of the caller and how it was granted, as in ``auth/me``. */
+    AccessCaller: {
+      role: components['schemas']['RoleName'];
+      via: components['schemas']['ViaName'];
+    };
+    /** @description The bearer tokens set in the environment: only whether each is set. */
+    AccessEnvTokens: {
+      env: components['schemas']['EnvTokensEnv'];
+      operate: components['schemas']['SetName'];
+      read: components['schemas']['SetName'];
+    };
+    /**
+     * @description The conditions without which no command reaches the pump.
+     *
+     *     ``control_mode`` is the installation's mode (the ceiling) and ``effective_mode`` the
+     *     one the loop runs in (``shadow`` while paused); ``broker_listed`` is whether the
+     *     connected broker is one of ``command_brokers``; ``publishing`` is whether commands
+     *     may be published now, and ``refusals`` says why not.
+     */
+    AccessGates: {
+      allow_commands: boolean;
+      broker_listed: boolean;
+      command_brokers: string[];
+      control_mode: components['schemas']['ModeName'];
+      effective_mode: components['schemas']['ModeName'];
+      env: components['schemas']['GatesEnv'];
+      publishing: boolean;
+      refusals: string[];
+      simulation: boolean;
+    };
+    /**
+     * @description How requests log in.
+     *
+     *     ``auth`` is ``off`` with ``OVENBIRD_AUTH=off`` (local clients are admin without a
+     *     login); ``admin_configured`` is whether an admin exists (a password, ingress or
+     *     authentication off); ``admin_username`` is only given to an admin caller.
+     */
+    AccessLogin: {
+      admin_configured: boolean;
+      admin_password: components['schemas']['SetName'];
+      admin_username: string | null;
+      /** @enum {string} */
+      auth: 'on' | 'off';
+      env: components['schemas']['LoginEnv'];
+      ingress: boolean;
+      trusted_proxies: string[];
     };
     /** @description The command adapter: holds, queue, verification, budget and counters. */
     AdapterStatus: {
@@ -2314,6 +2416,11 @@ export interface components {
     };
     /** @enum {string} */
     EnvelopeStateName: 'not_declared' | 'declared' | 'recorded' | 'proven';
+    /** @description The environment variables of the two bearer tokens. */
+    EnvTokensEnv: {
+      operate: string;
+      read: string;
+    };
     /** @description A run of minutes with a divergence above the threshold. */
     Episode: {
       end: string;
@@ -2443,6 +2550,13 @@ export interface components {
     };
     /** @enum {string} */
     Format: 'json' | 'csv';
+    /** @description The environment variables of the publish gates. */
+    GatesEnv: {
+      allow_commands: string;
+      command_brokers: string;
+      control_mode: string;
+      simulation: string;
+    };
     /** @enum {string} */
     Grouping: 'month' | 'year' | 'season';
     /** @description The Home Assistant link (``connected`` ``null`` when not configured). */
@@ -2765,6 +2879,14 @@ export interface components {
     LiveTicket: {
       expires_in: number;
       ticket: string;
+    };
+    /** @description The environment variables of the login. */
+    LoginEnv: {
+      admin_password: string;
+      admin_username: string;
+      auth: string;
+      ingress: string;
+      trusted_proxies: string;
     };
     /** @description The heat loss at one outside and room temperature, with its 95 % band. */
     LossEstimate: {
@@ -3406,6 +3528,8 @@ export interface components {
       };
     };
     /** @enum {string} */
+    RoleName: 'read' | 'operate' | 'admin';
+    /** @enum {string} */
     RoomSourceName: 'measured' | 'comfort';
     /** @description The room input: profile, held and alive ages, link. */
     RoomStatus: {
@@ -3550,6 +3674,8 @@ export interface components {
       | components['schemas']['HealthMessage']
       | components['schemas']['DecisionMessage']
       | components['schemas']['ConfigMessage'];
+    /** @enum {string} */
+    SetName: 'set' | 'unset';
     /** @enum {string} */
     SeverityName: 'info' | 'warning' | 'critical';
     /** @description One signal of the snapshot: value, provenance and freshness. */
@@ -3744,6 +3870,14 @@ export interface components {
       uptime_s: number;
       version: string;
     };
+    /** @description ``GET system/access``: the login, the tokens, the publish gates and the API paths. */
+    SystemAccess: {
+      api: components['schemas']['AccessApi'];
+      caller: components['schemas']['AccessCaller'];
+      env_tokens: components['schemas']['AccessEnvTokens'];
+      gates: components['schemas']['AccessGates'];
+      login: components['schemas']['AccessLogin'];
+    };
     /** @description ``GET system/heishamon``: the board's health and the pump's lifetime counters. */
     SystemHeishamon: {
       board: components['schemas']['BoardHealth'];
@@ -3871,6 +4005,8 @@ export interface components {
       ticks: number;
       version: number | null;
     };
+    /** @enum {string} */
+    ViaName: 'ingress' | 'basic' | 'token' | 'ticket' | 'anonymous' | 'open';
     /** @description The stored weather archive: switched on, its days and whether it has normals. */
     WeatherArchiveState: {
       days: number;
@@ -5447,6 +5583,28 @@ export interface operations {
       };
     };
   };
+  openapi_document_api_v1_openapi_json_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            [key: string]: unknown;
+          };
+        };
+      };
+    };
+  };
   act_api_v1_pump_actions__action_id__post: {
     parameters: {
       query?: never;
@@ -5744,6 +5902,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SystemAbout'];
+        };
+      };
+    };
+  };
+  access_api_v1_system_access_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SystemAccess'];
         };
       };
     };

@@ -26,10 +26,12 @@ async def call(api: FakeApi, token: str | None = TOKEN) -> str:
 
 
 async def test_401_with_token() -> None:
-    """A rejected token points at OVENBIRD_TOKEN."""
+    """A rejected key is called wrong, expired or revoked, with where to make a new one."""
     message = await call(FakeApi({"GET auth/me": (401, {"detail": "unauthorized"})}))
     assert "401" in message
     assert "OVENBIRD_TOKEN" in message
+    assert "wrong, expired or revoked" in message
+    assert "Advanced → Access & API" in message
     assert TOKEN not in message
 
 
@@ -38,6 +40,7 @@ async def test_401_without_token() -> None:
     message = await call(FakeApi({"GET auth/me": (401, {"detail": "unauthorized"})}), token=None)
     assert "OVENBIRD_TOKEN" in message
     assert "not set" in message
+    assert "Access & API" in message
 
 
 async def test_403_names_the_role() -> None:
