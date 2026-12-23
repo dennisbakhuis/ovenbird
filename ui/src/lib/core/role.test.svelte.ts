@@ -15,7 +15,7 @@ import { signalWake } from './wake';
 const me = vi.mocked(fetchAuthMe);
 
 function answer(roleName: 'read' | 'operate' | 'admin'): void {
-  me.mockResolvedValue({ role: roleName, via: 'token', admin_configured: true });
+  me.mockResolvedValue({ role: roleName, via: 'token', admin_configured: true, auth: 'on' });
 }
 
 beforeEach(() => {

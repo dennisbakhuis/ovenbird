@@ -1130,10 +1130,12 @@ export function mockApi(): Plugin {
     if (path.endsWith('/api/v1/health')) return send(health);
     if (path.endsWith('/api/v1/auth/me')) {
       if (scenario.role === 'viewer') return send({ detail: 'not found' }, 404);
+      if (scenario.auth === 'off')
+        return send({ role: 'admin', via: 'open', admin_configured: true, auth: 'off' });
       return send(
         scenario.role === undefined
-          ? { role: 'admin', via: 'basic', admin_configured: true }
-          : { role: scenario.role, via: 'token', admin_configured: true },
+          ? { role: 'admin', via: 'basic', admin_configured: true, auth: 'on' }
+          : { role: scenario.role, via: 'token', admin_configured: true, auth: 'on' },
       );
     }
     if (path.endsWith('/api/v1/snapshot')) {

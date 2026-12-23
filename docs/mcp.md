@@ -61,9 +61,11 @@ The token is sent as `Authorization: Bearer ...` and is never logged or shown in
 reply. The server refuses to start when a token would go over plain `http` to a host that is
 not on this machine or a private network (loopback, private and link-local addresses,
 single-label names and `.local`, `.lan`, `.home.arpa` or `.internal` names). Use `https` for
-anything else. Redirects are not followed. A service without authentication on a trusted
-network needs no token; actions then only work if the service grants the operate role to
-tokenless requests, which it does not by default.
+anything else. Redirects are not followed. A service started with `OVENBIRD_AUTH=off`
+(see [deploy](deploy.md#authentication-off-lan-only)) needs no token: it serves every client
+on the local network as admin, so the read tools and, with actions on, the action tools work
+without one. A service without an admin password that only listens on loopback serves
+tokenless requests with the read role, so actions need the operate token there.
 
 State-changing calls follow the service's request rules: a JSON body, `Content-Type:
 application/json` and `X-Ovenbird-Request: 1`, and no `Origin` header, which a non-browser

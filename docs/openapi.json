@@ -712,6 +712,13 @@
           "admin_configured": {
             "type": "boolean"
           },
+          "auth": {
+            "enum": [
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
           "role": {
             "enum": [
               "read",
@@ -725,7 +732,8 @@
               "ingress",
               "basic",
               "token",
-              "anonymous"
+              "anonymous",
+              "open"
             ],
             "type": "string"
           }
@@ -733,7 +741,8 @@
         "required": [
           "role",
           "via",
-          "admin_configured"
+          "admin_configured",
+          "auth"
         ],
         "type": "object"
       },
@@ -12440,7 +12449,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
-        "description": "Return the role of the caller and how it was granted.",
+        "description": "Return the role of the caller, how it was granted and whether authentication is on.",
         "operationId": "auth_me_api_v1_auth_me_get",
         "responses": {
           "200": {

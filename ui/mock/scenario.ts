@@ -89,6 +89,7 @@ export function pumpPhaseOf(pump: PumpScenario): PumpPhase {
  *   | unknown (the board has sent no `stats` yet and its settings page is unreachable)
  * - `newapi`: missing (every endpoint added in UI wave 3 answers 404, as an older service does)
  * - `archive`: empty (the yearly archive holds no month yet) | error (its last step failed)
+ * - `auth`: off (`GET auth/me` reports a service without authentication: admin via open access)
  * - `role`: read | operate (`GET auth/me` reports that role, and the admin-only actions below answer
  *   403; read also refuses the operate actions) | viewer (as for a login without the admin role:
  *   the admin-only data actions, `POST history/compact`, `GET export/archive` and
@@ -148,6 +149,7 @@ export interface Scenario {
   newapi?: 'missing';
   archive?: 'empty' | 'error';
   role?: 'viewer' | 'read' | 'operate';
+  auth?: 'off';
   mqtt?: 'env' | 'commands';
   outside?: 'sensor' | 'stale';
   tag?: string;
@@ -190,6 +192,7 @@ export const SCENARIO_OPTIONS: {
   newapi: ['missing'],
   archive: ['empty', 'error'],
   role: ['viewer', 'read', 'operate'],
+  auth: ['off'],
   mqtt: ['env', 'commands'],
   outside: ['sensor', 'stale'],
 };
