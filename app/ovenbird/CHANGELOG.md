@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3 - 2026-12-23
+
+- Failed logins from one IPv6 network count together, and many failed admin logins from
+  different addresses are logged as a warning.
+- The audit log's daily limit counts per token, so your own actions stay logged.
+
 ## 0.9.2 - 2026-12-23
 
 - Security fixes from a second audit: bounded HeishaMon, Home Assistant and weather input,

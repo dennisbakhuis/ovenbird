@@ -176,9 +176,9 @@ def register_read_tools(server: MCPServer, api: OvenbirdApi) -> None:
 
     @server.tool(annotations=READ_ONLY)
     async def get_access() -> dict[str, Any]:
-        """Return the role (read, operate, admin) this connection has and how it was granted."""
+        """Return the role (read, operate, admin), how it was granted and whether login is on."""
         reply = await api.get("auth/me")
-        return {key: reply.get(key) for key in ("role", "via", "admin_configured")}
+        return {key: reply.get(key) for key in ("role", "via", "admin_configured", "auth")}
 
 
 def register_action_tools(server: MCPServer, api: OvenbirdApi) -> None:

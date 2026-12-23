@@ -28,6 +28,7 @@ import base64
 import hashlib
 import hmac
 import ipaddress
+import logging
 import math
 import secrets
 import time
@@ -59,6 +60,11 @@ VIA_SCOPE_KEY: Final = "ovenbird.via"
 CLIENT_SCOPE_KEY: Final = "ovenbird.client"
 PRINCIPAL_SCOPE_KEY: Final = "ovenbird.principal"
 UNKNOWN_CLIENT: Final = "unknown"
+IPV6_CLIENT_PREFIX: Final = 64
+WATCH_WINDOW_S: Final = 3600.0
+WATCH_SOURCES: Final = 20
+MAX_WATCHED_SOURCES: Final = 1024
+LOGGER = logging.getLogger(__name__)
 LOCAL_NETWORKS: Final = tuple(
     ipaddress.ip_network(net)
     for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fc00::/7")
@@ -602,14 +608,63 @@ def bearer_token(header: bytes) -> bytes:
     return header.partition(b" ")[2].strip()
 
 
+def limiter_source(source: str) -> str:
+    """Return the source a login attempt counts under: an IPv6 client by its ``/64``.
+
+    One household or provider customer gets a whole ``/64``, so counting each IPv6 address
+    alone would give a guesser five free tries per address.
+    """
+    address = parse_address(source)
+    if isinstance(address, IPv6Address):
+        return str(IPv6Network((address, IPV6_CLIENT_PREFIX), strict=False))
+    return source
+
+
+class UsernameWatch:
+    """Notices when one username fails to log in from many different sources.
+
+    Locking a username out for every source would let anyone lock the admin out, so the
+    watch only logs a warning, at most once per window, when the failures of a pinned
+    username come from :data:`WATCH_SOURCES` sources or more within :data:`WATCH_WINDOW_S`.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        """Start with no failures seen."""
+        self._clock = clock
+        self._seen: OrderedDict[str, float] = OrderedDict()
+        self._warned_at: float | None = None
+
+    def failure(self, source: str) -> bool:
+        """Record a failure from ``source``; return whether this one logged the warning."""
+        now = self._clock()
+        self._seen.pop(source, None)
+        self._seen[source] = now
+        while self._seen and now - next(iter(self._seen.values())) > WATCH_WINDOW_S:
+            self._seen.popitem(last=False)
+        while len(self._seen) > MAX_WATCHED_SOURCES:
+            self._seen.popitem(last=False)
+        if len(self._seen) < WATCH_SOURCES:
+            return False
+        if self._warned_at is not None and now - self._warned_at < WATCH_WINDOW_S:
+            return False
+        self._warned_at = now
+        LOGGER.warning(
+            "the admin login failed from %d different addresses within an hour: "
+            "someone may be guessing the password",
+            len(self._seen),
+        )
+        return True
+
+
 def limiter_key(
     source: str, header: bytes | None, fingerprint: TokenFingerprint | None = None
 ) -> tuple[str, str]:
     """Return the ``(source, name)`` key a login attempt is rate limited under.
 
     A bearer token is keyed by its fingerprint, so a failing token never locks out another
-    one; a Basic login by its username.
+    one; a Basic login by its username. The source is :func:`limiter_source`.
     """
+    source = limiter_source(source)
     if header is not None and is_bearer(header):
         fingerprint = fingerprint or TokenFingerprint()
         return source, BEARER_KEY + fingerprint(bearer_token(header))
@@ -742,6 +797,7 @@ class BasicAuthMiddleware:
         self._tickets = tickets
         self._username = username
         self._pinned = frozenset({username[:MAX_USERNAME_KEY]})
+        self.username_watch = UsernameWatch()
         self._fingerprint = TokenFingerprint()
         self._hosts = frozenset(host.lower() for host in allowed_hosts)
         self._password = password
@@ -860,6 +916,8 @@ class BasicAuthMiddleware:
                 await self._serve(scope, receive, send, Role.ADMIN, Via.BASIC)
                 return
             self.limiter.failure(key, pinned=pinned)
+            if pinned:
+                self.username_watch.failure(key[0])
         elif not self._required:
             if not self._host_allowed(scope):
                 await _reject(send, scope, 400, "invalid host", [])

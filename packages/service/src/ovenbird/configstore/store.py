@@ -77,7 +77,9 @@ OPERATE_ACTIONS: Final = frozenset(
     }
 )
 MAX_OPERATE_ROWS_PER_DAY: Final = 500
-MAX_OPERATE_ROWS_PER_ACTOR_DAY: Final = 100
+OPERATE_ACTOR: Final = "operate token"
+OPEN_ACCESS_ACTOR: Final = "open access"
+BUDGETED_ACTORS: Final = (OPERATE_ACTOR, OPEN_ACCESS_ACTOR)
 
 
 class StoreLoss(StrEnum):
@@ -434,10 +436,10 @@ class ConfigStore:
         """Append one audit row, unless its action is over its daily budget.
 
         ``auth_refused`` rows are capped at :data:`MAX_REFUSALS_PER_DAY` in the day before
-        ``ts``; rows of the actions the operate role can trigger (:data:`OPERATE_ACTIONS`)
-        at :data:`MAX_OPERATE_ROWS_PER_DAY` in total and
-        :data:`MAX_OPERATE_ROWS_PER_ACTOR_DAY` per actor, so no principal below admin
-        can grow the append-only table without bound.
+        ``ts``; rows of the operate actions (:data:`OPERATE_ACTIONS`) of the operate token
+        and of open access at :data:`MAX_OPERATE_ROWS_PER_DAY` each, counted per principal
+        whatever address it uses (the admin login and ingress are never capped), so no
+        principal below an authenticated admin can grow the append-only table without bound.
 
         Parameters
         ----------
@@ -473,23 +475,25 @@ class ConfigStore:
         since = ts - AUDIT_DAY_S
         if action == "auth_refused":
             return self._count_since(since, ("auth_refused",)) >= MAX_REFUSALS_PER_DAY
-        if action not in OPERATE_ACTIONS:
+        principal = budgeted_principal(actor)
+        if action not in OPERATE_ACTIONS or principal is None:
             return False
         actions = tuple(sorted(OPERATE_ACTIONS))
-        if self._count_since(since, actions) >= MAX_OPERATE_ROWS_PER_DAY:
-            return True
-        return self._count_since(since, actions, actor) >= MAX_OPERATE_ROWS_PER_ACTOR_DAY
+        return self._count_since(since, actions, principal) >= MAX_OPERATE_ROWS_PER_DAY
 
-    def _count_since(self, since: float, actions: tuple[str, ...], actor: str | None = None) -> int:
-        """Count the audit rows of ``actions`` (by ``actor`` when given) after ``since``."""
+    def _count_since(
+        self, since: float, actions: tuple[str, ...], principal: str | None = None
+    ) -> int:
+        """Count the rows of ``actions`` after ``since``, by ``principal`` from any address."""
         query = sql(
             "SELECT COUNT(*) FROM audit WHERE ts > ? AND action IN ({marks})",
             marks=len(actions),
         )
         params: list[Any] = [since, *actions]
-        if actor is not None:
-            query += " AND actor = ?"
-            params.append(actor)
+        if principal is not None:
+            query += " AND (actor = ? OR substr(actor, 1, ?) = ?)"
+            prefix = f"{principal} from "
+            params.extend([principal, len(prefix), prefix])
         return int(self._conn.execute(query, params).fetchone()[0])
 
     def prune_refusals(self) -> int:
@@ -578,3 +582,15 @@ class ConfigStore:
                 self._conn.execute(
                     "INSERT OR REPLACE INTO runtime (key, value) VALUES (?, ?)", (key, value)
                 )
+
+
+def budgeted_principal(actor: str) -> str | None:
+    """Return the principal whose operate rows ``actor`` counts against, or ``None``.
+
+    ``operate token from 10.0.0.5`` and ``operate token from 10.0.0.6`` are one
+    principal; the admin login and ingress have no budget.
+    """
+    for principal in BUDGETED_ACTORS:
+        if actor == principal or actor.startswith(f"{principal} from "):
+            return principal
+    return None
