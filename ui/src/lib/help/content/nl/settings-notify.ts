@@ -3,9 +3,22 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'settings/notify',
   title: 'Meldingen',
-  lead: 'Waar ovenbird een alarm naartoe stuurt naast deze app: Telegram en een meldingsdienst van Home Assistant. ntfy stel je in bij de add-on-opties of de omgeving en blijft werken naast deze kanalen.',
+  lead: 'Waar ovenbird een alarm naartoe stuurt naast deze app: ntfy, Telegram en een meldingsdienst van Home Assistant, in elke combinatie. De waakhondping laat je weten wanneer ovenbird zelf stopt.',
   art: 'settings',
   sections: [
+    {
+      id: 'ntfy',
+      kind: 'do',
+      title: 'Alarmen naar ntfy sturen',
+      body: 'ntfy is een gratis pushdienst: ovenbird plaatst het alarm in een onderwerp en de ntfy-app op je telefoon laat het zien. De server en het onderwerp horen bij elkaar. Het onderwerp is geheim: wie het kent, kan de berichten lezen.',
+      steps: [
+        'Installeer de **ntfy**-app op je telefoon.',
+        'Bedenk een onderwerpnaam die niemand raadt, bijvoorbeeld `ovenbird-` gevolgd door willekeurige letters en cijfers, en abonneer je er in de app op.',
+        'Vul de server in (`https://ntfy.sh`, of je eigen server) en het onderwerp. Een **Toegangstoken** is alleen nodig voor een server die om een login vraagt.',
+        'Druk op **Opslaan** en daarna op **Test sturen**. De test verschijnt op je telefoon.',
+      ],
+      target: 'settings/notify.ntfy',
+    },
     {
       id: 'telegram',
       kind: 'do',
@@ -23,8 +36,8 @@ export const topic: HelpTopic = {
     {
       id: 'token',
       kind: 'know',
-      title: 'Het token blijft geheim',
-      body: 'Het bottoken wordt op de ovenbird-server bewaard en nooit meer getoond: de pagina zegt alleen dat er een is opgeslagen. Exports, diagnose en het auditlog laten het weg. Om het te wijzigen plak je een nieuw token en sla je op. **Telegram verwijderen** wist het token en het chat-ID.',
+      title: 'Geheimen blijven geheim',
+      body: 'Het bottoken, het ntfy-onderwerp en -token en het waakhondadres worden op de ovenbird-server bewaard en nooit meer getoond: de pagina zegt alleen dat er een is opgeslagen. Exports, diagnose en het auditlog laten ze weg. Om er een te wijzigen plak je een nieuwe waarde en sla je op. **Verwijderen** wist het kanaal.',
     },
     {
       id: 'home-assistant',
@@ -32,6 +45,18 @@ export const topic: HelpTopic = {
       title: 'Alarmen via Home Assistant sturen',
       body: 'ovenbird vraagt Home Assistant om het bericht te sturen, bijvoorbeeld naar de Home Assistant-app op je telefoon. Vul de naam van de meldingsdienst in, zoals `notify.mobile_app_phone`. Je vindt hem in Home Assistant onder **Ontwikkelaarstools**, dan **Acties**: zoek op "notify".\n\nEen meldingsentiteit werkt ook. Nieuwere integraties zoals Telegram geven één entiteit per ontvanger, bijvoorbeeld `notify.telegram_naam`; die vind je onder **Instellingen**, dan **Entiteiten**. ovenbird vraagt Home Assistant bij elk bericht welke van de twee de naam is.\n\nDit kanaal heeft ook de verbinding met Home Assistant nodig. Zonder die verbinding wordt de dienst wel bewaard, maar niet gebruikt, en dat staat op de pagina. Stel de verbinding in bij [Verbindingen](#/settings/connections).',
       target: 'settings/notify.home-assistant',
+    },
+    {
+      id: 'watchdog',
+      kind: 'do',
+      title: 'Weten wanneer ovenbird zelf stopt',
+      body: 'Alarmen kunnen je niet vertellen dat ovenbird is gestopt: dan stuurt het helemaal niets. De waakhondping maakt van die stilte een waarschuwing. Zolang ovenbird gezond is, roept het om de paar minuten één adres aan; wie dat adres beheert, waarschuwt je als de aanroepen stoppen. Is ovenbird niet gezond, dan houdt het de aanroepen bewust tegen. De ping is optioneel en aan te raden.',
+      steps: [
+        'Maak een check aan bij healthchecks.io, of in Home Assistant een automatisering met een **webhook**-trigger die je waarschuwt als er 15 minuten geen aanroep binnenkwam.',
+        'Plak het adres bij **Waakhondadres**. Voor een Home Assistant-webhook in je thuisnetwerk (`http://…`) zet je **Gewoon http toestaan** aan.',
+        'Druk op **Opslaan** en daarna op **Testping sturen**. De andere kant hoort de aanroep te zien.',
+      ],
+      target: 'settings/notify.watchdog',
     },
     {
       id: 'what',
@@ -44,7 +69,7 @@ export const topic: HelpTopic = {
       id: 'test',
       kind: 'see',
       title: 'Controleren of het aankomt',
-      body: 'Open [Geavanceerd → Gezondheid](#/advanced/health) en druk op **Test sturen** bij de kaart Meldingen. De test gaat naar elk kanaal en de kaart toont per kanaal de uitkomst. Een kanaal dat mislukt, toont de reden.',
+      body: 'Elk kanaal heeft een eigen knop **Test sturen**, en de waakhond een knop **Testping sturen**. **Test sturen** op de kaart Meldingen, hier en op [Geavanceerd → Gezondheid](#/advanced/health), stuurt één test naar elk kanaal en toont per kanaal de uitkomst. Een kanaal dat mislukt, toont de reden.',
     },
     {
       id: 'locked',

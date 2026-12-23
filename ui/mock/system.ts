@@ -1,6 +1,6 @@
 import { asCurve, curveWater } from '../src/lib/core/curve.ts';
 import type { ConfigDoc } from '../src/lib/core/types';
-import { MOCK_ENV_NOTIFY, type ConfigState } from './config.ts';
+import { MOCK_ENV_DEADMAN_HOST, MOCK_ENV_NOTIFY, type ConfigState } from './config.ts';
 import { health } from './fixtures.ts';
 import { notAdmin, type Scenario } from './scenario.ts';
 import type { MockResult } from './trial.ts';
@@ -52,9 +52,12 @@ interface TestRecord {
   error: string | null;
   by: string;
   channels?: Record<string, { ok: boolean; error: string | null }>;
+  channel?: string;
 }
 
 const tests = new Map<string, TestRecord>();
+/** The watchdog test pings a browser sent (`POST notifications/test` with `deadman`). */
+const pings = new Map<string, { at: string; count: number }>();
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -240,13 +243,24 @@ export const NOTIFY_FAILING_MESSAGE = `the last ${FAILED_SENDS} notifications co
 
 /**
  * What the notification channels set in the app need to be told apart from the scenario: the chat
- * id and the notify service as stored (or set by `notify:env`) and whether the Home Assistant
- * connection (address and token) exists.
+ * id and the notify service as stored (or set by `notify:env`), whether the Home Assistant
+ * connection (address and token) exists, and the ntfy and watchdog hosts as stored (`null`: not
+ * set up; left out: as the scenario says).
  */
 export interface NotifyInputs {
   telegramChat: string | null;
   haService: string | null;
   haReady: boolean;
+  ntfyServer?: string | null;
+  deadman?: { server: string; intervalS: number } | null;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
 }
 
 export const NO_NOTIFY_INPUTS: NotifyInputs = {
@@ -267,10 +281,18 @@ export function notifyInputs(state: ConfigState, scenario: Scenario): NotifyInpu
     : state.notify.telegram_token
       ? state.notify.telegram_chat_id
       : null;
+  const { ntfy_url: ntfyUrl, ntfy_topic: topic, deadman_url: deadmanUrl } = state.notify;
+  const intervalS = state.notify.deadman_interval_s ?? 300;
   return {
     telegramChat: chat,
     haService: state.notify.ha_service,
     haReady: Boolean(state.ha.url && state.ha.token),
+    ntfyServer: ntfyUrl && topic ? hostOf(ntfyUrl) : null,
+    deadman: env
+      ? { server: MOCK_ENV_DEADMAN_HOST, intervalS }
+      : deadmanUrl
+        ? { server: hostOf(deadmanUrl), intervalS }
+        : null,
   };
 }
 
@@ -292,10 +314,16 @@ function channelSpecs(scenario: Scenario, inputs: NotifyInputs): Record<ChannelI
   const chat = mixed ? '…321' : inputs.telegramChat ? `…${inputs.telegramChat.slice(-3)}` : null;
   const service = mixed ? MIXED_SERVICE : inputs.haService;
   const haOn = mixed || (inputs.haService !== null && inputs.haReady);
+  const ntfyServer =
+    inputs.ntfyServer === undefined
+      ? scenario.notify === 'off'
+        ? null
+        : 'ntfy.sh'
+      : inputs.ntfyServer;
   return {
     ntfy: {
-      configured: scenario.notify !== 'off',
-      server: scenario.notify === 'off' ? null : 'ntfy.sh',
+      configured: ntfyServer !== null,
+      server: ntfyServer,
       target: null,
       failing: scenario.notify === 'failing',
       error: scenario.notify === 'failing' ? 'HTTP 403 from ntfy.sh' : null,
@@ -318,6 +346,58 @@ function channelSpecs(scenario: Scenario, inputs: NotifyInputs): Record<ChannelI
 }
 
 const SENT_TITLE = 'ovenbird warning: foreign_writer';
+
+/** Where the watchdog pings go: what the browser stored, else what the scenario says. */
+function deadmanSpec(
+  scenario: Scenario,
+  inputs: NotifyInputs,
+): { server: string; intervalS: number } | null {
+  if (inputs.deadman !== undefined) return inputs.deadman;
+  return scenario.notify === 'off' ? null : { server: 'hc-ping.com', intervalS: 300 };
+}
+
+/**
+ * The `deadman` part of the status: not set up, or pinging its host. Under `notify:failing` the
+ * pings fail; a host the browser stored has not been pinged until a test ping (counted per
+ * browser), the scenario's own host has pinged for a day.
+ */
+function deadmanStatus(
+  now: number,
+  scenario: Scenario,
+  key: string,
+  inputs: NotifyInputs,
+): Record<string, unknown> {
+  const spec = deadmanSpec(scenario, inputs);
+  if (!spec)
+    return {
+      configured: false,
+      server: null,
+      interval_s: 300,
+      pings: 0,
+      last_ok: null,
+      last_error: null,
+      last_skip: null,
+      healthy: false,
+      unhealthy_reason: 'not configured',
+    };
+  const failing = scenario.notify === 'failing';
+  const tested = pings.get(key);
+  const fresh = inputs.deadman !== undefined;
+  const lastOk = failing
+    ? iso(now - 3 * HOUR)
+    : (tested?.at ?? (fresh ? null : iso(now - 3 * MINUTE)));
+  return {
+    configured: true,
+    server: spec.server,
+    interval_s: spec.intervalS,
+    pings: failing ? 12 : (tested?.count ?? 0) + (fresh ? 0 : 288),
+    last_ok: lastOk,
+    last_error: failing ? { at: iso(now - 2 * MINUTE), error: 'timeout after 10 s' } : null,
+    last_skip: null,
+    healthy: !failing,
+    unhealthy_reason: failing ? 'no successful ping for 3 h' : null,
+  };
+}
 
 /**
  * `GET notifications/status`: ntfy configured and healthy by default; `notify:off` has no ntfy,
@@ -423,30 +503,7 @@ export function makeNotifications(
       rate_limit_per_hour: 20,
     },
     channels: Object.fromEntries(names.map((name) => [name, channelStatus(name)])),
-    deadman:
-      scenario.notify === 'off'
-        ? {
-            configured: false,
-            server: null,
-            interval_s: 300,
-            pings: 0,
-            last_ok: null,
-            last_error: null,
-            last_skip: null,
-            healthy: false,
-            unhealthy_reason: 'not configured',
-          }
-        : {
-            configured: true,
-            server: 'hc-ping.com',
-            interval_s: 300,
-            pings: failing ? 12 : 288,
-            last_ok: iso(now - (failing ? 3 * HOUR : 3 * MINUTE)),
-            last_error: failing ? { at: iso(now - 2 * MINUTE), error: 'timeout after 10 s' } : null,
-            last_skip: null,
-            healthy: !failing,
-            unhealthy_reason: failing ? 'no successful ping for 3 h' : null,
-          },
+    deadman: deadmanStatus(now, scenario, key, inputs),
     health: {
       state,
       reason,
@@ -454,7 +511,13 @@ export function makeNotifications(
       failures_in_row: testFailing.length ? FAILED_SENDS : 0,
       failing_channels: testFailing,
       pending: [],
-      deadman_state: scenario.notify === 'off' ? 'not_configured' : failing ? 'failing' : 'ok',
+      deadman_state: !deadmanSpec(scenario, inputs)
+        ? 'not_configured'
+        : failing
+          ? 'failing'
+          : pings.has(key) || inputs.deadman === undefined
+            ? 'ok'
+            : 'waiting',
     },
   };
   if (legacy) {
@@ -467,17 +530,48 @@ export function makeNotifications(
 
 /**
  * `POST notifications/test` for a browser: 409 without any channel; otherwise the test goes to
- * every configured channel and is recorded: `notify:failing` fails ntfy, `notify:mixed` fails
- * Telegram, and `ok` is true only when every channel accepted it.
+ * every configured channel (or the one in `channel`) and is recorded: `notify:failing` fails
+ * ntfy, `notify:mixed` fails Telegram, and `ok` is true only when every channel tried accepted
+ * it. `channel` `deadman` sends one watchdog ping instead (409 without a watchdog, failing under
+ * `notify:failing`); it shows in the `deadman` status, not as the last test.
  */
 export function testNotification(
   now: number,
   scenario: Scenario,
   key: string,
   inputs: NotifyInputs = NO_NOTIFY_INPUTS,
+  channel: unknown = null,
 ): MockResult {
+  if (
+    channel !== null &&
+    channel !== 'deadman' &&
+    !(typeof channel === 'string' && channel in LABEL)
+  )
+    return {
+      status: 400,
+      body: { detail: 'channel must be ntfy, telegram, home_assistant or deadman' },
+    };
+  if (channel === 'deadman') {
+    if (!deadmanSpec(scenario, inputs))
+      return { status: 409, body: { detail: 'the dead-man ping is not configured' } };
+    const failing = scenario.notify === 'failing';
+    if (!failing) pings.set(key, { at: iso(now), count: (pings.get(key)?.count ?? 0) + 1 });
+    const test = {
+      at: iso(now),
+      ok: !failing,
+      error: failing ? 'timeout after 10 s' : null,
+      by: 'admin',
+      channel: 'deadman',
+    };
+    return { status: 200, body: { test, status: makeNotifications(now, scenario, key, inputs) } };
+  }
   const specs = channelSpecs(scenario, inputs);
-  const names = (Object.keys(specs) as ChannelId[]).filter((name) => specs[name].configured);
+  const one = typeof channel === 'string' ? (channel as ChannelId) : null;
+  if (one && !specs[one].configured)
+    return { status: 409, body: { detail: `${LABEL[one]} is not configured` } };
+  const names = (Object.keys(specs) as ChannelId[]).filter(
+    (name) => specs[name].configured && (one === null || name === one),
+  );
   if (names.length === 0)
     return { status: 409, body: { detail: 'notifications are not configured' } };
   const channels = Object.fromEntries(
@@ -492,6 +586,7 @@ export function testNotification(
       : null,
     by: 'admin',
     ...(scenario.notify === 'legacy' ? {} : { channels }),
+    ...(one ? { channel: one } : {}),
   };
   tests.set(key, test);
   return { status: 200, body: { test, status: makeNotifications(now, scenario, key, inputs) } };
@@ -502,6 +597,7 @@ export function testNotification(
  */
 export function forgetNotifyTest(key: string): void {
   tests.delete(key);
+  pings.delete(key);
 }
 
 /**

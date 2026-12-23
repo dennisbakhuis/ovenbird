@@ -1150,7 +1150,12 @@ def _notify_text(name: str, value: Any) -> tuple[str | None, Issue | None]:
         return None, Issue(name, "type", f"{name} must be a string or null")
     text = value.strip()
     if len(text) > MAX_TOKEN:
-        return None, Issue(name, "too_long", f"{name} is longer than {MAX_TOKEN} characters")
+        return None, Issue(
+            name,
+            "too_long",
+            f"{name} is longer than {MAX_TOKEN} characters",
+            {"max_length": MAX_TOKEN},
+        )
     return text or None, None
 
 

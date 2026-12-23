@@ -1,11 +1,12 @@
 <!--
   Alerts & notifications: where alarms go besides this app and which alarms ovenbird raises.
-  Telegram (bot token and chat id) and the Home Assistant notify service are connections, each
-  saved at once with its own `PUT config/notify` (admin); the channel status with "Send test"
-  follows. What is sent (lowest severity, events, language) saves straight away (quick save)
-  when nothing else is in the draft. Then the room-too-cold alarm, the start-count alarm (its
-  switch in its header) and the defrost low-flow policy, which are ordinary settings. ntfy stays
-  in the environment and is only mentioned.
+  ntfy (server, topic, token), Telegram (bot token and chat id), the Home Assistant notify service
+  and the watchdog ping (address, interval, plain http) are connections, each saved at once with
+  its own `PUT config/notify` (admin) and each with its own test button; the channel status with
+  "Send test" to every channel follows. What is sent (lowest severity, events, language) saves
+  straight away (quick save) when nothing else is in the draft. Then the room-too-cold alarm, the
+  start-count alarm (its switch in its header) and the defrost low-flow policy, which are ordinary
+  settings.
 -->
 <script lang="ts">
   import Card from '$ui/Card.svelte';
@@ -15,6 +16,8 @@
   import FieldGroup from '$components/settings/FieldGroup.svelte';
   import FixedFields from '$components/settings/FixedFields.svelte';
   import NotifyConnectionCard from '$components/settings/NotifyConnectionCard.svelte';
+  import NtfyCard from '$components/settings/NtfyCard.svelte';
+  import WatchdogCard from '$components/settings/WatchdogCard.svelte';
   import NotificationsCard from '$components/system/NotificationsCard.svelte';
   import { failureKind } from '$lib/core/api';
   import { cfg } from '$lib/core/cfg.svelte';
@@ -84,6 +87,11 @@
     }
   }
 
+  function tested(next: NotificationStatus): void {
+    status = next;
+    notifyHealth.set(next);
+  }
+
   function saved(next: ConfigDoc): void {
     ctl.config = next;
     void ctl.refresh();
@@ -97,11 +105,18 @@
 
 <p class="muted intro" data-testid="notify-intro" data-help="settings/notify.intro">
   {t('notifyIntro')}
-  {t('notifyNtfyNote')}
 </p>
 
-<NotifyConnectionCard channel="telegram" {config} {schema} onsaved={saved} />
-<NotifyConnectionCard channel="home_assistant" {config} {schema} onsaved={saved} />
+<NtfyCard {config} {schema} onsaved={saved} ontested={tested} />
+<NotifyConnectionCard channel="telegram" {config} {schema} onsaved={saved} ontested={tested} />
+<NotifyConnectionCard
+  channel="home_assistant"
+  {config}
+  {schema}
+  onsaved={saved}
+  ontested={tested}
+/>
+<WatchdogCard {config} {schema} onsaved={saved} ontested={tested} />
 <NotificationsCard {status} {failed} ontest={test} settingsLink={false} />
 
 {#if known.length > 0}

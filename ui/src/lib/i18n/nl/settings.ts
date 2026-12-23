@@ -429,6 +429,8 @@ export const settings: Record<keyof typeof en, string> = {
   quietZoneDiffers: 'Dit wijkt af van de tijdzone van je browser, {browser}.',
   quietUseZone: 'Gebruik {zone}',
   group_ha: 'Verbinding met Home Assistant',
+  check_https_required:
+    'Dit adres begint met http://. Zet Gewoon http toestaan aan, of gebruik een https://-adres.',
   check_password_locked:
     'Het brokerwachtwoord komt uit de installatie ({env}) en gaat nooit naar een andere host of poort, zonder TLS of met een ander CA-bestand. Wijzig de broker in de installatie.',
   check_connection_field:

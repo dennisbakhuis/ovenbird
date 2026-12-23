@@ -46,6 +46,7 @@ import {
   validate,
   versionsList,
   withNotifyEnv,
+  MOCK_NOTIFY_OFF,
 } from './config.ts';
 import { health, makeHistory, makeSnapshot, withRecordOnly } from './fixtures.ts';
 import {
@@ -735,17 +736,21 @@ export function mockApi(): Plugin {
     if (scenarioCookie === '') return sharedConfig;
     let found = configStates.get(scenarioCookie);
     if (!found) {
-      found = initialConfigState(Date.now(), {
-        ...(scenario.house === 'facts' ? houseFactsStored() : {}),
-        ...(scenario.basics === 'off' ? { house_basics_enabled: false } : {}),
-        ...(scenario.dayshift
-          ? { control_dayshift_use: scenario.dayshift === 'on' ? 'on' : 'shadow' }
-          : {}),
-        ...(scenario.dayshift === 'on' ? { control_dayshift_experimental_ok: true } : {}),
-        ...(scenario.summer ? { control_summer_enabled: true } : {}),
-        ...scheduleStored(scenario),
-        ...(scenario.pro ? { pump_pro_enabled: true } : {}),
-      });
+      found = initialConfigState(
+        Date.now(),
+        {
+          ...(scenario.house === 'facts' ? houseFactsStored() : {}),
+          ...(scenario.basics === 'off' ? { house_basics_enabled: false } : {}),
+          ...(scenario.dayshift
+            ? { control_dayshift_use: scenario.dayshift === 'on' ? 'on' : 'shadow' }
+            : {}),
+          ...(scenario.dayshift === 'on' ? { control_dayshift_experimental_ok: true } : {}),
+          ...(scenario.summer ? { control_summer_enabled: true } : {}),
+          ...scheduleStored(scenario),
+          ...(scenario.pro ? { pump_pro_enabled: true } : {}),
+        },
+        scenario.notify === 'off' ? MOCK_NOTIFY_OFF : {},
+      );
       configStates.set(scenarioCookie, found);
     }
     return found;
@@ -1038,7 +1043,13 @@ export function mockApi(): Plugin {
           return send(withScenarioDoc(result.body, scenario, integrations), result.status);
         }
         if (path.endsWith('/api/v1/notifications/test')) {
-          const result = testNotification(now, scenario, key, notifyInputs(configState, scenario));
+          const result = testNotification(
+            now,
+            scenario,
+            key,
+            notifyInputs(configState, scenario),
+            body['channel'] ?? null,
+          );
           return send(result.body, result.status);
         }
         if (path.endsWith('/api/v1/replay')) {

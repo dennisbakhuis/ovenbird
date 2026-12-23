@@ -1,6 +1,7 @@
 /**
- * Notification channels: the Settings → Alerts & notifications section (Telegram, the Home Assistant notify
- * service, what to send) and the per-channel rows of the Notifications card.
+ * Notification channels: the Settings → Alerts & notifications section (ntfy, Telegram, the Home
+ * Assistant notify service, the watchdog ping, what to send) and the per-channel rows of the
+ * Notifications card.
  */
 export const notify = {
   group_notify: 'Notifications',
@@ -13,6 +14,24 @@ export const notify = {
   'cfg.notify_ha_service.label': 'Notify service',
   'cfg.notify_ha_service.help':
     'The Home Assistant notify service or notify entity that sends the message, for example notify.mobile_app_phone.',
+  'cfg.notify_ntfy_url.label': 'ntfy server',
+  'cfg.notify_ntfy_url.help':
+    'The address of the ntfy server: https://ntfy.sh for the public one, or your own server.',
+  'cfg.notify_ntfy_topic.label': 'Topic',
+  'cfg.notify_ntfy_topic.help':
+    'The topic your phone subscribes to: 1 to 64 letters, digits, - or _. Anyone who knows it can read the messages, so pick a long name nobody can guess. It is stored on the ovenbird server and never shown again.',
+  'cfg.notify_ntfy_token.label': 'Access token',
+  'cfg.notify_ntfy_token.help':
+    'Only for a server that needs a login, such as a protected topic on your own server. Leave it empty for ntfy.sh. It is stored on the ovenbird server and never shown again.',
+  'cfg.notify_deadman_url.label': 'Watchdog address',
+  'cfg.notify_deadman_url.help':
+    'The address ovenbird calls while it is healthy: a check at healthchecks.io or a webhook in Home Assistant. It is stored on the ovenbird server and never shown again.',
+  'cfg.notify_deadman_interval_s.label': 'Time between pings',
+  'cfg.notify_deadman_interval_s.help':
+    'How often ovenbird calls the address, from 1 to 60 minutes. 5 minutes is a good choice. Let the other side warn you after about three missed calls.',
+  'cfg.notify_deadman_allow_http.label': 'Allow plain http',
+  'cfg.notify_deadman_allow_http.help':
+    'Allow an address that starts with http:// instead of https://, such as a Home Assistant webhook on your home network. Leave it off for an address on the internet.',
   'cfg.notify_min_severity.label': 'Lowest severity to send',
   'cfg.notify_min_severity.help':
     'Alarms below this level are not sent. Warning is a good start: you hear about real problems, not about small things.',
@@ -29,9 +48,55 @@ export const notify = {
   'cfg.notify_language.opt.nl': 'Nederlands',
 
   notifyIntro:
-    'ovenbird can send an alarm to your phone, so you hear about a problem when no page is open. Set up one or more channels below. Send a test from Advanced → Health to see that it arrives.',
-  notifyNtfyNote:
-    'ntfy is set up in the add-on options or the environment, not here. It keeps working next to the channels below.',
+    'ovenbird can send an alarm to your phone, so you hear about a problem when no page is open. Set up one or more channels below, then press Send test on a channel to see that it arrives. The watchdog ping at the bottom tells you when ovenbird itself stops.',
+  notifyStatusOptional: 'Optional',
+  notifyOptional: 'Optional',
+  notifySecretStored: 'A value is stored. Leave this empty to keep it.',
+  notifyNtfyTitle: 'ntfy',
+  notifyNtfyIntro:
+    'ovenbird posts the alarm to a topic on an ntfy server; the free ntfy app on your phone shows it.',
+  notifyNtfyTopicPlaceholder: 'a-long-name-nobody-guesses',
+  notifyNtfyHelp: 'How do I set up ntfy?',
+  notifyNtfyStep1: 'Install the ntfy app on your phone (Android or iPhone).',
+  notifyNtfyStep2:
+    'Think of a topic name nobody can guess, for example ovenbird- followed by random letters and digits.',
+  notifyNtfyStep3:
+    'In the app, subscribe to that topic on ntfy.sh, or on your own server if you run one.',
+  notifyNtfyStep4:
+    'Enter the server and the topic here, press Save and then Send test. The test should appear on your phone.',
+  notifyRemoveNtfy: 'Remove ntfy',
+  notifySavedNtfy: 'Saved. ovenbird sends alarms to ntfy now. Press Send test to check it.',
+  notifyRemovedNtfy: 'ntfy is removed.',
+  notifyProblem_ntfy_url: 'An ntfy server is an address like https://ntfy.sh, without ? or #.',
+  notifyProblem_ntfy_credentials:
+    'Do not put a user name or password in the address; use the access token.',
+  notifyProblem_ntfy_topic: 'A topic has 1 to 64 letters, digits, - or _.',
+  notifyDeadmanTitle: 'Watchdog ping',
+  notifyDeadmanIntro:
+    'ovenbird calls an address every few minutes while it is healthy; when the calls stop, the other side warns you.',
+  notifyDeadmanWhyTitle: 'Why a watchdog ping?',
+  notifyDeadmanWhy1:
+    'Alarms tell you when ovenbird sees a problem. They cannot tell you that ovenbird itself has stopped, hangs, lost the pump or stopped writing its history: then it sends nothing at all.',
+  notifyDeadmanWhy2:
+    'The watchdog turns that silence into a warning. Create a check at healthchecks.io, or a webhook automation in Home Assistant that warns you when no call arrived for 15 minutes, and paste its address here.',
+  notifyDeadmanWhy3:
+    'While ovenbird is unhealthy it holds the pings back on purpose, so the warning also comes when the service runs but cannot control. It is optional and recommended.',
+  notifyDeadmanPlaceholder: 'https://hc-ping.com/…',
+  notifyDeadmanStored:
+    'An address is stored. It is never shown again; leave this empty to keep it.',
+  notifyRemoveDeadman: 'Remove watchdog',
+  notifySavedDeadman:
+    'Saved. ovenbird pings the new address now. Press Send test ping to check it.',
+  notifyRemovedDeadman: 'The watchdog ping is removed.',
+  notifyProblem_deadman_url:
+    'The address must start with https:// (or http://) and have no spaces.',
+  notifyProblem_deadman_credentials: 'Do not put a user name or password in the address.',
+  notifyProblem_deadman_http:
+    'This address starts with http://. Switch on Allow plain http, or use https://.',
+  notifySendPing: 'Send test ping',
+  notifyPingOk: 'Ping sent; the address answered.',
+  notifyPingBad: 'Ping failed: {error}',
+  notifyTestSaveFirst: 'Nothing to test yet: save this first.',
   notifyStatusSet: 'Set up',
   notifyStatusNotSet: 'Not set up',
   notifyStatusNeedsHa: 'Needs Home Assistant',
@@ -59,10 +124,9 @@ export const notify = {
   notifySaving: 'Saving…',
   notifyRemoveTelegram: 'Remove Telegram',
   notifyRemoveService: 'Remove service',
-  notifySavedTelegram:
-    'Saved. ovenbird sends alarms to Telegram now. Send a test from Advanced → Health.',
+  notifySavedTelegram: 'Saved. ovenbird sends alarms to Telegram now. Press Send test to check it.',
   notifyRemovedTelegram: 'Telegram is removed.',
-  notifySavedService: 'Saved. The service is stored. Send a test from Advanced → Health.',
+  notifySavedService: 'Saved. The service is stored. Press Send test to check it.',
   notifyRemovedService: 'The service is removed.',
   notifyHaTitle: 'Home Assistant',
   notifyHaIntro:
@@ -94,7 +158,6 @@ export const notify = {
   notifyHaWaiting:
     'The Home Assistant service {service} is stored, but ovenbird is not connected to Home Assistant, so it is not used.',
   notifyHaWaitingLink: 'Set up the connection',
-  notifyNoChannel:
-    'Set up Telegram or Home Assistant in Settings. ntfy is set in the add-on options or the environment.',
+  notifyNoChannel: 'Set up ntfy, Telegram or Home Assistant in Settings.',
   notifySettingsLink: 'Open notification settings',
 } as const;
