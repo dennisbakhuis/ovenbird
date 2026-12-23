@@ -22,7 +22,9 @@ without authentication on a home network, and an MCP server for AI assistants.
   every client on the local network (loopback, private, link-local and IPv6 ULA addresses) as
   admin and refuses everyone else, a request through a proxy that is not in
   `OVENBIRD_TRUSTED_PROXIES` included. It refuses to start together with an admin password or a
-  token, and in Home Assistant app mode. Advanced › Health shows a warning while it is off.
+  token, and in Home Assistant app mode. Behind a trusted proxy the request must name its
+  client in `X-Forwarded-For`, and the `Host` must be a local name or address. Advanced ›
+  Health shows a warning while it is off.
 - **`OVENBIRD_TRUSTED_PROXIES`**: the CIDRs of a reverse proxy in front of ovenbird. For those
   peers the client address comes from `X-Forwarded-For`, so the lockout, the audit and the
   WebSocket shares see the real client and not the proxy.
@@ -72,7 +74,7 @@ without authentication on a home network, and an MCP server for AI assistants.
   password oracle. Locked and pinned keys are no longer evicted early, and the refusal-audit
   quota counts per source and principal.
 - **Bounded API work**: at most two streamed exports at once (429 beyond), shared and cached
-  `insight/daily` runs, a per-principal share of the WebSocket slots with slots kept for
+  `insight/daily` runs (429 beyond eight different requests in flight), a per-principal share of the WebSocket slots with slots kept for
   operate and admin and a lifetime of about an hour (the UI reconnects unnoticed), and a row
   limit on the step-60 query of record-only signals. The audit table caps refused logins and
   operate actions per day.
@@ -82,12 +84,14 @@ without authentication on a home network, and an MCP server for AI assistants.
 - **Weather**: the forecast and archive fetch follow no redirect, keep only the requested days
   and hours, refuse oversized replies and turn every decode failure into a normal retry. Weather
   rows have their own journal queue, so they cannot crowd out decisions, commands and alarms.
+- **MCP server**: refuses an `OVENBIRD_URL` with a user name or password in it.
 - **Notifications**: each channel and the dead-man ping have their own worker, and a send that
   gets no answer is cut off after 15 s.
 - **Control**: a held pump switch-off is repeated only when ovenbird actually sent it, so a
   Shadow-only episode handed to Auto during a hold goes through the switch-off checks first.
   During a safety hold a queued water setpoint is released only when it is below both the
-  reported and ovenbird's own verified value, so a forged reading cannot release a higher one.
+  reported and ovenbird's own verified value, so a forged reading cannot release a higher one;
+  right after a restart, before a value is verified, only the lowest allowed setpoint goes out.
 - **Release and container**: the BuildKit and QEMU images of the release job are pinned by
   digest; the ownership repair skips hard-linked files; a CSV cell is also neutralised when a
   formula character follows leading whitespace.
