@@ -53,6 +53,7 @@ ROLLUP_STEPS: Final = (60, 900, 3600)
 MINUTE: Final = ROLLUP_STEPS[0]
 COARSE_STEPS: Final = ROLLUP_STEPS[1:]
 SECONDS_PER_DAY: Final = 86_400.0
+FORECAST_KEEP_DAYS: Final = 400.0
 INCREMENTAL_VACUUM: Final = 2
 HEAT_SIGNAL: Final = "derived/heat_delivered_w"
 HEAT_UNIT: Final = "W"

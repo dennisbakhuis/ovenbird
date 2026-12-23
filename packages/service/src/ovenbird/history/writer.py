@@ -48,6 +48,7 @@ from typing import Final, Protocol
 from ovenbird.history.archive import INTERVAL_S as ARCHIVE_INTERVAL_S
 from ovenbird.history.archive import MonthArchiver
 from ovenbird.history.database import (
+    FORECAST_KEEP_DAYS,
     INCREMENTAL_VACUUM,
     SECONDS_PER_DAY,
     HistoryDatabase,
@@ -79,7 +80,6 @@ SNAPSHOT_INTERVAL_S: Final = 6 * 3600.0
 RESUME_FACTOR: Final = 1.1
 JOURNAL_QUEUE_SIZE: Final = 20_000
 WEATHER_QUEUE_SIZE: Final = 8_000
-FORECAST_KEEP_DAYS: Final = 400.0
 
 DAILY_INTERVAL_S: Final = 900.0
 
