@@ -24,7 +24,7 @@ are grouped by family:
 ``power``
     ovenbird's own pump power-off for the wood stove against the wall panel
     (``stove_power_hold``, ``stove_power_wall_on``, ``stove_power_compressor``,
-    ``stove_power_resume``).
+    ``stove_power_resume``, ``stove_power_resume_hold``).
 ``options``
     The HeishaMoNR control options switched on (``room_correction_wide``,
     ``soft_start_restart``, ``quiet_defrost_default``, ``room_fallback``).
@@ -73,6 +73,7 @@ from ovenbird_harness.faults.power import (
     StovePowerCompressor,
     StovePowerHold,
     StovePowerResume,
+    StovePowerResumeHold,
     StovePowerWallOn,
 )
 from ovenbird_harness.faults.pump import DhwRun, ModeChange, WallPanel
@@ -179,6 +180,7 @@ __all__ = [
     "StovePowerCompressor",
     "StovePowerHold",
     "StovePowerResume",
+    "StovePowerResumeHold",
     "StovePowerWallOn",
     "TimeSchedule",
     "TopicStale",

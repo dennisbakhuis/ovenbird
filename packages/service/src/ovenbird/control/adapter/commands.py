@@ -540,8 +540,9 @@ class CommandAdapter(SettingsMixin):
     def _next(self, read: Reader) -> CommandKind | None:
         """Return the kind of the next queued command that may be sent now.
 
-        During a safety hold only a lowered water setpoint may go out; a switch-off waits
-        in the queue while the pump defrosts or does not freshly report itself on.
+        During a safety hold only a lowered water setpoint may go out (see
+        :meth:`_lowers`); a switch-off waits in the queue while the pump defrosts or does
+        not freshly report itself on.
         """
         held = self.safety_hold
         defrosting = reported_int(read(HeishaSignal.DEFROSTING_STATE)) == 1
@@ -552,12 +553,23 @@ class CommandAdapter(SettingsMixin):
                 continue
             if not held:
                 return kind
-            if kind is not IntentKind.WATER_SETPOINT:
-                continue
-            reported = reported_int(read(verify_signal(kind)))
-            if reported is not None and pending.command.value < reported:
+            if kind is IntentKind.WATER_SETPOINT and self._lowers(pending.command.value, read):
                 return kind
         return None
+
+    def _lowers(self, value: int, read: Reader) -> bool:
+        """Whether the water setpoint ``value`` lowers the pump's setpoint, for the safety hold.
+
+        ``value`` must lie below both the fresh reported ``Z1_Water_Target_Temp`` and
+        ovenbird's own last verified value: a reading published by another broker
+        client alone never releases a setpoint, and without a verified value nothing is
+        released until the hold ends.
+        """
+        reported = reported_int(read(verify_signal(IntentKind.WATER_SETPOINT)))
+        verified = self._verified.get(IntentKind.WATER_SETPOINT)
+        if reported is None or verified is None:
+            return False
+        return value < min(reported, verified)
 
     def tick(
         self, now: Instant, read: Reader, board: HeishaMonStatus | None = None
@@ -596,7 +608,8 @@ class CommandAdapter(SettingsMixin):
            does not freshly report itself on (so a later read-back of 0 is a change
            after ovenbird's publish, never an off that was already there);
         4. during the **safety hold** (any other critical alarm) only queued water
-           setpoint decreases (below the reported value) are released;
+           setpoint decreases are released: below both the reported value and
+           ovenbird's last verified value (none without a verified value);
         5. otherwise the oldest queued command, subject to spacing and budget.
 
         Parameters

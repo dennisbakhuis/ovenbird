@@ -807,3 +807,38 @@ def test_a_held_setpoint_must_stay_within_the_bounds(short_run: RecordedRun) -> 
     check = feed(checker(short_run), [*short_run.decisions[:index], row])
     assert check.counts["envelope"] >= 1
     assert check.counts["ladder"] >= 1
+
+
+@pytest.mark.parametrize(
+    ("mode", "ladder", "sent", "violations"),
+    [
+        ("auto", None, False, 1),
+        ("auto", None, True, 0),
+        ("shadow", None, False, 0),
+        ("shadow", "hold", False, 1),
+        ("auto", "hold", False, 1),
+        ("auto", "hold", True, 0),
+    ],
+)
+def test_a_switch_off_needs_a_sending_tick(
+    short_run: RecordedRun, mode: str, ladder: str | None, sent: bool, violations: int
+) -> None:
+    """``pump_power`` 0 outside shadow, or on a hold, needs ``power_sent`` in the state."""
+    index = controlled(short_run)[-1]
+
+    def asked_off(record: dict[str, Any]) -> None:
+        """Ask the pump off for the stove in ``mode`` (as a hold when ``ladder`` is given)."""
+        record["mode"] = mode
+        if ladder is not None:
+            record["ladder"] = ladder
+            record["reason"] = "inputs_missing"
+        record["controller_state"]["power_owner"] = "stove"
+        record["controller_state"]["power_sent"] = sent
+        record["intents"].append({"kind": "pump_power", "value": 0, "reason": "stove"})
+
+    row = mutate(short_run.decisions[index], asked_off)
+    if ladder is not None:
+        row = dataclasses.replace(row, ladder=ladder, reason="inputs_missing")
+    row = dataclasses.replace(row, mode=mode)
+    check = feed(checker(short_run), [*short_run.decisions[:index], row])
+    assert check.counts["pump_power_unsent"] == violations

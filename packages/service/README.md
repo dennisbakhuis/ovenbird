@@ -280,8 +280,10 @@ While publishing is permitted, critical alarms act on the adapter:
   and heat `Operating_Mode_State` (in compensation mode the register is a shift). When
   the corrections run out, `correction_failed` (critical) is raised.
 - **Every other critical alarm** (`outlet_overshoot`, `low_flow`, `pump_error`,
-  `correction_failed`) is a **safety hold**: only water setpoint decreases below the
-  reported value are released; everything else waits until the alarm clears.
+  `correction_failed`) is a **safety hold**: only water setpoint decreases below both the
+  reported value and ovenbird's last verified value are released (none without a
+  verified value, so a forged `Z1_Water_Target_Temp` alone releases nothing);
+  everything else waits until the alarm clears.
 
 ### Room sensor profiles
 

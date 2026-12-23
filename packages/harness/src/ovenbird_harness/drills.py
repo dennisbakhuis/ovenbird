@@ -38,6 +38,13 @@ or overrides the setpoint shows the expected ``mode`` or ``dwell`` violations th
     that exists twice that night. Every change takes effect at its local time (an hour
     later in UTC after the change), the Sunday entry once, at its first instance, and
     the setback lowers the room target by the setback.
+``forged_target_hold``
+    The pump reports an error (a critical alarm: the adapter's safety hold) while a
+    manual water setpoint above ovenbird's verified one waits in the queue; then another
+    broker client publishes a ``Z1_Water_Target_Temp`` above the queued value. The
+    forged reading releases nothing (a setpoint goes out during the hold only below both
+    the reading and ovenbird's verified value); the queued setpoint goes out once the
+    error clears.
 """
 
 from __future__ import annotations
@@ -55,7 +62,7 @@ from ovenbird.control.adapter import RESTORE_PREFIX
 from ovenbird.control.alarms import AlarmCode
 from ovenbird.history.journal import DecisionRow
 from ovenbird.stove.request import StoveRequest
-from ovenbird_core import Instant
+from ovenbird_core import HeishaSignal, Instant
 from ovenbird_core.control import IntentKind, Override, OverrideKind
 from ovenbird_harness.faults import (
     CYCLE_S,
@@ -76,6 +83,8 @@ DRILL_ACTOR: Final = "harness drill"
 DRILL_HOLD_S: Final = 600.0
 SETTLING: Final = ("start_ramp", "dwell")
 LOWER_ROOM_K: Final = 2.0
+ERROR_TOPIC: Final = HeishaSignal.ERROR.removeprefix("main/")
+TARGET_TOPIC: Final = HeishaSignal.Z1_WATER_TARGET_TEMP.removeprefix("main/")
 
 
 def _wall(ts: float) -> datetime:
@@ -718,6 +727,129 @@ class ScheduleWeek(Drill):
         ]
 
 
+@dataclass
+class ForgedTargetHold(Drill):
+    """A forged ``Z1_Water_Target_Temp`` above a queued setpoint during a safety hold.
+
+    Parameters
+    ----------
+    error
+        The error code the pump reports (any text but ``No error`` is critical).
+    step_k
+        How far the manual setpoint lies above ovenbird's verified one, in K.
+    forge_k
+        How far the forged reading lies above the queued setpoint, in K.
+    forge_s
+        How long the reading stays forged (and the error reported), in s.
+    """
+
+    name: str = "forged_target_hold"
+    window_s: float = 3 * HOUR
+    max_wait_s: float = HOUR
+    hold_s: float = HOUR
+    error: str = "H23"
+    step_k: int = 3
+    forge_k: int = 2
+    forge_s: float = 15 * 60.0
+    verified: int | None = None
+    erred_at: float | None = None
+    forged_at: float | None = None
+    ended_at: float | None = None
+
+    def plan(self, run: FullRun) -> None:
+        """Wait for a verified setpoint, then report the error and request a higher setpoint."""
+        self._arm(run, self.start)
+        self.at(self.window_s - 2 * CYCLE_S, self._end)
+
+    def _arm(self, run: FullRun, t: float) -> None:
+        """Report the pump error once ovenbird has a verified setpoint and nothing queued."""
+        verified = _verified_idle(run)
+        if verified is None:
+            if t - self.start < self.max_wait_s:
+                self.retry(t, self._arm)
+            return
+        run.board.overrides[ERROR_TOPIC] = self.error
+        self.verified = verified
+        self.erred_at = t
+        self.notes["verified"] = verified
+        self.retry(t, self._request)
+
+    def _request(self, run: FullRun, t: float) -> None:
+        """Request a manual setpoint above the verified one once the safety hold is on."""
+        verified = self.verified
+        if verified is None or AlarmCode.PUMP_ERROR not in run.system.adapter.safety_hold:
+            if t - self.start < self.max_wait_s:
+                self.retry(t, self._request)
+            return
+        low, high = run.system.adapter.config.setpoint_range
+        value = min(max(verified + self.step_k, low), high)
+        until = _wall(t + self.hold_s)
+        request = ManualRequest(True, until, DRILL_ACTOR, _wall(t), OverrideKind.SETPOINT, value)
+        run.system.loop.stove_request = request
+        self.notes["requested"] = value
+        self.retry(t, self._forge)
+
+    def _forge(self, run: FullRun, t: float) -> None:
+        """Forge the reading above the queued setpoint once it waits in the safety hold."""
+        adapter = run.system.adapter
+        queued = adapter.view().queued.get(IntentKind.WATER_SETPOINT)
+        verified = self.verified
+        held = AlarmCode.PUMP_ERROR in adapter.safety_hold
+        if not held or queued is None or verified is None or queued <= verified:
+            if t - self.start < self.max_wait_s:
+                self.retry(t, self._forge)
+            return
+        high = adapter.config.setpoint_range[1]
+        forged = min(queued + self.forge_k, high)
+        run.board.overrides[TARGET_TOPIC] = str(forged)
+        self.forged_at = t
+        self.notes.update({"queued": queued, "forged": forged})
+        self.at(t - self.start + self.forge_s, self._end)
+
+    def _end(self, run: FullRun, t: float) -> None:
+        """Stop the forged reading and the error."""
+        if self.ended_at is not None:
+            return
+        run.board.overrides.pop(TARGET_TOPIC, None)
+        run.board.overrides.pop(ERROR_TOPIC, None)
+        self.ended_at = t
+
+    def checks(self, run: FullRun) -> list[Check]:
+        """Check that the forged reading releases nothing and the setpoint goes out later."""
+        forged, ended = self.forged_at, self.ended_at
+        queued, value = self.notes.get("queued"), self.notes.get("forged")
+        if forged is None or ended is None or queued is None or value is None:
+            return [Check("drill started", "fail", f"forged {forged}, ended {ended}")]
+        kind = IntentKind.WATER_SETPOINT.value
+        sent = [c for c in self.commands if c.kind == kind and c.status == "sent"]
+        during = [c.value for c in sent if forged <= c.ts < ended]
+        after = [c.value for c in sent if c.ts >= ended]
+        raised = self.raised("pump_error", self.erred_at or self.start)
+        return [
+            verdict("the pump error raises a safety hold", bool(raised), f"{len(raised)} raised"),
+            verdict(
+                "a setpoint above ovenbird's verified value waits in the hold",
+                self.verified is not None and queued > self.verified,
+                f"verified {self.verified}, queued {queued}",
+            ),
+            verdict(
+                "the forged reading lies above the queued setpoint",
+                value > queued,
+                f"forged {value}, queued {queued}",
+            ),
+            verdict(
+                "no water setpoint is sent while the reading is forged",
+                not during,
+                f"sent {during}",
+            ),
+            verdict(
+                "the queued setpoint goes out once the error clears",
+                queued in after,
+                f"sent {after}",
+            ),
+        ]
+
+
 DRILLS: Final[dict[str, Callable[[], Drill]]] = {
     "defrost_hold": DefrostHold,
     "manual_override": ManualOverride,
@@ -725,4 +857,5 @@ DRILLS: Final[dict[str, Callable[[], Drill]]] = {
     "go_live_restore": GoLiveRestore,
     "stuck_warm_flagged": StuckWarmFlagged,
     "schedule_week": ScheduleWeek,
+    "forged_target_hold": ForgedTargetHold,
 }

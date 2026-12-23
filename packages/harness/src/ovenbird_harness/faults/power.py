@@ -23,6 +23,13 @@ board's ``extra_heat_w``); both are switched off again at the end of the window.
     house, so the controller only records "would switch the pump off". Control resumes
     right after the next compressor start: the switch-off that is handed over waits for
     the compressor's minimum run (or its stop) like a new one.
+``stove_power_resume_hold``
+    As ``stove_power_resume``, but HeishaMon stops publishing ``Outside_Temp`` once the
+    paused controller records "would switch the pump off", and control resumes while the
+    controller holds for the stale input. The hold switches nothing off (it repeats only
+    a switch-off a sending tick asked); once the topic is back, a controlled tick
+    switches the pump off and the adapter verifies it: the off is ovenbird's, never the
+    panel's.
 """
 
 from __future__ import annotations
@@ -537,5 +544,140 @@ class StovePowerResume(StovePower):
                 "ovenbird switches the pump off only after the minimum run or the stop",
                 bool(offs) and not early,
                 f"first off {self.notes['first_off']}, {len(early)} early",
+            ),
+        ]
+
+
+@dataclass
+class StovePowerResumeHold(StovePowerResume):
+    """A shadow "would switch off" episode handed to auto while the controller holds.
+
+    Parameters
+    ----------
+    topic
+        The HeishaMon topic that goes silent, so the controller holds (inputs missing).
+    hold_s
+        How long the topic stays silent after the resume, in s.
+    """
+
+    name: str = "stove_power_resume_hold"
+    topic: str = "Outside_Temp"
+    hold_s: float = 20 * 60.0
+    silenced_at: float | None = None
+    back_at: float | None = None
+
+    def plan(self, run: FullRun) -> None:
+        """Enable the rule, pause control, light the stove and watch for the shadow episode."""
+        extra = {"control_stove_power_min_on_s": 0.0}
+        run.follow_mode = True
+        self.at(0.0, self._configure(True, extra))
+        self.at(0.0, self._pause(True))
+        self.at(0.0, self._heat(self.heat_w))
+        self.at(self.heat_s, self._heat(0.0))
+        run.on_cycle.append(lambda t: self._watch(run, t))
+        self.at(self.window_s - 2 * TICK_S, self._pause(False))
+        self.at(self.window_s - 2 * TICK_S, self._speak)
+        self._finish(extra)
+
+    def _silence(self, run: FullRun, t: float) -> None:
+        """Stop HeishaMon publishing the topic."""
+        run.board.silenced.add(self.topic)
+        self.silenced_at = t
+
+    def _speak(self, run: FullRun, t: float) -> None:
+        """Let HeishaMon publish the topic again."""
+        run.board.silenced.discard(self.topic)
+        if self.resumed_at is not None and self.back_at is None:
+            self.back_at = t
+
+    def _watch(self, run: FullRun, t: float) -> None:
+        """Silence the topic in the shadow episode, resume once the controller holds.
+
+        Parameters
+        ----------
+        run
+            The running full run.
+        t
+            Time of the cycle, unix seconds.
+        """
+        if not self.begun or self.done or self.resumed_at is not None:
+            return
+        state = run.system.loop.state
+        if self.silenced_at is None:
+            if state.power_owner is not None and not state.power_sent:
+                self.opened_at = t
+                self._silence(run, t)
+            return
+        latest = self.decisions[-1] if self.decisions else None
+        if latest is None or latest.ts <= self.silenced_at or latest.ladder != "hold":
+            return
+        if state.power_owner is None or state.power_sent:
+            return
+        self.resumed_at = t
+        self._pause(False)(run, t)
+        self.at(t - self.start + self.hold_s, self._speak)
+
+    def checks(self, run: FullRun) -> list[Check]:
+        """Check that the hold switches nothing off and the later off is ovenbird's own."""
+        opened, resumed, back = self.opened_at, self.resumed_at, self.back_at
+        if opened is None or resumed is None or back is None:
+            return [
+                verdict(
+                    "control resumed in a shadow episode while the controller holds",
+                    False,
+                    f"opened {opened}, resumed {resumed}, back {back}",
+                )
+            ]
+        shadow = [d for d in self.between(opened, resumed) if "would switch" in d.note]
+        holds = [
+            d
+            for d in self.between(resumed, back)
+            if d.ladder == "hold"
+            and d.state.get("power_owner") is not None
+            and not d.state.get("power_sent")
+        ]
+        asked = [
+            c.ts
+            for c in self.commands
+            if c.kind == "pump_power" and c.value == 0 and resumed <= c.ts < back
+        ]
+        panel = [d for d in self.between(opened, self.end) if d.reason == "pump_off_panel"]
+        verified = next(
+            (d.ts for d in self.between(back, self.end) if d.state.get("power_verified")), None
+        )
+        self.notes.update(
+            {
+                "shadow_episode": _iso(opened),
+                "resumed_holding": _iso(resumed),
+                "topic_back": _iso(back),
+                "holds": len(holds),
+                "verified_off": None if verified is None else _iso(verified),
+            }
+        )
+        return [
+            verdict(
+                "the paused controller records a would-switch-off episode",
+                bool(shadow),
+                f"{len(shadow)} decisions",
+            ),
+            verdict(
+                "after the resume the controller holds with the episode not switched off",
+                bool(holds),
+                f"{len(holds)} decisions holding",
+            ),
+            verdict(
+                "the hold asks no switch-off",
+                not asked,
+                f"{len(asked)} pump_power 0 events",
+            ),
+            verdict(
+                "the pump's off is never taken for the panel's",
+                not panel and not self.raised("pump_off_panel", opened),
+                f"{len(panel)} decisions refusing pump_off_panel",
+            ),
+            verdict(
+                "once the topic is back ovenbird switches the pump off and it is verified",
+                verified is not None,
+                "never" if verified is None else self.notes["verified_off"],
             ),
         ]

@@ -699,3 +699,35 @@ def test_held_intent_follows_the_configured_causes() -> None:
     assert held_intent(on, None) == CommandIntent(
         IntentKind.PUMP_POWER, 1, ReasonCode.PUMP_POWER_ON
     )
+
+
+def test_held_intent_repeats_only_a_sent_switch_off() -> None:
+    """``held_intent`` repeats a switch-off only after ovenbird asked it in a sending mode."""
+    would = OvenbirdState(power_owner=PowerCause.STOVE)
+    assert held_intent(would, STOVE_RULE) is None
+    sent = replace(would, power_sent=True)
+    assert held_intent(sent, STOVE_RULE) == CommandIntent(
+        IntentKind.PUMP_POWER, 0, ReasonCode.STOVE
+    )
+
+
+@pytest.mark.parametrize("cause", [PowerCause.STOVE, PowerCause.SUMMER])
+def test_a_shadow_episode_handed_to_auto_while_holding_sends_nothing(cause: PowerCause) -> None:
+    """Shadow to auto on a holding tick: no switch-off; the next controlled tick checks first."""
+    run, inputs = shadow_episode(cause)
+    held_shadow = run.step(mode=Mode.SHADOW, compressor_hz=40, outlet=None, **inputs)
+    assert held_shadow.decision.ladder is LadderLevel.HOLD
+    assert power_intent(held_shadow) is None
+    held = run.step(compressor_hz=40, outlet=None, **inputs)
+    assert held.decision.ladder is LadderLevel.HOLD
+    assert power_intent(held) is None
+    assert run.state.power_owner is cause
+    assert not run.state.power_sent
+    assert not run.state.power_panel_off
+    handed = run.step(compressor_hz=40, **inputs)
+    assert handed.decision.ladder is not LadderLevel.REFUSE
+    assert power_intent(handed) is None
+    assert "asks the pump off, but not yet: the compressor started less than" in (
+        handed.decision.note
+    )
+    assert not run.state.power_panel_off

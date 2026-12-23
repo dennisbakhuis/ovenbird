@@ -37,6 +37,7 @@ HOURS = {
     "stove_power_wall_on": 14.0,
     "stove_power_compressor": 12.0,
     "stove_power_resume": 12.0,
+    "stove_power_resume_hold": 12.0,
     "room_correction_wide": 10.0,
     "soft_start_restart": 14.0,
     "quiet_defrost_default": 14.0,
