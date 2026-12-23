@@ -9,8 +9,8 @@ export const topic: HelpTopic = {
     {
       id: 'tabs',
       kind: 'see',
-      title: 'The six tabs',
-      body: '- [Go-live](#/advanced/golive): the checklist before ovenbird takes over, the first weeks compared with before, and handing control back.\n- [Shadow](#/advanced/shadow): what ovenbird asks next to what the pump uses, while another controller writes.\n- [Replay](#/advanced/replay): what a past period would have looked like with other settings.\n- [Signals](#/advanced/signals): every value ovenbird reads, with its age.\n- [Health](#/advanced/health): connections, notifications, the safety net and the installation.\n- [Data](#/advanced/data): size, retention and downloads of the history.',
+      title: 'The seven tabs',
+      body: '- [Go-live](#/advanced/golive): the checklist before ovenbird takes over, the first weeks compared with before, and handing control back.\n- [Shadow](#/advanced/shadow): what ovenbird asks next to what the pump uses, while another controller writes.\n- [Replay](#/advanced/replay): what a past period would have looked like with other settings.\n- [Signals](#/advanced/signals): every value ovenbird reads, with its age.\n- [Health](#/advanced/health): connections, notifications, the safety net and the installation.\n- [Data](#/advanced/data): size, retention and downloads of the history.\n- [Access & API](#/advanced/access): your role, the login, API keys, the API and the AI assistant (MCP).',
       target: 'advanced.tabs',
     },
     {
@@ -34,6 +34,7 @@ export const topic: HelpTopic = {
     'system/replay',
     'system/signals',
     'system/data',
+    'system/access',
   ],
   aliases: ['expert', 'system'],
 };

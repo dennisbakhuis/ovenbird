@@ -217,7 +217,7 @@ test.describe('navigation', () => {
     await page.setViewportSize({ width: 400, height: 860 });
     await page.goto('./#/more');
     const advanced = page.getByTestId('more-advanced');
-    await expect(advanced.getByRole('link')).toHaveCount(6);
+    await expect(advanced.getByRole('link')).toHaveCount(7);
     await page.getByTestId('more-advanced-signals').click();
     await expect(page).toHaveURL(/#\/advanced\/signals$/);
     await expect(page.getByTestId('signals-table')).toBeVisible();

@@ -225,6 +225,30 @@ export type AuthMe = Schemas['AuthMe'];
  */
 export const fetchAuthMe = (signal?: AbortSignal) => getJson<AuthMe>('api/v1/auth/me', signal);
 
+export type SystemAccess = Schemas['SystemAccess'];
+export type ApiKeyEntry = Schemas['ApiKeyEntry'];
+export type ApiKeyList = Schemas['ApiKeyList'];
+export type ApiKeyCreated = Schemas['ApiKeyCreated'];
+export type NewApiKey = {
+  name: string;
+  role: ApiKeyEntry['role'];
+  purpose: ApiKeyEntry['purpose'];
+  expires_in_days: number | null;
+};
+
+export const fetchAccess = (signal?: AbortSignal) =>
+  getJson<SystemAccess>('api/v1/system/access', signal);
+
+export const fetchKeys = (signal?: AbortSignal) => getJson<ApiKeyList>('api/v1/auth/keys', signal);
+
+export const createKey = (body: NewApiKey) => postJson<ApiKeyCreated>('api/v1/auth/keys', body);
+
+export const revokeKey = (id: string) =>
+  sendJson<Schemas['ApiKeyRevoked']>('DELETE', `api/v1/auth/keys/${encodeURIComponent(id)}`, {});
+
+export const fetchOpenApi = (signal?: AbortSignal) =>
+  getJson<unknown>('api/v1/openapi.json', signal);
+
 export const fetchHealth = (signal?: AbortSignal) => getJson<Health>('api/v1/health', signal);
 
 /**

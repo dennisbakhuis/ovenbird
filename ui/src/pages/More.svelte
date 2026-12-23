@@ -25,6 +25,7 @@
     signals: { icon: 'chart', line: 'moreSignalsAbout' },
     health: { icon: 'check', line: 'moreHealthLine' },
     data: { icon: 'download', line: 'moreDataLine' },
+    access: { icon: 'plug', line: 'moreAccessLine' },
   };
 
   const view = $derived(modeView(ctl.control, ctl.decision, ctl.config));

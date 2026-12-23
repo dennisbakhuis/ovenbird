@@ -97,6 +97,11 @@ export function pumpPhaseOf(pump: PumpScenario): PumpPhase {
  *   and the operate actions `POST replay` and `POST replay/{id}/cancel`,
  *   answer 403, and `GET auth/me` answers 404 as an older service does, so the UI has to learn the
  *   role from the refusal); default: admin
+ * - `keys`: none | expired | revoked (`GET auth/keys` lists no keys, or one more that has expired,
+ *   or one more that was revoked; default: two active keys, the second an operate key for an AI
+ *   assistant). Keys made or revoked by the browser are kept per scenario cookie
+ * - `tokens`: set (both environment tokens are set in `GET system/access` and `auth/keys`) | unset
+ *   (neither); default: the operate token only
  * - `mqtt`: env (the broker's host, port, user name and password come from the environment, so
  *   they are locked) | commands (commands to the pump are on, so `PUT config/mqtt` answers 409
  *   `commands_enabled`); the broker connection itself is kept per scenario cookie
@@ -150,6 +155,8 @@ export interface Scenario {
   archive?: 'empty' | 'error';
   role?: 'viewer' | 'read' | 'operate';
   auth?: 'off';
+  keys?: 'none' | 'expired' | 'revoked';
+  tokens?: 'set' | 'unset';
   mqtt?: 'env' | 'commands';
   outside?: 'sensor' | 'stale';
   tag?: string;
@@ -193,6 +200,8 @@ export const SCENARIO_OPTIONS: {
   archive: ['empty', 'error'],
   role: ['viewer', 'read', 'operate'],
   auth: ['off'],
+  keys: ['none', 'expired', 'revoked'],
+  tokens: ['set', 'unset'],
   mqtt: ['env', 'commands'],
   outside: ['sensor', 'stale'],
 };

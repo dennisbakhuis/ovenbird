@@ -57,6 +57,7 @@ const TOPIC_HASH: Record<string, string> = {
   'system/replay': '#/advanced/replay',
   'system/signals': '#/advanced/signals',
   'system/data': '#/advanced/data',
+  'system/access': '#/advanced/access',
   'settings/curve': '#/settings/heating',
   'settings/emitter': '#/settings/heating',
   'settings/room': '#/settings/comfort',
@@ -106,6 +107,13 @@ const TARGET_HASH: Record<string, string> = {
   'settings/ha.sensors': '#/settings/sensors',
   'settings/ha.grid': '#/settings/sensors',
   'settings/pump-duty.hot-water': '#/settings/house',
+  'system/access.keys': '#/advanced/access/keys',
+  'system/access.api': '#/advanced/access/api',
+  'system/access.reference': '#/advanced/access/api',
+  'system/access.mcp': '#/advanced/access/mcp',
+  'system/access.mcp-key': '#/advanced/access/mcp',
+  'system/access.mcp-tools': '#/advanced/access/mcp',
+  'system/access.mcp-env': '#/advanced/access/mcp',
 };
 
 /** Show a topic in the open drawer, from the help index when the page opened another one. */
