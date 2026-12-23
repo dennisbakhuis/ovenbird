@@ -562,14 +562,16 @@ class CommandAdapter(SettingsMixin):
 
         ``value`` must lie below both the fresh reported ``Z1_Water_Target_Temp`` and
         ovenbird's own last verified value: a reading published by another broker
-        client alone never releases a setpoint, and without a verified value nothing is
-        released until the hold ends.
+        client alone never releases a setpoint. Without a verified value (after a restart)
+        only the lowest allowed setpoint is released, which cannot raise the pump's.
         """
         reported = reported_int(read(verify_signal(IntentKind.WATER_SETPOINT)))
-        verified = self._verified.get(IntentKind.WATER_SETPOINT)
-        if reported is None or verified is None:
+        if reported is None or value >= reported:
             return False
-        return value < min(reported, verified)
+        verified = self._verified.get(IntentKind.WATER_SETPOINT)
+        if verified is None:
+            return value <= self.config.setpoint_range[0]
+        return value < verified
 
     def tick(
         self, now: Instant, read: Reader, board: HeishaMonStatus | None = None

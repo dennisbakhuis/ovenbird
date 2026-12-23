@@ -652,6 +652,16 @@ def test_safety_hold_without_a_verified_value_releases_nothing() -> None:
     assert (command.kind, command.value) == (IntentKind.WATER_SETPOINT, 25)
 
 
+def test_safety_hold_without_a_verified_value_releases_the_lowest_setpoint() -> None:
+    """After a restart the lowest allowed setpoint still goes out, below the reading only."""
+    rig = Rig()
+    safety_held(rig)
+    rig.submit(IntentKind.WATER_SETPOINT, 20)
+    command = rig.tick(8.0)
+    assert command is not None
+    assert (command.kind, command.value) == (IntentKind.WATER_SETPOINT, 20)
+
+
 def foreign_incident(rig: Rig, value: int) -> None:
     """Adopt the current setpoint, then simulate a foreign write of the given value and tick."""
     rig.adapter.adopt(

@@ -232,7 +232,7 @@ export const system = {
   adminPasswordShort:
     'The admin password is shorter than 12 characters. Choose a longer one in OVENBIRD_ADMIN_PASSWORD (or the app options) and restart ovenbird.',
   authOff:
-    'Authentication is off: anyone on your network can control the heat pump. Only use this on a home network that is not reachable from the internet.',
+    'The login is switched off: anyone on your network can control the heat pump. Only use this on a home network that is not reachable from the internet.',
   aboutMissing: 'This service does not report these facts yet. Update ovenbird to see them.',
   aboutVersion: 'Version',
   aboutServiceTime: 'Service time',

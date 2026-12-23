@@ -238,7 +238,7 @@ export const system: Record<keyof typeof en, string> = {
   adminPasswordShort:
     'Het beheerderswachtwoord is korter dan 12 tekens. Kies een langer wachtwoord in OVENBIRD_ADMIN_PASSWORD (of de app-opties) en start ovenbird opnieuw.',
   authOff:
-    'Authenticatie staat uit: iedereen op je netwerk kan de warmtepomp bedienen. Gebruik dit alleen op een thuisnetwerk dat niet bereikbaar is vanaf internet.',
+    'Inloggen staat uit: iedereen op je netwerk kan de warmtepomp bedienen. Gebruik dit alleen op een thuisnetwerk dat niet bereikbaar is vanaf internet.',
   aboutMissing: 'Deze service geeft deze gegevens nog niet door. Werk ovenbird bij om ze te zien.',
   aboutVersion: 'Versie',
   aboutServiceTime: 'Tijd van de service',

@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ovenbird.api.app import create_app
+from ovenbird.api.insight_api import MAX_DAILY_INFLIGHT
 from ovenbird.clock import ScaledClock
 from ovenbird.config import Settings
 from ovenbird.history import HistoryDatabase, Sample, SampleKind, open_history
@@ -474,3 +475,29 @@ class TestDailyShare:
         calls, peak = self.serve(monkeypatch, week_client, [1, 2, 3, 4, 5, 6])
         assert sorted(calls) == [1, 2, 3, 4, 5, 6]
         assert peak <= 2
+
+    def test_a_flood_of_distinct_requests_is_refused(
+        self, monkeypatch: pytest.MonkeyPatch, week_client: tuple[TestClient, FakeClock]
+    ) -> None:
+        """Beyond the in-flight limit a new day count gets 429 instead of queueing."""
+        client, _clock = week_client
+        release = threading.Event()
+
+        def stuck(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            """Block until the test releases the workers."""
+            release.wait(5.0)
+            return daily_payload(*args, **kwargs)
+
+        monkeypatch.setattr("ovenbird.api.insight_api.daily_payload", stuck)
+
+        def fetch(days: int) -> int:
+            """Request the figures for ``days`` days."""
+            return client.get("/api/v1/insight/daily", params={"days": days}).status_code
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            futures = [pool.submit(fetch, days) for days in range(1, 13)]
+            time.sleep(0.5)
+            release.set()
+            codes = [future.result() for future in futures]
+        assert codes.count(200) == MAX_DAILY_INFLIGHT
+        assert codes.count(429) == 12 - MAX_DAILY_INFLIGHT

@@ -251,7 +251,54 @@ def test_a_trusted_proxy_forwards_the_client_address(
         assert local.status_code == 200
         broken = client.get("/api/v1/snapshot", headers={"X-Forwarded-For": "not-an-address"})
         assert broken.status_code == 403
-        assert client.get("/api/v1/snapshot").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        {},
+        {"X-Forwarded-For": ""},
+        {"X-Forwarded-For": " , "},
+        {"Forwarded": f"for={PUBLIC}"},
+        {"X-Real-IP": PUBLIC},
+    ],
+)
+def test_a_trusted_proxy_without_forwarded_for_is_refused(
+    runtime: Runtime, make_settings: Callable[..., Settings], ui_dir: Path, header: dict[str, str]
+) -> None:
+    """A trusted proxy that does not name the client in X-Forwarded-For gets no admin."""
+    settings = make_settings(
+        http_host="0.0.0.0", auth="off", trusted_proxies=f"{PROXY}/32", ui_dir=ui_dir
+    )
+    with lan_client(create_app(runtime, settings), PROXY) as client:
+        response = client.get("/api/v1/snapshot", headers=header)
+        assert response.status_code == 403
+        assert "X-Forwarded-For" in response.json()["detail"]
+        assert client.get("/api/v1/health").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        {"X-Forwarded-Proto": "https"},
+        {"Via": "1.1 proxy"},
+        {"CF-Connecting-IP": PUBLIC},
+        {"True-Client-IP": PUBLIC},
+    ],
+)
+def test_other_proxy_headers_from_an_untrusted_peer_are_refused(
+    runtime: Runtime, open_lan: Settings, header: dict[str, str]
+) -> None:
+    """Any proxy header from an untrusted peer marks a proxy route and is refused."""
+    with lan_client(create_app(runtime, open_lan), PROXY) as client:
+        assert client.get("/api/v1/snapshot", headers=header).status_code == 403
+
+
+@pytest.mark.parametrize("host", ["203.0.113.9", "[2001:db8::1]", "8.8.8.8:8099"])
+def test_a_public_ip_host_is_refused(runtime: Runtime, open_lan: Settings, host: str) -> None:
+    """A public address in Host (a mistaken port forward) is turned away."""
+    with lan_client(create_app(runtime, open_lan), base=f"http://{host}") as client:
+        assert client.get("/api/v1/snapshot").status_code == 400
 
 
 def test_request_rules_stay_active(runtime: Runtime, open_lan: Settings) -> None:

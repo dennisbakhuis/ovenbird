@@ -78,6 +78,14 @@ def test_bad_url(url: str) -> None:
         Settings.from_env({"OVENBIRD_URL": url})
 
 
+@pytest.mark.parametrize("url", ["http://admin:secret@ovenbird.local", "https://user@pump.example"])
+def test_credentials_in_the_url_are_refused(url: str) -> None:
+    """A URL with a user name or password is refused, and the error does not repeat it."""
+    with pytest.raises(ConfigError, match="OVENBIRD_TOKEN") as excinfo:
+        Settings.from_env({"OVENBIRD_URL": url})
+    assert "secret" not in str(excinfo.value)
+
+
 def test_blank_token_is_no_token() -> None:
     """An empty OVENBIRD_TOKEN means authentication is off."""
     env = {"OVENBIRD_URL": "http://localhost", "OVENBIRD_TOKEN": "  "}

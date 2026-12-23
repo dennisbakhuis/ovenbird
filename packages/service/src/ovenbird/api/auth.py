@@ -65,11 +65,28 @@ LOCAL_NETWORKS: Final = tuple(
 )
 LAN_SUFFIXES: Final = (".local", ".lan", ".home.arpa", ".internal", ".localdomain")
 FORWARDING_HEADERS: Final = frozenset(
-    {b"x-forwarded-for", b"forwarded", b"x-real-ip", b"x-forwarded-host"}
+    {
+        b"x-forwarded-for",
+        b"forwarded",
+        b"x-real-ip",
+        b"x-forwarded-host",
+        b"x-forwarded-proto",
+        b"x-forwarded-port",
+        b"x-forwarded-server",
+        b"via",
+        b"cf-connecting-ip",
+        b"true-client-ip",
+        b"x-client-ip",
+        b"x-cluster-client-ip",
+    }
 )
 UNTRUSTED_PROXY_DETAIL: Final = (
     "authentication is off and this request came through a proxy that is not trusted: "
     "set OVENBIRD_TRUSTED_PROXIES to the proxy's address"
+)
+MISSING_FORWARD_DETAIL: Final = (
+    "authentication is off and the trusted proxy did not say who the client is: "
+    "it must send X-Forwarded-For"
 )
 BEARER_KEY: Final = "\x00bearer"
 FINGERPRINT_BYTES: Final = 16
@@ -234,13 +251,15 @@ def is_local_client(client: str) -> bool:
 def lan_host(host: str) -> bool:
     """Whether a ``Host`` name can only name a machine on the local network.
 
-    IP literals, single-label names and names under local-only suffixes (``.local``,
+    Local IP literals, single-label names and names under local-only suffixes (``.local``,
     ``.lan``, ``.home.arpa``, ``.internal``, ``.localdomain``) qualify; a public DNS name
     does not, since a page can rebind its own name to a local address.
     """
     name = host.rstrip(".")
-    if is_loopback(name) or parse_address(name) is not None:
+    if is_loopback(name):
         return True
+    if parse_address(name) is not None:
+        return is_local_client(name)
     return "." not in name or name.endswith(LAN_SUFFIXES)
 
 
@@ -868,6 +887,9 @@ class BasicAuthMiddleware:
         trusted_peer = _within(parse_address(peer_address(scope)), self._proxies)
         if not trusted_peer and forwarded(scope):
             await _reject(send, scope, 403, UNTRUSTED_PROXY_DETAIL, [])
+            return
+        if trusted_peer and not any(hop.strip() for hop in _forwarded_hops(scope)):
+            await _reject(send, scope, 403, MISSING_FORWARD_DETAIL, [])
             return
         if not is_local_client(source):
             detail = "authentication is off: only clients on the local network are served"

@@ -23,7 +23,7 @@ import functools
 from collections.abc import Callable
 from typing import Annotated, Final
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from ovenbird.api.models.base import returns
 from ovenbird.api.models.insight import InsightBasics, InsightDaily, InsightPeriods
@@ -45,6 +45,7 @@ from ovenbird_core.control.observe import as_number
 
 DAILY_CONCURRENCY: Final = 2
 DAILY_CACHE_SIZE: Final = 8
+MAX_DAILY_INFLIGHT: Final = 8
 
 type DailyKey = tuple[int, int, str, str, str | None, float, float | None]
 
@@ -153,6 +154,10 @@ def build_insight_router(
             return cached
         task = daily_inflight.get(key)
         if task is None:
+            if len(daily_inflight) >= MAX_DAILY_INFLIGHT:
+                raise HTTPException(
+                    429, "too many daily insight requests at once", {"Retry-After": "5"}
+                )
 
             async def compute() -> Json:
                 """Compute the figures off the event loop, at most a few at a time."""

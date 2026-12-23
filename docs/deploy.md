@@ -158,7 +158,8 @@ admin password, ingress requests and `/api/v1/health` are not affected.
 Behind a reverse proxy every request arrives from the proxy's address, so the failed-login
 lockout, the refusal audit, the live-connection limits and the audit names would treat all
 clients as one. Set `OVENBIRD_TRUSTED_PROXIES` to the proxy's address (or network) and let
-the proxy append the client to `X-Forwarded-For` (Traefik, nginx and Caddy do). For a
+the proxy append the client to `X-Forwarded-For` (Traefik and Caddy do; nginx only with
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). For a
 request from a trusted proxy the client is the right-most `X-Forwarded-For` entry that is
 not itself a trusted proxy; from any other address the header is ignored, so a client cannot
 pick its own address. A malformed entry makes the client `unknown`. List only proxies you
@@ -174,16 +175,21 @@ where everyone who can reach the service may control the heat pump anyway.
 Use it only when the service is reachable from your own network alone: never forward the
 port on your router or publish it through a public proxy route. The address check is a
 safety net, not a reason to expose it. Devices on a guest network or a VPN with a private
-address count as local too.
+address count as local too. The check only sees the address the service is given: when
+Docker's userland proxy, Docker Desktop, rootless Docker or a NAS bridge network rewrites
+every client to the bridge gateway, every client looks local and the check protects
+nothing. Use host networking (or a bridge that keeps the source address) with auth off.
 
 A reverse proxy has a private address itself, so its requests would look local. With
 authentication off the service therefore refuses (`403`, a WebSocket is closed with
-`1008`) every request that carries a forwarding header (`X-Forwarded-For`, `Forwarded`,
-`X-Real-IP` or `X-Forwarded-Host`) from a peer that is not in `OVENBIRD_TRUSTED_PROXIES`;
-the reason says to set it. With the proxy listed there, the forwarded client must be
-local, so a public route through it is refused while the same proxy still serves your LAN.
-A proxy that adds none of these headers is not recognised: make sure yours adds
-`X-Forwarded-For` (Traefik, nginx with `proxy_set_header`, Caddy).
+`1008`) every request that carries a proxy header (`X-Forwarded-For`, `Forwarded`,
+`X-Real-IP`, `X-Forwarded-Host`, `-Proto`, `-Port` or `-Server`, `Via`,
+`CF-Connecting-IP`, `True-Client-IP`, `X-Client-IP`) from a peer that is not in
+`OVENBIRD_TRUSTED_PROXIES`; the reason says to set it. With the proxy listed there, the
+forwarded client must be local, so a public route through it is refused while the same
+proxy still serves your LAN, and a request from that proxy without an `X-Forwarded-For`
+entry is refused as well. A proxy that adds no header at all is not recognised: make sure
+yours adds `X-Forwarded-For` (Traefik and Caddy do; nginx needs `proxy_set_header`).
 
 - A non-loopback bind (`OVENBIRD_HTTP_HOST=0.0.0.0`) needs no admin password then.
 - The service refuses to start when `OVENBIRD_AUTH=off` is combined with
@@ -193,10 +199,10 @@ A proxy that adds none of these headers is not recognised: make sure yours adds
   file, the app and `config.db` cannot switch it off.
 - The cross-site rules, the WebSocket origin check and the security headers stay, so a
   foreign web page in a browser on your network still cannot act on the service. The `Host`
-  must be an IP address, a single-label name (`ovenbird`), a local-only name (`.local`,
+  must be a local IP address, a single-label name (`ovenbird`), a local-only name (`.local`,
   `.lan`, `.home.arpa`, `.internal`) or the host of an `OVENBIRD_HTTP_ALLOWED_ORIGINS`
   entry (`400 invalid host` otherwise), so a page cannot reach it through DNS rebinding.
-- The service logs a warning at start, Advanced → Health shows "Authentication is off",
+- The service logs a warning at start, Advanced → Health shows "The login is switched off",
   and `GET api/v1/auth/me` answers `"auth": "off"`, `"via": "open"`. Audit names are
   `open access from <ip>`.
 

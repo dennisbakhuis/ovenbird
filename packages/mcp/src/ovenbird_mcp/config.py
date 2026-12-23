@@ -87,12 +87,14 @@ def parse_url(raw: str) -> str:
     Raises
     ------
     ConfigError
-        When it is empty, not http or https, or has no host.
+        When it is empty, not http or https, has no host, or carries credentials.
     """
     text = raw.strip()
     if not text:
         raise ConfigError("OVENBIRD_URL is required, e.g. http://ovenbird.local:8080")
     parts = urlsplit(text)
+    if parts.username is not None or parts.password is not None:
+        raise ConfigError("OVENBIRD_URL must not carry a user name or password; use OVENBIRD_TOKEN")
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ConfigError(f"OVENBIRD_URL must be an http or https URL with a host, got {text!r}")
     return text.rstrip("/")

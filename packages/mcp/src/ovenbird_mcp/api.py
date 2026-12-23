@@ -127,9 +127,10 @@ class OvenbirdApi:
             return f"ovenbird refused the credentials (401): {hint}{suffix}"
         if status == 403:
             return (
-                "ovenbird forbids this (403): the token's role is too low for it. Reads need "
-                "the read token or higher, actions need the operate token "
-                f"(use get_access to see the role){suffix}"
+                "ovenbird forbids this (403): either the token's role is too low (reads need "
+                "the read token or higher, actions the operate token; get_access shows the "
+                "role) or, with authentication off, this machine is not on ovenbird's local "
+                f"network{suffix}"
             )
         if status == 429:
             wait = response.headers.get("retry-after")

@@ -491,9 +491,9 @@ export const settings: Record<keyof typeof en, string> = {
   pickerSameDevice: 'zelfde apparaat als de kamersensor',
   pickerFilterPlaceholder: 'Filter op naam, id of ruimte',
   pickerFilterLabel: 'Filter de lijst',
-  pickerSelectedOnly: 'Alleen geselecteerde',
+  pickerSelectedOnly: 'Alleen geselecteerde tonen',
   pickerFilterCount: '{shown} van {total} getoond',
-  pickerFilterNone: 'Niets komt overeen met het filter.',
+  pickerFilterNone: 'Geen resultaten voor dit filter.',
   pickerMirrorGroup: 'Warmtepomp, via Home Assistant ({n})',
   pickerMirrorHint: 'ovenbird leest deze al rechtstreeks van HeishaMon via MQTT',
   pickerMirrorSelected:

@@ -67,6 +67,11 @@ on the local network as admin, so the read tools and, with actions on, the actio
 without one. A service without an admin password that only listens on loopback serves
 tokenless requests with the read role, so actions need the operate token there.
 
+What the tools return (sensor names, alarm texts, decision notes, Home Assistant entity
+names) reaches the assistant as it is. Anyone who can name an entity in Home Assistant or
+publish to the broker can put text there, so keep `OVENBIRD_MCP_ACTIONS` off unless you want
+the assistant to act, and confirm every action it proposes.
+
 State-changing calls follow the service's request rules: a JSON body, `Content-Type:
 application/json` and `X-Ovenbird-Request: 1`, and no `Origin` header, which a non-browser
 client never sends.
