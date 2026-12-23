@@ -35,6 +35,7 @@ DEFROST = "main/Defrosting_State"
 VALVE = "main/ThreeWay_Valve_State"
 OUTSIDE = "main/Outside_Temp"
 SETPOINT = "main/Z1_Water_Target_Temp"
+SETTLE_S = 30.0
 TICK = 60.0
 HOLD = 330.0
 DAY_KEYS = {
@@ -479,13 +480,18 @@ class TestDailyShare:
     def test_a_flood_of_distinct_requests_is_refused(
         self, monkeypatch: pytest.MonkeyPatch, week_client: tuple[TestClient, FakeClock]
     ) -> None:
-        """Beyond the in-flight limit a new day count gets 429 instead of queueing."""
+        """Beyond the in-flight limit a new day count gets 429 instead of queueing.
+
+        The workers are released once every refused request has returned, not after a
+        fixed delay: on a loaded machine a late request would otherwise find a free slot.
+        """
         client, _clock = week_client
         release = threading.Event()
+        refused = 12 - MAX_DAILY_INFLIGHT
 
         def stuck(*args: Any, **kwargs: Any) -> dict[str, Any]:
             """Block until the test releases the workers."""
-            release.wait(5.0)
+            release.wait(SETTLE_S)
             return daily_payload(*args, **kwargs)
 
         monkeypatch.setattr("ovenbird.api.insight_api.daily_payload", stuck)
@@ -496,8 +502,10 @@ class TestDailyShare:
 
         with ThreadPoolExecutor(max_workers=12) as pool:
             futures = [pool.submit(fetch, days) for days in range(1, 13)]
-            time.sleep(0.5)
+            deadline = time.monotonic() + SETTLE_S
+            while sum(f.done() for f in futures) < refused and time.monotonic() < deadline:
+                time.sleep(0.01)
             release.set()
             codes = [future.result() for future in futures]
         assert codes.count(200) == MAX_DAILY_INFLIGHT
-        assert codes.count(429) == 12 - MAX_DAILY_INFLIGHT
+        assert codes.count(429) == refused

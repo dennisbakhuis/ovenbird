@@ -3,8 +3,12 @@
 Same-time decision agreement is unsound in a closed loop with thresholds, so the
 comparison is statistical: the real service (built by ``build_service``, simulator
 runner, in-memory broker, scaled clock) runs the same window twice, and B1 must land
-within a tolerance set by the spread of those two repeats. Two repeats can agree
-exactly on a short window, so every KPI also has a floor:
+within a tolerance set by the spread of those two repeats. The real runs use a
+:class:`~ovenbird_harness.clock.VirtualTimeLoop`: the scaled clock and the runner
+follow the loop's virtual time, so a loaded machine slows a run down instead of
+showing the service a simulated HeishaMon outage (at 600x a 25 ms stall would be a
+15 s gap in the board's heartbeat and refused decisions). Two repeats can agree
+exactly, so every KPI also has a floor:
 
 =====================  =====================================  ====================
 KPI                    distance                               tolerance
@@ -24,7 +28,6 @@ exact replay.
 
 from __future__ import annotations
 
-import asyncio
 import math
 import multiprocessing
 import tempfile
@@ -35,6 +38,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from ovenbird.history.journal import query_decisions
+from ovenbird_harness.clock import run_virtual
 from ovenbird_harness.fullrun import CYCLE_S, FullRun, RunConfig, board_args
 from ovenbird_harness.kpi import Kpis, PlantSample
 from ovenbird_harness.replay import run_service
@@ -165,9 +169,9 @@ async def _real(config: RunConfig, speed: float, data_dir: Path) -> WindowKpis:
 
 
 def real_window(config: RunConfig, speed: float) -> dict[str, Any]:
-    """Run the real service over the window once (process entry point)."""
+    """Run the real service over the window once on virtual time (process entry point)."""
     with tempfile.TemporaryDirectory(prefix="ovenbird-b2-") as directory:
-        return asyncio.run(_real(config, speed, Path(directory))).to_json()
+        return run_virtual(_real(config, speed, Path(directory))).to_json()
 
 
 def b1_window(config: RunConfig) -> WindowKpis:

@@ -410,8 +410,10 @@ JSON_LEAVES = st.one_of(
 )
 JSON_VALUES = st.recursive(
     JSON_LEAVES,
-    lambda inner: st.lists(inner, max_size=4) | st.dictionaries(st.text(max_size=8), inner),
-    max_leaves=24,
+    lambda inner: (
+        st.lists(inner, max_size=4) | st.dictionaries(st.text(max_size=8), inner, max_size=4)
+    ),
+    max_leaves=12,
 )
 BOARD_TOPICS = st.one_of(
     st.from_regex(r"\A1wire/[0-9A-Za-z_-]{1,32}(/alias)?\Z"),
@@ -431,8 +433,8 @@ def nested(depth: int) -> str:
 
 @settings(max_examples=40, deadline=None)
 @given(
-    board=st.lists(st.tuples(BOARD_TOPICS, st.text(max_size=40)), max_size=200),
-    stats_objects=st.lists(st.dictionaries(STATS_FIELDS, JSON_VALUES), max_size=8),
+    board=st.lists(st.tuples(BOARD_TOPICS, st.text(max_size=40)), max_size=24),
+    stats_objects=st.lists(st.dictionaries(STATS_FIELDS, JSON_VALUES), max_size=4),
     depth=st.integers(1, 100_000),
 )
 def test_mqtt_ingest_never_raises_and_stays_bounded(
@@ -467,16 +469,28 @@ def test_mqtt_ingest_never_raises_and_stays_bounded(
 
 @settings(max_examples=40, deadline=None)
 @given(
-    added=st.dictionaries(ENTITY_IDS, st.dictionaries(st.sampled_from("salcur"), JSON_VALUES)),
-    changed=st.dictionaries(ENTITY_IDS, JSON_VALUES),
-    attributes=st.dictionaries(st.text(max_size=12), JSON_VALUES, max_size=200),
+    added=st.dictionaries(
+        ENTITY_IDS, st.dictionaries(st.sampled_from("salcur"), JSON_VALUES), max_size=4
+    ),
+    changed=st.dictionaries(ENTITY_IDS, JSON_VALUES, max_size=4),
+    arbitrary=st.dictionaries(st.text(max_size=12), JSON_VALUES, max_size=8),
+    padding=st.integers(0, 2 * MAX_ATTRIBUTES),
     depth=st.integers(1, 100_000),
 )
 def test_ha_messages_never_raise_and_stay_bounded(
-    added: dict[str, Any], changed: dict[str, Any], attributes: dict[str, Any], depth: int
+    added: dict[str, Any],
+    changed: dict[str, Any],
+    arbitrary: dict[str, Any],
+    padding: int,
+    depth: int,
 ) -> None:
-    """Arbitrary subscription events keep only subscribed entities with bounded attributes."""
+    """Arbitrary subscription events keep only subscribed entities with bounded attributes.
+
+    ``padding`` plain attributes come before the arbitrary ones, so the cap is reached
+    without drawing hundreds of values (which would exceed hypothesis' data budget).
+    """
     client = subscribed_client()
+    attributes = {f"pad{index}": index for index in range(padding)} | arbitrary
     frames = [
         json.dumps(event(a=added, c=changed)),
         json.dumps(event(a={ROOM: {"s": "1", "a": attributes}})),

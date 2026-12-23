@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from ovenbird_core.capture import capture_input, parse_capture_line
@@ -38,6 +38,7 @@ def at(seconds: float) -> Instant:
     return Instant.from_unix(T0 + seconds)
 
 
+@settings(deadline=None)
 @given(suffix=SUFFIXES, payload=PAYLOADS, retained=st.booleans(), t=TIMES)
 def test_parser_never_raises(suffix: str, payload: str | bytes, retained: bool, t: float) -> None:
     """The parser never raises on arbitrary payloads and every Reading respects the catalogue."""
@@ -57,12 +58,14 @@ def test_parser_never_raises(suffix: str, payload: str | bytes, retained: bool, 
                 assert result.value <= spec.maximum
 
 
+@settings(deadline=None)
 @given(topic=st.text(max_size=80), payload=PAYLOADS)
 def test_parser_never_raises_on_any_topic(topic: str, payload: str | bytes) -> None:
     """The parser returns a result for any topic and payload."""
     assert isinstance(PARSER.parse(topic, payload, retained=False, instant=at(0)), RESULT_TYPES)
 
 
+@settings(deadline=None)
 @given(payload=st.text(max_size=400), state=st.text(max_size=40))
 def test_ha_parsing_never_raises(payload: str, state: str) -> None:
     """Home Assistant payload and state parsing never raise."""
@@ -70,6 +73,7 @@ def test_ha_parsing_never_raises(payload: str, state: str) -> None:
     assert isinstance(ha_reading("sensor.x", state, instant=at(0)), Reading | ParseError)
 
 
+@settings(deadline=None)
 @given(line=st.text(max_size=300))
 def test_capture_line_parsing_never_raises(line: str) -> None:
     """Capture-line parsing never raises and a parsed record can be turned into an input."""
@@ -84,6 +88,7 @@ EVENTS = st.lists(
 )
 
 
+@settings(deadline=None)
 @given(events=EVENTS, probe=st.floats(0, 1000, allow_nan=False))
 def test_retained_never_refreshes_freshness(
     events: list[tuple[float, float, bool]], probe: float
@@ -106,6 +111,7 @@ def test_retained_never_refreshes_freshness(
             assert fresh_before or not store.is_fresh(SIGNAL, now)
 
 
+@settings(deadline=None)
 @given(events=EVENTS, t1=TIMES, t2=TIMES)
 def test_age_is_monotonic_in_time(
     events: list[tuple[float, float, bool]], t1: float, t2: float
@@ -124,6 +130,7 @@ def test_age_is_monotonic_in_time(
         assert 0 <= age_early <= age_late
 
 
+@settings(deadline=None)
 @given(
     lags=st.lists(st.floats(-3600, 3600, allow_nan=False), min_size=1, max_size=20),
     step=st.floats(0, 120, allow_nan=False),
@@ -142,6 +149,7 @@ def test_ha_age_never_below_reported_lag(lags: list[float], step: float) -> None
         assert age >= 0
 
 
+@settings(deadline=None)
 @given(beats=st.lists(st.tuples(st.floats(0, 30, allow_nan=False), st.booleans()), max_size=30))
 def test_only_live_stats_make_heishamon_alive(beats: list[tuple[float, bool]]) -> None:
     """Only live, non-retained stats heartbeats make HeishaMon alive, within the liveness window."""

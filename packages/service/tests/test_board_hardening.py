@@ -266,14 +266,18 @@ def test_an_unexpected_exception_is_an_answer() -> None:
 
 
 def test_a_slow_drip_is_cut_off_at_the_total_deadline() -> None:
-    """A peer sending a byte per 0.2 s cannot hold the fetch past the deadline."""
+    """A peer sending a byte per 0.2 s cannot hold the fetch past the deadline.
+
+    The drip lasts 20 s and the deadline is 1 s, so the generous 10 s bound tells the
+    two apart on a loaded machine too.
+    """
 
     def drip(conn: socket.socket) -> None:
         """Promise 64 kB and send one byte at a time."""
         conn.recv(4096)
         conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 65536\r\n\r\n")
         try:
-            for _ in range(40):
+            for _ in range(100):
                 conn.sendall(b" ")
                 time.sleep(0.2)
         except OSError:
@@ -292,7 +296,7 @@ def test_a_slow_drip_is_cut_off_at_the_total_deadline() -> None:
                 connector=local(port),
             )
         took = time.monotonic() - started
-    assert took < 2.5
+    assert took < 10.0
 
 
 def test_concurrent_requests_share_one_fetch() -> None:

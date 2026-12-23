@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,8 +13,10 @@ from typing import Any
 import pytest
 
 from ovenbird.config import Settings
+from ovenbird.configstore import preview
 from ovenbird.configstore.preview import run_open_loop, valid_hours
 from ovenbird.history.packing import pack
+from ovenbird.replay import stepping
 from ovenbird.testing import record_decisions
 
 START = datetime(2026, 11, 10, 0, 0, tzinfo=UTC)
@@ -21,6 +24,7 @@ TICK_S = 60.0
 ROOM = "room_temperature"
 INPUTS = [{"topic": "climate/room", "signal": ROOM, "unit": "°C"}]
 CURVE = [[-10.0, 39.0], [0.0, 34.0], [15.0, 25.0]]
+CPU_BUDGET_S = 10.0
 
 
 def span(ticks: int) -> tuple[float, float]:
@@ -152,21 +156,43 @@ def test_unreadable_rows_are_skipped(
     assert len(result["series"]["at"]) == 59
 
 
-def test_seventy_two_hours_preview_within_five_seconds(
-    tmp_path: Path, make_settings: Callable[..., Settings]
+def test_seventy_two_hours_preview_stays_cheap(
+    tmp_path: Path, make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A 72-hour preview finishes within five seconds."""
+    """A 72-hour preview reads the history twice, steps each tick twice and stays in CPU budget.
+
+    The work is counted, not timed on the wall clock: one window read and one seed
+    read, two controller steps per tick (identity and candidate), and the CPU time of
+    this thread within a generous budget (waiting for a CPU on a loaded machine does
+    not count).
+    """
     settings = make_settings(mqtt_inputs=INPUTS, control_room_signal=ROOM)
     candidate = make_settings(mqtt_inputs=INPUTS, control_room_signal=ROOM, control_comfort_c=22)
     path = tmp_path / "history.db"
     record_decisions(path, settings, 72 * 60)
     config = settings.controller_config()
-    began = time.perf_counter()
+    calls: Counter[str] = Counter()
+
+    def counted[**P, R](name: str, function: Callable[P, R]) -> Callable[P, R]:
+        """Return ``function`` counting its calls under ``name``."""
+
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            """Count the call and run the function."""
+            calls[name] += 1
+            return function(*args, **kwargs)
+
+        return wrapper
+
+    for name in ("decisions_between", "decision_before"):
+        monkeypatch.setattr(preview, name, counted(name, getattr(preview, name)))
+    monkeypatch.setattr(stepping, "step_tick", counted("step_tick", stepping.step_tick))
+    began = time.thread_time()
     result = run_open_loop(path, settings, 1, candidate, lambda _: config, span(72 * 60))
-    took = time.perf_counter() - began
+    cpu = time.thread_time() - began
     assert result["ticks"] == 4320
     assert result["identity_ok"] is True
-    assert took < 5.0, f"{took:.2f} s"
+    assert calls == {"decisions_between": 1, "decision_before": 1, "step_tick": 2 * 4320}
+    assert cpu < CPU_BUDGET_S, f"{cpu:.2f} s CPU"
 
 
 def test_an_empty_history_gives_an_empty_open_loop_run(

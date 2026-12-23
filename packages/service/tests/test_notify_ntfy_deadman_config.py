@@ -33,6 +33,7 @@ SECRETS = (TOPIC, NTFY_TOKEN, DEADMAN, "deadman-secret-uuid", "webhook-secret-id
 ACTOR = Actor("admin from 10.0.0.2", "10.0.0.2")
 PASSWORD = "pw-123"
 MARK = {"X-Ovenbird-Request": "1"}
+POLLS = 1000
 ALL = {
     "notify_ntfy_url": NTFY_URL,
     "notify_ntfy_topic": TOPIC,
@@ -412,7 +413,7 @@ async def test_the_dead_man_loop_pings_at_once_after_a_change(
         assert transport.requests == []
         assert naps == []
         notifier.reconfigure(make_settings(notify_deadman_url=DEADMAN))
-        for _ in range(50):
+        for _ in range(POLLS):
             await asyncio.sleep(0.01)
             if transport.requests:
                 break

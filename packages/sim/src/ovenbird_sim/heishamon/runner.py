@@ -2,9 +2,10 @@
 
 The runner connects with HeishaMon's last will (``LWT`` ``Offline``, retained),
 subscribes to ``<base>/commands/#`` and runs one query cycle every
-``query_interval / speed`` real seconds, anchored to the monotonic clock so a slow
-cycle does not accumulate drift. Brokers other than local ones are refused unless
-explicitly allowed: the simulator must never reach the live HeishaMon's broker.
+``query_interval / speed`` real seconds, anchored to the event loop's clock (the
+monotonic clock, or the harness's virtual time) so a slow cycle does not accumulate
+drift. Brokers other than local ones are refused unless explicitly allowed: the
+simulator must never reach the live HeishaMon's broker.
 
 When the recorded weather runs out (``at_end`` ``stop``, the default) the runner says
 so in one log line, publishes ``LWT`` ``Offline`` (retained) so ovenbird sees the
@@ -26,7 +27,6 @@ import contextlib
 import logging
 import os
 import secrets
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -240,7 +240,8 @@ async def run(
                 )
                 receiver = asyncio.create_task(_receive(client, board))
                 try:
-                    anchor = time.monotonic()
+                    loop = asyncio.get_running_loop()
+                    anchor = loop.time()
                     first = board.cycles
                     while config.duration_s is None or board.elapsed_s < config.duration_s:
                         if weather_ended(board):
@@ -252,7 +253,7 @@ async def run(
                             last_status = board.elapsed_s
                             LOGGER.info("%s", status_line(board))
                         due = anchor + (board.cycles - first) * interval
-                        await asyncio.sleep(max(0.0, due - time.monotonic()))
+                        await asyncio.sleep(max(0.0, due - loop.time()))
                     return FINISHED
                 finally:
                     receiver.cancel()

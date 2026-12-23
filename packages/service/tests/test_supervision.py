@@ -13,6 +13,8 @@ from ovenbird.history import HistoryWriter, Retention, Sample, SampleKind
 from ovenbird.runtime import CRASH_LIMIT, Runtime
 from ovenbird.service import Component, HistoryWriterStoppedError, supervise, watch_history
 
+POLLS = 3000
+
 
 async def test_supervisor_restarts_with_backoff_and_reports_not_live() -> None:
     """A crashing component is restarted until the crash limit, then reported not live."""
@@ -79,7 +81,7 @@ async def test_watch_history_starts_writer_and_fails_when_it_dies(tmp_path: Path
     """The history watcher starts the writer and fails when the writer stops."""
     writer = HistoryWriter(tmp_path / "history.db", Retention(), flush_interval=0.01)
     watcher = asyncio.create_task(watch_history(writer, interval=0.01))
-    for _ in range(200):
+    for _ in range(POLLS):
         if writer.healthy():
             break
         await asyncio.sleep(0.01)
@@ -108,13 +110,13 @@ async def test_supervisor_restarts_a_dead_history_writer(
     monkeypatch.setattr(writer, "run_once", crash_once)
     component = Component("history", functools.partial(watch_history, writer, 0.01))
     task = asyncio.create_task(supervise(component, runtime, Backoff(initial=0.01, cap=0.02)))
-    for _ in range(200):
+    for _ in range(POLLS):
         if writer.healthy():
             break
         await asyncio.sleep(0.01)
     first_thread = writer._thread
     writer.offer(Sample("main/Outside_Temp", "°C", SampleKind.NUMBER, 1.8e9, 3.0, 330.0))
-    for _ in range(300):
+    for _ in range(POLLS):
         if (
             runtime.crashes.get("history")
             and writer.healthy()
