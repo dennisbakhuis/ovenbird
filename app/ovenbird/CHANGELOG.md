@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 - 2026-12-23
+
+- Advanced → Access & API: create and revoke API keys, browse the API, and set up an AI
+  assistant (MCP) with a key of its own.
+- ntfy and the watchdog ping can now be set in Settings → Alerts, each with a test button.
+- More downloads (capture, CSV, diagnostics zip) and installation settings always visible.
+- Help is complete, with a short "?" on every card.
+
 ## 0.9.3 - 2026-12-23
 
 - Failed logins from one IPv6 network count together, and many failed admin logins from

@@ -8,6 +8,7 @@ const COMPONENTS = join(SRC, 'components');
 const LIB = join(SRC, 'lib');
 
 const COMPONENT_FOLDERS = [
+  'access',
   'activity',
   'art',
   'brand',
@@ -32,12 +33,14 @@ const COMPONENT_FOLDERS = [
 ];
 
 const LIB_FOLDERS = [
+  'access',
   'activity',
   'core',
   'help',
   'home',
   'house',
   'i18n',
+  'mcp',
   'notify',
   'pump',
   'replay',

@@ -220,7 +220,7 @@ describe('command details', () => {
       'niet doorgevoerd na 2 pogingen, de pomp meldt 31',
     );
     expect(commandDetailText('defrost: the pump sets its own duty; not sent', say, reason)).toBe(
-      'niet verstuurd: tijdens het ontdooien regelt de pomp zelf de pompsnelheid',
+      'niet verstuurd: tijdens het ontdooien regelt de pomp zelf het pompvermogen',
     );
     expect(commandDetailText('superseded: the controller now wants 30', say, reason)).toBeNull();
   });

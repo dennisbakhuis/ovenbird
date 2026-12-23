@@ -25,11 +25,11 @@ const SECTION_TOPICS: Record<SectionId, HelpTopicId> = {
   alerts: 'settings/notify',
   house: 'settings/house',
   heating: 'settings/curve',
-  sensors: 'settings/room',
+  sensors: 'settings/sensors',
   protection: 'settings/behaviour',
   connections: 'settings/mqtt',
   data: 'data',
-  app: 'settings',
+  app: 'settings/device',
 };
 
 /** The help topic of each Insights tab: Energy has its own, the earlier pages keep theirs. */
@@ -57,6 +57,15 @@ const ADVANCED_TOPICS: Record<AdvancedTab, HelpTopicId> = {
   signals: 'system/signals',
   health: 'system',
   data: 'system/data',
+  access: 'system/access',
+};
+
+/** The help topic of each tab inside Advanced → Access & API; the first is the default. */
+const ACCESS_TOPICS: Record<string, HelpTopicId> = {
+  login: 'system/access',
+  keys: 'system/api-keys',
+  api: 'system/api',
+  mcp: 'system/mcp',
 };
 
 const GUIDE_TOPICS: readonly HelpTopicId[] = ['start', 'switching'];
@@ -69,6 +78,7 @@ const ALL: Record<HelpTopicId, true> = {
   setpoint: true,
   weather: true,
   pump: true,
+  'pump-power': true,
   settings: true,
   boost: true,
   away: true,
@@ -87,9 +97,13 @@ const ALL: Record<HelpTopicId, true> = {
   'settings/ha': true,
   'settings/mqtt': true,
   'settings/notify': true,
+  'settings/watchdog': true,
   'settings/emitter': true,
   'settings/weather': true,
   'settings/versions': true,
+  'settings/device': true,
+  'settings/sensors': true,
+  'settings/installation': true,
   status: true,
   'status/holds': true,
   'status/commands': true,
@@ -102,6 +116,10 @@ const ALL: Record<HelpTopicId, true> = {
   'system/trial': true,
   'system/replay': true,
   'system/data': true,
+  'system/access': true,
+  'system/api-keys': true,
+  'system/api': true,
+  'system/mcp': true,
   more: true,
   house: true,
 };
@@ -116,6 +134,7 @@ const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
   setpoint: '#/insights/why',
   weather: '#/insights/weather',
   pump: '#/insights/pump',
+  'pump-power': '#/settings/stove',
   house: '#/insights/house',
   status: '#/status',
   'status/holds': '#/status/holds',
@@ -134,10 +153,14 @@ const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
   'settings/behaviour': '#/settings/protection',
   'settings/pump-duty': '#/settings/protection',
   'settings/notify': '#/settings/alerts',
+  'settings/watchdog': '#/settings/alerts',
   'settings/ha': '#/settings/connections',
   'settings/mqtt': '#/settings/connections',
   'settings/weather': '#/settings/house',
   'settings/versions': '#/settings/data',
+  'settings/device': '#/settings/app',
+  'settings/sensors': '#/settings/sensors',
+  'settings/installation': '#/settings/connections',
   advanced: '#/advanced',
   system: '#/advanced/health',
   'system/trial': '#/advanced/golive',
@@ -145,6 +168,10 @@ const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
   'system/replay': '#/advanced/replay',
   'system/signals': '#/advanced/signals',
   'system/data': '#/advanced/data',
+  'system/access': '#/advanced/access',
+  'system/api-keys': '#/advanced/access/keys',
+  'system/api': '#/advanced/access/api',
+  'system/mcp': '#/advanced/access/mcp',
   more: '#/more',
 };
 
@@ -194,8 +221,17 @@ export function topicFor(
       return INSIGHT_TOPICS[tabOf(INSIGHT_TABS, location.sub)];
     case 'status':
       return pick(STATUS_TOPICS[tabOf(STATUS_TABS, location.sub)], 'status');
-    case 'advanced':
-      return pick(ADVANCED_TOPICS[tabOf(ADVANCED_TABS, location.sub)], 'system');
+    case 'advanced': {
+      const tab = tabOf(ADVANCED_TABS, location.sub);
+      if (tab === 'access')
+        return pick(
+          Object.hasOwn(ACCESS_TOPICS, location.sub[1] ?? '')
+            ? ACCESS_TOPICS[location.sub[1] as string]!
+            : 'system/access',
+          'system',
+        );
+      return pick(ADVANCED_TOPICS[tab], 'system');
+    }
     case 'setup':
       return 'setup';
     case 'settings': {
@@ -233,6 +269,8 @@ export function isAppRoute(href: string): boolean {
   if (query !== undefined && !/^[\w.%=&:-]*$/.test(query)) return false;
   const segments = path.split('/').filter(Boolean);
   const [first, second, ...rest] = segments;
+  if (first === 'advanced' && second === 'access' && rest.length === 1)
+    return Object.hasOwn(ACCESS_TOPICS, rest[0] ?? '') && rest[0] !== 'login';
   if (!first || rest.length > 0) return false;
   if (first === 'dev-charts' || !ROUTES.includes(first as Route)) return false;
   if (second === undefined) return true;

@@ -66,6 +66,16 @@ export const data = {
   layout_wide: 'Wide',
   exportLayoutHint:
     'Long: one row per value (signal, unit, value; min and max for averages). Wide: one row per time, a column per signal.',
+  exportCarry: 'Start with the value each signal had',
+  exportCarryHint:
+    'Raw resolution only: the first row of each signal is the value it held when the range starts, so the file is complete on its own. Switch off for a daily pull that should not repeat values.',
+  exportCapture: 'Capture file for replay',
+  exportCaptureText:
+    'The stored changes of the range as a capture file (JSONL), the format the replay and simulation tools read. HeishaMon, Home Assistant and MQTT signals only; derived values are left out. Uses the range above.',
+  exportCaptureCarry: 'Start with the value each signal had',
+  exportCaptureCarryHint:
+    'Marks the first line of each signal as retained, as a broker would deliver it, so a replay starts with a full picture.',
+  exportCaptureButton: 'Download the capture file',
   exportFormat: 'Format',
   exportEstimate: 'About {rows} rows, {size} before compression.',
   exportEstimateNone: 'Nothing stored in this range at this resolution.',
@@ -150,4 +160,12 @@ export const data = {
   archiveDeleted: '{period} deleted from the archive.',
   archiveDeleteForbidden: 'Deleting from the archive needs the admin login.',
   archiveDeleteOpen: 'The current month can be deleted once it is frozen.',
+  archiveWhy:
+    'A yearly archive keeps one compact file per month for the long term, while the detailed history is trimmed. It can be downloaded and kept.',
+  exportLead: 'Download signals and history as files.',
+  exportWhy:
+    'Export the recorded data as CSV or JSON for your own analysis or a backup. The files can contain private data about your home, so keep them safe.',
+  storageLead: 'How much room the history takes and how long it is kept.',
+  storageWhy:
+    'History is kept in tiers: fine detail for a short time, coarser detail for longer. This card shows the size and the retention, and lets you compact the file.',
 } as const;

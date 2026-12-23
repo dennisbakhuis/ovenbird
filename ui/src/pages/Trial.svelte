@@ -8,6 +8,7 @@
   import { poll } from '$lib/core/poll.svelte';
   import { untrack } from 'svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Checklist from '$components/trial/Checklist.svelte';
   import Criteria from '$components/trial/Criteria.svelte';
   import ReleaseCard from '$components/trial/ReleaseCard.svelte';
@@ -99,6 +100,9 @@
       testid="trial-checklist-card"
       help="system/trial.checklist"
     >
+      {#snippet actions()}
+        <Why title={t('trialChecklistTitle')}><p>{t('trialChecklistWhy')}</p></Why>
+      {/snippet}
       {#if status.phase === 'loading'}
         <p class="muted">{t('trialLoading')}</p>
       {:else if status.phase === 'failed'}
@@ -122,6 +126,9 @@
       testid="trial-criteria-card"
       help="system/trial.criteria"
     >
+      {#snippet actions()}
+        <Why title={t('trialCriteriaTitle')}><p>{t('trialCriteriaWhy')}</p></Why>
+      {/snippet}
       {#if status.phase === 'loading'}
         <p class="muted">{t('loading')}</p>
       {:else if summary === null}
@@ -139,6 +146,9 @@
       testid="trial-release-card"
       help="system/trial.release"
     >
+      {#snippet actions()}
+        <Why title={t('trialReleaseTitle')}><p>{t('trialReleaseWhy')}</p></Why>
+      {/snippet}
       {#if snapshot.phase === 'loading' || release.phase === 'loading'}
         <p class="muted">{t('loading')}</p>
       {:else}
@@ -158,6 +168,9 @@
       testid="trial-runs-card"
       help="system/trial.runs"
     >
+      {#snippet actions()}
+        <Why title={t('trialRunsTitle')}><p>{t('trialRunsWhy')}</p></Why>
+      {/snippet}
       {#if runs.phase === 'loading'}
         <p class="muted">{t('loading')}</p>
       {:else if runs.phase === 'failed' || runs.data === null}

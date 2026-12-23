@@ -21,8 +21,8 @@ change is validated like an apply (pairing, the ``ha/`` signals still known), au
 without the token, and handed to the connection listeners at once (the HA input
 reconnects) and to the control loop at its next tick. The notification channels
 (:meth:`ConfigManager.set_notify`: the Telegram bot token and chat id, the Home Assistant
-notify service) live in the same table and follow the same path, handed to the notify
-listeners at once.
+notify service, ntfy and the dead-man ping) live in the same table and follow the same
+path, handed to the notify listeners at once.
 
 Modes: the environment's ``control_mode`` is the ceiling. Pause turns an ``auto``
 installation into shadow (the publish guard's :class:`~ovenbird.control.guard.ModeHold`);
@@ -120,10 +120,15 @@ class Actor:
         Audit name (``admin from 192.168.1.20``, the ingress user, ...).
     source_ip
         Client address.
+    budget
+        Principal whose daily operate budget its audit rows count against (the operate
+        token, open access, an API key by id); ``None`` for none (admin, ingress, the
+        service).
     """
 
     name: str
     source_ip: str | None = None
+    budget: str | None = None
 
 
 def diff(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -806,19 +811,21 @@ class ConfigManager:
         return {"config": self.payload()}
 
     def set_notify(self, changes: Mapping[str, Any], actor: Actor) -> dict[str, Any]:
-        """Change the notification channels (Telegram bot token and chat id, HA notify service).
+        """Change the notification channels and the dead-man ping.
 
         The new values are stored, audited (``notify_connection``: the changed fields,
-        the token as ``set``/``unset``, the chat id shortened to its last three
-        characters) and handed to the notify listeners at once; the control loop gets
-        the settings at its next tick. No configuration version is written.
+        every secret as ``set``/``unset``, the chat id shortened to its last three
+        characters) and handed to the notify listeners at once (the notifier takes the
+        channels and retargets the dead-man ping); the control loop gets the settings
+        at its next tick. No configuration version is written.
 
         Parameters
         ----------
         changes
-            ``notify_telegram_token``, ``notify_telegram_chat_id`` and/or
-            ``notify_ha_service``; ``None`` or a blank string removes the stored value,
-            an absent field keeps it.
+            Fields of :data:`~ovenbird.configstore.fields.NOTIFY_FIELDS` (Telegram, the
+            HA notify service, ntfy, the dead-man URL, interval and http switch);
+            ``None`` or a blank string removes the stored value, an absent field keeps
+            it.
         actor
             Who changes them.
 
@@ -853,9 +860,15 @@ class ConfigManager:
             "notify_connection",
             {
                 "changed": changed,
-                "telegram_token": "set" if candidate.get("notify_telegram_token") else "unset",
+                "telegram_token": _set(candidate, "notify_telegram_token"),
                 "telegram_chat_id": chat_hint(candidate.get("notify_telegram_chat_id")),
                 "ha_service": candidate.get("notify_ha_service"),
+                "ntfy_url": candidate.get("notify_ntfy_url"),
+                "ntfy_topic": _set(candidate, "notify_ntfy_topic"),
+                "ntfy_token": _set(candidate, "notify_ntfy_token"),
+                "deadman_url": _set(candidate, "notify_deadman_url"),
+                "deadman_interval_s": settings.notify_deadman_interval_s,
+                "deadman_allow_http": settings.notify_deadman_allow_http,
             },
         )
         self.connection = candidate
@@ -963,7 +976,12 @@ class ConfigManager:
     def audit(self, actor: Actor, action: str, detail: Mapping[str, Any] | None = None) -> None:
         """Append an audit row at the service clock's now and tell the audit listeners."""
         self.store.audit(
-            self.clock().wall.timestamp(), actor.name, action, detail, source_ip=actor.source_ip
+            self.clock().wall.timestamp(),
+            actor.name,
+            action,
+            detail,
+            source_ip=actor.source_ip,
+            budget=actor.budget,
         )
         for listener in self.audit_listeners:
             try:
@@ -1084,14 +1102,43 @@ def _start_off(store: ConfigStore, mode: Mode, now: float) -> None:
         store.runtime_set(MODE_KEY, mode.value)
 
 
+def _set(values: Mapping[str, Any], name: str) -> str:
+    """Return ``set`` or ``unset`` for a secret of the stored connection (audit)."""
+    return "set" if values.get(name) else "unset"
+
+
+FALLBACK_GROUPS: Final = (
+    ("Home Assistant URL", frozenset(CONNECTION_FIELDS)),
+    ("notification", frozenset(NOTIFY_FIELDS)),
+    ("Home Assistant URL and notification", frozenset((*CONNECTION_FIELDS, *NOTIFY_FIELDS))),
+)
+FALLBACK_HINTS: Final = {
+    "Home Assistant URL": (
+        "A URL of another host needs its own token; Home Assistant is reached with the "
+        "installation's connection. Set the URL with its token with PUT api/v1/config/ha"
+    ),
+    "notification": (
+        "The alerts and the dead-man ping use the installation's values; set them again "
+        "in Settings → Alerts (PUT api/v1/config/notify)"
+    ),
+    "Home Assistant URL and notification": (
+        "Set the Home Assistant URL with its token (PUT api/v1/config/ha) and the alerts "
+        "(PUT api/v1/config/notify) again"
+    ),
+}
+
+
 def _stored_connection(
     base: Settings, locked: Mapping[str, Source], connection: Mapping[str, str]
 ) -> tuple[Settings, dict[str, str]]:
     """Return the settings with the stored connection and the part of it that is kept.
 
     An invalid Home Assistant pair (such as a URL of another host without its own token,
-    which never gets the Supervisor token) is dropped on its own, so the broker login and
-    the notification channels stay; only when the rest is invalid too is all of it ignored.
+    which never gets the Supervisor token) or an invalid set of notification channels
+    (such as a stored http dead-man URL the environment no longer allows) is dropped on
+    its own, in that order and then both, so the broker login and the other group stay;
+    only when the rest is invalid too is all of it ignored. The log names the group that
+    was dropped, never a stored value.
 
     Parameters
     ----------
@@ -1113,22 +1160,24 @@ def _stored_connection(
         return _checked(base, locked, {}, connection), dict(connection)
     except ValueError as exc:
         error = exc
-    rest = {name: value for name, value in connection.items() if name not in CONNECTION_FIELDS}
-    if rest != connection:
+    tried: list[dict[str, str]] = []
+    for group, dropped in FALLBACK_GROUPS:
+        rest = {name: value for name, value in connection.items() if name not in dropped}
+        if rest == connection or rest in tried:
+            continue
+        tried.append(rest)
         try:
             settings = _checked(base, locked, {}, rest)
         except ValueError:
-            pass
-        else:
-            LOGGER.warning(
-                "the stored Home Assistant URL (%s) is ignored (%s): a URL of another host "
-                "needs its own token. Home Assistant is reached with the installation's "
-                "connection; the stored broker and notification settings are kept. Set the "
-                "URL with its token with PUT api/v1/config/ha",
-                connection.get("ha_url", "none"),
-                error,
-            )
-            return settings, rest
+            continue
+        LOGGER.warning(
+            "the stored %s settings are ignored (%s); the other stored connection settings "
+            "are kept. %s",
+            group,
+            error,
+            FALLBACK_HINTS[group],
+        )
+        return settings, rest
     LOGGER.critical(
         "the stored connection (Home Assistant, broker) is invalid (%s); it is ignored", error
     )

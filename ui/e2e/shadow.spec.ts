@@ -7,7 +7,7 @@ import { join } from 'node:path';
 test.skip(Boolean(process.env['BASE_URL']), 'the shadow view runs against the mock only');
 
 const SHOTS = process.env['SHADOW_SHOTS'];
-const PHONE_BUDGET = 2500;
+const PHONE_BUDGET = 2700;
 
 async function scenario(context: BrowserContext, value: string, baseURL?: string): Promise<void> {
   await context.addCookies([{ name: 'ovenbird_mock', value, url: baseURL ?? 'http://127.0.0.1' }]);

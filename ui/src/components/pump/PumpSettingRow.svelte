@@ -16,13 +16,14 @@
 
   interface Props {
     setting: PumpSetting;
+    help?: string;
     writable: boolean;
     refusal?: string | null;
     admin: boolean | null;
     onwrite: (id: string, value: number, expect: number | null) => Promise<void>;
   }
 
-  let { setting, writable, refusal = null, admin, onwrite }: Props = $props();
+  let { setting, help, writable, refusal = null, admin, onwrite }: Props = $props();
 
   const locale = $derived(settings.language);
   const label = $derived(tOpt(`pumpSetting_${setting.id}`) ?? humanizeLabel(setting.id));
@@ -139,7 +140,7 @@
   }
 </script>
 
-<div class="row" class:read={!canEdit} data-testid="pump-row-{setting.id}">
+<div class="row" class:read={!canEdit} data-testid="pump-row-{setting.id}" data-help={help}>
   <div class="name">
     <strong>{label}</strong>
     <Why title={label} testid="pump-why-{setting.id}">

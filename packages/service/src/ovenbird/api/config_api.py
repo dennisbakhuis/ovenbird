@@ -3,7 +3,7 @@
 See ``docs/api-v1.md``. Reading is open to every authenticated role; validating and
 previewing need ``operate``; applying, rolling back, exporting, acknowledging a reset,
 changing or testing the Home Assistant or broker connection, changing the notification
-channels and listing the signal candidates need
+channels or the dead-man ping and listing the signal candidates need
 ``admin`` (a test makes the service connect to a URL the client chooses, while a token
 is stored). Handlers run on the event loop, so
 a new configuration reaches the control loop between two ticks without locking; the
@@ -63,6 +63,12 @@ NOTIFY_KEYS: Final = {
     "telegram_token": "notify_telegram_token",
     "telegram_chat_id": "notify_telegram_chat_id",
     "ha_service": "notify_ha_service",
+    "ntfy_url": "notify_ntfy_url",
+    "ntfy_topic": "notify_ntfy_topic",
+    "ntfy_token": "notify_ntfy_token",
+    "deadman_url": "notify_deadman_url",
+    "deadman_interval_s": "notify_deadman_interval_s",
+    "deadman_allow_http": "notify_deadman_allow_http",
 }
 """Body key of ``PUT config/notify`` to the settings field it sets."""
 DEFAULT_VERSIONS: Final = 50
@@ -305,7 +311,7 @@ def build_config_router(
 
     @router.put("/config/notify", **returns(NotifyConnectionResult, encoder=True))
     async def notify_connection(request: Request) -> Json | JSONResponse:
-        """Store the Telegram bot token and chat id and the Home Assistant notify service."""
+        """Store the notification channels (Telegram, HA, ntfy) and the dead-man ping."""
         who = require_role(request, settings, Role.ADMIN, audit)
         body = await read_json(request)
         unknown = sorted(set(body) - set(NOTIFY_KEYS))

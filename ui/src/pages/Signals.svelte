@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import TextInput from '$ui/TextInput.svelte';
   import SignalRow from '$components/activity/SignalRow.svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -93,6 +94,7 @@
   <p class="muted count" aria-live="polite">
     {t('signalCount', { shown: matches.length, total: visible.length })}
   </p>
+  <Why title={t('tab_signals')}><p>{t('signalsWhy')}</p></Why>
 </div>
 
 {#snippet rowList(rows: [string, Signal][])}

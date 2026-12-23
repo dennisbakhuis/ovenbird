@@ -85,6 +85,6 @@ export const topic: HelpTopic = {
       a: 'Zodra de kamer onder de stopdrempel is afgekoeld, gaat de ruimtecorrectie verder met de waarde van voor het vuur, niet met een waarde die door de hete kamer is weggezakt. De stooklijn is weer gewoon.',
     },
   ],
-  related: ['home', 'settings/room', 'setpoint'],
+  related: ['home', 'settings/room', 'pump-power', 'setpoint'],
   aliases: ['kachel', 'houtkachel', 'open haard', 'stove'],
 };

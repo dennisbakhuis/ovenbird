@@ -130,15 +130,16 @@ Two kinds of settings:
 | `OVENBIRD_AUTH` | `on` (default) or `off` for a LAN-only install without any login (below); environment only, never the options file |
 | `OVENBIRD_CONFIG_SEED` | path of the seed file (below) |
 | `OVENBIRD_CONTROL_MODE`, `_ALLOW_COMMANDS`, `_COMMAND_BROKERS`, `_SIMULATION` | the shadow values above |
-| `OVENBIRD_NOTIFY_NTFY_URL` / `_NTFY_TOPIC` / `_NTFY_TOKEN`, `_DEADMAN_URL` | optional alarms and dead-man ping (optional, recommended; topic, token and URL are secrets) |
+| `OVENBIRD_NOTIFY_NTFY_URL` / `_NTFY_TOPIC` / `_NTFY_TOKEN`, `_DEADMAN_URL` / `_DEADMAN_INTERVAL_S` / `_DEADMAN_ALLOW_HTTP` | optional alarms through ntfy and the dead-man ping (optional, recommended; topic, token and URL are secrets); they can also be set in the app (Settings → Alerts), and a variable set here locks the field |
 | `OVENBIRD_NOTIFY_TELEGRAM_TOKEN` / `_TELEGRAM_CHAT_ID`, `_HA_SERVICE` | optional alarm channels Telegram and a Home Assistant notify service (the bot token is a secret); they can also be set in the app, and a variable set here locks the field |
 | `OVENBIRD_LOG_LEVEL` | `INFO` |
 
 Secrets (`mqtt_password`, `ha_token`, `admin_password`, `operate_token`,
 `read_token`, `notify_ntfy_topic`, `notify_ntfy_token`, `notify_telegram_token`, `notify_deadman_url`)
 are never logged and appear as `set`/`unset` in the API. Only the Home Assistant token,
-the broker password and the Telegram bot token can be stored, and only when they are
-entered in the app (below); the others are never stored. Keep them in an env file of mode `0600`
+the broker password, the Telegram bot token, the ntfy topic and token and the dead-man
+URL can be stored, and only when they are entered in the app (below); the others are
+never stored. Keep them in an env file of mode `0600`
 outside the data directory. Leave `OVENBIRD_OPERATE_TOKEN` unset until the HA
 integration needs it. `OVENBIRD_READ_TOKEN` (at least 32 characters, different from the other
 credentials) is the token for a scheduled job that only pulls data (`docs/data-export.md`).
@@ -471,16 +472,19 @@ Every call restarts the automation, so the message is only sent when no call arr
 15 minutes (three missed pings). The second trigger starts the count after a restart of
 Home Assistant, so an ovenbird that was already down is still noticed.
 
-Then point ovenbird at the webhook:
+Then point ovenbird at the webhook. In the app: Settings → Alerts → Watchdog ping, paste
+`http://<home-assistant>:8123/api/webhook/choose-a-long-random-id` as the URL, switch on
+"Allow plain http" (not needed over `https`), save and press "Send test ping". Or set it
+in the environment, which locks the fields in the app:
 
 ```text
 OVENBIRD_NOTIFY_DEADMAN_URL=http://<home-assistant>:8123/api/webhook/choose-a-long-random-id
 OVENBIRD_NOTIFY_DEADMAN_ALLOW_HTTP=true
 ```
 
-The webhook id is the only protection of that address, so treat it as a secret; over
-`https` the second line is not needed. Advanced → Health shows the ping as healthy after
-the first call.
+The webhook id is the only protection of that address, so treat it as a secret (the app
+stores it write-only and never shows it again). Advanced → Health shows the ping as
+healthy after the first call.
 
 What this does not cover: when ovenbird and Home Assistant run on the same host and that
 host goes down, neither can warn you.
@@ -518,6 +522,13 @@ controllers on: ovenbird holds when it sees another writer, but that is a safety
 
 The config store moves to schema 3 (the audit prune trigger). A 0.6.x image refuses a
 `config.db` of schema 3, so a downgrade needs the copy from step 2 as well.
+
+Upgrading to 0.10: the config store moves to schema 4 (the `api_key` table and the
+audit's budget column). A 0.9.x image refuses a `config.db` of schema 4
+(`SchemaTooNewError`), so a downgrade needs the copy from step 2. API keys live in
+`config.db` and so in `config.snapshot.db`: restoring an older copy brings back the keys as
+they were then, including a key revoked after that copy was made. After any restore, check
+Advanced → Access & API → API keys and revoke again what should not be there.
 
 Upgrading to 0.9: see [upgrading-0.9.md](upgrading-0.9.md) (schema 7 to 10, new alarms, the
 Open-Meteo archive, checking the wall-panel detection in Shadow).

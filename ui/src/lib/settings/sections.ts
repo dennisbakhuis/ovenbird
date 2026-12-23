@@ -77,13 +77,52 @@ const FIXED_SECTION: readonly (readonly [string, SectionId])[] = [
   ['command_', 'protection'],
   ['safety_', 'protection'],
   ['notify_', 'alerts'],
+  ['weather_sim_file', 'data'],
   ['weather_', 'house'],
   ['http_', 'connections'],
+  ['trusted_proxies', 'connections'],
+  ['auth', 'connections'],
   ['admin_', 'connections'],
   ['operate_token', 'connections'],
   ['read_token', 'connections'],
   ['ingress', 'connections'],
 ];
+
+/**
+ * The environment and installation options: always listed read-only in their section, with
+ * the variable that sets them. Every other fixed option is a tuning internal (expert view).
+ */
+const INSTALLATION_FIELDS: ReadonlySet<string> = new Set([
+  'allow_commands',
+  'command_brokers',
+  'simulation',
+  'operate_token',
+  'read_token',
+  'auth',
+  'admin_username',
+  'admin_password',
+  'http_host',
+  'http_port',
+  'http_allowed_origins',
+  'trusted_proxies',
+  'ingress',
+  'log_level',
+  'data_dir',
+  'ui_dir',
+  'config_seed',
+  'envelope_rule_installed',
+  'control_mode',
+  'clock_speed',
+  'clock_start',
+  'weather_sim_file',
+]);
+
+/** The installation options that only mean something while the simulation is on. */
+const SIMULATION_FIELDS: ReadonlySet<string> = new Set([
+  'clock_speed',
+  'clock_start',
+  'weather_sim_file',
+]);
 
 /** Fields the schema calls basic that the UI still puts in a section's "more" fold. */
 export const UI_ADVANCED: ReadonlySet<string> = new Set(['control_timezone']);
@@ -125,6 +164,28 @@ export function fixedFields(schema: ConfigSchema, section: SectionId): string[] 
   return schema.groups
     .flatMap((group) => group.fields)
     .filter((id) => isFixed(schema, id) && sectionOfField(schema, id) === section);
+}
+
+/**
+ * Whether a fixed option is shown without expert view: an environment or installation option
+ * (the simulation clock and weather file only while the simulation is on).
+ */
+export function isInstallationField(id: string, simulation: boolean): boolean {
+  return INSTALLATION_FIELDS.has(id) && (simulation || !SIMULATION_FIELDS.has(id));
+}
+
+/**
+ * The fixed fields of a section that the reader sees: all of them in expert view, else the
+ * environment and installation options.
+ */
+export function visibleFixedFields(
+  schema: ConfigSchema,
+  section: SectionId,
+  view: { expert: boolean; simulation: boolean },
+): string[] {
+  return fixedFields(schema, section).filter(
+    (id) => view.expert || isInstallationField(id, view.simulation),
+  );
 }
 
 /**

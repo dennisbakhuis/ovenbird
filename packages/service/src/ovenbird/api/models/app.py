@@ -162,13 +162,24 @@ class CommandsPage(ApiModel):
     commands: list[CommandLogEntry]
 
 
+class AuthMeKey(ApiModel):
+    """The API key a caller of ``auth/me`` authenticated with; never its secret."""
+
+    id: str
+    name: str
+    role: Literal["read", "operate"]
+    purpose: Literal["api", "mcp"]
+    expires_at: str | None
+
+
 class AuthMe(ApiModel):
     """``GET auth/me``: the role of the caller and how it was granted; no secrets."""
 
     role: Literal["read", "operate", "admin"]
-    via: Literal["ingress", "basic", "token", "anonymous", "open"]
+    via: Literal["ingress", "basic", "token", "key", "anonymous", "open"]
     admin_configured: bool
     auth: Literal["on", "off"]
+    key: AuthMeKey | None = absent()
 
 
 class LiveTicket(ApiModel):

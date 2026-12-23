@@ -59,7 +59,12 @@
   $effect(() => {
     void loadAllLanguages().then((all) => (dictionaries = all));
   });
-  const index = $derived(buildIndex(schema, dictionaries, { expert: settings.expert }));
+  const index = $derived(
+    buildIndex(schema, dictionaries, {
+      expert: settings.expert,
+      simulation: config.fields['simulation']?.value === true,
+    }),
+  );
   const hits = $derived(searchSettings(index, query));
   const searching = $derived(query.trim().length >= 2);
   const hitHref = (section: SectionId, field: string | null) =>
@@ -84,6 +89,9 @@
   );
   const notifyChannels = $derived(
     [
+      storedText(config, 'notify_ntfy_url') && config.fields['notify_ntfy_topic']?.value === 'set'
+        ? t('notifyChannel_ntfy')
+        : '',
       config.fields['notify_telegram_token']?.value === 'set' &&
       storedText(config, 'notify_telegram_chat_id')
         ? t('notifyChannel_telegram')

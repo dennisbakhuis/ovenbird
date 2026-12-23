@@ -85,3 +85,40 @@ describe('notifyVerdict with channels', () => {
     });
   });
 });
+
+describe('the mock test of one target', () => {
+  const scenario = parseScenario('');
+  const inputs = {
+    telegramChat: null,
+    haService: null,
+    haReady: false,
+    ntfyServer: 'ntfy.example',
+    deadman: { server: 'hc-ping.com', intervalS: 600 },
+  };
+
+  it('pings the watchdog once and shows it in the deadman status, not as the last test', () => {
+    const before = status('', inputs, 'ping');
+    expect(before.deadman).toMatchObject({ configured: true, pings: 0, interval_s: 600 });
+    expect(before.health?.deadman_state).toBe('waiting');
+    const result = testNotification(NOW, scenario, 'ping', inputs, 'deadman');
+    expect(result.status).toBe(200);
+    const body = result.body as { test: { ok: boolean; channel: string }; status: unknown };
+    expect(body.test).toMatchObject({ ok: true, channel: 'deadman' });
+    const after = body.status as NotificationStatus;
+    expect(after.deadman.pings).toBe(1);
+    expect(after.health?.deadman_state).toBe('ok');
+    expect(after.ntfy.last_test?.channel).toBeUndefined();
+  });
+
+  it('tests only the named channel and refuses one that is not set up', () => {
+    const result = testNotification(NOW, scenario, 'one', inputs, 'ntfy');
+    const body = result.body as { test: { channels: Record<string, unknown>; channel: string } };
+    expect(Object.keys(body.test.channels)).toEqual(['ntfy']);
+    expect(body.test.channel).toBe('ntfy');
+    expect(testNotification(NOW, scenario, 'one', inputs, 'telegram').status).toBe(409);
+    expect(
+      testNotification(NOW, scenario, 'one', { ...inputs, deadman: null }, 'deadman').status,
+    ).toBe(409);
+    expect(testNotification(NOW, scenario, 'one', inputs, 'pager').status).toBe(400);
+  });
+});

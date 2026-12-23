@@ -265,6 +265,10 @@ export const system = {
   aboutSimulationOn: 'yes, clock {speed}× real time',
   diagnosticsDownload: 'Download diagnostics',
   diagnosticsHint: 'For an issue report; passwords, tokens and addresses are left out.',
+  diagnosticsZip: 'Download diagnostics (zip)',
+  diagnosticsItems: 'Journal items per section',
+  diagnosticsZipHint:
+    'The same redacted bundle as a zip with the newest journal items of each section; more items make a bigger file. Administrators only.',
   diagnosticsForbidden: 'Only an administrator can download diagnostics.',
   diagnosticsMissing: 'This service does not offer a diagnostics bundle yet.',
   notifyTestRate: 'Too many tests in a row; wait {s} s.',
@@ -273,4 +277,14 @@ export const system = {
   notifyHealth_untested: 'Not tested',
   notifyHealth_ok: 'Working',
   notifyHealth_failing: 'Failing',
+  healthWhy:
+    'A quick check of every part ovenbird depends on: the broker, the pump, the clock and the data. Anything not green points to the place to look.',
+  signalsWhy:
+    'Every value ovenbird reads, grouped by where it comes from, with its latest value and age. Use the search and the attention filter to find a stale or missing signal.',
+  aboutWhy:
+    'The version of ovenbird, the pump model and where the data is kept. Useful when you ask for help or report a problem.',
+  notifyCardWhy:
+    'Whether ovenbird can reach you: which channels are set up and whether the last message arrived. Set them up under Settings → Alerts & notifications.',
+  safetyNetWhy:
+    'The safety net on the HeishaMon itself. If ovenbird stops, the pump keeps heating on this simple rule and does not stand still.',
 };

@@ -1,10 +1,11 @@
 """The dead-man ping: an HTTP ``GET`` every interval while the service is healthy.
 
 ``OVENBIRD_NOTIFY_DEADMAN_URL`` (``https`` unless ``_DEADMAN_ALLOW_HTTP``) and
-``_INTERVAL_S``. Healthy is what :meth:`ovenbird.trial.supervision.Supervision.healthy_reason`
-says; when the service stops, hangs, loses the pump or stops writing history, the
-pings stop and the external service alerts. The URL never appears in the status or
-the logs (only its host).
+``_INTERVAL_S``, or the same fields set in the app (``PUT api/v1/config/notify``), which
+:meth:`DeadmanPing.retarget` takes without a restart. Healthy is what
+:meth:`ovenbird.trial.supervision.Supervision.healthy_reason` says; when the service
+stops, hangs, loses the pump or stops writing history, the pings stop and the external
+service alerts. The URL never appears in the status or the logs (only its host).
 """
 
 from __future__ import annotations
@@ -48,6 +49,28 @@ class DeadmanPing:
     def configured(self) -> bool:
         """Whether a dead-man URL is configured."""
         return self.url is not None
+
+    def retarget(self, url: str | None, interval_s: float) -> bool:
+        """Take a changed URL or interval; ``True`` when either changed.
+
+        A new URL starts afresh: its pings, last success, error and skip are reset.
+
+        Parameters
+        ----------
+        url
+            The dead-man URL now (``None``: not configured).
+        interval_s
+            Seconds between pings now.
+        """
+        changed = url != self.url or interval_s != self.interval_s
+        if url != self.url:
+            self.url = url
+            self.last_ok = None
+            self.last_error = None
+            self.last_skip = None
+            self.pings = 0
+        self.interval_s = interval_s
+        return changed
 
     def state(self) -> str:
         """Return ``not_configured``, ``skipped``, ``failing``, ``waiting`` or ``ok``."""

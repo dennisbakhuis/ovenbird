@@ -73,12 +73,45 @@ export function rateRefusal(
   return null;
 }
 
-/** The mock's stored notification channels (`PUT config/notify`); the token is write-only. */
+/**
+ * The mock's stored notification channels and watchdog ping (`PUT config/notify`); the bot token,
+ * the ntfy topic and token and the watchdog address are write-only.
+ */
 export interface NotifyConnection {
   telegram_token: string | null;
   telegram_chat_id: string | null;
   ha_service: string | null;
+  ntfy_url: string | null;
+  ntfy_topic: string | null;
+  ntfy_token: string | null;
+  deadman_url: string | null;
+  deadman_interval_s: number | null;
+  deadman_allow_http: boolean | null;
 }
+
+/**
+ * The stored channels a browser starts with: ntfy at ntfy.sh with a topic and a token, and the
+ * watchdog at hc-ping.com (as `GET notifications/status` reports them by default).
+ */
+export const MOCK_NOTIFY: NotifyConnection = {
+  telegram_token: null,
+  telegram_chat_id: null,
+  ha_service: null,
+  ntfy_url: 'https://ntfy.sh',
+  ntfy_topic: 'mock-topic',
+  ntfy_token: 'mock-ntfy-token',
+  deadman_url: 'https://hc-ping.com/mock-check-id',
+  deadman_interval_s: null,
+  deadman_allow_http: null,
+};
+
+/** What a browser starts with under `notify:off`: no ntfy and no watchdog. */
+export const MOCK_NOTIFY_OFF: Partial<NotifyConnection> = {
+  ntfy_url: null,
+  ntfy_topic: null,
+  ntfy_token: null,
+  deadman_url: null,
+};
 
 type Values = Record<string, unknown>;
 
@@ -100,6 +133,12 @@ const NOTIFY_CONNECTION = new Set([
   'notify_telegram_token',
   'notify_telegram_chat_id',
   'notify_ha_service',
+  'notify_ntfy_url',
+  'notify_ntfy_topic',
+  'notify_ntfy_token',
+  'notify_deadman_url',
+  'notify_deadman_interval_s',
+  'notify_deadman_allow_http',
 ]);
 const CONNECTION = new Set([...HA_CONNECTION, ...MQTT_CONNECTION, ...NOTIFY_CONNECTION]);
 /** Fields the dev-stack fixture sets from the environment that the mock leaves editable. */
@@ -194,7 +233,11 @@ export function houseFactsStored(): Values {
   return { house_build_period: '1975_1991', house_occupants: 3 };
 }
 
-export function initialConfigState(now = Date.now(), extra: Values = {}): ConfigState {
+export function initialConfigState(
+  now = Date.now(),
+  extra: Values = {},
+  notify: Partial<NotifyConnection> = {},
+): ConfigState {
   const stored = {
     ...storedOf(base),
     weather_enabled: true,
@@ -211,7 +254,7 @@ export function initialConfigState(now = Date.now(), extra: Values = {}): Config
     stored,
     versions: history(stored, now),
     ha: { url: MOCK_HA_URL, token: MOCK_HA_TOKEN },
-    notify: { telegram_token: null, telegram_chat_id: null, ha_service: null },
+    notify: { ...MOCK_NOTIFY, ...notify },
   };
 }
 
@@ -259,29 +302,57 @@ const NOTIFY_KEY = {
   notify_telegram_token: 'telegram_token',
   notify_telegram_chat_id: 'telegram_chat_id',
   notify_ha_service: 'ha_service',
+  notify_ntfy_url: 'ntfy_url',
+  notify_ntfy_topic: 'ntfy_topic',
+  notify_ntfy_token: 'ntfy_token',
+  notify_deadman_url: 'deadman_url',
+  notify_deadman_interval_s: 'deadman_interval_s',
+  notify_deadman_allow_http: 'deadman_allow_http',
 } as const satisfies Record<string, keyof NotifyConnection>;
+
+/** The write-only notification fields: `GET config` says only `set` or `unset`. */
+const NOTIFY_SECRETS = new Set([
+  'notify_telegram_token',
+  'notify_ntfy_topic',
+  'notify_ntfy_token',
+  'notify_deadman_url',
+]);
+const NOTIFY_DEFAULTS: Partial<Record<keyof typeof NOTIFY_KEY, unknown>> = {
+  notify_deadman_interval_s: 300,
+  notify_deadman_allow_http: false,
+};
 
 function notifyField(state: ConfigState, id: keyof typeof NOTIFY_KEY): ConfigField {
   const raw = state.notify[NOTIFY_KEY[id]];
-  const shown = id === 'notify_telegram_token' ? (raw ? 'set' : 'unset') : raw;
+  const has = raw !== null && raw !== undefined;
+  const secret = NOTIFY_SECRETS.has(id);
+  const dflt = NOTIFY_DEFAULTS[id] ?? null;
   return {
-    value: shown,
-    source: raw ? 'store' : 'default',
+    value: secret ? (has ? 'set' : 'unset') : has ? raw : dflt,
+    source: has ? 'store' : 'default',
     locked: false,
-    stored: raw ? (id === 'notify_telegram_token' ? 'set' : raw) : null,
-    default: null,
+    stored: has ? (secret ? 'set' : raw) : null,
+    default: dflt,
   };
 }
 
-/** What the environment sets under `notify:env`: the Telegram channel (fake values). */
+/**
+ * What the environment sets under `notify:env`: the Telegram channel and a Home Assistant webhook
+ * as the watchdog over plain http (fake values).
+ */
 export const MOCK_ENV_NOTIFY = {
   notify_telegram_token: 'set',
   notify_telegram_chat_id: '-1001234567890',
+  notify_deadman_url: 'set',
+  notify_deadman_allow_http: true,
 } as const;
 
+/** The host of the watchdog address the environment sets under `notify:env`. */
+export const MOCK_ENV_DEADMAN_HOST = 'homeassistant.local';
+
 /**
- * The configuration document with the Telegram channel set by the environment (locked, winning
- * over a stored value) under `notify:env`.
+ * The configuration document with the Telegram channel and the watchdog set by the environment
+ * (locked, winning over a stored value) under `notify:env`.
  */
 export function withNotifyEnv(doc: ConfigDoc, env: boolean): ConfigDoc {
   if (!env) return doc;
@@ -1221,49 +1292,118 @@ export function setConnection(
 const TELEGRAM_TOKEN_RE = /^[0-9]{1,20}:[A-Za-z0-9_-]{20,128}$/;
 const TELEGRAM_CHAT_RE = /^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$/;
 const HA_SERVICE_RE = /^notify\.[a-z0-9_]{1,128}$/;
+const NTFY_TOPIC_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const NOTIFY_BODY_KEYS = {
   telegram_token: 'notify_telegram_token',
   telegram_chat_id: 'notify_telegram_chat_id',
   ha_service: 'notify_ha_service',
+  ntfy_url: 'notify_ntfy_url',
+  ntfy_topic: 'notify_ntfy_topic',
+  ntfy_token: 'notify_ntfy_token',
+  deadman_url: 'notify_deadman_url',
+  deadman_interval_s: 'notify_deadman_interval_s',
+  deadman_allow_http: 'notify_deadman_allow_http',
 } as const;
+type NotifyKey = keyof typeof NOTIFY_BODY_KEYS;
+/** The body keys the environment sets under `notify:env` (see `MOCK_ENV_NOTIFY`). */
+const ENV_NOTIFY_KEYS: ReadonlySet<NotifyKey> = new Set([
+  'telegram_token',
+  'telegram_chat_id',
+  'deadman_url',
+  'deadman_allow_http',
+]);
+
+function urlOf(text: string): URL | null {
+  try {
+    return new URL(text);
+  } catch {
+    return null;
+  }
+}
+
+/** The service's check of one text value: null when it passes. */
+function textProblem(key: NotifyKey, text: string): string | null {
+  switch (key) {
+    case 'telegram_token':
+      return TELEGRAM_TOKEN_RE.test(text) ? null : 'invalid';
+    case 'telegram_chat_id':
+      return TELEGRAM_CHAT_RE.test(text) ? null : 'invalid';
+    case 'ha_service':
+      return HA_SERVICE_RE.test(text) ? null : 'invalid';
+    case 'ntfy_topic':
+      return NTFY_TOPIC_RE.test(text) ? null : 'invalid';
+    case 'ntfy_url':
+    case 'deadman_url': {
+      const url = urlOf(text);
+      const ok =
+        url !== null &&
+        ['http:', 'https:'].includes(url.protocol) &&
+        url.hostname !== '' &&
+        !url.username &&
+        !url.password &&
+        !/\s/.test(text) &&
+        (key === 'deadman_url' || (!url.search && !url.hash));
+      return ok ? null : 'invalid';
+    }
+    default:
+      return null;
+  }
+}
 
 /**
- * `PUT api/v1/config/notify`: store the notification channels (the token stays write-only), refusing
- * what the service refuses: an unknown key (400), a locked field, a value of the wrong type or
- * form, a token without chat id or the reverse (counting what the environment sets) and no change.
- * `envTelegram` is true under `notify:env`: the token and the chat id are then locked.
+ * `PUT api/v1/config/notify`: store the notification channels and the watchdog ping (the secrets
+ * stay write-only), refusing what the service refuses: an unknown key (400), a locked field, a
+ * value of the wrong type, form or range, a token without chat id (or an ntfy server without its
+ * topic) or the reverse (counting what the environment sets), a plain http watchdog address
+ * without allowing http, and no change. `env` is true under `notify:env`: the Telegram pair, the
+ * watchdog address and its http switch are then locked.
  */
 export function setNotify(
   state: ConfigState,
   body: Record<string, unknown>,
   paused: boolean,
-  envTelegram = false,
+  env = false,
 ): { status: number; body: unknown } {
   const keys = Object.keys(body);
   if (keys.length === 0 || keys.some((key) => !(key in NOTIFY_BODY_KEYS)))
     return {
       status: 400,
-      body: { detail: 'body must have telegram_token, telegram_chat_id and/or ha_service' },
+      body: { detail: `body must have any of ${Object.keys(NOTIFY_BODY_KEYS).join(', ')}` },
     };
   const errors: ValidationIssue[] = [];
-  const issue = (field: string, code: string, message: string): ValidationIssue => ({
-    field,
-    code,
-    message,
-    params: {},
-  });
-  const next = { ...state.notify };
-  for (const key of keys as (keyof typeof NOTIFY_BODY_KEYS)[]) {
+  const issue = (
+    field: string,
+    code: string,
+    message: string,
+    params: Record<string, unknown> = {},
+  ): ValidationIssue => ({ field, code, message, params });
+  const next: NotifyConnection = { ...state.notify };
+  for (const key of keys as NotifyKey[]) {
     const field = NOTIFY_BODY_KEYS[key];
     const value = body[key];
-    const lockedByEnv = envTelegram && key !== 'ha_service';
-    if (lockedByEnv) {
-      errors.push({
-        field,
-        code: 'locked',
-        message: `${field} is set by ${schema.fields[field]?.env}`,
-        params: { source: 'env', env: schema.fields[field]?.env },
-      });
+    if (env && ENV_NOTIFY_KEYS.has(key)) {
+      errors.push(
+        issue(field, 'locked', `${field} is set by ${schema.fields[field]?.env}`, {
+          source: 'env',
+          env: schema.fields[field]?.env,
+        }),
+      );
+      continue;
+    }
+    if (key === 'deadman_allow_http') {
+      if (value !== null && typeof value !== 'boolean')
+        errors.push(issue(field, 'type', `${field} must be true or false`));
+      else next.deadman_allow_http = value;
+      continue;
+    }
+    if (key === 'deadman_interval_s') {
+      if (value !== null && (typeof value !== 'number' || !Number.isFinite(value)))
+        errors.push(issue(field, 'type', `${field} must be a number of seconds`));
+      else if (value !== null && value < 60)
+        errors.push(issue(field, 'below_min', `${field} is below 60`, { min: 60 }));
+      else if (value !== null && value > 3600)
+        errors.push(issue(field, 'above_max', `${field} is above 3600`, { max: 3600 }));
+      else next.deadman_interval_s = value;
       continue;
     }
     const numberOk = key === 'telegram_chat_id' && typeof value === 'number';
@@ -1271,39 +1411,44 @@ export function setNotify(
       errors.push(issue(field, 'type', `${field} must be a string`));
       continue;
     }
-    const text = value === null ? null : String(value).trim() || null;
-    const pattern =
-      key === 'telegram_token'
-        ? TELEGRAM_TOKEN_RE
-        : key === 'telegram_chat_id'
-          ? TELEGRAM_CHAT_RE
-          : HA_SERVICE_RE;
-    if (text && !pattern.test(text)) errors.push(issue(field, 'invalid', `${field} is not valid`));
+    let text = value === null ? null : String(value).trim() || null;
+    if (text && key === 'ntfy_url') text = text.replace(/\/+$/, '');
+    if (text && textProblem(key, text))
+      errors.push(issue(field, 'invalid', `${field} is not valid`));
     next[key] = text;
   }
-  const hasToken = envTelegram || next.telegram_token !== null;
-  const hasChat = envTelegram || next.telegram_chat_id !== null;
-  if (errors.length === 0 && hasToken && !hasChat)
+  const pairs: [boolean, boolean, string, string][] = [
+    [
+      env || next.telegram_token !== null,
+      env || next.telegram_chat_id !== null,
+      'notify_telegram_token',
+      'notify_telegram_chat_id',
+    ],
+    [next.ntfy_url !== null, next.ntfy_topic !== null, 'notify_ntfy_url', 'notify_ntfy_topic'],
+  ];
+  for (const [first, second, firstId, secondId] of pairs) {
+    if (errors.length > 0) break;
+    if (first && !second)
+      errors.push(issue(secondId, 'missing', `${firstId} is set but ${secondId} is missing`));
+    else if (second && !first)
+      errors.push(issue(firstId, 'missing', `${secondId} is set but ${firstId} is missing`));
+  }
+  if (
+    errors.length === 0 &&
+    !env &&
+    next.deadman_url?.startsWith('http:') &&
+    next.deadman_allow_http !== true
+  )
     errors.push(
       issue(
-        'notify_telegram_chat_id',
-        'missing',
-        'notify_telegram_token is set but the chat id is missing',
-      ),
-    );
-  if (errors.length === 0 && hasChat && !hasToken)
-    errors.push(
-      issue(
-        'notify_telegram_token',
-        'missing',
-        'notify_telegram_chat_id is set but the token is missing',
+        'notify_deadman_url',
+        'https_required',
+        'the dead-man URL must be https unless notify_deadman_allow_http is on',
       ),
     );
   if (
     errors.length === 0 &&
-    next.telegram_token === state.notify.telegram_token &&
-    next.telegram_chat_id === state.notify.telegram_chat_id &&
-    next.ha_service === state.notify.ha_service
+    (Object.keys(next) as (keyof NotifyConnection)[]).every((k) => next[k] === state.notify[k])
   )
     errors.push({ field: null, code: 'no_change', message: 'nothing changed', params: {} });
   if (errors.length > 0) return refused(errors);

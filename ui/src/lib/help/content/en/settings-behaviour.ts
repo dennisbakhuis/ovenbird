@@ -65,5 +65,5 @@ export const topic: HelpTopic = {
       a: 'A cap on commands to the pump per day, 150 by default with 10 kept for safety. [Commands](#/status/commands) shows how much is used today.',
     },
   ],
-  related: ['settings/curve', 'status/commands', 'setpoint'],
+  related: ['settings/curve', 'settings/pump-duty', 'status/commands', 'setpoint'],
 };

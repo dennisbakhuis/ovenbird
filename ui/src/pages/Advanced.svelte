@@ -27,6 +27,7 @@
     replay: retrying(() => import('./Replay.svelte')),
     signals: retrying(() => import('./Signals.svelte')),
     data: retrying(() => import('./Data.svelte')),
+    access: retrying(() => import('./Access.svelte')),
   };
   const loadTiles = retrying(() => import('./SystemTiles.svelte'));
 

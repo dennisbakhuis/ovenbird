@@ -22,6 +22,7 @@ type TrialStateName = Literal["no_trial", "running", "ended_early", "complete", 
 type EnvelopeStateName = Literal["not_declared", "declared", "recorded", "proven"]
 type NotifyStateName = Literal["not_configured", "untested", "ok", "failing"]
 type NotifyChannelName = Literal["ntfy", "telegram", "home_assistant"]
+type NotifyTestTarget = Literal["ntfy", "telegram", "home_assistant", "deadman"]
 type CaptureRefusalName = Literal["controlling", "in_use", "in_progress"]
 type ReleaseOutcomeName = Literal["running", "ok", "incomplete", "interrupted"]
 type ReleaseItemStatusName = Literal[
@@ -347,9 +348,10 @@ class ChannelTest(ApiModel):
 
 
 class NotifyTest(ApiModel):
-    """The outcome of a test notification; ``channels`` per configured channel.
+    """The outcome of a test notification or dead-man ping; ``channels`` per channel tried.
 
-    ``channels`` is absent in a test kept from before there were several channels.
+    ``channels`` is absent in a test kept from before there were several channels and in
+    a dead-man test; ``channel`` names the one target of a test that asked for one.
     """
 
     at: str
@@ -357,6 +359,7 @@ class NotifyTest(ApiModel):
     error: str | None
     by: str | None
     channels: dict[NotifyChannelName, ChannelTest] = absent()
+    channel: NotifyTestTarget = absent()
 
 
 class Delivery(ApiModel):

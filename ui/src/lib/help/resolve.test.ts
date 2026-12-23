@@ -42,6 +42,11 @@ describe('help topic resolution', () => {
     expect(at('#/advanced/signals')).toBe('system/signals');
     expect(at('#/advanced/health')).toBe('system');
     expect(at('#/advanced/data')).toBe('system/data');
+    expect(at('#/advanced/access')).toBe('system/access');
+    expect(at('#/advanced/access/keys')).toBe('system/api-keys');
+    expect(at('#/advanced/access/api')).toBe('system/api');
+    expect(at('#/advanced/access/mcp')).toBe('system/mcp');
+    expect(at('#/advanced/access/unknown')).toBe('system/access');
     expect(at('#/setup')).toBe('setup');
   });
 
@@ -62,11 +67,11 @@ describe('help topic resolution', () => {
       alerts: 'settings/notify',
       house: 'settings/house',
       heating: 'settings/curve',
-      sensors: 'settings/room',
+      sensors: 'settings/sensors',
       protection: 'settings/behaviour',
       connections: 'settings/mqtt',
       data: 'data',
-      app: 'settings',
+      app: 'settings/device',
     };
     for (const [section, topic] of Object.entries(topics))
       expect(at(`#/settings/${section}`), section).toBe(topic);
@@ -84,7 +89,7 @@ describe('help topic resolution', () => {
 
   it('lists every topic once and knows their pages, files and links', () => {
     expect(new Set(HELP_TOPICS).size).toBe(HELP_TOPICS.length);
-    expect(HELP_TOPICS).toHaveLength(42);
+    expect(HELP_TOPICS).toHaveLength(51);
     expect(isHelpTopic('settings/pump-duty')).toBe(true);
     expect(isHelpTopic('toString')).toBe(false);
     expect(pageTopic('settings/pump-duty')).toBe('settings');
@@ -102,6 +107,9 @@ describe('help topic resolution', () => {
       'dayshift',
       'starts-alarm',
       'advanced',
+      'pump-power',
+      'settings/watchdog',
+      'settings/installation',
     ];
     for (const id of HELP_TOPICS.filter(isPageTopic)) {
       const href = hrefFor(id);
@@ -140,6 +148,9 @@ describe('help topic resolution', () => {
     expect(isAppRoute('#/insights/why?range=7d')).toBe(true);
     expect(isAppRoute('#/advanced/golive')).toBe(true);
     expect(isAppRoute('#/setup')).toBe(true);
+    expect(isAppRoute('#/advanced/access/keys')).toBe(true);
+    expect(isAppRoute('#/advanced/access/nope')).toBe(false);
+    expect(isAppRoute('#/advanced/health/keys')).toBe(false);
     expect(isAppRoute('#/pump')).toBe(false);
     expect(isAppRoute('#/system/signals')).toBe(false);
     expect(isAppRoute('#/home/x')).toBe(false);

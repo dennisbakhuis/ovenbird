@@ -89,4 +89,16 @@ export const shadow: Record<keyof typeof en, string> = {
   shadowExplainRemove: 'Markering weghalen',
   shadowExplainForbidden: 'Alleen een beheerder kan verschillen markeren.',
   shadowExplainFailed: 'De markering kon niet worden opgeslagen. Probeer het opnieuw.',
+  shadowSummaryLead: 'Hoe goed ovenbird en de andere regeling het eens zijn in deze periode.',
+  shadowSummaryWhy:
+    'Schaduw vergelijkt wat ovenbird zou instellen met wat de andere regeling echt instelde. Een klein gemiddelde en weinig uren boven de grens betekent dat ovenbird veilig kan overnemen.',
+  shadowChartLead: 'De twee watertemperaturen in de tijd, en het verschil ertussen.',
+  shadowChartWhy:
+    'De lijn van ovenbird tegenover de lijn van de andere regeling. Waar ze uit elkaar lopen staat het verschil aangegeven, zodat je ziet wanneer en hoever ze verschilden.',
+  shadowEpisodesLead: 'De langste periodes waarin de twee het oneens waren.',
+  shadowEpisodesWhy:
+    'Een periode is een tijd waarin het verschil boven de grens bleef. Bekijk de grootste om te leren waarom ovenbird anders koos.',
+  shadowDaysLead: 'Dezelfde vergelijking, dag voor dag.',
+  shadowDaysWhy:
+    'Eén rij per dag met het gemiddelde en grootste verschil en de uren boven de grens. Een dag met een hoge waarde verdient een nadere blik.',
 };

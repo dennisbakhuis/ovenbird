@@ -8,6 +8,7 @@
   import ActionRow from '$ui/ActionRow.svelte';
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
@@ -79,7 +80,16 @@
   }
 </script>
 
-<Card title={t('storageTitle')} icon="cpu" testid="storage-card" help="system/data.storage">
+<Card
+  title={t('storageTitle')}
+  subtitle={t('storageLead')}
+  icon="cpu"
+  testid="storage-card"
+  help="system/data.storage"
+>
+  {#snippet actions()}
+    <Why title={t('storageTitle')}><p>{t('storageWhy')}</p></Why>
+  {/snippet}
   {#if phase === 'loading' && !storage}
     <p class="muted">{t('loading')}</p>
   {:else if phase === 'failed' && !storage}

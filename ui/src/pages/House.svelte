@@ -18,7 +18,7 @@
 </script>
 
 <h1>{t('houseTitle')}</h1>
-<p class="lead muted">{t('houseLead')}</p>
+<p class="lead muted" data-help="house.basics">{t('houseLead')}</p>
 
 <div class="grid" data-testid="house-page">
   <HouseBasics />

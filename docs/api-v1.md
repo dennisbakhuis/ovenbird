@@ -9,11 +9,13 @@ every controller command. State-changing endpoints: the configuration (`config/v
 `config/preview`, `PUT config`, `config/rollback`, `config/reset-ack`), the mode
 (`control/pause`, `control/resume`), wood-stove mode (`control/stove`), boost and away
 (`control/boost`, `control/away`), `control/release-hold`, `pump/settings/{id}`, `pump/actions/{id}`, release control (`control/release`,
-`control/snapshot`), `shadow/episodes/explain`, `notifications/test` and starting or
-cancelling a replay (`replay`, `replay/{id}/cancel`).
+`control/snapshot`), `shadow/episodes/explain`, `notifications/test`, starting or
+cancelling a replay (`replay`, `replay/{id}/cancel`) and making or revoking an API key
+(`POST auth/keys`, `DELETE auth/keys/{id}`).
 The response bodies are also described in `docs/openapi.json`, generated from the
 service's response models (`make api-schema`); the UI's TypeScript types are generated
 from it (`npm --prefix ui run api-types`), and `make api-check` fails when either is stale.
+The running service serves the same document at `GET api/v1/openapi.json` (read).
 Default time windows end at the service clock's "now" (the simulated time when the dev
 stack runs a scaled clock) and are `[from, to)`.
 
@@ -21,8 +23,8 @@ stack runs a scaled clock) and are `[from, to)`.
 
 | Role | How | May |
 |---|---|---|
-| read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except the nine admin-only ones: `config/export`, `config/signals`, `audit`, `diagnostics`, `export/archive`, `archive/months/{month}`, `archive/years/{year}`, `archive/seasons/{season}` and `system/heishamon/settings` |
-| operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic) | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
+| read | any authenticated request, or `Authorization: Bearer <OVENBIRD_READ_TOKEN>` (environment only, at least 32 characters, different from the operate token and the admin password, constant-time compare, same lockout as Basic; reads only, for a data-pulling job), or `Authorization: Bearer <read API key>` (made in the app, see [API keys](#api-keys)); without `OVENBIRD_ADMIN_PASSWORD` a loopback-only service serves requests without credentials as read | every `GET` except the ten admin-only ones: `auth/keys`, `config/export`, `config/signals`, `audit`, `diagnostics`, `export/archive`, `archive/months/{month}`, `archive/years/{year}`, `archive/seasons/{season}` and `system/heishamon/settings` |
+| operate | `Authorization: Bearer <OVENBIRD_OPERATE_TOKEN>` (environment only, at least 32 characters, constant-time compare, same lockout as Basic), or `Authorization: Bearer <operate API key>` | read + `POST config/validate`, `POST config/preview`, `POST replay`, `POST replay/{id}/cancel`, `POST control/pause`, `POST control/resume`, `POST control/stove`, `POST`/`DELETE control/boost`, `PUT`/`DELETE control/away`, `POST notifications/test` |
 | admin | HTTP Basic admin credentials, or a request from the Home Assistant ingress proxy (the app panel is admin-only), or with `OVENBIRD_AUTH=off` any request from a local-network client | everything |
 
 With `OVENBIRD_AUTH=off` (a LAN-only install, never port-forwarded; see `docs/deploy.md`)
@@ -35,6 +37,23 @@ header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `X-Forwarded-Host`) from a 
 `OVENBIRD_TRUSTED_PROXIES` gets `403` (the detail names the setting), since a proxy's own
 private address would otherwise make a public route local. The request rules, the Origin
 check and the security headers below still apply.
+
+With authentication off an API key only ever **caps** the role, never widens it. These
+network checks come first; then:
+
+| The request carries | It is served as |
+|---|---|
+| no `Authorization` header | admin (`via` `open`), as above |
+| `Bearer <valid API key>` | exactly the key's role (`read` or `operate`, `via` `key`); an admin action gets `403` |
+| `Bearer <wrong, expired or revoked key>` | `401` with `WWW-Authenticate: Bearer realm="ovenbird", error="invalid_token"`, counted toward the lockout like a wrong token (`429` once locked); never a fallback to admin |
+| a well-formed `Basic <base64 user:password>` | the header is ignored, as before: admin (`via` `open`). There is no admin password with authentication off, so there is nothing to check it against |
+| anything else that is not blank (another scheme, a malformed `Bearer`, a bare `ovb_…` without a scheme, a malformed `Basic`) | `401` with the same `Bearer` challenge, counted toward the lockout; never a fallback to admin. A blank header is the same as none |
+
+The environment tokens cannot be set with authentication off (the service refuses to
+start), so the only bearer credentials there are API keys. A WebSocket pass bought with a key
+(`POST live/ticket` with the key) keeps the key's role, ends at the key's expiry like a
+connection opened with the key, and dies with the key; any other pass is ignored and the
+handshake is served as open admin.
 
 The client address is the connection's peer. Only for a peer in `OVENBIRD_TRUSTED_PROXIES`
 (CIDRs, empty by default) it is the right-most `X-Forwarded-For` hop that is not itself a
@@ -55,15 +74,17 @@ that is locked, is the configured admin username or has used up its free attempt
 until its failures lapse (15 minutes); a new unprotected key is then not tracked. The
 configured admin username is always counted on its own. A locked Basic login gets `429`
 even with the right password, so the lockout never tells a right password from a wrong one.
-A valid bearer token (operate or read) is always served; wrong tokens are counted by their
-keyed fingerprint and, past 32 per source, under the overflow key. A username is never
+A valid bearer token (operate or read) or API key is always served; wrong tokens and keys
+are counted by their keyed fingerprint and, past 32 per source, under the overflow key
+(one shared counter for tokens and keys: a guess is a guess, whatever it guesses). A username is never
 locked out across sources (anyone could then lock the admin out); instead, when the admin
 username fails from 20 or more sources within an hour, the service logs one warning per
 hour that someone may be guessing the password.
 
 Wrong credentials or a wrong token get `401` (`429` while locked out, see the service
 README); a role that is too low gets `403` (for admin actions without a configured admin
-password outside ingress: `403` "this action requires OVENBIRD_ADMIN_PASSWORD").
+password outside ingress, with authentication on: `403` "this action requires
+OVENBIRD_ADMIN_PASSWORD").
 
 The `401` carries the Basic challenge (`WWW-Authenticate`) except for background loads a
 browser makes on its own (`Sec-Fetch-Dest` `image`, `font`, `manifest`, `websocket`, `audio`,
@@ -79,9 +100,11 @@ pass. A pass works for one handshake within 30 s; an unknown, used or expired pa
 back to the normal login check. The Origin check applies as well. At most 32 live
 connections are served in all: 4 slots are kept for the admin role and 4 more for operate,
 so the read role gets at most 24. Below admin (and with authentication off) one source and
-one principal hold at most 8 each; a bearer token is one principal wherever it connects
-from, a pass counts under the principal that fetched it. A handshake over a limit is closed
-with `1013`. Every connection is closed with `4000` ("connection lifetime reached") after
+one principal hold at most 8 each; a bearer token, and each API key, is one principal
+wherever it connects from, a pass counts under the principal that fetched it. A handshake
+over a limit is closed with `1013`. Revoking an API key closes the live connections opened
+with it (or with a pass it fetched) with `4001` ("access revoked") and drops its
+outstanding passes. Every connection is closed with `4000` ("connection lifetime reached") after
 at most an hour (a little less, at random); the UI reconnects at once.
 
 Every non-`GET` request must pass, in this order (also behind ingress):
@@ -100,10 +123,13 @@ Every non-`GET` request must pass, in this order (also behind ingress):
 Refused state-changing requests are audited (`auth_refused`, at most 5 per source and
 principal a minute and 1000 a day in total). Rows of the actions the operate role can
 trigger (pause, resume, stove, boost, away, notification test) are kept to 500 a day for the
-operate token and 500 a day for open access, each counted over every address it uses; the
-admin login and ingress have no budget. Rows over a budget are dropped (the action still
-runs). The audit actor is `admin from <ip>`,
-`operate token from <ip>`, `open access from <ip>` (authentication off), or under
+operate token, 500 a day for open access and 500 a day for each API key, each counted over
+every address it uses; the admin login and ingress have no budget. The budget follows what
+authenticated the request (an API key by its id), never the text of the audit actor, so an
+admin user name that reads like a key never counts against one. Rows over a budget are
+dropped (the action still runs). The audit actor is `admin from <ip>`,
+`operate token from <ip>`, `read token from <ip>`, `key <name> from <ip>` (an API key),
+`open access from <ip>` (authentication off), or under
 ingress `<X-Remote-User-Name> (Home Assistant via ingress)` (the header is trusted only
 from the ingress source; without it `ingress (Home Assistant admin)`).
 
@@ -117,9 +143,17 @@ outside ingress) and `X-Content-Type-Options: nosniff`.
 {"role": "operate", "via": "token", "admin_configured": true, "auth": "on"}
 ```
 
+A caller with an API key also gets `key` (absent for every other caller):
+
+```json
+{"role": "read", "via": "key", "admin_configured": true, "auth": "off",
+ "key": {"id": "Xb3k...", "name": "MCP laptop", "role": "read", "purpose": "mcp",
+         "expires_at": "2027-03-23T10:00:00Z"}}
+```
+
 The role of the caller (`read`, `operate`, `admin`) and how it was granted (`ingress`,
-`basic`, `token` for either bearer token, `anonymous` for a loopback service without a
-password, `open` with authentication off); `admin_configured` is whether an admin login
+`basic`, `token` for either environment token, `key` for an API key, `anonymous` for a
+loopback service without a password, `open` with authentication off); `admin_configured` is whether an admin login
 exists (or ingress, or authentication is off); `auth` is `on`, or `off` with
 `OVENBIRD_AUTH=off` (the UI then warns that anyone on the network can control the pump). No secret
 is returned; sent with `Cache-Control: no-store`. The UI loads it at start and after a
@@ -135,10 +169,101 @@ request.
 A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 `Cache-Control: no-store`.
 
+## API keys
+
+Named bearer keys made and revoked in the app (Advanced → Access & API), next to the two
+environment tokens. A key has the role `read` or `operate`, never `admin`; a purpose `api` or
+`mcp` (for an AI assistant through [the MCP server](mcp.md); the purpose only changes the help
+the app shows); and an optional expiry in whole days (1 to 3650). It is sent like a token:
+`Authorization: Bearer ovb_...`.
+
+- **The secret** is `ovb_` and 43 URL-safe characters (256 random bits). It is in the answer
+  to `POST auth/keys` and nowhere else, ever: `config.db` keeps only its SHA-256 and its first
+  8 characters (`prefix`, to recognise it). It is never logged, never in an audit row, the
+  configuration export, a seed, the diagnostics bundle or any `GET`.
+- **Checking a key** never reads the database: the service hashes the presented token and
+  looks the digest up in memory (constant-time compare of the digest). A key that has expired
+  or is revoked is refused (`401`).
+- **Revoking** takes effect before `DELETE` answers: the next request with the key gets `401`,
+  its live connections close with `4001`, its WebSocket passes are dropped. The row stays,
+  listed as `revoked` (the newest 100 revoked keys are listed); a revocation cannot be undone.
+- **At most 32 keys** are not revoked at a time (an expired key keeps its slot and its name
+  until it is revoked). The name is 1 to 64 printable characters without leading or trailing
+  spaces and without ` from ` (any case), so the audit actor `key <name> from <ip>` reads one
+  way; it is unique among the keys that are not revoked, compared after Unicode
+  normalisation (NFKC) and case folding (`Straße` and `STRASSE` are the same name).
+- **Last used** (time and client address) is written at most once a minute per key.
+- Making and revoking a key need **admin** and are audited (`key_create`, `key_revoke`, with
+  the id, name, role, purpose, prefix and expiry). What a key does is audited as
+  `key <name> from <ip>`, and each operate key has its own daily budget of audit rows.
+
+Refusals answer `{"detail": {"code": "<code>", "message": "<text>"}}`:
+
+| Status | `code` | When |
+|---|---|---|
+| 422 | `unknown_field` | a field other than `name`, `role`, `purpose`, `expires_in_days` |
+| 422 | `name_invalid` | name empty, longer than 64, padded with spaces, not printable, or containing ` from ` |
+| 422 | `role_invalid` | role not `read` or `operate` (there are no admin keys) |
+| 422 | `purpose_invalid` | purpose not `api` or `mcp` |
+| 422 | `expiry_invalid` | `expires_in_days` not a whole number from 1 to 3650 or `null` |
+| 409 | `name_taken` | a key that is not revoked has this name (ignoring case and Unicode composition) |
+| 409 | `key_limit` | 32 keys are not revoked |
+| 404 | `not_found` | no key with this id |
+| 409 | `revoked` | the key is already revoked |
+
+### `GET api/v1/auth/keys` (admin)
+
+```json
+{
+  "keys": [
+    {"id": "Xb3kq0Jm9sT1aZ7c", "name": "MCP laptop", "role": "read", "purpose": "mcp",
+     "prefix": "ovb_Q2xa", "state": "active",
+     "created_at": "2026-12-23T10:00:00Z", "created_by": "open access from 192.168.1.20",
+     "expires_at": "2027-03-23T10:00:00Z",
+     "last_used_at": "2026-12-23T10:05:12Z", "last_used_from": "192.168.1.31",
+     "revoked_at": null, "revoked_by": null}
+  ],
+  "environment": [
+    {"source": "environment", "role": "operate", "variable": "OVENBIRD_OPERATE_TOKEN", "set": true},
+    {"source": "environment", "role": "read", "variable": "OVENBIRD_READ_TOKEN", "set": false}
+  ],
+  "active": 1,
+  "max_active": 32
+}
+```
+
+The keys newest first; `state` is `active`, `expired` or `revoked`; `active` counts the keys
+that are not revoked (expired ones included). `environment` lists the two environment tokens
+(set or not); they are changed in the service's environment only. No secret and no hash is
+ever part of the answer; sent with `Cache-Control: no-store`.
+
+### `POST api/v1/auth/keys` (admin)
+
+```json
+{"name": "MCP laptop", "role": "read", "purpose": "mcp", "expires_in_days": 90}
+```
+
+`purpose` defaults to `api`, `expires_in_days` to `null` (never). Answers `201`, with
+`Cache-Control: no-store`:
+
+```json
+{"key": {"id": "Xb3kq0Jm9sT1aZ7c", "name": "MCP laptop", "role": "read", "purpose": "mcp",
+         "prefix": "ovb_Q2xa", "state": "active", "...": "as listed"},
+ "secret": "ovb_Q2xa..."}
+```
+
+Store the secret now: it is never shown again. A lost secret cannot be recovered; revoke the
+key and make a new one.
+
+### `DELETE api/v1/auth/keys/{id}` (admin)
+
+Body `{}` (the request rules apply). Revokes the key at once (see above) and answers
+`{"key": {..., "state": "revoked", "revoked_at": "...", "revoked_by": "admin from 192.168.1.20"}}`.
+
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.9.3", "api_version": 1,
+{"live": true, "ready": true, "version": "0.10.0", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1043,8 +1168,12 @@ dynamic bounds follow the current emitter and limits).
   gone: a stored value is ignored with a warning in the log, a change that sets one is
   `unknown_field`), `ha`, `mqtt` (the broker
   connection of `config/mqtt` and `mqtt_inputs`), `notify` (the notification channels of
-  `config/notify`: `notify_telegram_token` (type `secret`), `notify_telegram_chat_id`,
-  `notify_ha_service`; and three ordinary fields set with `PUT config`:
+  `config/notify`: `notify_ntfy_url`, `notify_ntfy_topic` and `notify_ntfy_token` (both type
+  `secret`), `notify_telegram_token` (type `secret`), `notify_telegram_chat_id`,
+  `notify_ha_service`, and the dead-man ping `notify_deadman_url` (type `secret`),
+  `notify_deadman_interval_s` (60 to 3600 s, default 300, unit `s`, shown in `min`) and
+  `notify_deadman_allow_http` (boolean, default `false`); and three ordinary fields set
+  with `PUT config`:
   `notify_min_severity` (`info`, `warning`, `critical`; default `warning`),
   `notify_events` (boolean, default `false`) and `notify_language` (`en`, `nl`; default
   `en`); all basic), `controller`, `commands`, `safety`,
@@ -1206,8 +1335,9 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 |---|---|---|---|
 | `unknown_field` | error | `path` (nested keys only) | not a settings field, or an unknown key inside one |
 | `not_editable` | error | - | never stored, or an expert field |
-| `connection_field` | error | - | a connection field in a configuration change: `ha_url`/`ha_token` are set with `PUT api/v1/config/ha`, the broker fields with `PUT api/v1/config/mqtt`, `notify_telegram_token`/`notify_telegram_chat_id`/`notify_ha_service` with `PUT api/v1/config/notify` |
+| `connection_field` | error | - | a connection field in a configuration change: `ha_url`/`ha_token` are set with `PUT api/v1/config/ha`, the broker fields with `PUT api/v1/config/mqtt`, `notify_telegram_token`/`notify_telegram_chat_id`/`notify_ha_service`, `notify_ntfy_url`/`_topic`/`_token` and `notify_deadman_url`/`_interval_s`/`_allow_http` with `PUT api/v1/config/notify` |
 | `ca_file_missing` | error | - | `mqtt_ca_file` is not a readable file (`config/mqtt`) |
+| `https_required` | error | - | `notify_deadman_url` is plain `http` while `notify_deadman_allow_http` is off (`config/notify`) |
 | `password_locked` | error | `source`, `env` | the broker password comes from the deployment (`OVENBIRD_MQTT_PASSWORD` or the options file) and the change would send it elsewhere: another effective host or port, TLS switched off or another CA file (`config/mqtt`) |
 | `locked` | error | `source`, `env` | set by the environment or the options file |
 | `type` | error | `path` (nested values only) | wrong type |
@@ -1443,36 +1573,53 @@ without a unit outside a metric unit system). `error` is a human-readable Englis
 
 ### `PUT api/v1/config/notify` (admin)
 
-Sets the notification channels that can be configured in the app: body with any of
+Sets the notification channels and the dead-man ping that can be configured in the app:
+body with any of
 
 | Key | Field | Value |
 |---|---|---|
+| `ntfy_url` | `notify_ntfy_url` | the ntfy server, an `http(s)` URL without credentials, query or fragment (a trailing `/` is dropped), e.g. `https://ntfy.sh` |
+| `ntfy_topic` | `notify_ntfy_topic` | the ntfy topic, 1-64 letters, digits, `-` or `_`; a secret (anyone who knows it can read the messages) |
+| `ntfy_token` | `notify_ntfy_token` | optional ntfy access token (sent as `Authorization: Bearer`); a secret |
 | `telegram_token` | `notify_telegram_token` | Telegram bot token as BotFather gives it: `<digits>:<key>` (`[0-9]{1,20}:[A-Za-z0-9_-]{20,128}`); a secret |
 | `telegram_chat_id` | `notify_telegram_chat_id` | the chat the bot writes to: a number (negative for a group; a JSON number or string) or `@channelname` |
 | `ha_service` | `notify_ha_service` | a Home Assistant notify service or notify entity, `notify.<name>` (`notify.[a-z0-9_]{1,128}`), e.g. `notify.mobile_app_phone`. Before each send `GET api/states/notify.<name>` on Home Assistant tells which it is: an entity (it has a state) is called with `notify.send_message` and `entity_id`, a service by its own name; when that question fails the send fails |
+| `deadman_url` | `notify_deadman_url` | the dead-man ping: an `http(s)` URL with a host, without spaces, control characters or a user name or password (`https` unless `deadman_allow_http`); a secret, because the address (a healthchecks.io check or a Home Assistant webhook id) is its only protection |
+| `deadman_interval_s` | `notify_deadman_interval_s` | seconds between pings, a JSON number from 60 to 3600 |
+| `deadman_allow_http` | `notify_deadman_allow_http` | `true` to accept a plain `http://` dead-man URL (a webhook on the LAN) |
 
 An absent key keeps the stored value; `null` or a blank string removes it, which
-unconfigures that channel. Surrounding spaces are stripped. Any other key: `400`. The
-same request rules as `config/ha` (admin, `X-Ovenbird-Request`). Token and chat id belong
-together: after the change (counting a value the environment sets) one without the other
-is refused with `missing` on the absent field. The Home Assistant channel uses the HA
-connection (`ha_url`, `ha_token`, from `config/ha` or the environment) and counts as
-configured only when the service and that URL and token are all present; storing the
-service without a connection is allowed. The values live in `config.db` (table
-`connection`, outside the configuration versions, like the HA connection, in the store
-snapshot); the bot token is **write-only** (`"set"`/`"unset"` in `GET config` and the
-audit, never in an export, the diagnostics or a log), the chat id and the service are
-plain fields of `GET config` (`fields.notify_telegram_chat_id`,
-`fields.notify_ha_service`). A field set by `OVENBIRD_NOTIFY_TELEGRAM_TOKEN`,
-`OVENBIRD_NOTIFY_TELEGRAM_CHAT_ID`, `OVENBIRD_NOTIFY_HA_SERVICE` or the options file is
-locked and wins (a stored value stays, inactive); an empty variable locks nothing.
+unconfigures that channel (or the ping; the interval and the http switch go back to
+their defaults). Surrounding spaces are stripped; a text longer than 4096 characters is
+`too_long`. Any other key: `400`. The same request rules as `config/ha` (admin,
+`X-Ovenbird-Request`). Token and chat id belong together, and so do the ntfy URL and
+topic: after the change (counting a value the environment sets) one without the other
+is refused with `missing` on the absent field. A plain `http` dead-man URL without
+`deadman_allow_http` (counting a value the environment sets) is `https_required`. The
+Home Assistant channel uses the HA connection (`ha_url`, `ha_token`, from `config/ha` or
+the environment) and counts as configured only when the service and that URL and token
+are all present; storing the service without a connection is allowed. The values live
+in `config.db` (table `connection`, outside the configuration versions, like the HA
+connection, in the store snapshot); the bot token, the ntfy topic and token and the
+dead-man URL are **write-only** (`"set"`/`"unset"` in `GET config` and the audit, never
+in an export, the diagnostics or a log; the status shows the dead-man host only), the
+other values are plain fields of `GET config` (`fields.notify_telegram_chat_id`,
+`fields.notify_ha_service`, `fields.notify_ntfy_url`, `fields.notify_deadman_interval_s`,
+...). A field set by its variable (`OVENBIRD_NOTIFY_NTFY_URL`, `_NTFY_TOPIC`,
+`_NTFY_TOKEN`, `_TELEGRAM_TOKEN`, `_TELEGRAM_CHAT_ID`, `_HA_SERVICE`, `_DEADMAN_URL`,
+`_DEADMAN_INTERVAL_S`, `_DEADMAN_ALLOW_HTTP`) or the options file is locked and wins (a
+stored value stays, inactive; a change is `locked` with `params.env` naming the
+variable); an empty variable locks nothing.
 
-The change applies at once: audited as `notify_connection` (without the token), the
-notifier takes the channels without a restart (a channel whose values changed starts
-afresh: its streak and last outcome reset, and it is offered the queued messages again;
-the first configured channel starts the delivery loop and offers the active alarms), and
-the control loop gets the settings at its next tick. Nothing is sent; use
-`POST notifications/test`.
+The change applies at once: audited as `notify_connection` (detail: `changed`, the
+secrets as `set`/`unset`, the chat id's last three characters, `ha_service`, `ntfy_url`,
+`deadman_interval_s`, `deadman_allow_http`), the notifier takes the channels without a
+restart (a channel whose values changed starts afresh: its streak and last outcome
+reset, and it is offered the queued messages again; the first configured channel starts
+the delivery loop and offers the active alarms), a changed dead-man URL or interval
+retargets the ping (its counters start afresh, the first ping goes out at once; the
+first URL starts the ping loop, removing it stops the pings), and the control loop gets
+the settings at its next tick. No message is sent; use `POST notifications/test`.
 
 - `200` `{"config": <as GET config>}`;
 - `422` `{"errors": [...], "warnings": []}` with the validation codes `locked`, `type`
@@ -1608,7 +1755,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.9.3", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.10.0", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -2403,18 +2550,20 @@ Commands journal with `detail` starting `release: <actor>: `.
 
 ## Notifications
 
-Three channels, any combination: **ntfy** (environment or options file only:
-`OVENBIRD_NOTIFY_NTFY_URL` (no credentials, query or fragment), `_NTFY_TOPIC`,
-`_NTFY_TOKEN`), **Telegram** (`notify_telegram_token` and `notify_telegram_chat_id`)
-and a **Home Assistant** notify service (`notify_ha_service`, through the HA connection);
-the last two from the environment (`OVENBIRD_NOTIFY_TELEGRAM_TOKEN`,
+Three channels, any combination: **ntfy** (`notify_ntfy_url` (no credentials, query or
+fragment), `notify_ntfy_topic`, `notify_ntfy_token`), **Telegram**
+(`notify_telegram_token` and `notify_telegram_chat_id`) and a **Home Assistant** notify
+service (`notify_ha_service`, through the HA connection); each from the environment
+(`OVENBIRD_NOTIFY_NTFY_URL`, `_NTFY_TOPIC`, `_NTFY_TOKEN`, `_TELEGRAM_TOKEN`,
 `_TELEGRAM_CHAT_ID`, `_HA_SERVICE`) or `PUT api/v1/config/notify`. What is sent:
 `notify_min_severity`, `notify_events`, `notify_language` (`en`/`nl`), ordinary
 configuration fields (group `notify`, `PUT api/v1/config`) or the environment
 (`OVENBIRD_NOTIFY_MIN_SEVERITY`, `_EVENTS`, `_LANGUAGE`, which lock them). The dead-man
-ping stays environment only: `_DEADMAN_URL` (`https` unless `_DEADMAN_ALLOW_HTTP`),
-`_DEADMAN_INTERVAL_S` (see the service README). A change of the channels, of the HA
-connection or of these three settings reaches the notifier without a restart.
+ping: `notify_deadman_url` (`https` unless `notify_deadman_allow_http`) and
+`notify_deadman_interval_s`, from the environment (`OVENBIRD_NOTIFY_DEADMAN_URL`,
+`_DEADMAN_INTERVAL_S`, `_DEADMAN_ALLOW_HTTP`) or `PUT api/v1/config/notify` (see the
+service README). A change of the channels, of the dead-man ping, of the HA connection or
+of these three settings reaches the notifier without a restart.
 
 Requests: ntfy `POST <url>` with JSON `topic`, `title`, `message`, `priority`, `tags`
 (the token as `Authorization: Bearer`); Telegram
@@ -2516,15 +2665,24 @@ has never sent anything since it was set: `reason` "nothing sent to Telegram yet
 
 ### `POST api/v1/notifications/test` (operate)
 
-Body `{}`. Sends a test message now to every configured channel; `200` `{"test":
-<last_test>, "status": <as above>}`, also when sending failed: `test.ok` is true only
-when every configured channel accepted it, `test.error` joins the failed channels'
-redacted errors (`"Telegram: OSError: HTTP Error 401: Unauthorized"`), and
-`test.channels` has `{"ok", "error"}` per configured channel (absent in a test kept from
-before this version). At most one test per 30 s and 10 per hour, its own limit (it never
-uses the alarms' budget): `429` `{"detail": {"code": "test_rate", "message": "...",
-"retry_after_s": 12}}` with `Retry-After`. `409` only when no channel is configured.
-Audited `notify_test`. Operate rather than admin so the Home Assistant integration can
+Body `{}` or `{"channel": <name>}`. Without `channel` (or `null`) it sends a test message
+now to every configured channel; `200` `{"test": <last_test>, "status": <as above>}`,
+also when sending failed: `test.ok` is true only when every configured channel accepted
+it, `test.error` joins the failed channels' redacted errors (`"Telegram: OSError: HTTP
+Error 401: Unauthorized"`), and `test.channels` has `{"ok", "error"}` per configured
+channel (absent in a test kept from before this version). With `channel` `ntfy`,
+`telegram` or `home_assistant` only that channel is tried (`test.channels` holds that
+one, `test.channel` names it; kept as `last_test` like a full test). With `channel`
+`deadman` one dead-man ping is sent now, exactly as the loop sends it: `test` is `{"at",
+"ok", "error", "by", "channel": "deadman"}`, `error` the redacted failure, or `"not sent:
+the service is not healthy (<reason>)"` while the service is unhealthy (a ping would
+claim a health it does not have); the outcome shows in `status.deadman` (`pings`,
+`last_ok`, `last_error`, `last_skip`), not in `last_test`. At most one test per 30 s and
+10 per hour, its own limit (it never uses the alarms' budget; messages and pings have one
+each): `429` `{"detail": {"code": "test_rate", "message": "...", "retry_after_s": 12}}`
+with `Retry-After`. `409` when no channel is configured, or when the named channel or
+the dead-man ping is not; `400` for another `channel`. Audited `notify_test` (detail
+`ok`, `error`, `channels` (`name: ok`), and `channel` for one target). Operate rather than admin so the Home Assistant integration can
 test the channels; the limit keeps a misused token from exhausting a channel's quota.
 
 ## Data
@@ -2904,7 +3062,7 @@ service.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.9.3", "api_version": 1, "service_time": "...",
+{"version": "0.10.0", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",
@@ -2955,6 +3113,62 @@ when the envelope curve, the band, the minimum setpoint or the maximum supply ch
 when the admin password is shorter than 12 characters and the caller is the admin (it is
 always `false` for other roles); the service still starts, logs a
 warning, and Advanced → Health shows it.
+
+### `GET api/v1/system/access` (read)
+
+What the UI's Access & API area shows: how requests log in, which bearer tokens are set,
+the publish gates and where the API lives. All of it is set in the environment (in the
+Home Assistant app partly in its options) and read-only here; every part names its
+variables in `env`, so the UI can say how to change a value.
+
+```json
+{"login": {"auth": "on", "admin_configured": true, "admin_password": "set",
+           "admin_username": "admin", "ingress": false,
+           "trusted_proxies": ["192.168.1.2"],
+           "env": {"auth": "OVENBIRD_AUTH", "admin_username": "OVENBIRD_ADMIN_USERNAME",
+                   "admin_password": "OVENBIRD_ADMIN_PASSWORD",
+                   "trusted_proxies": "OVENBIRD_TRUSTED_PROXIES",
+                   "ingress": "OVENBIRD_INGRESS"}},
+ "env_tokens": {"operate": "set", "read": "unset",
+                "env": {"operate": "OVENBIRD_OPERATE_TOKEN", "read": "OVENBIRD_READ_TOKEN"}},
+ "gates": {"control_mode": "auto", "effective_mode": "shadow", "allow_commands": true,
+           "command_brokers": ["mosquitto.lan"], "broker_listed": true,
+           "simulation": false, "publishing": false, "refusals": ["control is paused"],
+           "env": {"control_mode": "OVENBIRD_CONTROL_MODE",
+                   "allow_commands": "OVENBIRD_ALLOW_COMMANDS",
+                   "command_brokers": "OVENBIRD_COMMAND_BROKERS",
+                   "simulation": "OVENBIRD_SIMULATION"}},
+ "api": {"version": 1, "base_path": "api/v1/", "openapi_path": "api/v1/openapi.json",
+         "websocket_path": "api/v1/ws", "ticket_path": "api/v1/live/ticket"},
+ "caller": {"role": "admin", "via": "basic"}}
+```
+
+`login`: `auth` is `off` with `OVENBIRD_AUTH=off`; `admin_configured` as in `auth/me`
+(a password, ingress, or authentication off); `admin_password` is only `set` or
+`unset`; `admin_username` is the configured user name for an admin caller and `null` for
+every other role; `ingress` is the Home Assistant app mode; `trusted_proxies` the
+networks whose `X-Forwarded-For` is honoured. `env_tokens`: whether
+`OVENBIRD_OPERATE_TOKEN` and `OVENBIRD_READ_TOKEN` are set, never their values. `gates`:
+the conditions of the publish guard (see `docs/deploy.md`): `control_mode` is the
+installation's mode (the ceiling), `effective_mode` the one the loop runs in (`shadow`
+while paused or after a configuration reset), `broker_listed` whether the connected broker
+is one of `command_brokers` (exact names, `host` or `host:port`), `publishing` whether a
+command may be published now and `refusals` every reason it may not (empty when it may).
+`api`: the paths, relative to the page like every path here. `caller`: the role and `via`
+of the request, as in `auth/me`. No password, token or key is ever part of it; sent with
+`Cache-Control: no-store`. None of these can be changed through the API: a switch in the
+UI would let one admin session (or one script injected into it) remove the login or
+open the way to the pump.
+
+### `GET api/v1/openapi.json` (read)
+
+The OpenAPI 3.1 document of API v1, byte for byte the committed `docs/openapi.json`:
+every route with its parameters and response model, and the WebSocket messages as the
+component `ServerMessage`. It is built once per process from a scratch app with default
+settings (the environment is never read), so it is the same on every installation and
+describes every optional route; sent with `Cache-Control: no-cache`. When it cannot be
+built (for example a full disk) the answer is `503` with `Retry-After: 60` and no rebuild is
+tried for a minute. The service has no Swagger or ReDoc page.
 
 ### `GET api/v1/diagnostics?format=json|zip&items=100` (admin)
 

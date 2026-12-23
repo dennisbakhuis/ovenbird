@@ -155,7 +155,7 @@ ovenbird's own corrections.
 Alarms go to every configured channel; any combination works:
 
 - **ntfy**: `OVENBIRD_NOTIFY_NTFY_URL` and `_TOPIC` (optional `_TOKEN`; JSON publish,
-  bearer token), environment or options file only.
+  bearer token), or set in the app.
 - **Telegram**: a bot token (from BotFather) and the chat id it writes to
   (`OVENBIRD_NOTIFY_TELEGRAM_TOKEN` and `_TELEGRAM_CHAT_ID`, or set in the app); sent as
   plain text with `sendMessage` (the title, a blank line, the body).
@@ -164,9 +164,10 @@ Alarms go to every configured channel; any combination works:
   connection ovenbird already has (`POST <ha>/api/services/notify/<name>` with the HA
   token); it counts as configured only with the HA URL and token present.
 
-The Telegram and Home Assistant values are set with `PUT api/v1/config/notify` (admin;
-kept in `config.db` outside the configuration versions, the bot token write-only,
-audited as `notify_connection` without secrets) and take effect without a restart; a
+The channel values and the dead-man ping are set with `PUT api/v1/config/notify` (admin,
+Settings → Alerts; kept in `config.db` outside the configuration versions, the bot
+token, the ntfy topic and token and the dead-man URL write-only, audited as
+`notify_connection` without secrets) and take effect without a restart; a
 value from the environment or options file is locked and wins. Every raised alarm at
 or above `notify_min_severity` is sent, its clearing once it stayed clear for 10 min
 (so a flapping alarm sends one raise, and a raise after a sent clearing is never
@@ -184,13 +185,15 @@ configured channel's last send failed. Rate limits are per severity and hour (cr
 30, warning 20, info 20, so a burst of warnings never starves a critical alarm); the
 test (to every configured channel, with the outcome per channel) has its own limit (one
 per 30 s, 10 per hour). The dead-man ping is optional (recommended; the go-live
-checklist is `ok` without one and says so): `OVENBIRD_NOTIFY_DEADMAN_URL` (e.g. a healthchecks.io check,
-`https` unless `_DEADMAN_ALLOW_HTTP`; redirects are never followed) gets an HTTP `GET`
-every `_DEADMAN_INTERVAL_S` while the service is live, MQTT connected, HeishaMon alive,
+checklist is `ok` without one and says so): `OVENBIRD_NOTIFY_DEADMAN_URL` or the URL
+set in Settings → Alerts (e.g. a healthchecks.io check or a Home Assistant webhook;
+`https` unless `_DEADMAN_ALLOW_HTTP`; no user name or password in it; redirects are never
+followed) gets an HTTP `GET` every `_DEADMAN_INTERVAL_S` while the service is live, MQTT connected, HeishaMon alive,
 the history being written and the control loop ticking; when the pings stop, the
 external service alerts. `GET api/v1/notifications/status` (per channel, with one
 `health` verdict that the System tile and the checklist share) and
-`POST api/v1/notifications/test` (operate) show and test it. The ntfy topic and token,
+`POST api/v1/notifications/test` (operate; `{"channel": "deadman"}` sends one ping) show
+and test it. The ntfy topic and token,
 the bot token, the HA token and the dead-man URL never appear in the API, logs or error
 texts (the bot token is part of the Telegram request URL, so errors are redacted); the
 status shows the chat id only by its last three characters, and the diagnostics leave
@@ -511,12 +514,12 @@ reverted (see `docs/api-v1.md`).
 | `OVENBIRD_COMMAND_PUMP_DUTY_MIN` / `_MAX` | `80` / `200` | pump duty clamp |
 | `OVENBIRD_COMMAND_ESCALATION_HOURS` / `_FACTOR` / `_LATCH_AFTER` | `12` / `4` / `3` | hold escalation |
 | `OVENBIRD_CONTROL_STATE_MAX_AGE_S` | `900` | saved controller state older than this is not restored |
-| `OVENBIRD_NOTIFY_NTFY_URL` / `_NTFY_TOPIC` / `_NTFY_TOKEN` | unset | ntfy server (http/https, no credentials, query or fragment), topic (secret, `[A-Za-z0-9_-]`) and optional access token; URL and topic together |
+| `OVENBIRD_NOTIFY_NTFY_URL` / `_NTFY_TOPIC` / `_NTFY_TOKEN` | unset | ntfy server (http/https, no credentials, query or fragment), topic (secret, `[A-Za-z0-9_-]`) and optional access token; URL and topic together; also settable in the app |
 | `OVENBIRD_NOTIFY_TELEGRAM_TOKEN` / `_TELEGRAM_CHAT_ID` | unset | Telegram bot token (secret, `<digits>:<key>`) and chat id (a number, negative for a group, or `@channelname`); together; also settable in the app (`PUT api/v1/config/notify`) |
 | `OVENBIRD_NOTIFY_HA_SERVICE` | unset | Home Assistant notify service `notify.<name>` (lowercase letters, digits, `_`), sent through the HA connection; also settable in the app |
 | `OVENBIRD_NOTIFY_MIN_SEVERITY` / `_EVENTS` | `warning` / `false` | lowest alarm severity sent; also send hold, stove, pause and release events (store fields, group `notify`) |
-| `OVENBIRD_NOTIFY_DEADMAN_URL` / `_DEADMAN_INTERVAL_S` | unset / `300` | optional (recommended) dead-man ping URL (secret, `https`) and interval (60..3600 s) |
-| `OVENBIRD_NOTIFY_DEADMAN_ALLOW_HTTP` | `false` | allow a plain `http` dead-man URL (a local checker) |
+| `OVENBIRD_NOTIFY_DEADMAN_URL` / `_DEADMAN_INTERVAL_S` | unset / `300` | optional (recommended) dead-man ping URL (secret, `https`, no user name or password) and interval (60..3600 s); also settable in the app |
+| `OVENBIRD_NOTIFY_DEADMAN_ALLOW_HTTP` | `false` | allow a plain `http` dead-man URL (a local checker); also settable in the app |
 | `OVENBIRD_NOTIFY_LANGUAGE` | `en` | language of the push titles and bodies (`en`, `nl`; store field, group `notify`) |
 | `OVENBIRD_ENVELOPE_RULE_INSTALLED` | `false` | the owner declares the HeishaMon envelope fallback rule installed (trial checklist, `system/about`); the rule text is on the System page and in `system/about`, see `docs/deploy.md` |
 | `OVENBIRD_PUMP_PRO_ENABLED` | `false` | pro mode for the pump settings (Settings → Pump protection, admin): seven more pump settings (quiet priority, powerful and holiday mode, the backup heater's outdoor temperature, delay and start/stop deltas) and the confirmed one-shot actions force defrost and error reset; these change how the pump itself behaves |

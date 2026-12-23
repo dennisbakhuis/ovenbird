@@ -15,6 +15,8 @@ from typing import Any, get_args
 
 import pytest
 
+from ovenbird.api.auth import Role, Via
+from ovenbird.api.models.access import RoleName, ViaName
 from ovenbird.api.models.app import SourceName
 from ovenbird.api.models.config import (
     FieldTypeName,
@@ -45,6 +47,7 @@ from ovenbird.api.models.insight import (
     PointUseName,
     RoomSourceName,
 )
+from ovenbird.api.models.keys import KeyPurposeName, KeyRoleName
 from ovenbird.api.models.pump import OwnerName
 from ovenbird.api.models.replay import ReplayKindName, ReplayStateName
 from ovenbird.api.models.supervision import (
@@ -60,6 +63,7 @@ from ovenbird.config import Settings
 from ovenbird.configstore import schema_payload
 from ovenbird.configstore.effective import Source
 from ovenbird.configstore.fields import Feature, Tier
+from ovenbird.configstore.keys import PURPOSES, ROLES
 from ovenbird.configstore.store import Origin
 from ovenbird.control.alarms import AlarmEventKind, Severity
 from ovenbird.control.features import FeatureState
@@ -119,7 +123,8 @@ def documented() -> set[str]:
 
 def registered(tmp_path: Path) -> set[str]:
     """Return the routes registered on the contract app."""
-    return {normalised(method, path) for method, path, _ in routes(contract_app(tmp_path))}
+    with contract_app(tmp_path) as app:
+        return {normalised(method, path) for method, path, _ in routes(app)}
 
 
 def test_the_committed_openapi_document_is_current() -> None:
@@ -139,11 +144,8 @@ def test_every_reference_resolves() -> None:
 
 def test_every_route_has_a_response_model(tmp_path: Path) -> None:
     """Every route except the download endpoints and websockets declares a response model."""
-    found = {
-        f"{method} {path}": model
-        for method, path, model in routes(contract_app(tmp_path))
-        if method != "WS"
-    }
+    with contract_app(tmp_path) as app:
+        found = {f"{method} {path}": model for method, path, model in routes(app) if method != "WS"}
     missing = {route for route, model in found.items() if model is None} - DOWNLOADS
     assert not missing, f"routes without a response model: {sorted(missing)}"
     assert set(found) >= DOWNLOADS
@@ -165,6 +167,8 @@ def test_every_documented_route_exists(tmp_path: Path) -> None:
     ("literal", "values"),
     [
         (ModeName, [mode.value for mode in Mode]),
+        (RoleName, [role.value for role in Role]),
+        (ViaName, [via.value for via in Via]),
         (SeverityName, [severity.value for severity in Severity]),
         (MonitorState, [status.value for status in MonitorStatus]),
         (AlarmEventName, [kind.value for kind in AlarmEventKind]),
@@ -195,6 +199,8 @@ def test_every_documented_route_exists(tmp_path: Path) -> None:
         (RoomSourceName, list(get_args(RoomSource.__value__))),
         (OutsideSourceName, list(get_args(OutsideSource.__value__))),
         (HeatNowReasonName, list(get_args(HeatNowReason.__value__))),
+        (KeyRoleName, list(ROLES)),
+        (KeyPurposeName, list(PURPOSES)),
     ],
 )
 def test_literals_mirror_their_enums(literal: Any, values: list[str]) -> None:

@@ -135,7 +135,7 @@ export const settings: Record<keyof typeof en, string> = {
     'Watertemperaturen van de stooklijn moeten tussen het minimale setpoint ({min} °C) en de maximale aanvoer ({max} °C) liggen.',
   check_integral_above_output: 'De integraalgrens mag de uitgangsgrens niet overschrijden.',
   check_upper_limit_needs_pro:
-    'Een correctiegrens omhoog boven {max} K vraagt de pro-modus voor pompinstellingen (Instellingen → Bescherming). Zet de pro-modus aan, of verlaag de grens tot {max} K of minder voordat je de pro-modus uitzet.',
+    'Een correctiegrens omhoog boven {max} K vraagt de pro-modus voor pompinstellingen (Instellingen → Pompbescherming). Zet de pro-modus aan, of verlaag de grens tot {max} K of minder voordat je de pro-modus uitzet.',
   check_ramp_below_envelope:
     'De zachte start mag niet meer dan {max} K onder de stooklijn komen (de veiligheidsband).',
   check_location_pair: 'Vul zowel breedtegraad als lengtegraad in, of geen van beide.',
@@ -429,6 +429,8 @@ export const settings: Record<keyof typeof en, string> = {
   quietZoneDiffers: 'Dit wijkt af van de tijdzone van je browser, {browser}.',
   quietUseZone: 'Gebruik {zone}',
   group_ha: 'Verbinding met Home Assistant',
+  check_https_required:
+    'Dit adres begint met http://. Zet Gewoon http toestaan aan, of gebruik een https://-adres.',
   check_password_locked:
     'Het brokerwachtwoord komt uit de installatie ({env}) en gaat nooit naar een andere host of poort, zonder TLS of met een ander CA-bestand. Wijzig de broker in de installatie.',
   check_connection_field:
@@ -534,7 +536,11 @@ export const settings: Record<keyof typeof en, string> = {
   quietZoneMore: 'Tijdzone: {zone}',
   fixedTitle: 'Vastgelegd door de installatie',
   fixedHint:
-    'Deze opties werken in dit onderdeel, maar worden in de omgeving of het instellingenbestand gezet, niet hier.',
+    'Deze opties werken in deze sectie, maar worden in de omgeving of het instellingenbestand ingesteld, niet hier. Pas ze daar aan en start opnieuw.',
+  fixedShow: 'Toon de installatie-opties',
+  fixedEnvNote: 'Ingesteld in de omgeving: {name}',
+  fixedSecretSet: 'ingesteld',
+  fixedSecretUnset: 'niet ingesteld',
   savesStraightAway: 'Slaat meteen op',
   alertsMonitorsTitle: 'Alarmen die ovenbird geeft',
   alertsRoomCold: 'Kamer te koud',

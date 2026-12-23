@@ -142,6 +142,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/keys': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Keys
+     * @description List the API keys (newest first, no secrets) and the environment tokens.
+     */
+    get: operations['list_keys_api_v1_auth_keys_get'];
+    put?: never;
+    /**
+     * Create Key
+     * @description Make an API key and return its secret, which is never shown again.
+     */
+    post: operations['create_key_api_v1_auth_keys_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/keys/{key_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Revoke Key
+     * @description Revoke an API key at once and close what it holds open; the row is kept.
+     */
+    delete: operations['revoke_key_api_v1_auth_keys__key_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/auth/me': {
     parameters: {
       query?: never;
@@ -320,7 +364,7 @@ export interface paths {
     get?: never;
     /**
      * Notify Connection
-     * @description Store the Telegram bot token and chat id and the Home Assistant notify service.
+     * @description Store the notification channels (Telegram, HA, ntfy) and the dead-man ping.
      */
     put: operations['notify_connection_api_v1_config_notify_put'];
     post?: never;
@@ -1125,9 +1169,33 @@ export interface paths {
     put?: never;
     /**
      * Notifications Test
-     * @description ``POST notifications/test``: send a test notification at once.
+     * @description ``POST notifications/test``: send a test notification or dead-man ping at once.
      */
     post: operations['notifications_test_api_v1_notifications_test_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/openapi.json': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Openapi Document
+     * @description ``GET openapi.json``: the API v1 contract, the document ``docs/openapi.json`` holds.
+     *
+     *     Built once per process in a worker thread from a scratch app with default settings,
+     *     so it is the same for every installation. The contract module builds this app, so
+     *     it is imported here, at the first request, not when the router module loads.
+     */
+    get: operations['openapi_document_api_v1_openapi_json_get'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1356,6 +1424,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/system/access': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Access
+     * @description ``GET system/access``: the login, the tokens, the publish gates and the API paths.
+     *
+     *     Read-only: every value is set in the environment, and each part names its
+     *     variables. No secret is returned; the admin user name only to an admin.
+     */
+    get: operations['access_api_v1_system_access_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/system/heishamon': {
     parameters: {
       query?: never;
@@ -1472,6 +1563,61 @@ export interface components {
       restored_state: boolean;
       ticks: number;
     };
+    /** @description Where the API lives, relative to the page (it also works behind a path prefix). */
+    AccessApi: {
+      base_path: string;
+      openapi_path: string;
+      ticket_path: string;
+      version: number;
+      websocket_path: string;
+    };
+    /** @description The role of the caller and how it was granted, as in ``auth/me``. */
+    AccessCaller: {
+      role: components['schemas']['RoleName'];
+      via: components['schemas']['ViaName'];
+    };
+    /** @description The bearer tokens set in the environment: only whether each is set. */
+    AccessEnvTokens: {
+      env: components['schemas']['EnvTokensEnv'];
+      operate: components['schemas']['SetName'];
+      read: components['schemas']['SetName'];
+    };
+    /**
+     * @description The conditions without which no command reaches the pump.
+     *
+     *     ``control_mode`` is the installation's mode (the ceiling) and ``effective_mode`` the
+     *     one the loop runs in (``shadow`` while paused); ``broker_listed`` is whether the
+     *     connected broker is one of ``command_brokers``; ``publishing`` is whether commands
+     *     may be published now, and ``refusals`` says why not.
+     */
+    AccessGates: {
+      allow_commands: boolean;
+      broker_listed: boolean;
+      command_brokers: string[];
+      control_mode: components['schemas']['ModeName'];
+      effective_mode: components['schemas']['ModeName'];
+      env: components['schemas']['GatesEnv'];
+      publishing: boolean;
+      refusals: string[];
+      simulation: boolean;
+    };
+    /**
+     * @description How requests log in.
+     *
+     *     ``auth`` is ``off`` with ``OVENBIRD_AUTH=off`` (local clients are admin without a
+     *     login); ``admin_configured`` is whether an admin exists (a password, ingress or
+     *     authentication off); ``admin_username`` is only given to an admin caller.
+     */
+    AccessLogin: {
+      admin_configured: boolean;
+      admin_password: components['schemas']['SetName'];
+      admin_username: string | null;
+      /** @enum {string} */
+      auth: 'on' | 'off';
+      env: components['schemas']['LoginEnv'];
+      ingress: boolean;
+      trusted_proxies: string[];
+    };
     /** @description The command adapter: holds, queue, verification, budget and counters. */
     AdapterStatus: {
       budget: components['schemas']['Budget'];
@@ -1523,6 +1669,38 @@ export interface components {
       from: string;
       limit: number;
       to: string;
+    };
+    /** @description ``POST auth/keys``: the new key and its secret, shown this once. */
+    ApiKeyCreated: {
+      key: components['schemas']['ApiKeyEntry'];
+      secret: string;
+    };
+    /** @description One API key as listed: who made it, when it was used, whether it still works. */
+    ApiKeyEntry: {
+      created_at: string;
+      created_by: string;
+      expires_at: string | null;
+      id: string;
+      last_used_at: string | null;
+      last_used_from: string | null;
+      name: string;
+      prefix: string;
+      purpose: components['schemas']['KeyPurposeName'];
+      revoked_at: string | null;
+      revoked_by: string | null;
+      role: components['schemas']['KeyRoleName'];
+      state: components['schemas']['KeyStateName'];
+    };
+    /** @description ``GET auth/keys``: the keys (newest first) and the environment tokens. */
+    ApiKeyList: {
+      active: number;
+      environment: components['schemas']['EnvironmentToken'][];
+      keys: components['schemas']['ApiKeyEntry'][];
+      max_active: number;
+    };
+    /** @description ``DELETE auth/keys/{id}``: the revoked key. */
+    ApiKeyRevoked: {
+      key: components['schemas']['ApiKeyEntry'];
     };
     /** @description ``PUT config`` and ``POST config/rollback``: the new version and configuration. */
     ApplyResult: {
@@ -1617,10 +1795,21 @@ export interface components {
       admin_configured: boolean;
       /** @enum {string} */
       auth: 'on' | 'off';
+      key?: components['schemas']['AuthMeKey'] | null;
       /** @enum {string} */
       role: 'read' | 'operate' | 'admin';
       /** @enum {string} */
-      via: 'ingress' | 'basic' | 'token' | 'anonymous' | 'open';
+      via: 'ingress' | 'basic' | 'token' | 'key' | 'anonymous' | 'open';
+    };
+    /** @description The API key a caller of ``auth/me`` authenticated with; never its secret. */
+    AuthMeKey: {
+      expires_at: string | null;
+      id: string;
+      name: string;
+      /** @enum {string} */
+      purpose: 'api' | 'mcp';
+      /** @enum {string} */
+      role: 'read' | 'operate';
     };
     /** @enum {string} */
     AutoVacuumName: 'none' | 'full' | 'incremental';
@@ -2314,6 +2503,19 @@ export interface components {
     };
     /** @enum {string} */
     EnvelopeStateName: 'not_declared' | 'declared' | 'recorded' | 'proven';
+    /** @description A bearer token from the service's environment: shown, never managed in the app. */
+    EnvironmentToken: {
+      role: components['schemas']['KeyRoleName'];
+      set: boolean;
+      /** @constant */
+      source: 'environment';
+      variable: string;
+    };
+    /** @description The environment variables of the two bearer tokens. */
+    EnvTokensEnv: {
+      operate: string;
+      read: string;
+    };
     /** @description A run of minutes with a divergence above the threshold. */
     Episode: {
       end: string;
@@ -2443,6 +2645,13 @@ export interface components {
     };
     /** @enum {string} */
     Format: 'json' | 'csv';
+    /** @description The environment variables of the publish gates. */
+    GatesEnv: {
+      allow_commands: string;
+      command_brokers: string;
+      control_mode: string;
+      simulation: string;
+    };
     /** @enum {string} */
     Grouping: 'month' | 'year' | 'season';
     /** @description The Home Assistant link (``connected`` ``null`` when not configured). */
@@ -2760,11 +2969,25 @@ export interface components {
       value: number;
     };
     /** @enum {string} */
+    KeyPurposeName: 'api' | 'mcp';
+    /** @enum {string} */
+    KeyRoleName: 'read' | 'operate';
+    /** @enum {string} */
+    KeyStateName: 'active' | 'expired' | 'revoked';
+    /** @enum {string} */
     LayoutName: 'long' | 'wide';
     /** @description ``POST live/ticket``: a single-use pass for the WebSocket. */
     LiveTicket: {
       expires_in: number;
       ticket: string;
+    };
+    /** @description The environment variables of the login. */
+    LoginEnv: {
+      admin_password: string;
+      admin_username: string;
+      auth: string;
+      ingress: string;
+      trusted_proxies: string;
     };
     /** @description The heat loss at one outside and room temperature, with its 95 % band. */
     LossEstimate: {
@@ -2896,13 +3119,15 @@ export interface components {
     /** @enum {string} */
     NotifyStateName: 'not_configured' | 'untested' | 'ok' | 'failing';
     /**
-     * @description The outcome of a test notification; ``channels`` per configured channel.
+     * @description The outcome of a test notification or dead-man ping; ``channels`` per channel tried.
      *
-     *     ``channels`` is absent in a test kept from before there were several channels.
+     *     ``channels`` is absent in a test kept from before there were several channels and in
+     *     a dead-man test; ``channel`` names the one target of a test that asked for one.
      */
     NotifyTest: {
       at: string;
       by: string | null;
+      channel?: components['schemas']['NotifyTestTarget'];
       channels?: {
         [key: string]: components['schemas']['ChannelTest'];
       };
@@ -2914,6 +3139,8 @@ export interface components {
       status: components['schemas']['NotificationStatus'];
       test: components['schemas']['NotifyTest'];
     };
+    /** @enum {string} */
+    NotifyTestTarget: 'ntfy' | 'telegram' | 'home_assistant' | 'deadman';
     /** @description A go-live item that is not ok. */
     NotReady: {
       id: string;
@@ -3406,6 +3633,8 @@ export interface components {
       };
     };
     /** @enum {string} */
+    RoleName: 'read' | 'operate' | 'admin';
+    /** @enum {string} */
     RoomSourceName: 'measured' | 'comfort';
     /** @description The room input: profile, held and alive ages, link. */
     RoomStatus: {
@@ -3550,6 +3779,8 @@ export interface components {
       | components['schemas']['HealthMessage']
       | components['schemas']['DecisionMessage']
       | components['schemas']['ConfigMessage'];
+    /** @enum {string} */
+    SetName: 'set' | 'unset';
     /** @enum {string} */
     SeverityName: 'info' | 'warning' | 'critical';
     /** @description One signal of the snapshot: value, provenance and freshness. */
@@ -3744,6 +3975,14 @@ export interface components {
       uptime_s: number;
       version: string;
     };
+    /** @description ``GET system/access``: the login, the tokens, the publish gates and the API paths. */
+    SystemAccess: {
+      api: components['schemas']['AccessApi'];
+      caller: components['schemas']['AccessCaller'];
+      env_tokens: components['schemas']['AccessEnvTokens'];
+      gates: components['schemas']['AccessGates'];
+      login: components['schemas']['AccessLogin'];
+    };
     /** @description ``GET system/heishamon``: the board's health and the pump's lifetime counters. */
     SystemHeishamon: {
       board: components['schemas']['BoardHealth'];
@@ -3871,6 +4110,8 @@ export interface components {
       ticks: number;
       version: number | null;
     };
+    /** @enum {string} */
+    ViaName: 'ingress' | 'basic' | 'token' | 'key' | 'ticket' | 'anonymous' | 'open';
     /** @description The stored weather archive: switched on, its days and whether it has normals. */
     WeatherArchiveState: {
       days: number;
@@ -4126,6 +4367,77 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['AuditPage'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_keys_api_v1_auth_keys_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiKeyList'];
+        };
+      };
+    };
+  };
+  create_key_api_v1_auth_keys_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiKeyCreated'];
+        };
+      };
+    };
+  };
+  revoke_key_api_v1_auth_keys__key_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiKeyRevoked'];
         };
       };
       /** @description Validation Error */
@@ -5447,6 +5759,28 @@ export interface operations {
       };
     };
   };
+  openapi_document_api_v1_openapi_json_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            [key: string]: unknown;
+          };
+        };
+      };
+    };
+  };
   act_api_v1_pump_actions__action_id__post: {
     parameters: {
       query?: never;
@@ -5744,6 +6078,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SystemAbout'];
+        };
+      };
+    };
+  };
+  access_api_v1_system_access_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SystemAccess'];
         };
       };
     };

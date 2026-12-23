@@ -14,6 +14,18 @@ const SRC = join(__dirname, '..', '..');
  * or one translated for every server code that i18n.test.ts checks against the fixtures.
  */
 const DYNAMIC_PREFIXES = [
+  'accRole_',
+  'accRoleText_',
+  'accVia_',
+  'accPurpose_',
+  'accState_',
+  'accErr_',
+  'accExp_',
+  'accTab_',
+  'accBadge_',
+  'accAuth_',
+  'accMcpMode_',
+  'accRefIn_',
   'scheduleWhat_',
   'schedulePaused_',
   'schedulePausedWhy_',
@@ -172,6 +184,7 @@ const DYNAMIC_PREFIXES = [
   'theme_',
   'tonightHeating_',
   'trialCheck_',
+  'trialCheckWhy_',
   'trialCriteriaSource_',
   'trialCriterion_',
   'trialCriterionStatus_',

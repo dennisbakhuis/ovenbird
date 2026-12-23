@@ -70,7 +70,7 @@ export const fields = {
     'The most the room correction may take off the heating curve, in K, and also the most it may add unless an upward limit is set.',
   'cfg.control_feedback_upper_limit_k.label': 'Upward correction limit',
   'cfg.control_feedback_upper_limit_k.help':
-    'The most the room correction may add to the heating curve when the room is too cold, in K (up to 15). Empty uses the correction limit. HeishaMoNR raises the water by up to about 15 K when a room is far too cold; above 5 K needs pro mode for pump settings (Settings → Protection) and you are asked to confirm. Pro mode cannot be switched off while this limit is above 5 K. The maximum supply temperature and the safety band still apply.',
+    'The most the room correction may add to the heating curve when the room is too cold, in K (up to 15). Empty uses the correction limit. HeishaMoNR raises the water by up to about 15 K when a room is far too cold; above 5 K needs pro mode for pump settings (Settings → Pump protection) and you are asked to confirm. Pro mode cannot be switched off while this limit is above 5 K. The maximum supply temperature and the safety band still apply.',
   'cfg.control_feedback_integral_limit_k.label': 'Integral limit',
   'cfg.control_feedback_integral_limit_k.help':
     'The most the integral part may contribute, in K. It cannot exceed the correction limit.',
@@ -196,11 +196,23 @@ export const fields = {
   'cfg.history_retention_days.label': 'History retention',
   'cfg.history_retention_days.help': 'How many days of history are kept.',
   'cfg.admin_password.label': 'Admin password',
+  'cfg.admin_password.help':
+    'The password of the admin login. Only whether it is set is shown, never the password itself. Use at least 12 characters.',
   'cfg.admin_username.label': 'Admin user name',
+  'cfg.admin_username.help':
+    'The user name of the admin login (HTTP Basic). The password goes with it.',
   'cfg.allow_commands.label': 'Send commands to the pump',
+  'cfg.allow_commands.help':
+    'One of the four conditions for sending anything to the pump. While this is off, ovenbird only computes and records its decisions. It can never be switched on from here, the UI or the API.',
   'cfg.clock_speed.label': 'Simulation clock speed',
+  'cfg.clock_speed.help':
+    'How many times faster than real time the simulated clock runs. Only used while the simulation is on.',
   'cfg.clock_start.label': 'Simulation clock start',
+  'cfg.clock_start.help':
+    'The date and time at which the simulated clock starts. Only used while the simulation is on.',
   'cfg.command_brokers.label': 'Command brokers',
+  'cfg.command_brokers.help':
+    'The MQTT brokers ovenbird may send commands to. A broker that is not listed here is never written to. Empty means none.',
   'cfg.command_daily_budget.label': 'Daily write budget',
   'cfg.command_escalation_factor.label': 'Retry escalation factor',
   'cfg.command_escalation_hours.label': 'Retry escalation window',
@@ -211,12 +223,16 @@ export const fields = {
   'cfg.command_setpoint_register.label': 'Setpoint register',
   'cfg.command_verify_timeout_s.label': 'Verification timeout',
   'cfg.config_seed.label': 'Configuration seed file',
+  'cfg.config_seed.help':
+    'A settings file read once, on the very first start, to give the first version of the settings. After that it is ignored.',
   'cfg.control_cycling_decrease_headroom_k.label': 'Cycling model: decrease headroom',
   'cfg.control_cycling_max_raise_k.label': 'Cycling model: largest raise',
   'cfg.control_envelope_above_k.label': 'Safety envelope above the curve',
   'cfg.control_envelope_below_k.label': 'Safety envelope below the curve',
   'cfg.control_feedback_max_integration_step_s.label': 'Longest integration step',
   'cfg.control_mode.label': 'Control mode ceiling',
+  'cfg.control_mode.help':
+    'The highest control mode this installation allows: shadow (compute only) or auto. The UI and the API can switch down from it and back, never above it.',
   'cfg.control_ramp_below_outlet_k.label': 'Slow start: below outlet',
   'cfg.control_room_crosscheck_sustain_s.label': 'Cross-check duration',
   'cfg.control_room_crosscheck_tau_s.label': 'Cross-check smoothing',
@@ -224,6 +240,17 @@ export const fields = {
   'cfg.control_room_decay_start_s.label': 'Room trust fades from',
   'cfg.control_state_max_age_s.label': 'Oldest controller state to restore',
   'cfg.data_dir.label': 'Data folder',
+  'cfg.trusted_proxies.label': 'Trusted proxies',
+  'cfg.trusted_proxies.help':
+    'The addresses of your reverse proxy. Only for requests from these addresses the client address is read from X-Forwarded-For; without it the header is ignored. Needed for the login lockout and for auth off behind a proxy.',
+  'cfg.auth.label': 'Login',
+  'cfg.auth.help':
+    'on asks for a login (the default). off switches every login off for a network that only you use; anyone who can reach the page can then control the pump. Never port-forward an installation with the login off.',
+  'cfg.envelope_rule_installed.label': 'Safety band rule installed',
+  'cfg.envelope_rule_installed.help':
+    'Whether you declared that the safety band rule is installed on the pump side (HeishaMon or Node-RED). It only feeds the go-live checklist; it does not install anything.',
+  'cfg.data_dir.help':
+    'The folder where ovenbird keeps its database, history and journals. Back this folder up.',
   'cfg.ha_entities.label': 'Home Assistant entities',
   'cfg.ha_token.label': 'Home Assistant token',
   'cfg.ha_url.label': 'Home Assistant address',
@@ -253,10 +280,19 @@ export const fields = {
     'How long every raw sample stays, as it arrived. Older data stays as averages.',
   'cfg.history_snapshot_hours.label': 'History snapshot interval',
   'cfg.http_allowed_origins.label': 'Allowed web origins',
+  'cfg.http_allowed_origins.help':
+    'The web addresses (origins) from which a browser may use ovenbird, for example the public address behind a reverse proxy. Requests from other origins are refused.',
   'cfg.http_host.label': 'Web server address',
+  'cfg.http_host.help':
+    'The network address the web server listens on. 0.0.0.0 means every network interface; 127.0.0.1 only this machine.',
   'cfg.http_port.label': 'Web server port',
+  'cfg.http_port.help': 'The port the web server listens on.',
   'cfg.ingress.label': 'Home Assistant ingress',
+  'cfg.ingress.help':
+    'Whether ovenbird runs behind the Home Assistant ingress (the app panel). Requests through the ingress count as admin.',
   'cfg.log_level.label': 'Log level',
+  'cfg.log_level.help':
+    'How much the service writes to its log: DEBUG is the most, ERROR the least. INFO suits normal use.',
   'cfg.mqtt_ca_file.label': 'MQTT CA certificate',
   'cfg.mqtt_client_id.label': 'MQTT client id',
   'cfg.mqtt_host.label': 'MQTT broker',
@@ -266,7 +302,11 @@ export const fields = {
   'cfg.mqtt_tls.label': 'MQTT over TLS',
   'cfg.mqtt_username.label': 'MQTT user name',
   'cfg.operate_token.label': 'Operate token',
+  'cfg.operate_token.help':
+    'The token of the fixed operate role, for scripts that may switch modes and send actions. Only whether it is set is shown. API keys made under Access are the better way.',
   'cfg.read_token.label': 'Read-only token',
+  'cfg.read_token.help':
+    'The token of the fixed read-only role, for scripts that only look. Only whether it is set is shown. API keys made under Access are the better way.',
   'cfg.safety_defrost_max_s.label': 'Longest defrost',
   'cfg.safety_flow_sustain_s.label': 'Low flow duration',
   'cfg.safety_interval_s.label': 'Safety check interval',
@@ -274,8 +314,14 @@ export const fields = {
   'cfg.safety_outlet_margin_k.label': 'Outlet margin',
   'cfg.safety_outlet_sustain_s.label': 'Outlet too hot duration',
   'cfg.simulation.label': 'Simulation',
+  'cfg.simulation.help':
+    'Runs against a simulated clock and weather for development and tests. Never use it on a real installation; it only accepts a local or development broker.',
   'cfg.ui_dir.label': 'Web UI folder',
+  'cfg.ui_dir.help':
+    'The folder that holds the built web interface the service serves. Empty means the one that came with the install.',
   'cfg.weather_sim_file.label': 'Simulated weather file',
+  'cfg.weather_sim_file.help':
+    'The file with the simulated weather the simulation replays. Only used while the simulation is on.',
   'cfg.control_stove_enabled.label': 'Wood-stove mode',
   'cfg.control_stove_enabled.help':
     'When a wood stove heats the room with the sensor, ovenbird backs the heating off instead of letting the room correction cool the whole house.',
@@ -441,4 +487,61 @@ export const fields = {
   'cfg.control_summer_power_off.label': 'Switch the pump off in summer',
   'cfg.control_summer_power_off.help':
     'While the summer switch is on, ovenbird switches the pump off and on again when it ends. Uses the shortest times of the wood-stove block. The pump keeps its own frost protection while it has power.',
+  'cfg.command_daily_budget.help':
+    'The most commands ovenbird may send to the pump per day (UTC). When the budget is used up, ovenbird raises an alarm and stops sending until the next day.',
+  'cfg.command_escalation_factor.help':
+    'The second hold within the escalation window lasts this many times the normal hold. Repeated trouble makes ovenbird wait longer.',
+  'cfg.command_escalation_hours.help':
+    'The time window, in hours, in which repeated holds count together and get longer.',
+  'cfg.command_hold_s.help':
+    'How long ovenbird stays quiet, in seconds, after a command failed verification or someone else changed the pump setting.',
+  'cfg.command_latch_after.help':
+    'After this many incidents within the escalation window the hold stays on until an administrator releases it.',
+  'cfg.command_max_retries.help':
+    'How many times a command is sent again when the pump does not confirm it, before it counts as failed and a hold starts.',
+  'cfg.command_min_spacing_s.help':
+    'The shortest time, in seconds, between two commands to the pump. It keeps the pump from being flooded.',
+  'cfg.command_setpoint_register.help':
+    'The HeishaMon command that carries the water temperature ovenbird sets. Change it only if your pump needs another register.',
+  'cfg.command_verify_timeout_s.help':
+    'How long, in seconds, ovenbird waits for the pump to report a command back before it tries again.',
+  'cfg.control_cycling_decrease_headroom_k.help':
+    'Extra distance in K to the stop limit that a lowering must keep, so small outlet jitter cannot flip the setpoint up and down.',
+  'cfg.control_envelope_above_k.help':
+    'How far in K the water setpoint may sit above the heating curve before the safety envelope stops it.',
+  'cfg.control_envelope_below_k.help':
+    'How far in K the water setpoint may sit below the heating curve before the safety envelope stops it.',
+  'cfg.control_feedback_max_integration_step_s.help':
+    'The longest time step in seconds the room correction adds up in one go, so a gap in the readings cannot cause a jump.',
+  'cfg.control_ramp_below_outlet_k.help':
+    'How far in K below the current outlet temperature the slow start holds the setpoint, so the compressor stays near its lowest speed.',
+  'cfg.control_room_crosscheck_sustain_s.help':
+    'How long, in seconds, the two room signals must disagree before the room value is called implausible and room correction stops.',
+  'cfg.control_room_crosscheck_tau_s.help':
+    "Smoothing time in seconds of the offset ovenbird learns between the room sensor and the pump's own room value.",
+  'cfg.control_room_crosscheck_threshold_k.help':
+    "How many K the room sensor and the pump's room value may differ, after the learned offset, before it counts as a disagreement.",
+  'cfg.control_room_decay_start_s.help':
+    'Time in seconds a room value may stay unchanged before its say in cooling decisions starts to fade out.',
+  'cfg.control_state_max_age_s.help':
+    'A saved controller state older than this many seconds is not restored after a restart; the controller starts fresh.',
+  'cfg.ha_entities.help':
+    'Extra Home Assistant entities to read, next to the ones your settings already use. Set in the environment, as a comma-separated list.',
+  'cfg.history_min_free_mb.help':
+    'History writing pauses while the data disk has less than this many MB free, so the disk never runs full.',
+  'cfg.history_queue_size.help':
+    'How many samples wait to be written to history. When the queue is full the oldest samples are dropped; alarms and decisions are never dropped.',
+  'cfg.history_snapshot_hours.help':
+    'How often, in hours, ovenbird writes a consistent copy of the history database for backups. Empty means no copy.',
+  'cfg.safety_defrost_max_s.help':
+    'A defrost that lasts longer than this many seconds raises a warning.',
+  'cfg.safety_flow_sustain_s.help':
+    'How long, in seconds, the flow must stay below the minimum while the compressor runs before a critical alarm is raised.',
+  'cfg.safety_interval_s.help': 'How often, in seconds, the safety monitor checks the pump.',
+  'cfg.safety_min_flow_lpm.help':
+    'The lowest water flow in litres per minute that is fine while the compressor runs. Lower for long enough raises a critical alarm.',
+  'cfg.safety_outlet_margin_k.help':
+    'How many K the outlet temperature may exceed the highest allowed supply temperature before the outlet-too-hot alarm starts counting.',
+  'cfg.safety_outlet_sustain_s.help':
+    'How long, in seconds, the outlet must stay too hot before a critical alarm is raised.',
 };

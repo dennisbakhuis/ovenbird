@@ -48,7 +48,7 @@ export const topic: HelpTopic = {
       steps: [
         'Open [Instellingen → Mijn huis](#/settings/house?field=weather_enabled).',
         'Zet **Weersverwachting** aan of uit en kies de locatie.',
-        'Kies **Bekijken en toepassen** en daarna **Toepassen**.',
+        'Kies **Controleren en toepassen** en daarna **Toepassen**.',
       ],
     },
   ],

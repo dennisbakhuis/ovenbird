@@ -19,6 +19,15 @@ import {
   type ConfigAt,
   type StoveMock,
 } from './decisions.ts';
+import {
+  createKey,
+  initialKeys,
+  listKeys,
+  makeAccess,
+  openApiText,
+  revokeKey,
+  type MockKey,
+} from './access.ts';
 import { makeBoardHistory, makeBoardSettings, makeHeishamon, withBoardAlarms } from './board.ts';
 import { powerStatus, withPowerAlarms, withPumpOff } from './power.ts';
 import {
@@ -46,6 +55,7 @@ import {
   validate,
   versionsList,
   withNotifyEnv,
+  MOCK_NOTIFY_OFF,
 } from './config.ts';
 import { health, makeHistory, makeSnapshot, withRecordOnly } from './fixtures.ts';
 import {
@@ -76,6 +86,7 @@ import {
   makeHistorySignals,
   makeStorage,
   sendDownload,
+  captureExport,
   seriesExport,
 } from './data.ts';
 import { archiveDelete, archiveDownload, makeArchive } from './archive.ts';
@@ -157,6 +168,7 @@ const WAVE3_PATHS = [
   '/history/storage',
   '/history/compact',
   '/export/series',
+  '/export/capture',
   '/export/archive',
   '/replay/coverage',
   '/replay',
@@ -735,17 +747,21 @@ export function mockApi(): Plugin {
     if (scenarioCookie === '') return sharedConfig;
     let found = configStates.get(scenarioCookie);
     if (!found) {
-      found = initialConfigState(Date.now(), {
-        ...(scenario.house === 'facts' ? houseFactsStored() : {}),
-        ...(scenario.basics === 'off' ? { house_basics_enabled: false } : {}),
-        ...(scenario.dayshift
-          ? { control_dayshift_use: scenario.dayshift === 'on' ? 'on' : 'shadow' }
-          : {}),
-        ...(scenario.dayshift === 'on' ? { control_dayshift_experimental_ok: true } : {}),
-        ...(scenario.summer ? { control_summer_enabled: true } : {}),
-        ...scheduleStored(scenario),
-        ...(scenario.pro ? { pump_pro_enabled: true } : {}),
-      });
+      found = initialConfigState(
+        Date.now(),
+        {
+          ...(scenario.house === 'facts' ? houseFactsStored() : {}),
+          ...(scenario.basics === 'off' ? { house_basics_enabled: false } : {}),
+          ...(scenario.dayshift
+            ? { control_dayshift_use: scenario.dayshift === 'on' ? 'on' : 'shadow' }
+            : {}),
+          ...(scenario.dayshift === 'on' ? { control_dayshift_experimental_ok: true } : {}),
+          ...(scenario.summer ? { control_summer_enabled: true } : {}),
+          ...scheduleStored(scenario),
+          ...(scenario.pro ? { pump_pro_enabled: true } : {}),
+        },
+        scenario.notify === 'off' ? MOCK_NOTIFY_OFF : {},
+      );
       configStates.set(scenarioCookie, found);
     }
     return found;
@@ -764,6 +780,7 @@ export function mockApi(): Plugin {
   };
   const pausedKeys = new Set<string>();
   const stoveRequests = new Map<string, StoveRequestState>();
+  const keyStores = new Map<string, MockKey[]>();
   const boostRequests = new Map<string, BoostRequestState | null>();
   const awayRequests = new Map<string, AwayRequestState | null>();
   const brokers = new Map<string, MqttMock>();
@@ -782,6 +799,14 @@ export function mockApi(): Plugin {
     const to = param('to') ? Date.parse(param('to') as string) : now;
     const key = scenarioKey(req.headers.cookie);
     const configState = configFor(key, scenario);
+    const keysOf = () => {
+      let keys = keyStores.get(key);
+      if (!keys) {
+        keys = initialKeys(scenario, now);
+        keyStores.set(key, keys);
+      }
+      return keys;
+    };
     const release = () => releaseHold(key, now);
     const paused = () => pausedKeys.has(key) || release() === 'paused';
     const mode = () =>
@@ -926,6 +951,16 @@ export function mockApi(): Plugin {
       if (req.headers['x-ovenbird-request'] !== '1')
         return send({ detail: 'missing X-Ovenbird-Request header' }, 403);
       return void readBody(req).then((body) => {
+        if (path.includes('/api/v1/auth/keys')) {
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
+          const result =
+            req.method === 'POST'
+              ? createKey(keysOf(), body, now)
+              : req.method === 'DELETE'
+                ? revokeKey(keysOf(), decodeURIComponent(path.split('/').pop() ?? ''), now)
+                : { status: 405, body: { detail: 'Method Not Allowed' } };
+          return send(result.body, result.status);
+        }
         if (path.endsWith('/config/validate'))
           return send(validate(configState, (body['changes'] ?? {}) as Record<string, unknown>));
         if (path.endsWith('/config/preview')) {
@@ -1038,7 +1073,13 @@ export function mockApi(): Plugin {
           return send(withScenarioDoc(result.body, scenario, integrations), result.status);
         }
         if (path.endsWith('/api/v1/notifications/test')) {
-          const result = testNotification(now, scenario, key, notifyInputs(configState, scenario));
+          const result = testNotification(
+            now,
+            scenario,
+            key,
+            notifyInputs(configState, scenario),
+            body['channel'] ?? null,
+          );
           return send(result.body, result.status);
         }
         if (path.endsWith('/api/v1/replay')) {
@@ -1128,6 +1169,16 @@ export function mockApi(): Plugin {
       return send({ detail: 'format must be json or csv' }, 422);
 
     if (path.endsWith('/api/v1/health')) return send(health);
+    if (path.endsWith('/api/v1/system/access')) return send(makeAccess(scenario));
+    if (path.endsWith('/api/v1/auth/keys')) {
+      if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
+      return send(listKeys(keysOf(), scenario));
+    }
+    if (path.endsWith('/api/v1/openapi.json')) {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      return void res.end(openApiText());
+    }
     if (path.endsWith('/api/v1/auth/me')) {
       if (scenario.role === 'viewer') return send({ detail: 'not found' }, 404);
       if (scenario.auth === 'off')
@@ -1420,7 +1471,23 @@ export function mockApi(): Plugin {
     if (path.endsWith('/api/v1/system/heishamon')) return send(makeHeishamon(now, scenario));
     if (path.endsWith('/api/v1/diagnostics')) {
       const format = param('format') ?? 'json';
-      if (format !== 'json') return send({ detail: 'the mock serves format=json only' }, 422);
+      if (!['json', 'zip'].includes(format))
+        return send({ detail: 'format must be json or zip' }, 422);
+      const items = Number(param('items') ?? 100);
+      if (!Number.isInteger(items) || items < 1 || items > 1000)
+        return send({ detail: 'items must be between 1 and 1000' }, 422);
+      if (format === 'zip') {
+        if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
+        const empty = new Uint8Array(22);
+        empty.set([0x50, 0x4b, 0x05, 0x06]);
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="ovenbird-diagnostics-${new Date(now).toISOString().slice(0, 10)}.zip"`,
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        return void res.end(empty);
+      }
       res.setHeader(
         'Content-Disposition',
         `attachment; filename="ovenbird-diagnostics-${new Date(now).toISOString().slice(0, 10)}.json"`,
@@ -1440,6 +1507,8 @@ export function mockApi(): Plugin {
     if (path.endsWith('/api/v1/history/storage')) return send(makeStorage(now, doc(), key));
     if (path.endsWith('/api/v1/export/series'))
       return sendDownload(res, seriesExport(url.searchParams, now));
+    if (path.endsWith('/api/v1/export/capture'))
+      return sendDownload(res, captureExport(url.searchParams, now));
     if (path.endsWith('/api/v1/export/archive'))
       return sendDownload(res, archiveExport(now, scenario));
     if (path.endsWith('/api/v1/archive')) return send(makeArchive(now, doc(), key, scenario));

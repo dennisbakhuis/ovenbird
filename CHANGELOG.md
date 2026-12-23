@@ -4,6 +4,66 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-23
+
+Everything ovenbird can do is now visible in the app, with full help.
+
+### Added
+
+- **Access & API** (Advanced → Access & API), in four tabs:
+  - **You and the login:** your role and how you got it, whether the login is on, the admin
+    user, trusted proxies, and the publish gates. Each environment-only setting names its
+    `OVENBIRD_*` variable.
+  - **API keys:** named keys with the role read or operate, for scripts or an AI assistant.
+    The secret is shown once and only its SHA-256 is stored. A key can be revoked at once,
+    which also closes its live connections, and can be given an expiry. "Last used" is
+    shown, and the audit log has a row for every key.
+  - **API:** the address, examples, and a searchable reference built from the OpenAPI
+    document, which the service now serves at `GET api/v1/openapi.json`.
+  - **AI assistant (MCP):** the MCP tools, plus "Create a key for the assistant" with
+    ready-to-copy commands for Claude Code and Claude Desktop.
+- A role badge in the top bar.
+- `GET api/v1/system/access` for the login, token and gate overview.
+- **ntfy and the watchdog (dead-man) ping** can be set in Settings → Alerts, with a test
+  button for every channel. An environment value still locks the field.
+- **The data the app did not show yet:**
+  - the capture export (input for the replay and simulation tools) and the `carry` option;
+  - CSV downloads for a signal and for the decision table;
+  - a diagnostics zip;
+  - who asked for a boost or away, and until when;
+  - installation and environment settings, always visible read-only.
+- **Help:**
+  - new topics: login and roles, API keys, the API, the AI assistant, the watchdog ping,
+    pump power and the wall panel, This device, Sensors, and the installation settings;
+  - a section for every go-live check, every pro pump setting and every House card;
+  - the thin topics are expanded, and every page and tab opens its own topic;
+  - a short "?" on every card, and short help for every setting, including the expert and
+    environment-only ones.
+  - Tests keep the help complete.
+
+### Security
+
+- **A key always caps, never widens:** with the login off (`OVENBIRD_AUTH=off`), a request
+  that presents a key gets exactly that key's role. A wrong, expired or revoked key, or any
+  other credential that is not a valid key, gets `401` and counts towards the lockout. A
+  request without credentials stays open admin on the LAN.
+- **Revocation:** a revoke takes effect before the answer, on HTTP, WebSockets and live
+  passes, also when the backup snapshot fails. A pass bought with a key ends at the key's
+  expiry.
+- **Key names:** unique under Unicode case folding, and never containing " from ", so the
+  audit actor `key <name> from <ip>` cannot be read two ways.
+- **Audit budget:** the operate-action budget is kept per principal (each key, the operate
+  token, open access); the admin login and ingress are never budgeted.
+- **ntfy and dead-man secrets** are write-only in the API, the audit log, exports and
+  diagnostics. A dead-man URL with credentials in it is refused.
+- **MCP:** `ovenbird-mcp` warns when it runs without a key.
+
+### Upgrade
+
+- `config.db` moves to schema 4 (API keys, audit principal). A 0.9.x image refuses it, so
+  keep the copy from before the upgrade to go back. After restoring an older snapshot,
+  check the API keys (see `docs/deploy.md`).
+
 ## [0.9.3] - 2026-12-23
 
 ### Security

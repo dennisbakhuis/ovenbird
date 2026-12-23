@@ -52,6 +52,170 @@
         ],
         "type": "object"
       },
+      "AccessApi": {
+        "description": "Where the API lives, relative to the page (it also works behind a path prefix).",
+        "properties": {
+          "base_path": {
+            "type": "string"
+          },
+          "openapi_path": {
+            "type": "string"
+          },
+          "ticket_path": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "websocket_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "base_path",
+          "openapi_path",
+          "websocket_path",
+          "ticket_path"
+        ],
+        "type": "object"
+      },
+      "AccessCaller": {
+        "description": "The role of the caller and how it was granted, as in ``auth/me``.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/RoleName"
+          },
+          "via": {
+            "$ref": "#/components/schemas/ViaName"
+          }
+        },
+        "required": [
+          "role",
+          "via"
+        ],
+        "type": "object"
+      },
+      "AccessEnvTokens": {
+        "description": "The bearer tokens set in the environment: only whether each is set.",
+        "properties": {
+          "env": {
+            "$ref": "#/components/schemas/EnvTokensEnv"
+          },
+          "operate": {
+            "$ref": "#/components/schemas/SetName"
+          },
+          "read": {
+            "$ref": "#/components/schemas/SetName"
+          }
+        },
+        "required": [
+          "operate",
+          "read",
+          "env"
+        ],
+        "type": "object"
+      },
+      "AccessGates": {
+        "description": "The conditions without which no command reaches the pump.\n\n``control_mode`` is the installation's mode (the ceiling) and ``effective_mode`` the\none the loop runs in (``shadow`` while paused); ``broker_listed`` is whether the\nconnected broker is one of ``command_brokers``; ``publishing`` is whether commands\nmay be published now, and ``refusals`` says why not.",
+        "properties": {
+          "allow_commands": {
+            "type": "boolean"
+          },
+          "broker_listed": {
+            "type": "boolean"
+          },
+          "command_brokers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "control_mode": {
+            "$ref": "#/components/schemas/ModeName"
+          },
+          "effective_mode": {
+            "$ref": "#/components/schemas/ModeName"
+          },
+          "env": {
+            "$ref": "#/components/schemas/GatesEnv"
+          },
+          "publishing": {
+            "type": "boolean"
+          },
+          "refusals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "simulation": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "control_mode",
+          "effective_mode",
+          "allow_commands",
+          "command_brokers",
+          "broker_listed",
+          "simulation",
+          "publishing",
+          "refusals",
+          "env"
+        ],
+        "type": "object"
+      },
+      "AccessLogin": {
+        "description": "How requests log in.\n\n``auth`` is ``off`` with ``OVENBIRD_AUTH=off`` (local clients are admin without a\nlogin); ``admin_configured`` is whether an admin exists (a password, ingress or\nauthentication off); ``admin_username`` is only given to an admin caller.",
+        "properties": {
+          "admin_configured": {
+            "type": "boolean"
+          },
+          "admin_password": {
+            "$ref": "#/components/schemas/SetName"
+          },
+          "admin_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "auth": {
+            "enum": [
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "env": {
+            "$ref": "#/components/schemas/LoginEnv"
+          },
+          "ingress": {
+            "type": "boolean"
+          },
+          "trusted_proxies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "auth",
+          "admin_configured",
+          "admin_password",
+          "admin_username",
+          "ingress",
+          "trusted_proxies",
+          "env"
+        ],
+        "type": "object"
+      },
       "AdapterStatus": {
         "description": "The command adapter: holds, queue, verification, budget and counters.",
         "properties": {
@@ -252,6 +416,159 @@
           "limit",
           "active",
           "events"
+        ],
+        "type": "object"
+      },
+      "ApiKeyCreated": {
+        "description": "``POST auth/keys``: the new key and its secret, shown this once.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ApiKeyEntry"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "secret"
+        ],
+        "type": "object"
+      },
+      "ApiKeyEntry": {
+        "description": "One API key as listed: who made it, when it was used, whether it still works.",
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_used_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/KeyPurposeName"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/KeyRoleName"
+          },
+          "state": {
+            "$ref": "#/components/schemas/KeyStateName"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "purpose",
+          "prefix",
+          "state",
+          "created_at",
+          "created_by",
+          "expires_at",
+          "last_used_at",
+          "last_used_from",
+          "revoked_at",
+          "revoked_by"
+        ],
+        "type": "object"
+      },
+      "ApiKeyList": {
+        "description": "``GET auth/keys``: the keys (newest first) and the environment tokens.",
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "environment": {
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentToken"
+            },
+            "type": "array"
+          },
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyEntry"
+            },
+            "type": "array"
+          },
+          "max_active": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "keys",
+          "environment",
+          "active",
+          "max_active"
+        ],
+        "type": "object"
+      },
+      "ApiKeyRevoked": {
+        "description": "``DELETE auth/keys/{id}``: the revoked key.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ApiKeyEntry"
+          }
+        },
+        "required": [
+          "key"
         ],
         "type": "object"
       },
@@ -719,6 +1036,16 @@
             ],
             "type": "string"
           },
+          "key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthMeKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "role": {
             "enum": [
               "read",
@@ -732,6 +1059,7 @@
               "ingress",
               "basic",
               "token",
+              "key",
               "anonymous",
               "open"
             ],
@@ -743,6 +1071,49 @@
           "via",
           "admin_configured",
           "auth"
+        ],
+        "type": "object"
+      },
+      "AuthMeKey": {
+        "description": "The API key a caller of ``auth/me`` authenticated with; never its secret.",
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "api",
+              "mcp"
+            ],
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "read",
+              "operate"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "purpose",
+          "expires_at"
         ],
         "type": "object"
       },
@@ -3857,6 +4228,22 @@
         ],
         "type": "object"
       },
+      "EnvTokensEnv": {
+        "description": "The environment variables of the two bearer tokens.",
+        "properties": {
+          "operate": {
+            "type": "string"
+          },
+          "read": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operate",
+          "read"
+        ],
+        "type": "object"
+      },
       "Envelope": {
         "description": "The safety envelope around the heating curve.",
         "properties": {
@@ -4109,6 +4496,31 @@
           "proven"
         ],
         "type": "string"
+      },
+      "EnvironmentToken": {
+        "description": "A bearer token from the service's environment: shown, never managed in the app.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/KeyRoleName"
+          },
+          "set": {
+            "type": "boolean"
+          },
+          "source": {
+            "const": "environment",
+            "type": "string"
+          },
+          "variable": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "role",
+          "variable",
+          "set"
+        ],
+        "type": "object"
       },
       "Episode": {
         "description": "A run of minutes with a divergence above the threshold.",
@@ -4723,6 +5135,30 @@
           "csv"
         ],
         "type": "string"
+      },
+      "GatesEnv": {
+        "description": "The environment variables of the publish gates.",
+        "properties": {
+          "allow_commands": {
+            "type": "string"
+          },
+          "command_brokers": {
+            "type": "string"
+          },
+          "control_mode": {
+            "type": "string"
+          },
+          "simulation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "control_mode",
+          "allow_commands",
+          "command_brokers",
+          "simulation"
+        ],
+        "type": "object"
       },
       "Grouping": {
         "enum": [
@@ -6463,6 +6899,28 @@
         ],
         "type": "object"
       },
+      "KeyPurposeName": {
+        "enum": [
+          "api",
+          "mcp"
+        ],
+        "type": "string"
+      },
+      "KeyRoleName": {
+        "enum": [
+          "read",
+          "operate"
+        ],
+        "type": "string"
+      },
+      "KeyStateName": {
+        "enum": [
+          "active",
+          "expired",
+          "revoked"
+        ],
+        "type": "string"
+      },
       "LayoutName": {
         "enum": [
           "long",
@@ -6483,6 +6941,34 @@
         "required": [
           "ticket",
           "expires_in"
+        ],
+        "type": "object"
+      },
+      "LoginEnv": {
+        "description": "The environment variables of the login.",
+        "properties": {
+          "admin_password": {
+            "type": "string"
+          },
+          "admin_username": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string"
+          },
+          "ingress": {
+            "type": "string"
+          },
+          "trusted_proxies": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "auth",
+          "admin_username",
+          "admin_password",
+          "trusted_proxies",
+          "ingress"
         ],
         "type": "object"
       },
@@ -7067,7 +7553,7 @@
         "type": "string"
       },
       "NotifyTest": {
-        "description": "The outcome of a test notification; ``channels`` per configured channel.\n\n``channels`` is absent in a test kept from before there were several channels.",
+        "description": "The outcome of a test notification or dead-man ping; ``channels`` per channel tried.\n\n``channels`` is absent in a test kept from before there were several channels and in\na dead-man test; ``channel`` names the one target of a test that asked for one.",
         "properties": {
           "at": {
             "type": "string"
@@ -7081,6 +7567,9 @@
                 "type": "null"
               }
             ]
+          },
+          "channel": {
+            "$ref": "#/components/schemas/NotifyTestTarget"
           },
           "channels": {
             "additionalProperties": {
@@ -7128,6 +7617,15 @@
           "status"
         ],
         "type": "object"
+      },
+      "NotifyTestTarget": {
+        "enum": [
+          "ntfy",
+          "telegram",
+          "home_assistant",
+          "deadman"
+        ],
+        "type": "string"
       },
       "NtfyStatus": {
         "description": "ntfy, and the notifier's counters, settings and outcomes; ``configured`` alone without one.\n\n``configured``, ``server`` and ``token`` are ntfy's own; the other keys describe the\nnotifier as a whole, across all channels.",
@@ -9453,6 +9951,14 @@
         ],
         "type": "object"
       },
+      "RoleName": {
+        "enum": [
+          "read",
+          "operate",
+          "admin"
+        ],
+        "type": "string"
+      },
       "RoomSourceName": {
         "enum": [
           "measured",
@@ -10220,6 +10726,13 @@
             "$ref": "#/components/schemas/ConfigMessage"
           }
         ]
+      },
+      "SetName": {
+        "enum": [
+          "set",
+          "unset"
+        ],
+        "type": "string"
       },
       "SeverityName": {
         "enum": [
@@ -11205,6 +11718,34 @@
         ],
         "type": "object"
       },
+      "SystemAccess": {
+        "description": "``GET system/access``: the login, the tokens, the publish gates and the API paths.",
+        "properties": {
+          "api": {
+            "$ref": "#/components/schemas/AccessApi"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/AccessCaller"
+          },
+          "env_tokens": {
+            "$ref": "#/components/schemas/AccessEnvTokens"
+          },
+          "gates": {
+            "$ref": "#/components/schemas/AccessGates"
+          },
+          "login": {
+            "$ref": "#/components/schemas/AccessLogin"
+          }
+        },
+        "required": [
+          "login",
+          "env_tokens",
+          "gates",
+          "api",
+          "caller"
+        ],
+        "type": "object"
+      },
       "SystemHeishamon": {
         "description": "``GET system/heishamon``: the board's health and the pump's lifetime counters.",
         "properties": {
@@ -11812,6 +12353,18 @@
           "first_mismatch"
         ],
         "type": "object"
+      },
+      "ViaName": {
+        "enum": [
+          "ingress",
+          "basic",
+          "token",
+          "key",
+          "ticket",
+          "anonymous",
+          "open"
+        ],
+        "type": "string"
       },
       "WeatherArchiveState": {
         "description": "The stored weather archive: switched on, its days and whether it has normals.",
@@ -12447,6 +13000,81 @@
         "summary": "Audit Events"
       }
     },
+    "/api/v1/auth/keys": {
+      "get": {
+        "description": "List the API keys (newest first, no secrets) and the environment tokens.",
+        "operationId": "list_keys_api_v1_auth_keys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Keys"
+      },
+      "post": {
+        "description": "Make an API key and return its secret, which is never shown again.",
+        "operationId": "create_key_api_v1_auth_keys_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Key"
+      }
+    },
+    "/api/v1/auth/keys/{key_id}": {
+      "delete": {
+        "description": "Revoke an API key at once and close what it holds open; the row is kept.",
+        "operationId": "revoke_key_api_v1_auth_keys__key_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyRevoked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Key"
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "description": "Return the role of the caller, how it was granted and whether authentication is on.",
@@ -12697,7 +13325,7 @@
     },
     "/api/v1/config/notify": {
       "put": {
-        "description": "Store the Telegram bot token and chat id and the Home Assistant notify service.",
+        "description": "Store the notification channels (Telegram, HA, ntfy) and the dead-man ping.",
         "operationId": "notify_connection_api_v1_config_notify_put",
         "responses": {
           "200": {
@@ -14105,7 +14733,7 @@
     },
     "/api/v1/notifications/test": {
       "post": {
-        "description": "``POST notifications/test``: send a test notification at once.",
+        "description": "``POST notifications/test``: send a test notification or dead-man ping at once.",
         "operationId": "notifications_test_api_v1_notifications_test_post",
         "responses": {
           "200": {
@@ -14120,6 +14748,26 @@
           }
         },
         "summary": "Notifications Test"
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "description": "``GET openapi.json``: the API v1 contract, the document ``docs/openapi.json`` holds.\n\nBuilt once per process in a worker thread from a scratch app with default settings,\nso it is the same for every installation. The contract module builds this app, so\nit is imported here, at the first request, not when the router module loads.",
+        "operationId": "openapi_document_api_v1_openapi_json_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Openapi Document"
       }
     },
     "/api/v1/pump/actions/{action_id}": {
@@ -14540,6 +15188,25 @@
           }
         },
         "summary": "About"
+      }
+    },
+    "/api/v1/system/access": {
+      "get": {
+        "description": "``GET system/access``: the login, the tokens, the publish gates and the API paths.\n\nRead-only: every value is set in the environment, and each part names its\nvariables. No secret is returned; the admin user name only to an admin.",
+        "operationId": "access_api_v1_system_access_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemAccess"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Access"
       }
     },
     "/api/v1/system/heishamon": {

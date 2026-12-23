@@ -1,8 +1,10 @@
 """The read tools: the request each one makes and how it trims the reply."""
 
 import json
+import logging
 from urllib.parse import parse_qs
 
+import pytest
 from canned import (
     ALARMS,
     AWAY,
@@ -18,6 +20,9 @@ from canned import (
     history,
 )
 from fakes import FakeApi, connected, error_text, payload
+
+from ovenbird_mcp.config import Settings
+from ovenbird_mcp.server import warn_without_key
 
 EXPECTED_READ_TOOLS = {
     "get_status",
@@ -346,9 +351,82 @@ async def test_token_is_sent_as_bearer_on_every_request() -> None:
     assert "authorization" not in api.last().headers
 
 
+async def test_the_key_is_sent_when_login_is_off() -> None:
+    """With ovenbird's login off a configured key is still sent, so it caps the role."""
+    open_me = {"role": "read", "via": "token", "admin_configured": True, "auth": "off"}
+    api = FakeApi(
+        {
+            "GET auth/me": (200, open_me),
+            "GET snapshot": (200, SNAPSHOT),
+            "GET decisions/latest": (200, LATEST),
+        }
+    )
+    async with connected(api, token="k" * 40) as client:
+        access = payload(await client.call_tool("get_access", {}))
+        await client.call_tool("get_status", {})
+    assert access["auth"] == "off"
+    assert access["role"] == "read"
+    assert api.requests
+    assert all(r.headers["authorization"] == "Bearer " + "k" * 40 for r in api.requests)
+
+
+async def test_get_access_names_the_key() -> None:
+    """A key caller's ``key`` object from auth/me is passed on."""
+    key = {"name": "claude desktop", "role": "read", "expires_at": None}
+    api = FakeApi({"GET auth/me": (200, {**ME, "via": "key", "key": key})})
+    async with connected(api, token="k" * 40) as client:
+        data = payload(await client.call_tool("get_access", {}))
+    assert data["key"] == key
+
+
 async def test_requests_do_not_follow_redirects() -> None:
     """A redirect is an error, so the token never travels to another host."""
     api = FakeApi({"GET auth/me": (302, {})})
     async with connected(api, token="t" * 40) as client:
         result = await client.call_tool("get_access", {})
     assert result.is_error
+
+
+async def test_get_access_warns_when_the_assistant_is_admin(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Without a key against a login-off ovenbird the answer and the log say: admin, add a key."""
+    open_me = {"role": "admin", "via": "open", "admin_configured": True, "auth": "off"}
+    api = FakeApi({"GET auth/me": (200, open_me)})
+    with caplog.at_level(logging.WARNING, logger="ovenbird_mcp"):
+        async with connected(api) as client:
+            data = payload(await client.call_tool("get_access", {}))
+    assert data["via"] == "open"
+    assert "admin" in data["warning"]
+    assert "Advanced → Access & API" in data["warning"]
+    assert any("Access & API" in record.getMessage() for record in caplog.records)
+
+
+async def test_get_access_has_no_warning_with_a_key() -> None:
+    """A key caller gets no warning."""
+    api = FakeApi({"GET auth/me": (200, {**ME, "via": "key"})})
+    async with connected(api, token="k" * 40) as client:
+        data = payload(await client.call_tool("get_access", {}))
+    assert "warning" not in data
+
+
+def test_a_start_without_a_key_warns(caplog: pytest.LogCaptureFixture) -> None:
+    """Starting without OVENBIRD_TOKEN warns that a login-off ovenbird makes it admin."""
+    with caplog.at_level(logging.WARNING, logger="ovenbird_mcp"):
+        warn_without_key(Settings(url="http://ovenbird.local:8080"))
+    assert any("Access & API" in record.getMessage() for record in caplog.records)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="ovenbird_mcp"):
+        warn_without_key(Settings(url="http://ovenbird.local:8080", token="k" * 40))
+    assert not caplog.records
+
+
+async def test_server_info_carries_the_package_version() -> None:
+    """The initialize answer names the installed ovenbird-mcp version."""
+    from importlib.metadata import version
+
+    async with connected(FakeApi()) as client:
+        info = client.server_info
+        assert info is not None
+        assert info.version == version("ovenbird-mcp")
+        assert info.version != ""

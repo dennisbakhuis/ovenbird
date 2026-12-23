@@ -10,6 +10,7 @@
   import { settings, t, tc } from '$lib/core/settings.svelte';
   import { celsius, kw, type InsightBasics, type LossEstimate } from '$lib/house/basics';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Pill from '$ui/Pill.svelte';
 
   let { data }: { data: InsightBasics } = $props();
@@ -33,11 +34,13 @@
   title={t('houseLossTitle')}
   icon="home"
   testid="house-loss-now"
-  help="house.basics"
+  help="house.loss-now"
+  subtitle={t('houseLossLead')}
   span={5}
   data-status={fit?.status}
 >
   {#snippet actions()}
+    <Why title={t('houseLossTitle')}><p>{t('houseLossWhy')}</p></Why>
     {#if provisional}
       <Pill tone="warn" testid="house-loss-provisional">{t('houseStatusProvisional')}</Pill>
     {/if}

@@ -238,7 +238,8 @@ page that explains the terms it uses.
 
 ### Around it
 
-- A REST and WebSocket API (v1), documented in [docs/api-v1.md](docs/api-v1.md).
+- A REST and WebSocket API (v1), documented in [docs/api-v1.md](docs/api-v1.md), with API keys and
+  a browsable reference in the app (Advanced → Access & API).
 - Weather forecasts from Open-Meteo for the location you set.
 - A Home Assistant integration with entities, actions and a dashboard card, and an optional
   Home Assistant app wrapper.
@@ -288,9 +289,10 @@ UI development without a backend: `make ui-dev` (mock data).
 
 `ovenbird-mcp` is an [MCP](https://modelcontextprotocol.io) server that lets Claude Code,
 Claude Desktop or another MCP client read your heat pump through the HTTP API: the current
-state, why the setpoint is what it is, history, alarms, energy and COP. It reads only, with
-the read token, unless you switch on its action tools (boost, away, pause, wood stove) and
-give it the operate token. See [docs/mcp.md](docs/mcp.md).
+state, why the setpoint is what it is, history, alarms, energy and COP. Give it a key of its
+own from **Advanced → Access & API → AI assistant**: a read key for questions, or an operate
+key with its action tools (boost, away, pause, wood stove) switched on. The page shows the
+ready-to-copy setup for Claude Code and Claude Desktop. See [docs/mcp.md](docs/mcp.md).
 
 ## Home Assistant
 

@@ -249,4 +249,66 @@ export const glossary: GlossaryEntry[] = [
     related: ['heating-curve', 'room-feedback'],
     aliases: ['WAR', 'weather-dependent control', 'weersafhankelijke regeling'],
   },
+  {
+    id: 'api-key',
+    term: 'API key',
+    short:
+      'A long secret that lets a script or an AI assistant use ovenbird without the administrator password.',
+    body: 'Made under [Advanced → Access & API](#/advanced/access/keys), with a name, a role (read or operate) and an optional expiry. It starts with `ovb_`, is shown once and can be revoked at once. Never administrator.',
+    related: ['bearer-token', 'role', 'mcp'],
+    aliases: ['token', 'ovb_', 'secret key'],
+  },
+  {
+    id: 'bearer-token',
+    term: 'Bearer token',
+    short:
+      'A secret sent in the Authorization header of a request: `Authorization: Bearer <secret>`.',
+    body: 'Whoever holds it is let in with its role, so treat it like a password. ovenbird accepts API keys and the two tokens from the environment this way.',
+    related: ['api-key', 'role'],
+    aliases: ['authorization header', 'bearer'],
+  },
+  {
+    id: 'mcp',
+    term: 'MCP',
+    short: 'Model Context Protocol: the common way an AI assistant such as Claude uses tools.',
+    body: 'ovenbird’s MCP program turns its API into tools an assistant can call, with a key of its own. See [AI assistant (MCP)](#/advanced/access/mcp).',
+    related: ['api-key', 'openapi'],
+    aliases: ['model context protocol', 'ai assistant', 'claude'],
+  },
+  {
+    id: 'openapi',
+    term: 'OpenAPI',
+    short:
+      'A standard machine-readable description of an API: every endpoint, its parameters and its answers.',
+    body: 'ovenbird serves its own at `api/v1/openapi.json`; the [API tab](#/advanced/access/api) builds its reference from it. Client generators and assistants can read it.',
+    related: ['api-key', 'mcp'],
+    aliases: ['swagger', 'openapi.json', 'api reference'],
+  },
+  {
+    id: 'watchdog-ping',
+    term: 'Watchdog ping',
+    short:
+      'A call ovenbird makes every few minutes while it is healthy, so an outside service can warn you when the calls stop.',
+    body: 'Also called a dead-man ping. It is the only alert that works when ovenbird itself has stopped. Set it in [Settings → Alerts & notifications](#/settings/alerts).',
+    related: ['alarm'],
+    aliases: ['dead-man', 'deadman', 'heartbeat', 'healthchecks'],
+  },
+  {
+    id: 'role',
+    term: 'Role',
+    short:
+      'What a request may do: read (look), operate (also the daily controls) or administrator (everything).',
+    body: 'The role comes from how you arrive: the administrator login, Home Assistant, an API key or a token. A key is never administrator. See [Advanced → Access & API](#/advanced/access).',
+    related: ['api-key', 'trusted-proxy'],
+    aliases: ['read', 'operate', 'admin', 'administrator', 'rights'],
+  },
+  {
+    id: 'trusted-proxy',
+    term: 'Trusted proxy',
+    short:
+      'A reverse proxy in front of ovenbird whose X-Forwarded-For header is believed, so ovenbird sees the real visitor.',
+    body: 'Set with `OVENBIRD_TRUSTED_PROXIES`. Only requests from those addresses may name the visitor; from anywhere else the header is ignored. List only proxies you run.',
+    related: ['role'],
+    aliases: ['reverse proxy', 'x-forwarded-for', 'proxy'],
+  },
 ];

@@ -19,6 +19,7 @@
     type InsightBasics,
   } from '$lib/house/basics';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
 
   let { data }: { data: InsightBasics } = $props();
@@ -56,9 +57,12 @@
 </script>
 
 {#if fit}
-  <Card testid="house-loss-fit-card" span={12}>
+  <Card testid="house-loss-fit-card" help="house.loss-fit" span={12}>
     <Details summary={t('houseFitTitle')} {meta} icon="chart" testid="house-loss-fit">
-      <p class="intro">{t('houseFitIntro')}</p>
+      <p class="intro">
+        {t('houseFitIntro')}
+        <Why title={t('houseFitTitle')}><p>{t('houseFitWhy')}</p></Why>
+      </p>
       <Scatter
         title={t('houseFitTitle')}
         {points}

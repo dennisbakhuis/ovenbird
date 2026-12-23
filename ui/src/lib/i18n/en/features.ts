@@ -55,6 +55,7 @@ export const features = {
   homeBoostStart: 'Start',
   homeBoostActive: 'Room target {offset} K until {until}',
   homeBoostLeft: '{left} left',
+  homeRequestBy: 'Asked by {actor}, since {since}, until {until}',
   homeBoostStop: 'Stop boost',
   homeBoostPaused_stove: 'Paused while wood-stove mode is active. The clock keeps running.',
   homeBoostPaused_summer: 'Paused by the summer switch. The clock keeps running.',

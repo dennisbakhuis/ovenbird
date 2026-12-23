@@ -88,4 +88,10 @@ export const insight = {
   periodsPeriod: 'Period',
   periodsBase: 'Degree days with base {base} °C',
   periodsWeighted: 'Dutch weighting',
+  energyWhy:
+    'Electricity and heat per day or week, with the average efficiency (COP). A COP of 4 means 4 kWh of heat for every 1 kWh of electricity.',
+  insightWhy:
+    'These charts show the same days block by block: what the pump used, what it delivered and how comfortable the house was. Change the span with the buttons.',
+  periodsWhy:
+    'Weeks and months side by side, corrected for the weather with heating degree days, so a cold month is not mistaken for a worse month.',
 } as const;

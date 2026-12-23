@@ -18,6 +18,7 @@
   import TimeChart, { type PanelSpec } from '$components/charts/TimeChart.svelte';
   import { SERIES } from '$components/charts/palette';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import { formatNumber } from '$lib/core/format';
@@ -218,6 +219,7 @@
     help="insights.periods"
   >
     {#snippet actions()}
+      <Why title={t('periodsTitle')}><p>{t('periodsWhy')}</p></Why>
       <Segmented
         {options}
         value={view}

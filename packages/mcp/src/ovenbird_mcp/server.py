@@ -1,8 +1,10 @@
 """The MCP server: read tools always, action tools only when switched on."""
 
 import asyncio
+import logging
 import os
 import sys
+from importlib.metadata import version
 from typing import Annotated, Any, Final, Literal
 
 import httpx2
@@ -33,8 +35,18 @@ INSTRUCTIONS: Final = (
 )
 CONFIRM = (
     " This changes the real heat pump's behaviour: describe the change and confirm it with "
-    "the user before calling. Needs the operate token."
+    "the user before calling. Needs an operate key."
 )
+OPEN_ACCESS_WARNING: Final = (
+    "ovenbird's login is off and no API key is set, so the assistant acts as admin: it "
+    "can do anything on this LAN. A key is advised: create one in Advanced → Access & API "
+    "and set it as OVENBIRD_TOKEN."
+)
+NO_KEY_WARNING: Final = (
+    "OVENBIRD_TOKEN is not set: against an ovenbird with its login off the assistant acts "
+    "as admin. A key is advised: create one in Advanced → Access & API."
+)
+LOGGER = logging.getLogger("ovenbird_mcp")
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 CHANGES = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
 Start = Annotated[str | None, Field(description="ISO 8601 start; default 24 h before the end")]
@@ -58,7 +70,7 @@ def build_server(
     MCPServer
         A server with the read tools, and the action tools when ``settings.actions``.
     """
-    server = MCPServer("ovenbird", instructions=INSTRUCTIONS)
+    server = MCPServer("ovenbird", instructions=INSTRUCTIONS, version=version("ovenbird-mcp"))
     api = OvenbirdApi(settings, transport)
     register_read_tools(server, api)
     if settings.actions:
@@ -176,9 +188,18 @@ def register_read_tools(server: MCPServer, api: OvenbirdApi) -> None:
 
     @server.tool(annotations=READ_ONLY)
     async def get_access() -> dict[str, Any]:
-        """Return the role (read, operate, admin), how it was granted and whether login is on."""
+        """Return the role (read, operate, admin), how it was granted and whether login is on.
+
+        With an API key it also names the key (name, role, expiry).
+        """
         reply = await api.get("auth/me")
-        return {key: reply.get(key) for key in ("role", "via", "admin_configured", "auth")}
+        access = {key: reply.get(key) for key in ("role", "via", "admin_configured", "auth")}
+        if isinstance(reply.get("key"), dict):
+            access["key"] = reply["key"]
+        if reply.get("via") == "open":
+            LOGGER.warning(OPEN_ACCESS_WARNING)
+            access["warning"] = OPEN_ACCESS_WARNING
+        return access
 
 
 def register_action_tools(server: MCPServer, api: OvenbirdApi) -> None:
@@ -270,10 +291,18 @@ def register_action_tools(server: MCPServer, api: OvenbirdApi) -> None:
         return shape.action_result(reply, {key: stove.get(key) for key in keys})
 
 
+def warn_without_key(settings: Settings) -> None:
+    """Log that a start without a key runs as admin against an ovenbird with its login off."""
+    if settings.token is None:
+        LOGGER.warning(NO_KEY_WARNING)
+
+
 def main() -> None:
     """Run the server over stdio with the settings from the environment."""
     try:
         settings = Settings.from_env(os.environ)
     except ConfigError as exc:
         sys.exit(f"ovenbird-mcp: {exc}")
+    logging.basicConfig(stream=sys.stderr, format="ovenbird-mcp: %(message)s")
+    warn_without_key(settings)
     build_server(settings).run("stdio")

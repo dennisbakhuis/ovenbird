@@ -166,6 +166,26 @@ const ROUTES: RouteSpec[] = [
     hash: '#/advanced/replay',
     landmarks: ['replay-page', 'replay-no-claims', 'replay-coverage', 'replay-run'],
   },
+  {
+    name: 'advanced-access',
+    hash: '#/advanced/access',
+    landmarks: ['access-intro', 'you-card', 'login-card', 'gates-card'],
+  },
+  {
+    name: 'advanced-access-keys',
+    hash: '#/advanced/access/keys',
+    landmarks: ['access-intro', 'keys-card'],
+  },
+  {
+    name: 'advanced-access-api',
+    hash: '#/advanced/access/api',
+    landmarks: ['access-intro', 'api-card', 'reference-card'],
+  },
+  {
+    name: 'advanced-access-mcp',
+    hash: '#/advanced/access/mcp',
+    landmarks: ['access-intro', 'mcp-card', 'mcp-create-card', 'mcp-tools-card', 'mcp-env-card'],
+  },
 ];
 
 const PHONE_BUDGET: Record<string, number> = {
@@ -187,7 +207,10 @@ const PHONE_BUDGET: Record<string, number> = {
   'settings-protection': 3600,
   'settings-house': 4000,
   'settings-data': 4000,
-  'advanced-data': 3600,
+  'advanced-data': 3700,
+  'advanced-shadow': 2700,
+  'advanced-access-api': 8100,
+  'advanced-access-mcp': 3500,
 };
 const DEFAULT_PHONE_BUDGET = 2500;
 

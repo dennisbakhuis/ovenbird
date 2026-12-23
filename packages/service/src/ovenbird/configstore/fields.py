@@ -329,6 +329,12 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "notify_telegram_token": FieldMeta("notify", B),
     "notify_telegram_chat_id": FieldMeta("notify", B),
     "notify_ha_service": FieldMeta("notify", B),
+    "notify_ntfy_url": FieldMeta("notify", B),
+    "notify_ntfy_topic": FieldMeta("notify", B),
+    "notify_ntfy_token": FieldMeta("notify", B),
+    "notify_deadman_url": FieldMeta("notify", B),
+    "notify_deadman_interval_s": FieldMeta("notify", B, "s", "min", step=60.0),
+    "notify_deadman_allow_http": FieldMeta("notify", B),
     "notify_min_severity": FieldMeta("notify", B),
     "notify_events": FieldMeta("notify", B),
     "notify_language": FieldMeta("notify", B),
@@ -378,9 +384,20 @@ MQTT_FIELDS: Final = (
 ``POST api/v1/config/mqtt/test`` and kept in the ``connection`` table like the HA
 connection."""
 
-NOTIFY_FIELDS: Final = ("notify_telegram_token", "notify_telegram_chat_id", "notify_ha_service")
-"""The notification channels set in the app: set with ``PUT api/v1/config/notify`` and kept
-in the ``connection`` table like the HA connection (the bot token write-only)."""
+NOTIFY_FIELDS: Final = (
+    "notify_telegram_token",
+    "notify_telegram_chat_id",
+    "notify_ha_service",
+    "notify_ntfy_url",
+    "notify_ntfy_topic",
+    "notify_ntfy_token",
+    "notify_deadman_url",
+    "notify_deadman_interval_s",
+    "notify_deadman_allow_http",
+)
+"""The notification channels and the dead-man ping set in the app: set with
+``PUT api/v1/config/notify`` and kept in the ``connection`` table like the HA connection
+(the bot token, the ntfy topic and token and the dead-man URL write-only)."""
 
 STORED_CONNECTION: Final = (*CONNECTION_FIELDS, *MQTT_FIELDS, *NOTIFY_FIELDS)
 """Every field kept in the ``connection`` table instead of a configuration version."""

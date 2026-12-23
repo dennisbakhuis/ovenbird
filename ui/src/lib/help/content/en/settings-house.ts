@@ -18,6 +18,12 @@ export const topic: HelpTopic = {
       target: 'settings/house.area',
     },
     {
+      id: 'switch',
+      kind: 'do',
+      title: 'Collect the heat-loss estimate',
+      body: 'On by default. With **Collect the heat-loss estimate** off, ovenbird calculates nothing for the [House](#/insights/house) page and the page says so. The estimate is calculated from the history and your room sensor, so it needs a [room sensor](#/settings/sensors) and some weeks of heating weather before it shows a number.',
+    },
+    {
       id: 'effect',
       kind: 'know',
       title: 'What it changes',
@@ -29,6 +35,24 @@ export const topic: HelpTopic = {
       title: 'Facts about the house',
       body: 'Build period, occupants, volume, window area and orientation are **starting points**. They are all optional, and leaving one empty is better than guessing.',
       target: 'settings/house.facts',
+    },
+    {
+      id: 'build-period',
+      kind: 'do',
+      title: 'Build period',
+      body: 'Choose when the house was built: before 1945, 1945–1974, 1975–1991, 1992–2005, 2006–2014 or 2015 and later. Older houses usually lose more heat. Leave it unset when you are not sure.',
+    },
+    {
+      id: 'volume-windows',
+      kind: 'do',
+      title: 'Volume, windows and occupants',
+      body: '**Heated volume** is roughly the floor area times the room height, in m³. **Window area** is the total glass in m², and **Main window orientation** the side most of the glass faces (north, east, south, west, or mixed when it is spread over several sides): together they say roughly how much sun comes in. **Occupants** is how many people live in the house; people give off heat too. All are starting points and all optional.',
+    },
+    {
+      id: 'weather-link',
+      kind: 'see',
+      title: 'Weather and pump features',
+      body: 'This section also holds the **weather forecast** (a location and where it comes from; it is for your information and changes nothing in the control) and the **pump features**, among them **Pro mode for pump settings** (which allows the extra pump settings and one-time actions on the pump page). See the help on the weather settings and on the pump.',
     },
     {
       id: 'degree-days',
@@ -44,5 +68,5 @@ export const topic: HelpTopic = {
       a: 'The heated floor area: every floor the heating reaches, measured inside the walls. Leave out an unheated attic, garage or shed.',
     },
   ],
-  related: ['house', 'settings'],
+  related: ['house', 'settings/weather', 'pump', 'settings'],
 };

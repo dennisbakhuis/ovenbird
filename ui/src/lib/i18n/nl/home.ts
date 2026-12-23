@@ -142,4 +142,12 @@ export const home: Record<keyof typeof en, string> = {
   heroLabel: 'Comfort nu',
   quickUntil: 'tot {time}',
   epReplayLabel: 'Deze periode naspelen, {span}',
+  homePumpWhy:
+    'De regel van de warmtepomp: wat hij nu doet (bijvoorbeeld verwarmen, ontdooien of rusten), hoeveel stroom hij gebruikt en hoeveel warmte hij maakt.',
+  homeEnergyWhy:
+    'De stroom die de warmtepomp vandaag gebruikte, vergeleken met gisteren op hetzelfde moment. Open Inzichten voor dagen, weken en maanden.',
+  ribbonWhy:
+    'De weersverwachting voor de komende uren. ovenbird gebruikt die om vooruit te plannen: een koude nacht of een zonnige middag verandert wat het huis nodig heeft.',
+  todayWhy:
+    'De afgelopen uren of dagen in een grafiek: kamertemperatuur, buitentemperatuur en de watertemperatuur die de pomp kreeg. Kies een periode met de knoppen.',
 };

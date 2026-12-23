@@ -72,7 +72,7 @@ export const fields: Record<keyof typeof en, string> = {
     'Het meeste dat de ruimtecorrectie van de stooklijn mag aftrekken, in K, en ook het meeste dat ze mag optellen zolang er geen grens omhoog is ingesteld.',
   'cfg.control_feedback_upper_limit_k.label': 'Correctiegrens omhoog',
   'cfg.control_feedback_upper_limit_k.help':
-    'Het meeste dat de ruimtecorrectie bij de stooklijn mag optellen als de kamer te koud is, in K (tot 15). Leeg gebruikt de correctiegrens. HeishaMoNR verhoogt het water tot ongeveer 15 K als een kamer veel te koud is; boven 5 K is de pro-modus voor pompinstellingen nodig (Instellingen → Bescherming) en wordt om bevestiging gevraagd. De pro-modus kan niet uit zolang deze grens boven 5 K staat. De maximale aanvoertemperatuur en de veiligheidsband blijven gelden.',
+    'Het meeste dat de ruimtecorrectie bij de stooklijn mag optellen als de kamer te koud is, in K (tot 15). Leeg gebruikt de correctiegrens. HeishaMoNR verhoogt het water tot ongeveer 15 K als een kamer veel te koud is; boven 5 K is de pro-modus voor pompinstellingen nodig (Instellingen → Pompbescherming) en wordt om bevestiging gevraagd. De pro-modus kan niet uit zolang deze grens boven 5 K staat. De maximale aanvoertemperatuur en de veiligheidsband blijven gelden.',
   'cfg.control_feedback_integral_limit_k.label': 'Integratiegrens',
   'cfg.control_feedback_integral_limit_k.help':
     'Het meeste dat het integrerende deel mag bijdragen, in K. Het kan niet boven de correctiegrens uitkomen.',
@@ -203,11 +203,23 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.history_retention_days.label': 'Bewaartijd geschiedenis',
   'cfg.history_retention_days.help': 'Hoeveel dagen geschiedenis worden bewaard.',
   'cfg.admin_password.label': 'Beheerderswachtwoord',
+  'cfg.admin_password.help':
+    'Het wachtwoord van de beheerderslogin. Alleen zichtbaar of het is ingesteld, nooit het wachtwoord zelf. Gebruik minstens 12 tekens.',
   'cfg.admin_username.label': 'Gebruikersnaam beheerder',
+  'cfg.admin_username.help':
+    'De gebruikersnaam van de beheerderslogin (HTTP Basic). Het wachtwoord hoort erbij.',
   'cfg.allow_commands.label': 'Opdrachten naar de warmtepomp sturen',
+  'cfg.allow_commands.help':
+    'Een van de vier voorwaarden om iets naar de warmtepomp te sturen. Zolang dit uit staat, berekent en bewaart ovenbird alleen zijn beslissingen. Het kan nooit vanuit de UI of de API worden aangezet.',
   'cfg.clock_speed.label': 'Snelheid simulatieklok',
+  'cfg.clock_speed.help':
+    'Hoeveel keer sneller dan echte tijd de gesimuleerde klok loopt. Alleen in gebruik als de simulatie aan staat.',
   'cfg.clock_start.label': 'Start simulatieklok',
+  'cfg.clock_start.help':
+    'Datum en tijd waarop de gesimuleerde klok begint. Alleen in gebruik als de simulatie aan staat.',
   'cfg.command_brokers.label': 'Brokers voor opdrachten',
+  'cfg.command_brokers.help':
+    "De MQTT-brokers waarnaar ovenbird commando's mag sturen. Een broker die hier niet staat, krijgt nooit iets. Leeg betekent geen enkele.",
   'cfg.command_daily_budget.label': 'Dagbudget voor schrijfacties',
   'cfg.command_escalation_factor.label': 'Escalatiefactor bij herhalen',
   'cfg.command_escalation_hours.label': 'Escalatieperiode bij herhalen',
@@ -218,12 +230,16 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.command_setpoint_register.label': 'Register voor de aanvoertemperatuur',
   'cfg.command_verify_timeout_s.label': 'Wachttijd voor verificatie',
   'cfg.config_seed.label': 'Startbestand voor de configuratie',
+  'cfg.config_seed.help':
+    'Een instellingenbestand dat één keer wordt gelezen, bij de allereerste start, voor de eerste versie van de instellingen. Daarna wordt het genegeerd.',
   'cfg.control_cycling_decrease_headroom_k.label': 'Pendelmodel: ruimte bij verlagen',
   'cfg.control_cycling_max_raise_k.label': 'Pendelmodel: grootste verhoging',
   'cfg.control_envelope_above_k.label': 'Veiligheidsband boven de stooklijn',
   'cfg.control_envelope_below_k.label': 'Veiligheidsband onder de stooklijn',
   'cfg.control_feedback_max_integration_step_s.label': 'Langste integratiestap',
   'cfg.control_mode.label': 'Hoogste regelmodus',
+  'cfg.control_mode.help':
+    'De hoogste regelmodus die deze installatie toestaat: shadow (alleen berekenen) of auto. De UI en de API kunnen eronder schakelen en terug, nooit erboven.',
   'cfg.control_ramp_below_outlet_k.label': 'Startrem: onder aanvoer',
   'cfg.control_room_crosscheck_sustain_s.label': 'Duur van de kruiscontrole',
   'cfg.control_room_crosscheck_tau_s.label': 'Afvlakking van de kruiscontrole',
@@ -231,6 +247,17 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_room_decay_start_s.label': 'Vertrouwen in kamer neemt af vanaf',
   'cfg.control_state_max_age_s.label': 'Oudste regelaarstatus om te herstellen',
   'cfg.data_dir.label': 'Gegevensmap',
+  'cfg.trusted_proxies.label': "Vertrouwde proxy's",
+  'cfg.trusted_proxies.help':
+    'De adressen van je reverse proxy. Alleen voor verzoeken van deze adressen wordt het clientadres uit X-Forwarded-For gelezen; zonder wordt de header genegeerd. Nodig voor de inlogblokkade en voor auth off achter een proxy.',
+  'cfg.auth.label': 'Login',
+  'cfg.auth.help':
+    'on vraagt om een login (standaard). off zet elke login uit voor een netwerk dat alleen jij gebruikt; wie de pagina kan bereiken kan dan de warmtepomp bedienen. Zet een installatie zonder login nooit open naar internet.',
+  'cfg.envelope_rule_installed.label': 'Regel voor veiligheidsband geplaatst',
+  'cfg.envelope_rule_installed.help':
+    'Of je hebt aangegeven dat de regel voor de veiligheidsband aan de pompkant staat (HeishaMon of Node-RED). Het voedt alleen de go-live-checklist; het installeert niets.',
+  'cfg.data_dir.help':
+    'De map waarin ovenbird zijn database, historie en journalen bewaart. Maak hier een back-up van.',
   'cfg.ha_entities.label': 'Home Assistant-entiteiten',
   'cfg.ha_token.label': 'Home Assistant-token',
   'cfg.ha_url.label': 'Adres van Home Assistant',
@@ -261,10 +288,19 @@ export const fields: Record<keyof typeof en, string> = {
     'Hoe lang elke ruwe meting blijft, zoals hij binnenkwam. Oudere data blijft als gemiddelden.',
   'cfg.history_snapshot_hours.label': 'Interval voor geschiedenis-snapshot',
   'cfg.http_allowed_origins.label': 'Toegestane web-origins',
+  'cfg.http_allowed_origins.help':
+    'De webadressen (origins) waarvandaan een browser ovenbird mag gebruiken, bijvoorbeeld het publieke adres achter een reverse proxy. Verzoeken van andere origins worden geweigerd.',
   'cfg.http_host.label': 'Adres van de webserver',
+  'cfg.http_host.help':
+    'Het netwerkadres waarop de webserver luistert. 0.0.0.0 betekent alle netwerkaansluitingen; 127.0.0.1 alleen deze machine.',
   'cfg.http_port.label': 'Poort van de webserver',
+  'cfg.http_port.help': 'De poort waarop de webserver luistert.',
   'cfg.ingress.label': 'Home Assistant-ingress',
+  'cfg.ingress.help':
+    'Of ovenbird achter de Home Assistant-ingress draait (het app-paneel). Verzoeken via de ingress tellen als beheerder.',
   'cfg.log_level.label': 'Logniveau',
+  'cfg.log_level.help':
+    'Hoeveel de service in zijn logboek schrijft: DEBUG het meest, ERROR het minst. INFO past bij normaal gebruik.',
   'cfg.mqtt_ca_file.label': 'MQTT CA-certificaat',
   'cfg.mqtt_client_id.label': 'MQTT-client-id',
   'cfg.mqtt_host.label': 'MQTT-broker',
@@ -274,7 +310,11 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.mqtt_tls.label': 'MQTT via TLS',
   'cfg.mqtt_username.label': 'MQTT-gebruikersnaam',
   'cfg.operate_token.label': 'Bedieningstoken',
+  'cfg.operate_token.help':
+    'Het token van de vaste bedienrol, voor scripts die modi mogen schakelen en acties mogen sturen. Alleen zichtbaar of het is ingesteld. API-sleutels onder Toegang zijn de betere weg.',
   'cfg.read_token.label': 'Alleen-lezen-token',
+  'cfg.read_token.help':
+    'Het token van de vaste leesrol, voor scripts die alleen meekijken. Alleen zichtbaar of het is ingesteld. API-sleutels onder Toegang zijn de betere weg.',
   'cfg.safety_defrost_max_s.label': 'Langste ontdooiing',
   'cfg.safety_flow_sustain_s.label': 'Duur van te lage doorstroming',
   'cfg.safety_interval_s.label': 'Interval van de veiligheidscontrole',
@@ -282,8 +322,14 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.safety_outlet_margin_k.label': 'Marge op de aanvoer',
   'cfg.safety_outlet_sustain_s.label': 'Duur van te hete aanvoer',
   'cfg.simulation.label': 'Simulatie',
+  'cfg.simulation.help':
+    'Draait met een gesimuleerde klok en gesimuleerd weer voor ontwikkeling en tests. Gebruik dit nooit op een echte installatie; alleen een lokale of ontwikkelbroker wordt geaccepteerd.',
   'cfg.ui_dir.label': 'Map van de webinterface',
+  'cfg.ui_dir.help':
+    'De map met de gebouwde webinterface die de service aanbiedt. Leeg betekent die van de installatie.',
   'cfg.weather_sim_file.label': 'Bestand met gesimuleerd weer',
+  'cfg.weather_sim_file.help':
+    'Het bestand met gesimuleerd weer dat de simulatie afspeelt. Alleen in gebruik als de simulatie aan staat.',
   'cfg.control_stove_enabled.label': 'Houtkachelmodus',
   'cfg.control_stove_enabled.help':
     'Als een houtkachel de kamer met de sensor verwarmt, schakelt ovenbird de verwarming terug in plaats van het hele huis af te laten koelen door de ruimtecorrectie.',
@@ -451,4 +497,62 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_summer_power_off.label': 'Pomp uitzetten in de zomer',
   'cfg.control_summer_power_off.help':
     'Zolang de zomerschakelaar aan staat zet ovenbird de pomp uit en weer aan als hij eindigt. Gebruikt de kortste tijden van het houtkachelblok. De pomp houdt zelf vorstbeveiliging zolang ze stroom heeft.',
+  'cfg.command_daily_budget.help':
+    'Het maximale aantal opdrachten dat ovenbird per dag (UTC) naar de pomp mag sturen. Is het budget op, dan geeft ovenbird een alarm en stuurt het niets meer tot de volgende dag.',
+  'cfg.command_escalation_factor.help':
+    'De tweede wachttijd binnen het venster duurt zoveel keer de normale wachttijd. Bij herhaald gedoe wacht ovenbird dus langer.',
+  'cfg.command_escalation_hours.help':
+    'Het tijdvenster in uren waarin herhaalde wachttijden samen tellen en langer worden.',
+  'cfg.command_hold_s.help':
+    'Hoe lang ovenbird stil blijft, in seconden, nadat een opdracht niet bevestigd werd of iemand anders de pompinstelling wijzigde.',
+  'cfg.command_latch_after.help':
+    'Na zoveel incidenten binnen het venster blijft de wachttijd aan staan tot een beheerder hem opheft.',
+  'cfg.command_max_retries.help':
+    'Hoe vaak een opdracht opnieuw wordt gestuurd als de pomp hem niet bevestigt, voordat hij als mislukt telt en een wachttijd begint.',
+  'cfg.command_min_spacing_s.help':
+    'De kortste tijd, in seconden, tussen twee opdrachten aan de pomp. Zo wordt de pomp niet overspoeld.',
+  'cfg.command_setpoint_register.help':
+    'Het HeishaMon-commando waarmee ovenbird de watertemperatuur instelt. Wijzig dit alleen als je pomp een ander register nodig heeft.',
+  'cfg.command_verify_timeout_s.help':
+    'Hoe lang ovenbird, in seconden, wacht tot de pomp een opdracht terugmeldt voordat hij het opnieuw probeert.',
+  'cfg.control_cycling_decrease_headroom_k.help':
+    'Extra afstand in K tot de stopgrens die een verlaging moet aanhouden, zodat kleine schommelingen in de aanvoer het doel niet heen en weer laten springen.',
+  'cfg.control_envelope_above_k.help':
+    'Hoeveel K het doel voor het water boven de stooklijn mag liggen voordat de veiligheidsband het tegenhoudt.',
+  'cfg.control_envelope_below_k.help':
+    'Hoeveel K het doel voor het water onder de stooklijn mag liggen voordat de veiligheidsband het tegenhoudt.',
+  'cfg.control_feedback_max_integration_step_s.help':
+    'De langste tijdstap in seconden die de kamercorrectie in één keer optelt, zodat een gat in de metingen geen sprong veroorzaakt.',
+  'cfg.control_ramp_below_outlet_k.help':
+    'Hoeveel K onder de actuele aanvoertemperatuur de startrem het doel houdt, zodat de compressor dicht bij zijn laagste toerental blijft.',
+  'cfg.control_room_crosscheck_sustain_s.help':
+    'Hoe lang, in seconden, de twee kamersignalen het oneens moeten zijn voordat de kamerwaarde onwaarschijnlijk heet en de kamercorrectie stopt.',
+  'cfg.control_room_crosscheck_tau_s.help':
+    'Afvlaktijd in seconden van het verschil dat ovenbird leert tussen de kamersensor en de eigen kamerwaarde van de pomp.',
+  'cfg.control_room_crosscheck_threshold_k.help':
+    'Hoeveel K de kamersensor en de kamerwaarde van de pomp na het geleerde verschil mogen afwijken voordat het als verschil telt.',
+  'cfg.control_room_decay_start_s.help':
+    'Tijd in seconden dat een kamerwaarde ongewijzigd mag blijven voordat de invloed op afkoelbeslissingen begint af te nemen.',
+  'cfg.control_state_max_age_s.help':
+    'Een bewaarde regelaarstoestand die ouder is dan dit aantal seconden wordt na een herstart niet teruggezet; de regelaar begint opnieuw.',
+  'cfg.ha_entities.help':
+    "Extra Home Assistant-entiteiten om te lezen, naast die uit je instellingen. In te stellen in de omgeving, als lijst met komma's.",
+  'cfg.history_min_free_mb.help':
+    'Het opslaan van geschiedenis pauzeert zolang de dataschijf minder dan dit aantal MB vrij heeft, zodat de schijf nooit vol raakt.',
+  'cfg.history_queue_size.help':
+    'Hoeveel metingen wachten om in de geschiedenis te worden geschreven. Is de rij vol, dan vallen de oudste metingen weg; alarmen en beslissingen nooit.',
+  'cfg.history_snapshot_hours.help':
+    'Hoe vaak, in uren, ovenbird een consistente kopie van de geschiedenisdatabase maakt voor back-ups. Leeg betekent geen kopie.',
+  'cfg.safety_defrost_max_s.help':
+    'Een ontdooiing die langer duurt dan dit aantal seconden geeft een waarschuwing.',
+  'cfg.safety_flow_sustain_s.help':
+    'Hoe lang, in seconden, de doorstroming onder het minimum moet blijven terwijl de compressor draait voordat een kritiek alarm komt.',
+  'cfg.safety_interval_s.help':
+    'Hoe vaak, in seconden, de veiligheidsbewaking de pomp controleert.',
+  'cfg.safety_min_flow_lpm.help':
+    'De laagste waterdoorstroming in liter per minuut die nog goed is terwijl de compressor draait. Langer lager geeft een kritiek alarm.',
+  'cfg.safety_outlet_margin_k.help':
+    'Hoeveel K de aanvoertemperatuur boven de hoogst toegestane aanvoer mag komen voordat het alarm voor te hete aanvoer gaat tellen.',
+  'cfg.safety_outlet_sustain_s.help':
+    'Hoe lang, in seconden, de aanvoer te heet moet blijven voordat een kritiek alarm komt.',
 };

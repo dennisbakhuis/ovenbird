@@ -69,5 +69,5 @@ export const topic: HelpTopic = {
       a: 'Met de instelling **Verlaging** (standaard 2 K) onder het comfortdoel. Elke verlagingsregel toont de temperatuur die eruit volgt. Wil je een andere waarde, gebruik dan een regel met een eigen kamerdoel.',
     },
   ],
-  related: ['settings/room', 'settings/quiet', 'boost', 'away'],
+  related: ['settings/room', 'settings/quiet', 'boost', 'away', 'pump-power'],
 };

@@ -409,6 +409,7 @@
           {#each proRows as row (row.id)}
             <PumpSettingRow
               setting={row}
+              help="pump.pro-{row.id.replaceAll('_', '-')}"
               writable={data.writable}
               {refusal}
               admin={ctl.admin}

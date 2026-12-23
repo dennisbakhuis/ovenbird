@@ -16,6 +16,7 @@ from ovenbird.api.auth import (
     WATCH_WINDOW_S,
     BasicAuthMiddleware,
     FailedAuthLimiter,
+    LivePass,
     LiveTickets,
     Role,
     UsernameWatch,
@@ -381,7 +382,7 @@ def test_a_live_ticket_carries_the_principal_of_its_issuer() -> None:
     """A WebSocket opened with a pass counts under the principal that got the pass (#17)."""
     passes = LiveTickets()
     ticket = passes.issue(Role.READ, "read:token")
-    assert passes.claim(ticket) == (Role.READ, "read:token")
+    assert passes.claim(ticket) == LivePass(Role.READ, "read:token")
     assert passes.claim(ticket) is None
     assert principal_key(Role.READ, Via.TOKEN, OWNER) == principal_key(Role.READ, Via.TOKEN, PROXY)
     assert principal_key(Role.READ, Via.BASIC, OWNER) != principal_key(Role.READ, Via.BASIC, PROXY)

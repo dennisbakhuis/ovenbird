@@ -14,6 +14,18 @@ export const topic: HelpTopic = {
       target: 'starts-alarm.switch',
     },
     {
+      id: 'counting',
+      kind: 'know',
+      title: 'Hoe starts worden geteld',
+      body: 'Een start wordt geteld als de compressor van stilstand naar draaien gaat (op of boven zijn laagste draaifrequentie). De herstart na een [[defrost|ontdooicyclus]] telt niet: de pomp pakt de onderbroken run weer op, dus een run telt één keer hoeveel ontdooicycli hij ook heeft. Een compressor die al draait als ovenbird start is geen start. De starttijden van de laatste 24 uur worden bewaard, dus een herstart van ovenbird zet de tellers niet op nul.\n\n**Per uur** kijkt naar de laatste 60 minuten en de 60 minuten daarvoor: het alarm gaat pas af als **beide** uren boven de grens zitten, zodat één drukker uur het niet activeert. **Per dag** kijkt naar de laatste 24 uur. De standaardwaarden zijn 4 per uur en 30 per dag.',
+    },
+    {
+      id: 'reading',
+      kind: 'see',
+      title: 'Wat het alarm toont',
+      body: 'Op [Status](#/status) noemt het alarm de aantallen en de grens die is overschreden, met advies. Het is een **waarschuwing**, die naar je meldingskanalen gaat als haar ernst boven je laagste te sturen ernst ligt ([Alarmen & meldingen](#/settings/alerts)), en ze verdwijnt als de starts weer binnen de grenzen zijn. Het let alleen op: het verandert nooit de verwarming en stopt de pomp niet. De pagina [Pomp](#/insights/pump) toont de starts per dag en de looptijden, en [Geavanceerd → Overstap](#/advanced/golive) het aandeel korte runs.',
+    },
+    {
       id: 'why',
       kind: 'know',
       title: 'Waarom starts ertoe doen',
@@ -21,6 +33,11 @@ export const topic: HelpTopic = {
     },
   ],
   questions: [
+    {
+      id: 'normal',
+      q: 'Hoeveel starts zijn normaal?',
+      a: 'Dat hangt af van het weer en het huis. In mild weer kan de pomp vaker starten en stoppen; bij kou draait hij langer. Meerdere starts per uur uren achtereen is niet normaal: dat is [[short-cycling|korte cycli]]. De standaardwaarden (4 per uur, 30 per dag) zijn een voorzichtig beginpunt; wijzig ze alleen als je je huis kent.',
+    },
     {
       id: 'what-now',
       q: 'Het alarm ging af. Wat kan ik doen?',

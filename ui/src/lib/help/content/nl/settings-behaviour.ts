@@ -65,5 +65,5 @@ export const topic: HelpTopic = {
       a: 'Een maximum aantal opdrachten naar de pomp per dag, standaard 150, waarvan 10 in reserve voor de veiligheid. [Opdrachten](#/status/commands) laat zien hoeveel er vandaag gebruikt is.',
     },
   ],
-  related: ['settings/curve', 'status/commands', 'setpoint'],
+  related: ['settings/curve', 'settings/pump-duty', 'status/commands', 'setpoint'],
 };

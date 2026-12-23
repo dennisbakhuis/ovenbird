@@ -19,6 +19,7 @@
     type InsightBasics,
   } from '$lib/house/basics';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Icon from '$ui/Icon.svelte';
   import Pill from '$ui/Pill.svelte';
   import Slider from '$ui/Slider.svelte';
@@ -79,8 +80,16 @@
   );
 </script>
 
-<Card title={t('houseHeatTitle')} icon="pump" testid="house-heat-pump" help="house.basics" {span}>
+<Card
+  title={t('houseHeatTitle')}
+  subtitle={t('houseHeatLead')}
+  icon="pump"
+  testid="house-heat-pump"
+  help="house.heat-pump"
+  {span}
+>
   {#snippet actions()}
+    <Why title={t('houseHeatTitle')}><p>{t('houseHeatWhy')}</p></Why>
     {#if emitter?.status === 'provisional'}
       <Pill tone="warn" testid="house-heat-provisional">{t('houseStatusProvisional')}</Pill>
     {/if}

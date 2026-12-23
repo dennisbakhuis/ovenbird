@@ -130,7 +130,7 @@ export const settings = {
     'Water temperatures of the curve must lie between the minimum setpoint ({min} °C) and the maximum supply ({max} °C).',
   check_integral_above_output: 'The integral limit may not exceed the output limit.',
   check_upper_limit_needs_pro:
-    'An upward correction limit above {max} K needs pro mode for pump settings (Settings → Protection). Switch pro mode on, or lower the limit to {max} K or less before switching pro mode off.',
+    'An upward correction limit above {max} K needs pro mode for pump settings (Settings → Pump protection). Switch pro mode on, or lower the limit to {max} K or less before switching pro mode off.',
   check_ramp_below_envelope:
     'The start ramp may not reach more than {max} K below the curve (the safety envelope).',
   check_location_pair: 'Fill in both latitude and longitude, or neither.',
@@ -420,6 +420,8 @@ export const settings = {
   quietZoneDiffers: "This differs from your browser's time zone, {browser}.",
   quietUseZone: 'Use {zone}',
   group_ha: 'Home Assistant connection',
+  check_https_required:
+    'This address starts with http://. Switch on Allow plain http, or use an https:// address.',
   check_password_locked:
     'The broker password comes from the deployment ({env}) and never goes to another host or port, without TLS or with another CA file. Change the broker in the deployment.',
   check_connection_field:
@@ -524,7 +526,11 @@ export const settings = {
   quietZoneMore: 'Time zone: {zone}',
   fixedTitle: 'Set by the installation',
   fixedHint:
-    'These options act in this section but are set in the environment or the settings file, not here.',
+    'These options act in this section but are set in the environment or the settings file, not here. Change them there and restart.',
+  fixedShow: 'Show the installation options',
+  fixedEnvNote: 'Set in the environment: {name}',
+  fixedSecretSet: 'set',
+  fixedSecretUnset: 'not set',
   savesStraightAway: 'Saves straight away',
   alertsMonitorsTitle: 'Alarms ovenbird raises',
   alertsRoomCold: 'Room too cold',

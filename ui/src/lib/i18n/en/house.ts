@@ -108,4 +108,17 @@ export const house = {
   houseSectionText: 'What ovenbird makes of these facts is on Insights → House.',
   houseSectionLink: 'Open Insights → House',
   weekHouseLink: 'House',
+  houseLossLead: 'How much heat the house loses at this weather.',
+  houseLossWhy:
+    'The heat the house loses to the outside, in kW, at the current outside and room temperature. It comes from your own measured days, so it fits your house. The band shows how sure the figure is.',
+  houseHeatLead: 'How much heat the pump delivers to the house.',
+  houseHeatWhy:
+    'The heat the heat pump delivers, worked out from the water flow and the temperature difference between supply and return. The emitter figures show how your radiators or floor behave.',
+  houseFitWhy:
+    'How the heat loss was measured: each dot is a stretch of days, showing the heat the pump delivered against how cold it was. The line through the dots is the heat loss per degree.',
+  houseWeatherLead: 'Heat and electricity per outside temperature.',
+  houseWeatherWhy:
+    'Shows what the pump produced, used and achieved at each outside temperature. It is normal for the efficiency to fall as it gets colder.',
+  houseBasicsWhy:
+    'ovenbird needs a number of heating days with a room temperature before it can say how much heat your house loses.',
 };

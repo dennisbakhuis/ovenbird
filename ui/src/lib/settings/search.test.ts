@@ -59,12 +59,20 @@ describe('settings search', () => {
     expect(searchSettings(index, 'curve', 3)).toHaveLength(3);
   });
 
-  it('leaves the fixed options out unless expert view is on', () => {
-    expect(fields('allow_commands')).not.toContain('allow_commands');
+  it('lists the installation options always and the tuning internals only in expert view', () => {
+    expect(fields('allow_commands')).toContain('allow_commands');
+    expect(fields('trusted_proxies')).toContain('trusted_proxies');
+    expect(fields('command_daily_budget')).not.toContain('command_daily_budget');
+    expect(fields('clock_speed')).not.toContain('clock_speed');
+    const sim = buildIndex(schema, dictionaries, { simulation: true });
+    expect(searchSettings(sim, 'clock_speed')[0]).toMatchObject({ field: 'clock_speed' });
     const expert = buildIndex(schema, dictionaries, { expert: true });
     expect(searchSettings(expert, 'allow_commands')[0]).toMatchObject({
       section: 'protection',
       field: 'allow_commands',
+    });
+    expect(searchSettings(expert, 'command_daily_budget')[0]).toMatchObject({
+      field: 'command_daily_budget',
     });
   });
 

@@ -17,6 +17,7 @@
   import { settings, t } from '$lib/core/settings.svelte';
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
   import Pill from '$ui/Pill.svelte';
 
@@ -62,6 +63,9 @@
 </script>
 
 <Card title={t('safetyNetTitle')} icon="lock" testid="safety-net-card" help="system.safety">
+  {#snippet actions()}
+    <Why title={t('safetyNetTitle')}><p>{t('safetyNetWhy')}</p></Why>
+  {/snippet}
   {#if net === undefined}
     <p class="muted">{failed ? t('systemLoadFailed') : t('loading')}</p>
   {:else if net === null}

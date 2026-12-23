@@ -14,7 +14,7 @@ export const trial: Record<keyof typeof en, string> = {
   trialToDo: 'Nog {n} open',
   trialCounts: '{ok} klaar · {warn} nakijken · {fail} ontbreekt',
   trialChecklistTitle: 'Checklist voor de overstap',
-  trialServiceMessage: 'Bericht van de service',
+  trialCheckWhyLabel: 'Over deze controle',
   trialServiceMessageLang: 'Bericht van de service (in het Engels)',
   trialOpen: 'Openen',
   trialStatus_ok: 'Klaar',
@@ -52,8 +52,8 @@ export const trial: Record<keyof typeof en, string> = {
   trialMsg_notifications_test_failed: 'De laatste testmelding is mislukt',
   trialMsg_notifications_delivery_failed: 'De laatste melding is niet verstuurd',
   trialMsg_notifications_no_test: 'Nog geen testmelding verstuurd',
-  trialMsg_notifications_no_deadman: 'Geen waakhond-ping ingesteld (optioneel)',
-  trialMsg_notifications_deadman_pending: 'De waakhond-ping is nog niet gelukt',
+  trialMsg_notifications_no_deadman: 'Geen waakhondping ingesteld (optioneel)',
+  trialMsg_notifications_deadman_pending: 'De waakhondping is nog niet gelukt',
   trialMsg_rollback_rehearsal_ok: 'Geoefend in {duration}',
   trialMsg_rollback_rehearsal_fail: 'Nog niet geoefend',
   trialMsg_rollback_rehearsal_incomplete: 'De laatste oefening zette niet alles terug',
@@ -286,4 +286,28 @@ export const trial: Record<keyof typeof en, string> = {
   trialState_not_a_trial: 'Geen proef',
   trialSnapshotNoneCapture:
     'Nog niets vastgelegd. Leg vast wat de pomp nu heeft om het teruggeven te oefenen voor de overstap; de overstap legt zijn eigen stand vast.',
+  trialChecklistWhy:
+    'De overstapchecklist: alles wat waar moet zijn voordat ovenbird overneemt van de andere regeling. Elke regel zegt wat is gemeten en waar je het herstelt.',
+  trialCriteriaWhy:
+    'De cijfers waarop de proef wordt beoordeeld, kamergemiddelde en laagste kamertemperatuur, korte runs, pompstoringen, schrijfacties per dag en wijzigingen van de watertemperatuur. Groen betekent dat aan het criterium is voldaan.',
+  trialReleaseWhy:
+    'Hoe je de pomp teruggeeft aan de andere regeling als je wilt stoppen. Oefen dit één keer voor de overstap, zodat je weet dat het werkt.',
+  trialRunsWhy:
+    'Hoe lang de compressor per start draait. Lange runs zijn goed voor de pomp; veel korte runs slijten hem.',
+  trialCheckWhy_shadow_days:
+    'Genoeg dagen Schaduw laten zien hoe ovenbird zich gedraagt naast de andere regeling.',
+  trialCheckWhy_divergence:
+    'Het verschil tussen ovenbird en de andere regeling moet klein zijn voordat je overstapt.',
+  trialCheckWhy_envelope_rule:
+    'De HeishaMon heeft zijn vangnetregel nodig zodat de pomp blijft verwarmen als ovenbird stopt.',
+  trialCheckWhy_notifications: 'Je moet een bericht kunnen krijgen als er iets misgaat.',
+  trialCheckWhy_release_plan: 'Weet vooraf hoe je de pomp teruggeeft.',
+  trialCheckWhy_alarms: 'Open alarmen horen opgelost te zijn voordat ovenbird overneemt.',
+  trialCheckWhy_room: 'Een kamertemperatuur is waarop de regeling corrigeert.',
+  trialCheckWhy_pump_snapshot:
+    'De pompinstellingen bij de overstap worden bewaard zodat ze teruggezet kunnen worden.',
+  trialCheckWhy_envelope_proof:
+    'Zien dat de vangnetregel ingrijpt bewijst dat hij op jouw pomp werkt.',
+  trialCheckWhy_rollback_rehearsal:
+    'Een geoefend terugdraaien kun je vertrouwen als het erop aankomt.',
 };

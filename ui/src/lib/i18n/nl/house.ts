@@ -115,4 +115,17 @@ export const house: Record<keyof typeof en, string> = {
   houseSectionText: 'Wat ovenbird met deze gegevens doet, staat bij Inzichten → Huis.',
   houseSectionLink: 'Open Inzichten → Huis',
   weekHouseLink: 'Je huis',
+  houseLossLead: 'Hoeveel warmte het huis verliest bij dit weer.',
+  houseLossWhy:
+    'De warmte die het huis naar buiten verliest, in kW, bij de huidige buiten- en kamertemperatuur. Het komt uit je eigen gemeten dagen en past dus bij jouw huis. De band laat zien hoe zeker het getal is.',
+  houseHeatLead: 'Hoeveel warmte de pomp aan het huis levert.',
+  houseHeatWhy:
+    'De warmte die de warmtepomp levert, berekend uit de waterstroom en het temperatuurverschil tussen aanvoer en retour. De cijfers over de afgifte laten zien hoe je radiatoren of vloer zich gedragen.',
+  houseFitWhy:
+    'Hoe het warmteverlies is gemeten: elke stip is een reeks dagen, met de geleverde warmte tegenover hoe koud het was. De lijn door de stippen is het verlies per graad.',
+  houseWeatherLead: 'Warmte en stroom per buitentemperatuur.',
+  houseWeatherWhy:
+    'Toont wat de pomp bij elke buitentemperatuur maakte, verbruikte en haalde. Het is normaal dat het rendement lager wordt als het kouder wordt.',
+  houseBasicsWhy:
+    'ovenbird heeft een aantal stookdagen met een kamertemperatuur nodig voordat het kan zeggen hoeveel warmte je huis verliest.',
 };

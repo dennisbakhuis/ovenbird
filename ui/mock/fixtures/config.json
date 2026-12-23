@@ -1469,21 +1469,21 @@
     },
     "notify_deadman_allow_http": {
       "default": false,
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": false
     },
     "notify_deadman_interval_s": {
       "default": 300.0,
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": 300.0
     },
     "notify_deadman_url": {
       "default": null,
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": "unset"
@@ -1518,21 +1518,21 @@
     },
     "notify_ntfy_token": {
       "default": null,
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": "unset"
     },
     "notify_ntfy_topic": {
       "default": null,
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": "unset"
     },
     "notify_ntfy_url": {
       "default": null,
-      "locked": true,
+      "locked": false,
       "source": "default",
       "stored": null,
       "value": null

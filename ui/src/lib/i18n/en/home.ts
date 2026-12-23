@@ -138,4 +138,12 @@ export const home = {
   heroLabel: 'Comfort now',
   quickUntil: 'until {time}',
   epReplayLabel: 'Replay this period, {span}',
+  homePumpWhy:
+    'The heat pump line: what it is doing right now (for example heating, defrosting or resting), how much power it uses and how much heat it makes.',
+  homeEnergyWhy:
+    'The electricity the heat pump used today, compared with yesterday at the same time. Open Insights for the days, weeks and months.',
+  ribbonWhy:
+    'The weather forecast for the coming hours. ovenbird uses it to prepare: a cold night or a sunny afternoon changes what the house needs.',
+  todayWhy:
+    'The last hours or days as a chart: room temperature, outside temperature and the water temperature the pump was given. Pick a range with the buttons.',
 };

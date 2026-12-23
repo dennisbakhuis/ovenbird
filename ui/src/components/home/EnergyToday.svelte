@@ -12,6 +12,7 @@
   import Bars from '$components/charts/Bars.svelte';
   import { SERIES } from '$components/charts/palette';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import StatChip from '$ui/StatChip.svelte';
   import { formatNumber } from '$lib/core/format';
   import { minus } from '$lib/core/minus';
@@ -60,6 +61,9 @@
   testid="home-energy"
   help="home.energy"
 >
+  {#snippet actions()}
+    <Why title={t('tileEnergy')}><p>{t('homeEnergyWhy')}</p></Why>
+  {/snippet}
   <div class="body">
     <StatChip
       plain

@@ -179,7 +179,7 @@ export const system: Record<keyof typeof en, string> = {
     'De laatste melding is op een kanaal niet verstuurd. Controleer de instellingen en de internetverbinding.',
   notifyPending: '{n} meldingen wachten nog om verstuurd te worden',
   notifyDelivery: 'Bezorging',
-  notifyVerdictDeadman: 'De waakhond-ping mislukt: niemand zou merken dat ovenbird stopt.',
+  notifyVerdictDeadman: 'De waakhondping mislukt: niemand zou merken dat ovenbird stopt.',
   notifyVerdictUntested:
     'Ingesteld, maar nooit getest. Stuur een test om zeker te weten dat hij aankomt.',
   notifyVerdictNoDeadman:
@@ -189,7 +189,7 @@ export const system: Record<keyof typeof en, string> = {
   notifyNever: 'nooit',
   notifyTestOk: 'aangekomen',
   notifyTestBad: 'mislukt',
-  notifyDeadman: 'Waakhond-ping',
+  notifyDeadman: 'Waakhondping',
   notifyDeadmanOk: 'gezond',
   notifyDeadmanBad: 'mislukt',
   notifyDeadmanAt: '{server}, laatst gelukt {last}',
@@ -200,7 +200,7 @@ export const system: Record<keyof typeof en, string> = {
   notifyTestNotConfigured: 'Niets te testen: er is geen meldkanaal ingesteld.',
   notifyTestForbidden: 'Voor een test is het bedieningstoken of een beheerder nodig.',
   notifyWhere:
-    'Telegram en Home Assistant stel je in bij Instellingen. ntfy en de waakhond-ping stel je in bij de add-on-opties of de omgeving.',
+    'Telegram en Home Assistant stel je in bij Instellingen. ntfy en de waakhondping stel je in bij de add-on-opties of de omgeving.',
   safetyNetTitle: 'Vangnet',
   safetyNetMissing:
     'Deze service geeft het vangnet nog niet door. Werk ovenbird bij om het te zien.',
@@ -271,6 +271,10 @@ export const system: Record<keyof typeof en, string> = {
   aboutSimulationOn: 'ja, klok {speed}× zo snel',
   diagnosticsDownload: 'Diagnose downloaden',
   diagnosticsHint: 'Voor een probleemmelding; wachtwoorden, tokens en adressen worden weggelaten.',
+  diagnosticsZip: 'Diagnose downloaden (zip)',
+  diagnosticsItems: 'Logboekregels per onderdeel',
+  diagnosticsZipHint:
+    'Dezelfde ingekorte bundel als zip met de nieuwste logboekregels van elk onderdeel; meer regels geven een groter bestand. Alleen voor beheerders.',
   diagnosticsForbidden: 'Alleen een beheerder kan de diagnose downloaden.',
   diagnosticsMissing: 'Deze service biedt nog geen diagnosebundel.',
   notifyTestRate: 'Te veel tests achter elkaar; wacht {s} s.',
@@ -279,4 +283,14 @@ export const system: Record<keyof typeof en, string> = {
   notifyHealth_untested: 'Niet getest',
   notifyHealth_ok: 'Werkt',
   notifyHealth_failing: 'Mislukt',
+  healthWhy:
+    'Een snelle controle van alles waar ovenbird van afhangt: de broker, de pomp, de klok en de gegevens. Alles wat niet groen is wijst naar waar je moet kijken.',
+  signalsWhy:
+    'Elke waarde die ovenbird leest, gegroepeerd naar herkomst, met de laatste waarde en leeftijd. Gebruik het zoekveld en het aandachtsfilter om een verouderd of ontbrekend signaal te vinden.',
+  aboutWhy:
+    'De versie van ovenbird, het pompmodel en waar de gegevens staan. Handig als je hulp vraagt of een probleem meldt.',
+  notifyCardWhy:
+    'Of ovenbird je kan bereiken: welke kanalen zijn ingesteld en of het laatste bericht aankwam. Stel ze in onder Instellingen → Alarmen & meldingen.',
+  safetyNetWhy:
+    'Het vangnet op de HeishaMon zelf. Valt ovenbird uit, dan blijft de pomp op deze eenvoudige regel verwarmen en valt hij niet stil.',
 };

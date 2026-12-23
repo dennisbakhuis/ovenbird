@@ -11,6 +11,8 @@
   import type { Point } from '$lib/core/chart';
   import Card from '$ui/Card.svelte';
   import EmptyState from '$ui/EmptyState.svelte';
+  import DownloadCsv from '$components/activity/DownloadCsv.svelte';
+  import { DOWNLOAD_PREFIX } from '$lib/core/brand';
   import DecisionTable from '$components/setpoint/DecisionTable.svelte';
   import DayShiftCard from '$components/setpoint/DayShiftCard.svelte';
   import Details from '$ui/Details.svelte';
@@ -74,6 +76,16 @@
   const hours = $derived.by(() => {
     const value = Number(router.location.query['range']);
     return [6, 24, 168].includes(value) ? value : 24;
+  });
+  const CSV_DECISION_ROWS = 5000;
+  const decisionsCsvPath = $derived.by(() => {
+    const to = nowMs ?? Date.now();
+    const query = new URLSearchParams({
+      from: new Date(to - hours * HOUR).toISOString(),
+      to: new Date(to).toISOString(),
+      limit: String(CSV_DECISION_ROWS),
+    });
+    return `api/v1/decisions?${query.toString()}`;
   });
   const atMs = $derived(at ? Date.parse(at) : Number.NaN);
 
@@ -537,9 +549,16 @@
     help="setpoint.episodes"
   >
     {#snippet actions()}
+      <DownloadCsv
+        path={decisionsCsvPath}
+        name={`${DOWNLOAD_PREFIX}decisions.csv`}
+        label={t('csvDecisions')}
+        testid="csv-decisions"
+      />
       <Why title={t('episodesTitle', { range: '' })} align="end">
         <p>{t('episodesHelp')}</p>
         {#if hours > 24}<p>{t('episodesCoarse')}</p>{/if}
+        <p>{t('csvDecisionsHint', { n: CSV_DECISION_ROWS })}</p>
       </Why>
     {/snippet}
     <DecisionTable

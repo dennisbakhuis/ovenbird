@@ -12,6 +12,7 @@
   import ActionRow from '$ui/ActionRow.svelte';
   import Button from '$ui/Button.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
   import InlineMessage from '$ui/InlineMessage.svelte';
@@ -137,6 +138,9 @@
 </script>
 
 <Card title={t('archiveTitle')} icon="clock" testid="archive-card" help="system/data.yearly">
+  {#snippet actions()}
+    <Why title={t('archiveTitle')}><p>{t('archiveWhy')}</p></Why>
+  {/snippet}
   {#if phase === 'loading' && !archive}
     <p class="muted">{t('loading')}</p>
   {:else if phase === 'failed' && !archive}

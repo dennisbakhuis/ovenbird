@@ -12,7 +12,9 @@ free. Below admin (and with authentication off) a client address and a principal
 (:func:`~ovenbird.api.auth.scope_principal`: one bearer token wherever it connects from)
 hold at most eight connections each. Every connection is closed with
 :data:`RECONNECT_CLOSE` after at most :data:`MAX_LIFETIME_S` (a little less, at random, so
-clients do not all return at once); the UI reconnects at once.
+clients do not all return at once); the UI reconnects at once. Revoking an API key closes
+the connections of its principal with :data:`REVOKED_CLOSE` (:meth:`Broadcaster.close_principal`);
+a connection opened with a key that expires ends at the expiry (the reconnect is refused).
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from ovenbird.api.auth import (
     Role,
     Via,
     principal_key,
+    scope_key,
     scope_role,
     scope_via,
 )
@@ -58,6 +61,7 @@ MAX_LIFETIME_S: Final = 3600.0
 LIFETIME_JITTER: Final = 0.1
 TRY_AGAIN_LATER: Final = 1013
 RECONNECT_CLOSE: Final = 4000
+REVOKED_CLOSE: Final = 4001
 
 
 def encode(kind: str, data: Json) -> str:
@@ -166,6 +170,7 @@ class Broadcaster:
         self._jitter = jitter
         self._per_source: dict[str, int] = {}
         self._per_principal: dict[str, int] = {}
+        self._revocable: dict[str, set[asyncio.Event]] = {}
         self.channels: set[Channel] = set()
         self.disconnected_slow = 0
         self._sent_version = -1
@@ -211,6 +216,19 @@ class Broadcaster:
         for channel in list(self.channels):
             channel.offer(kind, text)
 
+    def close_principal(self, principal: str) -> int:
+        """Close every live connection of ``principal`` with :data:`REVOKED_CLOSE`.
+
+        Returns
+        -------
+        int
+            How many connections were told to close.
+        """
+        events = self._revocable.get(principal, set())
+        for event in events:
+            event.set()
+        return len(events)
+
     async def run(self) -> None:
         """Evaluate changes forever."""
         last_snapshot = -float("inf")
@@ -239,31 +257,47 @@ class Broadcaster:
         _take(self._per_source, source)
         _take(self._per_principal, principal)
         lifetime = self.max_lifetime * (1.0 - LIFETIME_JITTER * self._jitter())
+        key = scope_key(websocket.scope)
+        if key is not None and key.expires_at is not None:
+            lifetime = max(0.0, min(lifetime, key.expires_at - time.time()))
         expired = False
         channel = Channel()
+        revoked = asyncio.Event()
+        self._revocable.setdefault(principal, set()).add(revoked)
         sender: asyncio.Task[bool] | None = None
         receiver: asyncio.Task[None] | None = None
+        watcher: asyncio.Task[bool] | None = None
         try:
             channel.offer("snapshot", encode("snapshot", self.runtime.snapshot()))
             channel.offer("health", encode("health", self.runtime.health()))
             self.channels.add(channel)
             sender = asyncio.create_task(self._send_loop(websocket, channel))
             receiver = asyncio.create_task(_drain_incoming(websocket))
+            watcher = asyncio.create_task(revoked.wait())
             done, _ = await asyncio.wait(
-                {sender, receiver}, timeout=lifetime, return_when=asyncio.FIRST_COMPLETED
+                {sender, receiver, watcher}, timeout=lifetime, return_when=asyncio.FIRST_COMPLETED
             )
             expired = not done
         finally:
             self.channels.discard(channel)
             _give_back(self._per_source, source)
             _give_back(self._per_principal, principal)
-            for task in (sender, receiver):
+            watchers = self._revocable.get(principal)
+            if watchers is not None:
+                watchers.discard(revoked)
+                if not watchers:
+                    del self._revocable[principal]
+            for task in (sender, receiver, watcher):
                 if task is None:
                     continue
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
         assert sender is not None
+        if revoked.is_set():
+            with contextlib.suppress(Exception):
+                await websocket.close(REVOKED_CLOSE, "access revoked")
+            return
         if expired:
             with contextlib.suppress(Exception):
                 await websocket.close(RECONNECT_CLOSE, "connection lifetime reached")

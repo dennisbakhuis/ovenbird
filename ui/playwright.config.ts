@@ -71,6 +71,7 @@ export default defineConfig({
     { name: 'deice', testMatch: 'deice.spec.ts', dependencies: ['routes'] },
     { name: 'pro', testMatch: 'pro.spec.ts', dependencies: ['routes'] },
     { name: 'system', testMatch: 'system.spec.ts', dependencies: ['routes'] },
+    { name: 'access', testMatch: 'access.spec.ts', dependencies: ['routes'] },
     { name: 'notify', testMatch: 'notify.spec.ts', dependencies: ['routes'] },
     { name: 'chunks', testMatch: 'chunks.spec.ts', dependencies: ['routes'] },
     { name: 'live', testMatch: 'live.spec.ts', dependencies: ['routes'] },

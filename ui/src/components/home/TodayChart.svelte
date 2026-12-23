@@ -16,6 +16,7 @@
   import { t } from '$lib/core/settings.svelte';
   import type { History } from '$lib/core/types';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import EmptyState from '$ui/EmptyState.svelte';
   import TimeChart, { type PanelSpec } from '$components/charts/TimeChart.svelte';
   import { RANGE_MS, seriesPoints, SIGNAL, type RangeKey } from './model';
@@ -167,6 +168,7 @@
 
 <Card title={t('todayTitle')} icon="chart" testid="home-chart" help="home.chart">
   {#snippet actions()}
+    <Why title={t('todayTitle')}><p>{t('todayWhy')}</p></Why>
     <Segmented
       options={rangeOptions}
       value={range}

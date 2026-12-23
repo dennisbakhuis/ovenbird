@@ -12,6 +12,7 @@
 <script lang="ts">
   import ActionRow from '$ui/ActionRow.svelte';
   import Button from '$ui/Button.svelte';
+  import Select from '$ui/Select.svelte';
   import { DOWNLOAD_PREFIX } from '$lib/core/brand';
   import type { SystemAbout } from '$lib/system/about';
   import type { FailureKind } from '$lib/core/api';
@@ -20,6 +21,7 @@
   import { formatDateTime, formatDuration, formatNumber } from '$lib/core/format';
   import { settings, t } from '$lib/core/settings.svelte';
   import Card from '$ui/Card.svelte';
+  import Why from '$ui/Why.svelte';
   import Details from '$ui/Details.svelte';
   import Icon from '$ui/Icon.svelte';
 
@@ -49,7 +51,10 @@
   const yesNo = (value: boolean | null | undefined) =>
     value === null || value === undefined ? '–' : value ? t('yes') : t('no');
 
+  const ITEM_CHOICES = [100, 250, 500, 1000];
+  let items = $state(100);
   let busy = $state(false);
+  let zipBusy = $state(false);
   let failure = $state<FailureKind | null>(null);
 
   async function download(): Promise<void> {
@@ -59,6 +64,15 @@
       `${DOWNLOAD_PREFIX}diagnostics.json`,
     );
     busy = false;
+  }
+
+  async function downloadZip(): Promise<void> {
+    zipBusy = true;
+    failure = await downloadFrom(
+      `api/v1/diagnostics?format=zip&items=${items}`,
+      `${DOWNLOAD_PREFIX}diagnostics.zip`,
+    );
+    zipBusy = false;
   }
 
   const failureText = $derived(
@@ -75,6 +89,9 @@
 </script>
 
 <Card title={t('aboutTitle')} icon="info" testid="about-card" help="system.about">
+  {#snippet actions()}
+    <Why title={t('aboutTitle')}><p>{t('aboutWhy')}</p></Why>
+  {/snippet}
   {#if about === undefined}
     <p class="muted">{failed ? t('systemLoadFailed') : t('loading')}</p>
   {:else if about === null}
@@ -171,6 +188,20 @@
     </Button>
     <span class="caption muted">{t('diagnosticsHint')}</span>
   </ActionRow>
+  <ActionRow center loose class="about-actions">
+    <Button onclick={downloadZip} disabled={zipBusy} data-testid="diagnostics-zip">
+      <Icon name="download" size={16} />{t('diagnosticsZip')}
+    </Button>
+    <label class="items">
+      <span class="caption">{t('diagnosticsItems')}</span>
+      <Select bind:value={items} block={false} data-testid="diagnostics-items">
+        {#each ITEM_CHOICES as choice (choice)}
+          <option value={choice}>{choice}</option>
+        {/each}
+      </Select>
+    </label>
+    <span class="caption muted">{t('diagnosticsZipHint')}</span>
+  </ActionRow>
   {#if failureText}<p class="err-text" role="alert" data-testid="diagnostics-error">
       {failureText}
     </p>{/if}
@@ -193,6 +224,11 @@
     margin: 0;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .items {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
   .err-text {
     color: var(--err-text);

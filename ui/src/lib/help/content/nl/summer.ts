@@ -39,6 +39,6 @@ export const topic: HelpTopic = {
       a: 'Het gemiddelde is met opzet traag. Koelen de dagen af, dan zakt het gemiddelde met de marge onder de grens en komt de verwarming terug. Moet dat sneller, verhoog dan **Verwarming uit boven** of verkort de **Middelingstijd**.',
     },
   ],
-  related: ['boost', 'away', 'pump', 'settings/room'],
+  related: ['boost', 'away', 'pump', 'pump-power', 'settings/room'],
   aliases: ['zomermodus', 'verwarming uit', 'summer switch'],
 };
