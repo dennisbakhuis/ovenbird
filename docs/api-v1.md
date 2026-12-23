@@ -263,7 +263,7 @@ Body `{}` (the request rules apply). Revokes the key at once (see above) and ans
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.9.3", "api_version": 1,
+{"live": true, "ready": true, "version": "0.10.0", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1755,7 +1755,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.9.3", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.10.0", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -3062,7 +3062,7 @@ service.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.9.3", "api_version": 1, "service_time": "...",
+{"version": "0.10.0", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",
