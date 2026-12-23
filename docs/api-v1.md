@@ -47,14 +47,19 @@ are served; any other `Host` gets `400` `invalid host` (a WebSocket is closed wi
 That stops a foreign web page from reaching the service through DNS rebinding. Requests
 with credentials, ingress requests and `health` are not checked.
 
-The lockout (`429`) counts failures per source and username: a source holds at most 32
+The lockout (`429`) counts failures per source and username, an IPv6 client by its `/64`
+(one household gets a whole `/64`, so single addresses would give five free tries each): a
+source holds at most 32
 username keys and further usernames share one overflow key. When the table is full a key
 that is locked, is the configured admin username or has used up its free attempts is kept
 until its failures lapse (15 minutes); a new unprotected key is then not tracked. The
 configured admin username is always counted on its own. A locked Basic login gets `429`
 even with the right password, so the lockout never tells a right password from a wrong one.
 A valid bearer token (operate or read) is always served; wrong tokens are counted by their
-keyed fingerprint and, past 32 per source, under the overflow key.
+keyed fingerprint and, past 32 per source, under the overflow key. A username is never
+locked out across sources (anyone could then lock the admin out); instead, when the admin
+username fails from 20 or more sources within an hour, the service logs one warning per
+hour that someone may be guessing the password.
 
 Wrong credentials or a wrong token get `401` (`429` while locked out, see the service
 README); a role that is too low gets `403` (for admin actions without a configured admin
@@ -94,8 +99,10 @@ Every non-`GET` request must pass, in this order (also behind ingress):
 
 Refused state-changing requests are audited (`auth_refused`, at most 5 per source and
 principal a minute and 1000 a day in total). Rows of the actions the operate role can
-trigger (pause, resume, stove, boost, away, notification test) are kept to 100 per actor and
-500 in total a day; rows over a budget are dropped. The audit actor is `admin from <ip>`,
+trigger (pause, resume, stove, boost, away, notification test) are kept to 500 a day for the
+operate token and 500 a day for open access, each counted over every address it uses; the
+admin login and ingress have no budget. Rows over a budget are dropped (the action still
+runs). The audit actor is `admin from <ip>`,
 `operate token from <ip>`, `open access from <ip>` (authentication off), or under
 ingress `<X-Remote-User-Name> (Home Assistant via ingress)` (the header is trusted only
 from the ingress source; without it `ingress (Home Assistant admin)`).
@@ -131,7 +138,7 @@ A single-use pass for `WS api/v1/ws` (see Roles and request rules); sent with
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.9.2", "api_version": 1,
+{"live": true, "ready": true, "version": "0.9.3", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1601,7 +1608,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.9.2", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.9.3", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -2897,7 +2904,7 @@ service.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.9.2", "api_version": 1, "service_time": "...",
+{"version": "0.9.3", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",

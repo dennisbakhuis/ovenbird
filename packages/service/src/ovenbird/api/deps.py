@@ -44,6 +44,7 @@ from ovenbird.api.auth import (
 )
 from ovenbird.config import Settings
 from ovenbird.configstore import Actor
+from ovenbird.configstore.store import OPEN_ACCESS_ACTOR, OPERATE_ACTOR
 
 if TYPE_CHECKING:
     from ovenbird.trial.supervision import Supervision
@@ -168,11 +169,11 @@ def principal(request: Request, settings: Settings) -> Principal:
     role = scope_role(request.scope)
     match role:
         case Role.ADMIN if scope_via(request.scope) is Via.OPEN:
-            name = f"open access from {source}"
+            name = f"{OPEN_ACCESS_ACTOR} from {source}"
         case Role.ADMIN:
             name = f"{settings.admin_username} from {source}"
         case Role.OPERATE:
-            name = f"operate token from {source}"
+            name = f"{OPERATE_ACTOR} from {source}"
         case Role.READ:
             via = "read token" if scope_via(request.scope) is Via.TOKEN else "anonymous"
             name = f"{via} from {source}"

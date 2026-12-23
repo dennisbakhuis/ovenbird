@@ -12,11 +12,16 @@ from starlette.types import Receive, Scope, Send
 
 from ovenbird.api.app import create_app
 from ovenbird.api.auth import (
+    WATCH_SOURCES,
+    WATCH_WINDOW_S,
     BasicAuthMiddleware,
     FailedAuthLimiter,
     LiveTickets,
     Role,
+    UsernameWatch,
     Via,
+    limiter_key,
+    limiter_source,
     principal_key,
     resolve_client,
 )
@@ -148,6 +153,67 @@ def test_an_attacker_behind_the_proxy_does_not_lock_out_the_admin(
         )
     assert attacker.status_code == 429
     assert owner.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("2001:db8:1:2:aaaa::1", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2::/64"),
+        ("198.51.100.20", "198.51.100.20"),
+        ("::ffff:198.51.100.20", "::ffff:198.51.100.20"),
+        ("unknown", "unknown"),
+    ],
+)
+def test_limiter_source_groups_ipv6_by_64(source: str, expected: str) -> None:
+    """IPv6 clients count per /64; IPv4 and other sources as they are."""
+    assert limiter_source(source) == expected
+
+
+def test_one_ipv6_64_shares_one_lockout(runtime: Runtime, proxied: Settings) -> None:
+    """Guesses spread over a /64 lock the whole /64, not each address alone."""
+    with TestClient(create_app(runtime, proxied), client=(PROXY, 1)) as client:
+        for index in range(12):
+            client.get(
+                "/api/v1/snapshot",
+                headers={
+                    **basic("admin", "guess"),
+                    "X-Forwarded-For": f"2001:db8:5:6::{index + 1}",
+                },
+            )
+        same = client.get(
+            "/api/v1/snapshot",
+            headers={**basic("admin", PASSWORD), "X-Forwarded-For": "2001:db8:5:6::99"},
+        )
+        other = client.get(
+            "/api/v1/snapshot",
+            headers={**basic("admin", PASSWORD), "X-Forwarded-For": "2001:db8:5:7::1"},
+        )
+    assert same.status_code == 429
+    assert other.status_code == 200
+    assert limiter_key("2001:db8:5:6::1", None)[0] == "2001:db8:5:6::/64"
+
+
+def test_the_username_watch_warns_once_about_many_sources(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Failures of the admin from many sources log one warning per window, never a lockout."""
+    now = [0.0]
+    watch = UsernameWatch(clock=lambda: now[0])
+    with caplog.at_level("WARNING", logger="ovenbird.api.auth"):
+        results = [watch.failure(f"203.0.113.{index}") for index in range(WATCH_SOURCES + 5)]
+    assert results.count(True) == 1
+    assert results.index(True) == WATCH_SOURCES - 1
+    assert "guessing the password" in caplog.text
+    now[0] += WATCH_WINDOW_S + 1
+    assert not watch.failure("203.0.113.200")
+    assert sum(watch.failure(f"198.51.100.{index}") for index in range(WATCH_SOURCES)) == 1
+
+
+def test_a_few_sources_never_warn() -> None:
+    """Failures from fewer sources than the threshold, however many, stay quiet."""
+    watch = UsernameWatch(clock=lambda: 0.0)
+    assert not any(watch.failure(f"10.0.0.{index % 3}") for index in range(200))
 
 
 def test_a_locked_basic_login_never_reveals_the_password(

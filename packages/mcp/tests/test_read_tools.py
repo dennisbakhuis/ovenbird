@@ -331,7 +331,7 @@ async def test_access_reports_the_role() -> None:
     api = FakeApi({"GET auth/me": (200, ME)})
     async with connected(api) as client:
         data = payload(await client.call_tool("get_access", {}))
-    assert data == {"role": "read", "via": "token", "admin_configured": True}
+    assert data == {"role": "read", "via": "token", "admin_configured": True, "auth": "on"}
 
 
 async def test_token_is_sent_as_bearer_on_every_request() -> None:

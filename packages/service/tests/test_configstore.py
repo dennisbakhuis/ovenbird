@@ -30,11 +30,11 @@ from ovenbird.configstore import apply as apply_module
 from ovenbird.configstore.fields import FIELDS, STORED_CONNECTION, Tier
 from ovenbird.configstore.store import (
     AUDIT_DAY_S,
-    MAX_OPERATE_ROWS_PER_ACTOR_DAY,
     MAX_OPERATE_ROWS_PER_DAY,
     MAX_REFUSALS_PER_DAY,
     MIGRATIONS_PACKAGE,
     REFUSAL_RETENTION_S,
+    budgeted_principal,
 )
 from ovenbird.history.schema import bundled_migrations, connect, migrate
 from ovenbird.testing import FakeClock
@@ -702,26 +702,50 @@ def test_refusal_rows_have_a_global_daily_cap(base: Settings) -> None:
         store.close()
 
 
-def test_operate_rows_are_rate_limited_per_actor_and_in_total(base: Settings) -> None:
-    """Rows of operate actions are capped per actor and per day; admin rows are not (#18)."""
+def test_operate_rows_are_capped_per_principal_whatever_its_address(base: Settings) -> None:
+    """The operate token's rows share one daily cap across addresses; admin rows have none."""
     store, _ = ConfigStore.open(base.data_dir)
     try:
-        noisy = "operate token from 10.0.0.5"
-        for index in range(MAX_OPERATE_ROWS_PER_ACTOR_DAY):
-            assert store.audit(NOW + index, noisy, "boost", {})
-        assert not store.audit(NOW + 200, noisy, "away", {})
-        assert store.audit(NOW + 200, "admin from 10.0.0.6", "boost", {})
-        written = MAX_OPERATE_ROWS_PER_ACTOR_DAY + 1
-        actor = 0
-        while written < MAX_OPERATE_ROWS_PER_DAY:
-            actor += 1
-            assert store.audit(NOW + 300, f"operate token from 10.1.0.{actor}", "boost_end", {})
-            written += 1
-        assert not store.audit(NOW + 300, "operate token from 10.2.0.1", "stove_request", {})
-        assert store.audit(NOW + 300, "admin from 10.0.0.6", "config_apply", {})
-        assert store.audit(NOW + AUDIT_DAY_S + 400, noisy, "boost", {})
+        for index in range(MAX_OPERATE_ROWS_PER_DAY):
+            actor = f"operate token from 10.0.{index // 250}.{index % 250}"
+            assert store.audit(NOW + index, actor, "boost", {})
+        assert not store.audit(NOW + 600, "operate token from 10.9.9.9", "away", {})
+        assert store.audit(NOW + 600, "open access from 192.168.1.20", "mode_pause", {})
+        for _ in range(MAX_OPERATE_ROWS_PER_DAY + 10):
+            assert store.audit(NOW + 700, "admin from 10.0.0.6", "boost", {})
+        assert store.audit(NOW + 700, "pump (Home Assistant via ingress)", "boost", {})
+        assert store.audit(NOW + AUDIT_DAY_S + 1000, "operate token from 10.0.0.5", "boost", {})
     finally:
         store.close()
+
+
+def test_open_access_rows_have_their_own_cap(base: Settings) -> None:
+    """Open access from many LAN addresses is one principal with its own daily cap."""
+    store, _ = ConfigStore.open(base.data_dir)
+    try:
+        for index in range(MAX_OPERATE_ROWS_PER_DAY):
+            actor = f"open access from 192.168.{index // 250}.{index % 250}"
+            assert store.audit(NOW + index, actor, "boost", {})
+        assert not store.audit(NOW + 600, "open access from 192.168.5.5", "boost", {})
+        assert store.audit(NOW + 600, "operate token from 10.0.0.5", "boost", {})
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize(
+    ("actor", "principal"),
+    [
+        ("operate token from 10.0.0.5", "operate token"),
+        ("operate token", "operate token"),
+        ("open access from fd00::1", "open access"),
+        ("admin from 10.0.0.5", None),
+        ("operate tokens from 10.0.0.5", None),
+        ("pump (Home Assistant via ingress)", None),
+    ],
+)
+def test_budgeted_principal(actor: str, principal: str | None) -> None:
+    """Only the operate token and open access are budgeted, by name without address."""
+    assert budgeted_principal(actor) == principal
 
 
 async def test_maintain_survives_a_prune_error(

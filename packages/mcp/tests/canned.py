@@ -263,4 +263,4 @@ FEATURES: dict[str, Any] = {
     ],
 }
 
-ME: dict[str, Any] = {"role": "read", "via": "token", "admin_configured": True}
+ME: dict[str, Any] = {"role": "read", "via": "token", "admin_configured": True, "auth": "on"}

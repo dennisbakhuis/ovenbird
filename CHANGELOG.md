@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.3] - 2026-12-23
+
+### Security
+
+- **Lockout per IPv6 `/64`**: failed logins of an IPv6 client count for its whole `/64`, so
+  guesses spread over one household's addresses share one lockout. When the admin username
+  fails from 20 or more sources within an hour the service logs a warning; it never locks
+  the username out everywhere, which would let anyone lock the admin out.
+- **Audit budget per principal**: the daily cap on rows of operate actions counts the
+  operate token (and open access with authentication off) over all its addresses, 500 a
+  day each; the admin login and ingress are no longer counted, so a token used from several
+  places can no longer push the owner's own pause and boost rows out of the audit.
+
+### Changed
+
+- `ovenbird-mcp`: `get_access` also reports whether the login is on or off. Checked against a
+  live service: all read tools answer.
+
 ## [0.9.2] - 2026-12-23
 
 The fixes of security audit run 2 (29 findings, none critical or high) and of a live UI audit,
