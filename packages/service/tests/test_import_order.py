@@ -37,3 +37,35 @@ def test_every_module_imports_first() -> None:
         timeout=300,
     )
     assert result.stdout.strip() == ""
+
+
+SHIPPED = """
+import importlib
+import sys
+
+sys.modules["ovenbird.testing"] = None
+failed = []
+for name in sys.argv[1:]:
+    try:
+        importlib.import_module(name)
+    except Exception as exc:
+        failed.append(f"{name}: {exc!r}")
+print("\\n".join(failed))
+"""
+
+
+def test_no_shipped_module_needs_the_test_helpers() -> None:
+    """Every module imports without ``ovenbird.testing``, which the package leaves out."""
+    names = sorted(
+        info.name
+        for info in pkgutil.walk_packages(ovenbird.__path__, prefix="ovenbird.")
+        if info.name != "ovenbird.testing"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", SHIPPED, *names],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=300,
+    )
+    assert result.stdout.strip() == ""
