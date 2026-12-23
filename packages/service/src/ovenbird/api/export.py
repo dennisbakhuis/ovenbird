@@ -1,11 +1,11 @@
 """CSV export of journals and series (``?format=csv``) and the streamed bulk exports.
 
 Rows are written with the standard library's ``csv`` module; nested values become
-compact JSON text. A text cell starting with ``=``, ``+``, ``-``, ``@``, a tab or a
-carriage return is prefixed with ``'`` so a spreadsheet never runs it as a formula
-(numbers are written as numbers). The bulk exports (``export/...``) stream CSV or
-newline-delimited JSON in pieces of about 64 kB, gzip-encoded when the client
-accepts it.
+compact JSON text. A text cell whose first character, or first non-whitespace character,
+is ``=``, ``+``, ``-``, ``@``, a tab or a carriage return is prefixed with ``'`` so a
+spreadsheet never runs it as a formula (numbers are written as numbers). The bulk exports
+(``export/...``) stream CSV or newline-delimited JSON in pieces of about 64 kB,
+gzip-encoded when the client accepts it.
 """
 
 from __future__ import annotations
@@ -36,7 +36,9 @@ def cell(value: Any) -> Any:
     if isinstance(value, Mapping | list | tuple):
         value = json.dumps(value, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
     text = str(value)
-    return "'" + text if text.startswith(FORMULA_START) else text
+    if text.startswith(FORMULA_START) or text.lstrip().startswith(FORMULA_START):
+        return "'" + text
+    return text
 
 
 def csv_text(columns: Sequence[str], rows: Iterable[Mapping[str, Any]]) -> str:
