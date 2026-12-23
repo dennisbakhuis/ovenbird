@@ -18,6 +18,19 @@ are only installed with `--all-packages`, so use that when you call uv directly.
 Other useful targets: `make lint`, `make format`, `make typecheck`, `make dev-up`,
 `make image-check`. Run `make help` for the full list.
 
+## Before you push
+
+Run `make ci-local`. It runs the CI fast tier in Linux containers (Docker): lint, typecheck,
+the golden check, the tests, the UI checks, the whole Playwright suite against the production
+bundle and the image smoke test, so a push is green on the first try. When you change control
+code (`packages/core`, `packages/sim`, `packages/harness`, the service's `control` package,
+`capture`, the lockfile), run `make ci-local-full`, which adds the day shift gate and the
+real-service comparison.
+
+CI itself has the same fast tier on every pull request and a full tier that runs for
+control-relevant changes, nightly, and on demand with the `full-ci` label. See
+[docs/releasing.md](docs/releasing.md).
+
 ## Conventions
 
 - Python 3.14, managed with uv; run everything through `uv run`.

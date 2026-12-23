@@ -10,7 +10,7 @@ from ovenbird_harness.compare import compare
 from ovenbird_harness.testing import REFERENCE_START
 from ovenbird_harness.validate import mqtt_config
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.full]
 
 LONG_ENV = "OVENBIRD_HARNESS_LONG"
 
