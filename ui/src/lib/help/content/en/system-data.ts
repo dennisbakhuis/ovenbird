@@ -24,7 +24,7 @@ export const topic: HelpTopic = {
       id: 'presets',
       kind: 'do',
       title: 'Short, Standard, Long or Unlimited',
-      body: 'Settings → Data offers four choices with the size the database reaches with each. **Short** keeps about a month of detail, **Standard** (the default) 90 days of 1-minute data, **Long** a year of detail, **Unlimited** everything. The 15-minute and hourly averages stay forever in all but Short. Values that match none of them show as **Custom**; the five fields under **Advanced** set each resolution on its own.',
+      body: 'Settings → Data & backup offers four choices with the size the database reaches with each. **Short** keeps about a month of detail, **Standard** (the default) 90 days of 1-minute data, **Long** a year of detail, **Unlimited** everything. The hourly averages stay forever in every choice; the 15-minute averages too, except in Short (a year). Values that match none of them show as **Custom**; the five fields under **Advanced** set each resolution on its own.',
     },
     {
       id: 'compact',
@@ -76,7 +76,7 @@ export const topic: HelpTopic = {
       id: 'yearly-switch',
       kind: 'do',
       title: 'Archive on or off',
-      body: 'The switch on the card (or **Yearly archive** in Settings → Data) starts or stops freezing new months. Months already stored stay until you delete them. Switching needs the admin login. When switched on again, the archive first catches up on the months the history still holds.',
+      body: 'The switch on the card (or **Yearly archive** in Settings → Data & backup) starts or stops freezing new months. Months already stored stay until you delete them. Switching needs the admin login. When switched on again, the archive first catches up on the months the history still holds.',
       target: 'system/data.yearly-switch',
     },
     {

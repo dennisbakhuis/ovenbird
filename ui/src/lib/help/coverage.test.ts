@@ -82,14 +82,8 @@ describe('help for every route', () => {
 });
 
 const SHARED: string[][] = [
-  ['#/home', '#/more', '#/setup'],
-  ['#/settings', '#/settings/app'],
-  ['#/settings/comfort', '#/settings/sensors'],
-  ['#/settings/quiet'],
   ['#/insights', '#/insights/energy'],
   ['#/status', '#/status/alarms'],
-  ['#/advanced', '#/advanced/golive'],
-  ['#/advanced/access', '#/advanced/access/unknown'],
 ];
 
 describe('help reachability', () => {

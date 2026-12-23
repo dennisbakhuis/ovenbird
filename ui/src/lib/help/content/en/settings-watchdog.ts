@@ -22,7 +22,7 @@ export const topic: HelpTopic = {
       id: 'setup',
       kind: 'do',
       title: 'Set it up',
-      body: 'In [Settings → Alerts](#/settings/alerts), under **Watchdog ping**:',
+      body: 'In [Settings → Alerts & notifications](#/settings/alerts), under **Watchdog ping**:',
       steps: [
         'Create the receiving side (see the next two sections) and copy its address.',
         'Paste the address under **Watchdog address**. It is stored on the ovenbird server and never shown again.',

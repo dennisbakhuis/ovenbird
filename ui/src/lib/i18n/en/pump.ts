@@ -183,7 +183,7 @@ export const pump = {
   pumpProWarning:
     'These settings change how the pump itself behaves, outside ovenbird’s control. Change one only when you know what it does.',
   pumpProOff:
-    'Pro mode is off: the pump’s own settings below are read-only. An administrator can turn it on under Settings → Protection.',
+    'Pro mode is off: the pump’s own settings below are read-only. An administrator can turn it on under Settings → Pump protection.',
   pumpActionsTitle: 'One-time actions',
   pumpAction_force_defrost: 'Force a defrost',
   pumpAction_error_reset: 'Reset the pump error',

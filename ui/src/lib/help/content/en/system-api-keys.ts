@@ -16,7 +16,7 @@ export const topic: HelpTopic = {
       id: 'create',
       kind: 'do',
       title: 'Make a key',
-      body: 'Press **New key** on the API keys tab.\n\n- **Name**: so you recognise it later, for example “Grafana” or “Laptop”. 1 to 64 characters, without spaces at the start or end, and not the same as another key that is not revoked.\n- **Role**: **read** looks at everything and changes nothing; **operate** also pauses and resumes, boost, away, the wood stove, a test notification and replays. Pick the lowest role that does the job.\n- **Purpose**: **API** or **AI assistant**. It only changes the help you see: an assistant gets ready-made setup commands. The key itself works the same.\n- **Expires**: never, 30 days, 90 days, a year, or a number of days from 1 to 3650.',
+      body: 'Press **New key** on the API keys tab.\n\n- **Name**: so you recognise it later, for example “Grafana” or “Laptop”. 1 to 64 characters, without spaces at the start or end, and not the same as another key that is not revoked, and without the word “ from ” in it.\n- **Role**: **read** looks at everything and changes nothing; **operate** also pauses and resumes, boost, away, the wood stove, a test notification and replays. Pick the lowest role that does the job.\n- **Purpose**: **API** or **AI assistant**. It only changes the help you see: an assistant gets ready-made setup commands. The key itself works the same.\n- **Expires**: never, 30 days, 90 days, a year, or a number of days from 1 to 3650.',
       steps: [
         'Press **New key** and fill in name, role, purpose and expiry.',
         'Press **Create key**.',

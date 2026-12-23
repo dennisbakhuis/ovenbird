@@ -16,7 +16,7 @@ export const topic: HelpTopic = {
       id: 'create',
       kind: 'do',
       title: 'Een sleutel maken',
-      body: 'Kies **Nieuwe sleutel** op de tab API-sleutels.\n\n- **Naam**: zodat je hem later herkent, bijvoorbeeld “Grafana” of “Laptop”. 1 tot 64 tekens, zonder spaties aan het begin of eind, en niet gelijk aan een andere sleutel die niet is ingetrokken.\n- **Rol**: **lezen** bekijkt alles en wijzigt niets; **bedienen** kan ook pauzeren en hervatten, boost, afwezig, de houtkachel, een testmelding en replays. Kies de laagste rol die volstaat.\n- **Doel**: **API** of **AI-assistent**. Het verandert alleen de help die je ziet: een assistent krijgt kant-en-klare installatiecommando’s. De sleutel zelf werkt hetzelfde.\n- **Verloopt**: nooit, over 30 dagen, 90 dagen, een jaar, of een aantal dagen van 1 tot 3650.',
+      body: 'Kies **Nieuwe sleutel** op de tab API-sleutels.\n\n- **Naam**: zodat je hem later herkent, bijvoorbeeld “Grafana” of “Laptop”. 1 tot 64 tekens, zonder spaties aan het begin of eind, en niet gelijk aan een andere sleutel die niet is ingetrokken, en zonder het woord “ from ” erin.\n- **Rol**: **lezen** bekijkt alles en wijzigt niets; **bedienen** kan ook pauzeren en hervatten, boost, afwezig, de houtkachel, een testmelding en replays. Kies de laagste rol die volstaat.\n- **Doel**: **API** of **AI-assistent**. Het verandert alleen de help die je ziet: een assistent krijgt kant-en-klare installatiecommando’s. De sleutel zelf werkt hetzelfde.\n- **Verloopt**: nooit, over 30 dagen, 90 dagen, een jaar, of een aantal dagen van 1 tot 3650.',
       steps: [
         'Kies **Nieuwe sleutel** en vul naam, rol, doel en vervaldatum in.',
         'Kies **Sleutel maken**.',

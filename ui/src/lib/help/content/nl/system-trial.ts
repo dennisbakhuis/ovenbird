@@ -31,7 +31,7 @@ export const topic: HelpTopic = {
       id: 'release',
       kind: 'do',
       title: 'Regeling teruggeven',
-      body: '[[release-control|Regeling teruggeven]] geeft de pomp terug: ovenbird zet zichzelf uit en zet de watertemperatuur, pompsnelheid en het fluisterniveau terug die hij bij de overstap aantrof, controleert ze en blijft uitgezet. Verder wordt niets aangeraakt.',
+      body: '[[release-control|Regeling teruggeven]] geeft de pomp terug: ovenbird zet zichzelf uit en zet de watertemperatuur, pompvermogen en het stilteniveau terug die hij bij de overstap aantrof, controleert ze en blijft uitgezet. Verder wordt niets aangeraakt.',
       steps: [
         'Kies **Oefenen** voor een oefening, of **Regeling nu teruggeven** om echt over te dragen.',
         'Typ bij echt teruggeven het getoonde woord om te bevestigen.',
@@ -101,7 +101,7 @@ export const topic: HelpTopic = {
       target: 'system/trial.check-envelope_proof',
       kind: 'do',
       title: 'Controle: Vangnetregel aan het werk gezien',
-      body: '**Wat het meet:** (eerste proefweek) of de vangnetregel de pomp zag corrigeren terwijl ovenbird de enige regeling was, en een beheerder het bevestigde. **Nakijken** als er nog geen correcties zijn gezien, of er correcties zijn vastgelegd die je niet bevestigde; **Klaar** als bevestigd. De correcties worden herkend uit metingen over MQTT, die elk apparaat op de broker kan sturen, dus ovenbird heeft jouw bevestiging nodig.\n\n**Waarom het ertoe doet:** de regel geïnstalleerd verklaren is een belofte. Dit is het bewijs dat hij werkt als ovenbird er niet is.\n\n**Zo word je Klaar:** stop, terwijl ovenbird regelt, de service bij nachtelijke belasting en laat de regel het setpoint corrigeren. Open dan de controle, bekijk de vastgelegde correcties en bevestig ze.',
+      body: '**Wat het meet:** (eerste proefweek) of de vangnetregel de pomp zag corrigeren terwijl ovenbird de enige regeling was, en een beheerder het bevestigde. **Nakijken** als er nog geen correcties zijn gezien, of er correcties zijn vastgelegd die je niet bevestigde; **Klaar** als bevestigd. De correcties worden herkend uit metingen over MQTT, die elk apparaat op de broker kan sturen, dus ovenbird heeft jouw bevestiging nodig.\n\n**Waarom het ertoe doet:** de regel geïnstalleerd verklaren is een belofte. Dit is het bewijs dat hij werkt als ovenbird er niet is.\n\n**Zo word je Klaar:** stop, terwijl ovenbird regelt, op een koude avond of nacht een paar minuten de container (of de Home Assistant-app), wanneer het watersetpoint waarschijnlijk buiten de band van de regel valt. De regel heeft ongeveer drie minuten nodig om het te merken. Kijk op de HeishaMon-pagina of in de status van ovenbird of het watersetpoint wordt gecorrigeerd en start ovenbird dan weer op. Open de controle, bekijk de vastgelegde correcties en bevestig ze. Kwam er geen correctie, dan lag het setpoint binnen de band: probeer het op een kouder moment nog eens, of stel eerst met de hand een waarde buiten de band in (zie de vangnetregel in de installatiehandleiding).',
     },
     {
       id: 'check-rollback_rehearsal',

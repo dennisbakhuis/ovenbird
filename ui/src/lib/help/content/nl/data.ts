@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'presets',
       kind: 'know',
       title: 'Wat de vier keuzes betekenen',
-      body: '**Kort** bewaart ongeveer een maand aan detail. **Standaard** (de standaardkeuze) bewaart 90 dagen aan 1-minuutgegevens. **Lang** bewaart een jaar aan detail. **Onbeperkt** bewaart alles en blijft groeien, dus let op de schijf. De 15-minuten- en uurgemiddelden blijven voor altijd bewaard in alles behalve Kort, daarom werken grafieken over jaren nog als de ruwe metingen weg zijn. Onder **Geavanceerd** op de kaart stellen vijf velden elke resolutie apart in (ruwe metingen, 1-minuut-, 15-minuten- en uurgemiddelden, en het logboek van beslissingen); 0 bewaart voor altijd, al het andere is minstens één dag. Een wijziging werkt binnen een minuut, zonder herstart.',
+      body: '**Kort** bewaart ongeveer een maand aan detail. **Standaard** (de standaardkeuze) bewaart 90 dagen aan 1-minuutgegevens. **Lang** bewaart een jaar aan detail. **Onbeperkt** bewaart alles en blijft groeien, dus let op de schijf. De uurgemiddelden blijven in elke keuze voor altijd bewaard en de 15-minutengemiddelden ook, behalve bij Kort (een jaar), daarom werken grafieken over jaren nog als de ruwe metingen weg zijn. Onder **Geavanceerd** op de kaart stellen vijf velden elke resolutie apart in (ruwe metingen, 1-minuut-, 15-minuten- en uurgemiddelden, en het logboek van beslissingen); 0 bewaart voor altijd, al het andere is minstens één dag. Een wijziging werkt binnen een minuut, zonder herstart.',
     },
     {
       id: 'sizes',

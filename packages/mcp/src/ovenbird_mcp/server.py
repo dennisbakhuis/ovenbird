@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import sys
+from importlib.metadata import version
 from typing import Annotated, Any, Final, Literal
 
 import httpx2
@@ -69,7 +70,7 @@ def build_server(
     MCPServer
         A server with the read tools, and the action tools when ``settings.actions``.
     """
-    server = MCPServer("ovenbird", instructions=INSTRUCTIONS)
+    server = MCPServer("ovenbird", instructions=INSTRUCTIONS, version=version("ovenbird-mcp"))
     api = OvenbirdApi(settings, transport)
     register_read_tools(server, api)
     if settings.actions:

@@ -187,7 +187,7 @@ export const pump: Record<keyof typeof en, string> = {
   pumpProWarning:
     'Deze instellingen veranderen hoe de pomp zelf werkt, buiten de regeling van ovenbird om. Wijzig er alleen een als je weet wat die doet.',
   pumpProOff:
-    'De pro-modus staat uit: de eigen instellingen van de pomp hieronder zijn alleen-lezen. Een beheerder kan hem aanzetten onder Instellingen → Bescherming.',
+    'De pro-modus staat uit: de eigen instellingen van de pomp hieronder zijn alleen-lezen. Een beheerder kan hem aanzetten onder Instellingen → Pompbescherming.',
   pumpActionsTitle: 'Eenmalige acties',
   pumpAction_force_defrost: 'Ontdooien forceren',
   pumpAction_error_reset: 'Pompfout resetten',

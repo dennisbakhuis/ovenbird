@@ -15,12 +15,30 @@
 
   let state = $state<'idle' | 'copied' | 'failed'>('idle');
 
+  function copyWithSelection(): boolean {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    try {
+      area.select();
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      area.remove();
+    }
+  }
+
   async function copy(): Promise<void> {
     try {
+      if (!navigator.clipboard) throw new Error('no clipboard');
       await navigator.clipboard.writeText(text);
       state = 'copied';
     } catch {
-      state = 'failed';
+      state = copyWithSelection() ? 'copied' : 'failed';
     }
   }
 </script>

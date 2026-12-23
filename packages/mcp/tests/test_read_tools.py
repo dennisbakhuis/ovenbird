@@ -419,3 +419,12 @@ def test_a_start_without_a_key_warns(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING, logger="ovenbird_mcp"):
         warn_without_key(Settings(url="http://ovenbird.local:8080", token="k" * 40))
     assert not caplog.records
+
+
+async def test_server_info_carries_the_package_version() -> None:
+    """The initialize answer names the installed ovenbird-mcp version."""
+    from importlib.metadata import version
+
+    async with connected(FakeApi()) as client:
+        assert client.server_info.version == version("ovenbird-mcp")
+        assert client.server_info.version != ""

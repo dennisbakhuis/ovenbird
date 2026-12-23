@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createKey, initialKeys, listKeys, revokeKey, type MockKey } from '$mock/access';
+import {
+  createKey,
+  initialKeys,
+  listKeys,
+  makeAccess,
+  revokeKey,
+  type MockKey,
+} from '$mock/access';
+import CopyButton from './CopyButton.svelte';
 import { role } from '$lib/core/role.svelte';
 import KeysCard from './KeysCard.svelte';
 import McpTab from './McpTab.svelte';
@@ -88,6 +96,19 @@ describe('KeysCard', () => {
     expect(document.body.textContent).not.toContain(secretsSeen[0]);
     expect(JSON.stringify({ ...localStorage })).not.toContain(secretsSeen[0]);
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(4));
+  });
+
+  it('sends a custom expiry typed into the days field', async () => {
+    render(KeysCard, { access: null });
+    await screen.findByTestId('keys-table');
+    await fireEvent.click(screen.getByTestId('key-new'));
+    await fireEvent.input(screen.getByTestId('key-name'), { target: { value: 'Timed' } });
+    await fireEvent.change(screen.getByTestId('key-expiry'), { target: { value: 'custom' } });
+    await fireEvent.input(await screen.findByTestId('key-days'), { target: { value: '45' } });
+    await fireEvent.click(screen.getByTestId('key-submit'));
+    await screen.findByTestId('secret-value');
+    const post = vi.mocked(globalThis.fetch).mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(post?.[1]?.body)).expires_in_days).toBe(45);
   });
 
   it('explains a refusal in words', async () => {
@@ -179,5 +200,63 @@ describe('McpTab', () => {
       screen.getByTestId('mcp-tools-read').querySelector('[data-tool="get_status"]'),
     ).toBeTruthy();
     expect(screen.getByTestId('mcp-tools-action').children.length).toBeGreaterThan(0);
+  });
+});
+
+describe('CopyButton', () => {
+  function withoutClipboard(): void {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+  }
+
+  it('falls back to selecting a text area where the clipboard API is missing', async () => {
+    withoutClipboard();
+    let selected = '';
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: vi.fn((command: string) => {
+        selected = (document.querySelector('textarea') as HTMLTextAreaElement).value;
+        return command === 'copy';
+      }),
+    });
+    render(CopyButton, { text: 'ovb_secret' });
+    await fireEvent.click(screen.getByTestId('copy'));
+    await waitFor(() => expect(screen.getByTestId('copy-state').textContent).toContain('opied'));
+    expect(selected).toBe('ovb_secret');
+    expect(document.querySelector('textarea')).toBeNull();
+  });
+
+  it('keeps the failure message when both ways fail', async () => {
+    withoutClipboard();
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: vi.fn(() => false),
+    });
+    render(CopyButton, { text: 'ovb_secret' });
+    await fireEvent.click(screen.getByTestId('copy'));
+    await waitFor(() => expect(screen.getByTestId('copy-state').textContent).not.toBe(''));
+    expect(screen.getByTestId('copy-state').textContent).not.toContain('opied');
+  });
+});
+
+describe('access mock', () => {
+  it('counts every key that is not revoked', () => {
+    const list = initialKeys({ keys: 'expired' }, NOW);
+    expect(listKeys(list, {}).active).toBe(3);
+  });
+
+  it('refuses a name with the word from in it', () => {
+    const result = createKey(keys, { name: 'Laptop FROM home', role: 'read', purpose: 'api' }, NOW);
+    expect(result.status).toBe(422);
+    expect((result.body as { detail: { code: string } }).detail.code).toBe('name_invalid');
+  });
+
+  it('treats names that normalise to the same text as the same', () => {
+    const result = createKey(keys, { name: 'ＧＲＡＦＡＮＡ', role: 'read', purpose: 'api' }, NOW);
+    expect(result.status).toBe(409);
+  });
+
+  it('gives an admin the user name also with the login off', () => {
+    expect(makeAccess({ auth: 'off' }).login.admin_username).toBe('admin');
+    expect(makeAccess({ auth: 'off', role: 'read' }).login.admin_username).toBeNull();
   });
 });

@@ -35,7 +35,7 @@
   let role = $state<'read' | 'operate'>('read');
   let purpose = $state<'api' | 'mcp'>('api');
   let expiry = $state<ExpiryChoice>('none');
-  let custom = $state('');
+  let custom = $state<string | number | null>('');
   let busy = $state(false);
   let error = $state<string | null>(null);
   let secret = $state<string | null>(null);
@@ -45,7 +45,7 @@
     name !== '' && !nameValid(name) ? t('accErr_name_invalid') : undefined,
   );
   const daysError = $derived(
-    expiry === 'custom' && custom !== '' && Number.isNaN(days)
+    expiry === 'custom' && custom !== '' && custom !== null && Number.isNaN(days)
       ? t('accErr_expiry_invalid')
       : undefined,
   );

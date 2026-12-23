@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'period',
       kind: 'do',
       title: 'Choose a period',
-      body: 'Pick **24 h**, **7 days**, **30 days** or **Custom**. The strip shows a cell per day: the fuller the cell, the more of that day’s decisions are stored. Tap a day to replay just that day. Decisions older than their retention (Settings → Data) are gone and cannot be replayed.',
+      body: 'Pick **24 h**, **7 days**, **30 days** or **Custom**. The strip shows a cell per day: the fuller the cell, the more of that day’s decisions are stored. Tap a day to replay just that day. Decisions older than their retention (Settings → Data & backup) are gone and cannot be replayed.',
       target: 'system/replay.period',
     },
     {

@@ -17,7 +17,7 @@ export const topic: HelpTopic = {
       id: 'presets',
       kind: 'know',
       title: 'What the four choices mean',
-      body: '**Short** keeps about a month of detail. **Standard** (the default) keeps 90 days of 1-minute data. **Long** keeps a year of detail. **Unlimited** keeps everything and keeps growing, so watch the disk. The 15-minute and hourly averages stay forever in all but Short, which is why charts over years still work after the raw samples are gone. Under **Advanced** on the card, five fields set each resolution on its own (raw samples, 1-minute, 15-minute and hourly averages, and the journal of decisions); 0 keeps forever, anything else is at least one day. A change takes effect within a minute, without a restart.',
+      body: '**Short** keeps about a month of detail. **Standard** (the default) keeps 90 days of 1-minute data. **Long** keeps a year of detail. **Unlimited** keeps everything and keeps growing, so watch the disk. The hourly averages stay forever in every choice and the 15-minute averages too, except in Short (a year), which is why charts over years still work after the raw samples are gone. Under **Advanced** on the card, five fields set each resolution on its own (raw samples, 1-minute, 15-minute and hourly averages, and the journal of decisions); 0 keeps forever, anything else is at least one day. A change takes effect within a minute, without a restart.',
     },
     {
       id: 'sizes',

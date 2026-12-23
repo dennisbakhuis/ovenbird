@@ -289,7 +289,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Watchdog ping',
     short:
       'A call ovenbird makes every few minutes while it is healthy, so an outside service can warn you when the calls stop.',
-    body: 'Also called a dead-man ping. It is the only alert that works when ovenbird itself has stopped. Set it in [Settings → Alerts](#/settings/alerts).',
+    body: 'Also called a dead-man ping. It is the only alert that works when ovenbird itself has stopped. Set it in [Settings → Alerts & notifications](#/settings/alerts).',
     related: ['alarm'],
     aliases: ['dead-man', 'deadman', 'heartbeat', 'healthchecks'],
   },

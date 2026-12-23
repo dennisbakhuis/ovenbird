@@ -10,14 +10,14 @@ export const topic: HelpTopic = {
       id: 'loss-now',
       kind: 'see',
       title: 'Kaart: Warmteverlies nu',
-      body: 'Hoeveel warmte het huis nu verliest, als getal in kW met een marge (“waarschijnlijk 2,8 tot 2,9 kW”). Het wordt uitgerekend uit het gemeten warmteverlies (zie **Hoe het warmteverlies is gemeten**) en het temperatuurverschil tussen kamer en buiten: de kamer zoals gemeten (of je comfortdoel als er geen meting is) en de buitentemperatuur waarop ovenbird regelt.\n\nEronder: **Komende nacht**, uit de laagste voorspelde temperatuur van vannacht (geen getal zonder recente voorspelling), en **Ontwerpdag**, bij -10 °C buiten met de kamer op je comfortdoel. **Geëxtrapoleerd** betekent kouder dan elke tot nu toe gemeten dag, dus de lijn is doorgetrokken en het getal is minder zeker. Zolang het nog verzamelt, toont de kaart hoeveel van de benodigde dagen er zijn.',
+      body: 'Hoeveel warmte het huis nu verliest, als getal in kW met een marge (“waarschijnlijk 2,8 tot 2,9 kW”). Het wordt uitgerekend uit het gemeten warmteverlies (zie **Hoe het warmteverlies is gemeten**) en het temperatuurverschil tussen kamer en buiten: de kamer zoals gemeten (of je comfortdoel als er geen meting is) en de buitentemperatuur waarop ovenbird regelt.\n\nEronder: **Komende nacht**, uit de laagste voorspelde temperatuur van vannacht (geen getal zonder recente voorspelling), en **Ontwerpdag**, bij -10 °C buiten met de kamer op je comfortdoel. **doorgetrokken** betekent kouder dan elke tot nu toe gemeten dag, dus de lijn is doorgetrokken en het getal is minder zeker. Zolang het nog verzamelt, toont de kaart hoeveel van de benodigde dagen er zijn.',
       target: 'house.loss-now',
     },
     {
       id: 'loss-fit',
       kind: 'see',
       title: 'Kaart: Hoe het warmteverlies is gemeten',
-      body: 'Een spreidingsdiagram van de warmte die de warmtepomp gaf tegen hoeveel warmer de kamer was dan buiten. Elk punt is het gemiddelde van **twee opeenvolgende dagen**, zodat warmte die de ene dag in de vloer wordt opgeslagen en de volgende dag teruggegeven wordt, grotendeels wegvalt. De getrokken lijn geeft het **warmteverlies in W per kelvin** en de **balanstemperatuur**: boven die buitentemperatuur heeft het huis geen verwarming nodig.\n\nEen dag telt alleen als minstens 80 % ervan gegevens heeft, er echt verwarmd moest worden, en geen houtkachel- of afwezigheidsperiode hem (of de 12 uur ervoor) raakte. **Weggelaten dagen** zegt hoeveel er zijn afgevallen en waarom. Punten zijn **gebruikt**, **uitschieter** (voorbij 3,5 standaardafwijkingen: een open raam, een vakantie, een kachel) of **bijna in balans** (zo weinig verwarming dat een deel van de dag geen nodig had).\n\nStatus: **verzamelen** tot 10 kwalificerende dagen, **voorlopig** onder 30 dagen of bij een smal temperatuurbereik (een getal met een brede marge), daarna betrouwbaar. De zon wordt niet gemodelleerd, dus het getal leest hoog in de herfst en laag in een zonnige koude winter. Het beschrijft het huis zoals de kamersensor het ziet.',
+      body: 'Een spreidingsdiagram van de warmte die de warmtepomp gaf tegen hoeveel warmer de kamer was dan buiten. Elk punt is het gemiddelde van **twee opeenvolgende dagen**, zodat warmte die de ene dag in de vloer wordt opgeslagen en de volgende dag teruggegeven wordt, grotendeels wegvalt. De getrokken lijn geeft het **warmteverlies in W per kelvin** en de **balanstemperatuur**: boven die buitentemperatuur heeft het huis geen verwarming nodig.\n\nEen dag telt alleen als minstens 80 % ervan gegevens heeft, er echt verwarmd moest worden, en geen houtkachel- of afwezigheidsperiode hem (of de 12 uur ervoor) raakte. **Overgeslagen dagen** zegt hoeveel er zijn afgevallen en waarom. Punten zijn **gebruikt**, **uitschieter** (voorbij 3,5 standaardafwijkingen: een open raam, een vakantie, een kachel) of **bijna in balans** (zo weinig verwarming dat een deel van de dag geen nodig had).\n\nStatus: **verzamelen** tot 10 kwalificerende dagen, **voorlopig** onder 30 dagen of bij een smal temperatuurbereik (een getal met een brede marge), daarna betrouwbaar. De zon wordt niet gemodelleerd, dus het getal leest hoog in de herfst en laag in een zonnige koude winter. Het beschrijft het huis zoals de kamersensor het ziet.',
       target: 'house.loss-fit',
     },
     {
@@ -49,7 +49,7 @@ export const topic: HelpTopic = {
       steps: [
         'Volg op de kaart **Wat je van het huis weet** de link naar Instellingen → Mijn huis.',
         'Vul een paar velden in.',
-        'Kies **Bekijken en toepassen** in de balk onderaan.',
+        'Kies **Controleren en toepassen** in de balk onderaan.',
       ],
       target: 'house.inputs',
     },
