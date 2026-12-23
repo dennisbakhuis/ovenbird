@@ -257,19 +257,51 @@ class TestRecommend:
         assert not found.unlock
 
 
+GATE = run.Options(sweep=(ds.DEFAULT_SETTING,), replicas=run.MIN_GATE_REPLICAS)
+
+
+def _gate_verdict(arm: Arm, scenario: str) -> gate.Verdict:
+    """Return the verdict of ``arm`` in one scenario at the gate's minimum size."""
+    specs = ds.specs_for(scenario, arm, GATE.replicas, GATE.days, GATE.seed)
+    results = ds.run_all(specs, GATE.workers)
+    half = len(specs) // 2
+    rows = ([results[s].row for s in specs[:half]], [results[s].row for s in specs[half:]])
+    return gate.verdict(arm, {scenario: rows})
+
+
+def test_the_gate_options_are_a_complete_evaluation() -> None:
+    """The gate runs below use every scenario, the minimum replicas and full-length runs."""
+    assert GATE.complete
+    assert {arm.label for arm in ds.arms(GATE.sweep)} >= {ds.NONE, ds.CONST, DEFAULT.label}
+
+
 @pytest.mark.slow
 @pytest.mark.gate
-def test_the_full_gate_is_calibrated_and_keeps_the_defaults_locked() -> None:
-    """At the gate's minimum size the calibration holds and the defaults do not pass.
+@pytest.mark.parametrize("scenario", list(ds.SCENARIOS))
+def test_the_full_gate_is_calibrated_in(scenario: str) -> None:
+    """In every scenario the gate passes doing nothing and fails a constant set-back on comfort.
 
-    Every scenario, :data:`~ovenbird_sim.evaluate.dayshift_run.MIN_GATE_REPLICAS`
-    replicas of the full length, the calibration arms and the default setting: the
-    full sweep (``python -m ovenbird_sim.evaluate dayshift``) takes half an hour and is
-    reported in ``docs/evaluation/dayshift.md``.
+    Calibration is a condition on each scenario's cell, so the scenarios run as separate
+    tests (and CI shards) and together are the full gate's calibration
+    (``python -m ovenbird_sim.evaluate dayshift``, reported in ``docs/evaluation/dayshift.md``).
     """
-    options = run.Options(sweep=(ds.DEFAULT_SETTING,), replicas=run.MIN_GATE_REPLICAS)
-    assert options.complete
-    evaluation = run.evaluate(options)
-    assert gate.calibrated(evaluation.verdicts)
-    assert not evaluation.verdicts[DEFAULT.label].passed
-    assert not run.recommend(evaluation).unlock
+    verdicts = {arm.label: _gate_verdict(arm, scenario) for arm in (Arm(ds.NONE), Arm(ds.CONST))}
+    assert gate.calibrated(verdicts), {name: v.outcome for name, v in verdicts.items()}
+
+
+@pytest.mark.slow
+@pytest.mark.gate
+def test_the_full_gate_keeps_the_defaults_locked() -> None:
+    """The defaults fail the full gate, so a calibrated gate cannot unlock ``on``.
+
+    The defaults fail when any scenario's cell does not pass, so the scenarios run one at a
+    time, the one that failed in the last full evaluation (``large_windows``) first, and the
+    test stops at the first cell that does not pass.
+    """
+    order = sorted(ds.SCENARIOS, key=lambda name: name != "large_windows")
+    outcomes: dict[str, Outcome] = {}
+    for scenario in order:
+        outcomes[scenario] = _gate_verdict(DEFAULT, scenario).outcome
+        if outcomes[scenario] is not Outcome.PASSED:
+            return
+    pytest.fail(f"the defaults pass the gate in every scenario: {outcomes}")
