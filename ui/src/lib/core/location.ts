@@ -13,7 +13,7 @@ export const ROUTES: Route[] = [
 ];
 
 /** Tabs of Insights; the first is the default and has no sub-path of its own. */
-export const INSIGHT_TABS = ['energy', 'pump', 'weather', 'house', 'why'] as const;
+export const INSIGHT_TABS = ['energy', 'pump', 'weather', 'house', 'house-curve', 'why'] as const;
 export type InsightTab = (typeof INSIGHT_TABS)[number];
 
 /** Tabs of Status; the first is the default and has no sub-path of its own. */

@@ -8,6 +8,7 @@ export const insight: Record<keyof typeof en, string> = {
   tab_pump: 'Warmtepomp',
   tab_weather: 'Weer',
   tab_house: 'Huis',
+  'tab_house-curve': 'Huiscurve',
   tab_why: 'Waarom',
   insightTitle: 'Cijfers per dag',
   insightLoading: 'Laden…',

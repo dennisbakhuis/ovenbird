@@ -76,5 +76,5 @@ export const topic: HelpTopic = {
       a: 'Als jouw stooklijn afwijkt van de voorinstelling, staat er een **?** boven de grafiek met **Terug naar voorinstelling**. Dat is een niet-opgeslagen wijziging; controleer en pas toe zoals altijd.',
     },
   ],
-  related: ['settings/room', 'settings/emitter', 'dayshift', 'setpoint'],
+  related: ['settings/house-curve', 'settings/room', 'settings/emitter', 'dayshift', 'setpoint'],
 };

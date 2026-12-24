@@ -1,0 +1,234 @@
+import { ApiError, getJson, isMissing, postJson } from '$lib/core/api';
+import type {
+  BacktestDay,
+  Band,
+  ForecastHour,
+  HouseCurveCandidate,
+  HouseCurveCurves,
+  HouseCurveForecast,
+  HouseCurveInsight,
+  HouseCurveParams,
+  LossDay,
+  ParamSource,
+} from './types';
+
+export type HouseCurveResult = { kind: 'ok'; data: HouseCurveInsight } | { kind: 'missing' };
+
+const BASE = 'api/v1/insight/house-curve';
+const APPROVE = 'api/v1/control/house-curve/approve';
+const ROLLBACK = 'api/v1/control/house-curve/rollback';
+const REFIT = 'api/v1/control/house-curve/refit';
+
+/**
+ * Fetch the house curve; an older service without the endpoint gives `{kind: 'missing'}`.
+ */
+export async function fetchHouseCurve(signal?: AbortSignal): Promise<HouseCurveResult> {
+  try {
+    return { kind: 'ok', data: await getJson<HouseCurveInsight>(BASE, signal) };
+  } catch (error) {
+    if (isMissing(error)) return { kind: 'missing' };
+    throw error;
+  }
+}
+
+/**
+ * Fetch the hourly forecast of the house curve; null on an older service.
+ */
+export async function fetchHouseCurveForecast(
+  hours = 48,
+  signal?: AbortSignal,
+): Promise<HouseCurveForecast | null> {
+  try {
+    return await getJson<HouseCurveForecast>(`${BASE}/forecast?hours=${hours}`, signal);
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+
+export const approveHouseCurve = (candidateId: string) =>
+  postJson<{ active: HouseCurveParams }>(APPROVE, { candidate_id: candidateId });
+
+export const rollbackHouseCurve = () => postJson<{ active: HouseCurveParams }>(ROLLBACK, {});
+
+/**
+ * Ask for a new fit; the service answers 202 without a body and 429 within ten minutes of the
+ * last request.
+ */
+export async function refitHouseCurve(): Promise<void> {
+  const response = await fetch(REFIT, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Ovenbird-Request': '1',
+    },
+    body: '{}',
+  });
+  if (!response.ok) throw new ApiError(REFIT, response.status);
+}
+
+export type CurveView = 'collecting' | 'candidate' | 'approved' | 'fallback';
+
+/**
+ * The state a response puts the page in, from its `status`.
+ */
+export function curveView(data: HouseCurveInsight): CurveView {
+  return data.status;
+}
+
+/**
+ * The parameters whose figures the page shows: the approved ones, else the candidate's.
+ */
+export function shownParams(data: HouseCurveInsight): HouseCurveParams | null {
+  return data.active ?? data.candidate ?? null;
+}
+
+export interface CurveSegment {
+  extrapolated: boolean;
+  points: [number, number][];
+}
+
+/**
+ * Split a curve over the outside temperature into runs inside and outside the measured range,
+ * so the chart can draw the second kind dashed. Neighbouring runs share their border point.
+ */
+export function curveSegments(
+  outside: number[],
+  values: (number | null)[],
+  range: Band,
+): CurveSegment[] {
+  const segments: CurveSegment[] = [];
+  outside.forEach((x, i) => {
+    const y = values[i];
+    if (y === null || y === undefined) return;
+    const extrapolated = x < range[0] || x > range[1];
+    const last = segments.at(-1);
+    if (last && last.extrapolated === extrapolated) {
+      last.points.push([x, y]);
+      return;
+    }
+    const next: CurveSegment = { extrapolated, points: [[x, y]] };
+    const previous = last?.points.at(-1);
+    if (previous) next.points.unshift(previous);
+    segments.push(next);
+  });
+  return segments;
+}
+
+/**
+ * A curve value at an outside temperature by linear interpolation; null outside the grid.
+ */
+export function valueAtOutside(
+  curves: HouseCurveCurves,
+  values: number[],
+  x: number,
+): number | null {
+  const grid = curves.outside_c;
+  if (grid.length === 0 || x < (grid[0] as number) || x > (grid.at(-1) as number)) return null;
+  const upper = grid.findIndex((g) => g >= x);
+  if (upper <= 0) return values[0] ?? null;
+  const x0 = grid[upper - 1] as number;
+  const x1 = grid[upper] as number;
+  const y0 = values[upper - 1] as number;
+  const y1 = values[upper] as number;
+  return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+}
+
+export interface LossGroups {
+  used: Record<LossDay['source'], LossDay[]>;
+  excluded: LossDay[];
+}
+
+/**
+ * Group the daily points into the days that were fitted, by who controlled the pump, and the
+ * days left out.
+ */
+export function groupLossDays(days: LossDay[]): LossGroups {
+  const used: LossGroups['used'] = { shadow: [], ovenbird: [], other: [] };
+  const excluded: LossDay[] = [];
+  for (const day of days) {
+    if (day.excluded) excluded.push(day);
+    else used[day.source].push(day);
+  }
+  return { used, excluded };
+}
+
+export interface BacktestSummary {
+  days: number;
+  meanAbsK: number;
+  biasK: number;
+  worstK: number;
+}
+
+/**
+ * How far the house curve would have been from what held the room, over the backtest days.
+ */
+export function backtestSummary(days: BacktestDay[]): BacktestSummary | null {
+  if (days.length === 0) return null;
+  const errors = days.map((d) => d.error_k);
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  return {
+    days: days.length,
+    meanAbsK: mean(errors.map(Math.abs)),
+    biasK: mean(errors),
+    worstK: Math.max(...errors.map(Math.abs)),
+  };
+}
+
+/**
+ * Watts per kelvin of heat loss in whole numbers, for "your house loses 362 W per degree".
+ */
+export function wattsPerDegree(params: HouseCurveParams | null): number | null {
+  return params ? Math.round(params.h_w_per_k) : null;
+}
+
+/**
+ * Whether a candidate may be approved: credible and not the one already approved.
+ */
+export function canApprove(data: HouseCurveInsight): boolean {
+  const candidate = data.candidate;
+  return candidate !== null && candidate.credible && data.active?.candidate_id !== candidate.id;
+}
+
+/**
+ * Whether there is something to roll back to.
+ */
+export function canRollback(data: HouseCurveInsight): boolean {
+  return data.active !== null && data.previous !== null;
+}
+
+/**
+ * The index of the forecast hour that holds `nowMs`, or the first hour after it; -1 when the
+ * forecast lies entirely in the past.
+ */
+export function nowIndex(hours: ForecastHour[], nowMs: number): number {
+  const index = hours.findIndex((h) => Date.parse(h.at) + 3_600_000 > nowMs);
+  return index;
+}
+
+/**
+ * The part of a candidate that differs from the approved parameters, in kelvin of water at an
+ * outside temperature; null while there is no pair.
+ */
+export function candidateShiftAt(
+  curves: HouseCurveCurves,
+  outsideC: number,
+): { active: number; candidate: number; shiftK: number } | null {
+  if (!curves.active || !curves.candidate) return null;
+  const active = valueAtOutside(curves, curves.active, outsideC);
+  const candidate = valueAtOutside(curves, curves.candidate, outsideC);
+  if (active === null || candidate === null) return null;
+  return { active, candidate, shiftK: candidate - active };
+}
+
+/**
+ * The parameter names of a parameter set that carry a given source.
+ */
+export function paramsBySource(params: HouseCurveParams, source: ParamSource): string[] {
+  return Object.entries(params.sources ?? {})
+    .filter(([, value]) => value === source)
+    .map(([name]) => name);
+}
+
+export type { HouseCurveCandidate };

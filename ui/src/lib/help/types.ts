@@ -73,7 +73,9 @@ export type HelpTopicId =
   | 'system/api'
   | 'system/mcp'
   | 'more'
-  | 'house';
+  | 'house'
+  | 'insights/house-curve'
+  | 'settings/house-curve';
 
 export type ArtName =
   | 'home'
