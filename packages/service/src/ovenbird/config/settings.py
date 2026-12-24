@@ -384,6 +384,9 @@ class Settings(
         Lowest alarm severity sent (``info``, ``warning``, ``critical``).
     notify_events
         Also send hold, wood-stove, pause/resume and release events.
+    notify_house_curve_proposal
+        Send "new house curve proposed" when the learner stores a credible candidate
+        (:mod:`ovenbird.housecurve.service`); off by default.
     notify_deadman_url
         External dead-man check (e.g. healthchecks.io) pinged with a ``GET`` while
         the control loop is healthy (a secret: the URL identifies the check).

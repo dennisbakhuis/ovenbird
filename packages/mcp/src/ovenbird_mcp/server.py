@@ -179,6 +179,16 @@ def register_read_tools(server: MCPServer, api: OvenbirdApi) -> None:
         return shape.schedule(await api.get("control/schedule/preview", days=days))
 
     @server.tool(annotations=READ_ONLY)
+    async def get_house_curve() -> dict[str, Any]:
+        """Return the learned house curve: status, approved and candidate parameters, now.
+
+        The heat loss (W per K), free heat, sun and floor figures, the cycling lift, which
+        are starting values from the analysis (priors), the water temperature at a few
+        outside temperatures, the parts of the curve now and the last 7 days' backtest.
+        """
+        return shape.house_curve(await api.get("insight/house-curve"))
+
+    @server.tool(annotations=READ_ONLY)
     async def get_boost_away_features() -> dict[str, Any]:
         """Return the state of boost, away and every controller feature (off, shadow, on)."""
         boost, away, features = await asyncio.gather(

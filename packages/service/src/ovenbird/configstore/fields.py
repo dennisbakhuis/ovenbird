@@ -344,6 +344,7 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "notify_deadman_allow_http": FieldMeta("notify", B),
     "notify_min_severity": FieldMeta("notify", B),
     "notify_events": FieldMeta("notify", B),
+    "notify_house_curve_proposal": FieldMeta("notify", B),
     "notify_language": FieldMeta("notify", B),
     "control_envelope_curve": FieldMeta("controller", X, "°C", preset=True, kind="curve"),
     "control_envelope_below_k": FieldMeta("controller", X, preset=True),

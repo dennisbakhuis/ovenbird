@@ -95,6 +95,7 @@ from ovenbird.system.privacy import public_name
 if TYPE_CHECKING:
     from ovenbird.config import Settings
     from ovenbird.configstore import Actor
+    from ovenbird.housecurve.store import CandidateRow
     from ovenbird.system.facts import Facts
 
 LOGGER = logging.getLogger("ovenbird.notify")
@@ -296,6 +297,7 @@ class Notifier:
         self.language: Language = settings.notify_language
         self.min_severity = Severity(settings.notify_min_severity)
         self.events = settings.notify_events
+        self.house_curve = settings.notify_house_curve_proposal
         self.runner: Callable[[], None] | None = None
         self.deadman_runner: Callable[[], None] | None = None
         self.deadman = DeadmanPing(
@@ -391,6 +393,7 @@ class Notifier:
         self.language = settings.notify_language
         self.min_severity = Severity(settings.notify_min_severity)
         self.events = settings.notify_events
+        self.house_curve = settings.notify_house_curve_proposal
         self._store_delivery()
         self._settle_failing()
         if not self.configured:
@@ -648,6 +651,26 @@ class Notifier:
             outcome = word(f"outcome_{detail.get('outcome')}", lang)
             text += f" ({outcome}, {detail.get('duration_s')} s)"
         title = f"ovenbird · {word(action, lang)}"
+        self._offer_event(Message(title, text, 3, ("information_source",)))
+
+    def on_house_curve_proposal(self, candidate: CandidateRow) -> None:
+        """Send "new house curve proposed" when ``notify_house_curve_proposal`` is on.
+
+        Parameters
+        ----------
+        candidate
+            The credible candidate the learner stored.
+        """
+        if not self.house_curve:
+            return
+        lang = self.language
+        summary = candidate.summary
+        text = word("house_curve_proposed_body", lang).format(
+            h=candidate.params.get("h_w_per_k"),
+            days=summary.get("days_used"),
+            band=summary.get("band_at_minus10_k"),
+        )
+        title = f"ovenbird · {word('house_curve_proposed', lang)}"
         self._offer_event(Message(title, text, 3, ("information_source",)))
 
     def _now_iso(self) -> str:

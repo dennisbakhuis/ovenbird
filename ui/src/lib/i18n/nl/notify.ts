@@ -38,6 +38,9 @@ export const notify: Record<keyof typeof en, string> = {
   'cfg.notify_events.label': 'Ook gebeurtenissen sturen',
   'cfg.notify_events.help':
     'Gebeurtenissen zijn korte berichten waar je niets mee hoeft te doen: een blokkade, de houtkachel die start of stopt, de regeling die wordt uit- of aangezet of wordt vrijgegeven. Uit stuurt alleen alarmen.',
+  'cfg.notify_house_curve_proposal.label': 'Meld een nieuw voorgestelde stooklijn van het huis',
+  'cfg.notify_house_curve_proposal.help':
+    'Stuurt één bericht als het leerproces een nieuwe stooklijn van het huis heeft die je kunt bekijken en goedkeuren. Er verandert niets tot je hem goedkeurt.',
   'cfg.notify_language.label': 'Taal van de berichten',
   'cfg.notify_language.help':
     'De taal van de berichten op je telefoon. De taal van deze app verandert niet.',

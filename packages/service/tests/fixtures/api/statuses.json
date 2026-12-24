@@ -63,5 +63,12 @@
   "features": 200,
   "away_delete": 200,
   "boost_delete": 200,
-  "envelope_proof_refused": 409
+  "envelope_proof_refused": 409,
+  "house_curve": 200,
+  "house_curve_forecast": 200,
+  "house_curve_approve_stale": 409,
+  "house_curve_approve_bad": 422,
+  "house_curve_rollback_none": 409,
+  "house_curve_refit": 202,
+  "house_curve_refit_again": 429
 }

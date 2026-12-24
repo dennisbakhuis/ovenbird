@@ -30,6 +30,7 @@ snapshot to restore from is recognised as a loss rather than a first start.
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import hashlib
 import json
@@ -39,7 +40,7 @@ import secrets
 import sqlite3
 import threading
 import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -363,6 +364,20 @@ class ConfigStore:
         """Close the connection."""
         with self._lock:
             self._conn.close()
+
+    @contextlib.contextmanager
+    def locked(self) -> Iterator[sqlite3.Connection]:
+        """Hold the store's lock and yield its connection, for a module that keeps its own table.
+
+        The connection is in autocommit mode: the caller opens and ends any transaction.
+
+        Yields
+        ------
+        sqlite3.Connection
+            The shared connection, usable while the lock is held.
+        """
+        with self._lock:
+            yield self._conn
 
     def snapshot(self) -> None:
         """Write ``config.snapshot.db`` (atomically replaced)."""
