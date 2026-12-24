@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       steps: [
         '**Off**: the house curve is not used. The heating curve decides, as before.',
         '**Advise only**: the house curve is calculated and shown next to every decision ("the house curve would ask 30.2 °C"), but the heating curve still decides. Use this for a few days to compare.',
-        '**On**: the approved house curve sets the water temperature, within the limits. Switch it on only after you have compared in advise mode.',
+        '**On**: the approved house curve sets the water temperature, within the limits. Locked for now: the house curve did not pass its evaluation yet, so ovenbird refuses On and uses advise mode instead.',
       ],
       target: 'settings/house-curve.mode',
     },

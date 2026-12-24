@@ -24,8 +24,11 @@ All notable changes to this project are documented here. The format follows
   - **Insights → House curve:** heat loss over outside temperature, the floor, the water
     needed and the next 48 hours; `GET insight/house-curve` and `/forecast`, the MCP tool
     `get_house_curve`.
+  - **Mode `on` is locked** (`house_curve_on_locked`): the simulator evaluation did not
+    pass it ([docs/evaluation/house-curve.md](docs/evaluation/house-curve.md)), so `on` is
+    refused and runs as `advise`. This release ships the house curve as advice only.
   - The sun's gain is learned but its use in control stays locked
-    (`house_curve_sun_locked`) until it has been evaluated.
+    (`house_curve_sun_locked`): its evaluation did not pass either.
   - Decision records carry `house_curve_*`, `outside_effective_*`, `control_gap` and
     `integral_reset_k`; help in English and Dutch; a decision record in `docs/decisions`.
 

@@ -27,7 +27,9 @@ Nothing is superseded or removed.
    inside the safety limits. The owner switches the modes.
 4. **Locks.** `on` is meant to be used only after the paired evaluation permits it
    ([house-curve.md](../evaluation/house-curve.md) records the verdict and what it unlocks); the
-   release ships `off`. The forecast lead is its own switch with its own evaluation arm. The
+   release ships `off`. The evaluation did not pass `on` (B, C and D FAIL), so `on` is
+   **locked in the code** (`house_curve_on_locked`; a stored `on` runs as `advise`) and the
+   release ships advice only. The forecast lead is its own switch with its own evaluation arm. The
    **sun's feed-forward** (`control_house_curve_use_sun`) is **locked in the code**
    (`house_curve_sun_locked`) until the forecast irradiance is evaluated against the room;
    unlocking is a code change in a release. The sun is learned always, because without it the
