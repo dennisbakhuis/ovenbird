@@ -477,6 +477,14 @@ export function makeHouseCurveForecast(
 export const HOUSE_CURVE_SUN_LOCKED = true;
 
 /**
+ * Mode `on` is locked after the simulator evaluation, as in the service
+ * (`house_curve_on_locked`): the mock's configuration apply refuses
+ * `control_house_curve_mode: 'on'` while this holds. The `on` scenarios still
+ * show what the page looks like with the house curve driving the water.
+ */
+export const HOUSE_CURVE_ON_LOCKED = true;
+
+/**
  * The scenario's mode as the configuration default, unless the browser stored one.
  */
 export function withHouseCurveMode(

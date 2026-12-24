@@ -23,7 +23,7 @@ from ovenbird.config.fromcore import FeatureSettings, core_field
 from ovenbird.config.network import normalise_broker
 from ovenbird.config.sources import split_list
 from ovenbird.config.validation.curve import check_curve_pairs, check_integral_time
-from ovenbird.config.validation.housecurve import SUN_LOCKED
+from ovenbird.config.validation.housecurve import SUN_LOCKED, on_locked
 from ovenbird.config.validation.quiet import check_clock_time
 from ovenbird.config.values import (
     MAX_QUIET_WINDOWS,
@@ -409,9 +409,12 @@ class HouseCurveSettings(FeatureSettings):
     control_house_curve_use_sun: bool = core_field(HouseCurveConfig, "use_sun")
 
     def house_curve_config(self) -> HouseCurveConfig:
-        """Return the house-curve configuration (the sun's gain off while it is locked)."""
+        """Return the house-curve configuration (``advise`` for ``on`` and no sun while locked)."""
+        mode = HouseCurveMode(self.control_house_curve_mode)
+        if mode is HouseCurveMode.ON and on_locked():
+            mode = HouseCurveMode.ADVISE
         return HouseCurveConfig(
-            mode=HouseCurveMode(self.control_house_curve_mode),
+            mode=mode,
             h_w_per_k=self.control_house_curve_h_w_per_k,
             g_w=self.control_house_curve_g_w,
             sun_w_per_wm2=self.control_house_curve_sun_w_per_wm2,
