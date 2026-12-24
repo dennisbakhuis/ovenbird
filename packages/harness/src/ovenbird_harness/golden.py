@@ -583,6 +583,13 @@ def advise_differences(golden: Path, jobs: int) -> list[str]:
 
     Both sides go through :func:`without_house_curve`, so only a changed decision,
     command, alarm or state counts.
+
+    Parameters
+    ----------
+    golden
+        Directory of the committed streams.
+    jobs
+        Worker processes for the sweep and drill streams.
     """
     with tempfile.TemporaryDirectory(prefix="golden-advise-") as scratch:
         work = Path(scratch)

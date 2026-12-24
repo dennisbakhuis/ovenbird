@@ -239,6 +239,11 @@ def house_curve_text(house: HouseCurveStep) -> str:
 
     ``house curve 30.2 °C: target 21.8 °C, loss 3.1 kW at 6.5 °C expected (forecast),
     floor +5.1 K, cycling +0.9 K``, with the deviation clamp when it limited the value.
+
+    Parameters
+    ----------
+    house
+        The tick's house curve.
     """
     result = house.result
     if result is None:

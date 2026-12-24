@@ -539,7 +539,17 @@ class InvariantChecker:
     def _check_house_curve(
         self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
     ) -> None:
-        """Check an applied house curve stays within its deviation; advise changes nothing."""
+        """Check an applied house curve stays within its deviation; advise changes nothing.
+
+        Parameters
+        ----------
+        row
+            The journalled decision.
+        record
+            Its decision record.
+        state
+            The record's controller state.
+        """
         mode = state.get("house_curve_mode")
         curve = record.term("curve")
         if mode is None or curve is None:
@@ -618,7 +628,17 @@ class InvariantChecker:
     def _check_frozen(
         self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
     ) -> None:
-        """Check that the integrator and ramp cap stay frozen during defrost or DHW."""
+        """Check that the integrator and ramp cap stay frozen during defrost or DHW.
+
+        Parameters
+        ----------
+        row
+            The journalled decision.
+        record
+            Its decision record.
+        state
+            The record's controller state.
+        """
         prev = self._prev
         if prev is None or record.ladder not in CONTROL_LEVELS:
             return
@@ -690,6 +710,15 @@ class InvariantChecker:
 
         A held decision without a gap (missing inputs) ends no gap; the next decision that
         runs the control stages must carry the reset and integrate at most one step from 0.
+
+        Parameters
+        ----------
+        row
+            The journalled decision.
+        record
+            Its decision record.
+        state
+            The record's controller state.
         """
         gap = state.get("control_gap")
         if gap is not None:
