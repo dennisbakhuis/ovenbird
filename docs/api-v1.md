@@ -2218,9 +2218,17 @@ The house curve the learner proposes and the one that is approved, with every pa
 from the last 60 days (Shadow days count): the heat loss with the sun (`H`, `G`, `a`), the
 floor figure `K` and the cycling calibration `c_full`, `c_cycle`. All roles may read it; the
 MCP tool `get_house_curve` returns it. The read never runs the learner: before the first run
-`status` is `collecting` with `why_not` `learner_not_run` (`learner_failed` after a failed run).
-The house-curve routes answer `503` while the candidate store is unavailable. `active.edited` is
-`true` when the active parameters were edited by hand after the approval.
+A GET never runs the learner. Before the first run `status` is `collecting` with `why_not`
+`learner_not_run` (`learner_timeout` or `learner_failed` after a failed run); `attempted_at` gives
+the last attempt and `learner_error` its error code (both `null` otherwise). Parameters the
+controller would refuse give `null` curves and `why_not` `candidate_params_invalid`.
+The house-curve routes answer `503` `{"code": "house_curve_unavailable", "reason": ...}` with
+`Retry-After` while the candidate store is unavailable; the service retries opening it every
+600 s. `active.edited` is `true` when the active parameters were edited by hand after the
+approval (bands, priors and sources are then empty); `candidate` and `previous` carry `edited`
+`false`. A `409` on approve or rollback carries a `code`: `candidate_not_pending`, `candidate_not_credible`, `no_calibration_flow`, `nothing_to_roll_back` or
+`config_changed` (another configuration version was written first; the body gives the current
+`version`).
 
 - `mode`: `control_house_curve_mode`.
 - `status`: `collecting` (no approved curve, no credible candidate), `candidate` (a credible

@@ -133,6 +133,7 @@ All keys are in `controller_state`:
 | `house_curve_water_c` | the same before that clamp |
 | `house_curve_clamp` | `deviation_low` or `deviation_high`: which side of the configured curve ± `max_deviation_k` limited it; `null` when none |
 | `house_curve_clamp_basis` | `effective` or `measured`: whether the configured curve at `T_eff` or at the measured, filtered outside temperature bound the clamp (the limit is the intersection of both bands); `null` without a clamp |
+| `house_curve_configured_measured_c` | the configured curve at the measured, filtered outside temperature (the second band of the clamp) |
 | `house_curve_configured_c` | the configured curve at the same outside temperature, °C |
 | `house_curve_target_c` | the room target the formula used (after its rate limit of `target_rate_k_per_h`), °C |
 | `house_curve_room_target_c` | the room target in effect, °C |
