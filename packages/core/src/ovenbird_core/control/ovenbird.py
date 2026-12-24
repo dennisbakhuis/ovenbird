@@ -177,6 +177,7 @@ from ovenbird_core.control.forecast import (
 from ovenbird_core.control.housecurve import (
     HouseCurveMode,
     HouseCurveStep,
+    house_curve_active,
     house_curve_entries,
     house_curve_step,
     ramp_target,
@@ -272,7 +273,8 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     survive, so a new configuration moves the setpoint only through deadband and
     dwell (or a hard constraint). The integrator and its mark at the room
     sensor's last proof of life are clamped to the new limits (the house curve's
-    integral limit while it drives the curve term), and reset (the mark forgotten) when
+    integral limit while it drives the curve term, which also clamps the integral a
+    wood-stove episode holds), and reset (the mark forgotten) when
     the new configuration has no integral part; a configuration with the house curve
     ``off`` forgets its live flow and its rate-limited target; a disabled start ramp
     ends a running ramp; a configuration without the room-sensor fallback forgets
@@ -303,6 +305,8 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     if mark is not None:
         mark = None if proportional_only else feedback.clamp_integral(mark)
     carried = replace(state, integral_k=integral, integral_at_life_k=mark)
+    if state.stove_integral_k is not None and house_curve_active(new):
+        carried = replace(carried, stove_integral_k=feedback.clamp_integral(state.stove_integral_k))
     if not new.ramp.enabled and carried.ramp_phase is not RampPhase.IDLE:
         carried = replace(
             carried,
@@ -336,6 +340,7 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
             house_flow_at=None,
             house_target_c=None,
             house_target_at=None,
+            house_target_pi=None,
         )
     return carried
 
@@ -1307,6 +1312,9 @@ class OvenbirdController:
                     state.house_target_c if total.house is None else total.house.target_c
                 ),
                 house_target_at=state.house_target_at if total.house is None else tick.now,
+                house_target_pi=(
+                    state.house_target_pi if total.house is None else tick.pi_room is not None
+                ),
             ),
             tick.stove,
         )
@@ -1575,7 +1583,10 @@ class OvenbirdController:
         """Return the house curve of this tick (``None`` while it is ``off``).
 
         It follows the room target the PI works on and the forecast-effective outside
-        temperature while the forecast lead is on (else the filtered one).
+        temperature while the forecast lead is on (else the filtered one). The target is
+        taken as it is, not ramped, when the room PI gained or lost its room value since
+        the last tick: the room-target offsets then move between the target and the
+        curve's slope, and a ramp would count them twice.
 
         Parameters
         ----------
@@ -1594,9 +1605,12 @@ class OvenbirdController:
             outside, source = effective.value_c, effective.source.value
             sun = effective.sun_wm2
         state = tick.state
-        followed = ramp_target(
-            state.house_target_c, state.house_target_at, target, tick.now, hc.target_rate_k_per_h
-        )
+        previous_c, previous_at = state.house_target_c, state.house_target_at
+        if state.house_target_pi is not None and state.house_target_pi != (
+            tick.pi_room is not None
+        ):
+            previous_c = previous_at = None
+        followed = ramp_target(previous_c, previous_at, target, tick.now, hc.target_rate_k_per_h)
         return house_curve_step(
             self.config,
             followed,
@@ -1606,6 +1620,7 @@ class OvenbirdController:
             live_flow_lpm=state.house_flow_lpm,
             room_target_c=target,
             forecast_issued_ts=tick.issued_ts,
+            measured_c=tick.outside_f,
         )
 
     def _schedule(

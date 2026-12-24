@@ -15,7 +15,12 @@ from typing import Final
 
 from ovenbird_core.control.config import OvenbirdConfig, SummerConfig
 from ovenbird_core.control.curve import room_offset_to_water
-from ovenbird_core.control.housecurve import FALLBACK_TEXT, HouseCurveClamp, HouseCurveStep
+from ovenbird_core.control.housecurve import (
+    FALLBACK_TEXT,
+    ClampBasis,
+    HouseCurveClamp,
+    HouseCurveStep,
+)
 from ovenbird_core.control.notes import SECONDS_PER_HOUR, duration_text, kept, room_status, signed
 from ovenbird_core.control.record import Term
 from ovenbird_core.control.safety import SafetyBounds
@@ -265,10 +270,16 @@ def house_curve_text(house: HouseCurveStep) -> str:
     )
     if result.clamp is not None:
         side = "below" if result.clamp is HouseCurveClamp.DEVIATION_LOW else "above"
-        limit = abs(result.value_c - result.configured_c)
+        centre = result.configured_c
+        where = ""
+        if result.clamp_basis is ClampBasis.MEASURED and result.measured_configured_c is not None:
+            centre = result.measured_configured_c
+            if abs(centre - result.configured_c) > 1e-9:
+                where = " at the measured outside temperature"
+        limit = abs(result.value_c - centre)
         text += (
             f" ({result.water_c:.1f} °C held at {limit:g} K {side} the configured "
-            f"{result.configured_c:.1f} °C)"
+            f"{centre:.1f} °C{where})"
         )
     return text
 

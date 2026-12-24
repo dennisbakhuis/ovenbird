@@ -8,7 +8,10 @@ import {
   requestRefit,
   withHouseCurveDecision,
 } from '$mock/housecurve';
+import { ApiError } from '$lib/core/api';
 import {
+  actionFailureKey,
+  approvalShiftAt,
   backtestSummary,
   candidateShiftAt,
   canApprove,
@@ -61,6 +64,33 @@ describe('derivations over the mock scenarios', () => {
     expect(shift?.shiftK).toBeCloseTo((shift?.candidate ?? 0) - (shift?.active ?? 0));
   });
 
+  it('compares the first approval with the configured curve', () => {
+    const first = makeHouseCurve(NOW, 'off', 'off', 'c2');
+    expect(first.active).toBeNull();
+    const shift = approvalShiftAt(first.curves, 0);
+    expect(shift?.against).toBe('configured');
+    expect(shift?.from).toBe(first.curves.configured[10]);
+    expect(shift?.to).toBe((first.curves.candidate as number[])[10]);
+    const later = approvalShiftAt(makeHouseCurve(NOW, 'candidate-pending', 'on', 'c3').curves, 0);
+    expect(later?.against).toBe('active');
+    expect(approvalShiftAt(makeHouseCurve(NOW, 'on', 'on', 'c4').curves, 0)).toBeNull();
+  });
+
+  it('gives a configuration race its own message', () => {
+    const raced = new ApiError('x', 409, { detail: 'changed', code: 'config_changed', version: 4 });
+    expect(actionFailureKey(raced, 'actionFailed')).toBe('hcConfigChanged');
+    const stale = new ApiError('x', 409, { detail: 'not pending', candidate_id: 'c' });
+    expect(actionFailureKey(stale, 'actionFailed')).toBe('hcConflict');
+    expect(actionFailureKey(new ApiError('x', 500), 'actionFailed')).toBe('actionFailed');
+  });
+
+  it('marks parameters edited by hand without the candidate bands', () => {
+    const active = makeHouseCurve(NOW, 'edited', 'on', 'c5').active;
+    expect(active?.edited).toBe(true);
+    expect(active?.bands.h).toBeNull();
+    expect(makeHouseCurve(NOW, 'on', 'on', 'c6').active?.edited).toBe(false);
+  });
+
   it('groups days by source and keeps excluded days apart', () => {
     const groups = groupLossDays(makeHouseCurve(NOW, 'on', 'on', 'd').loss.points);
     expect(groups.excluded.every((d) => d.excluded !== null)).toBe(true);
@@ -111,7 +141,9 @@ const CORE_RECORD_KEYS = [
   'house_curve_c',
   'house_curve_water_c',
   'house_curve_clamp',
+  'house_curve_clamp_basis',
   'house_curve_configured_c',
+  'house_curve_configured_measured_c',
   'house_curve_target_c',
   'house_curve_room_target_c',
   'house_curve_outside_c',

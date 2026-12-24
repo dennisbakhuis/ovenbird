@@ -15,6 +15,7 @@ DayExclusionName = Literal[
     "low_coverage", "stove", "away", "no_heating", "hot_water", "no_data", "today"
 ]
 ClampName = Literal["deviation_low", "deviation_high", "safety_low", "safety_high"]
+ClampBasisName = Literal["effective", "measured"]
 ForecastSourceName = Literal["forecast", "stale", "missing"]
 ParamsOriginName = Literal["active", "candidate"]
 
@@ -45,6 +46,7 @@ class HouseCurveParams(ApiModel):
     candidate_id: str | None
     approved_at: str | None
     approved_by: str | None
+    edited: bool
 
 
 class HouseCurveCandidate(HouseCurveParams):
@@ -142,6 +144,7 @@ class HouseCurveNow(ApiModel):
     house_curve_c: Number | None
     configured_curve_c: Number | None
     clamp: ClampName | None
+    clamp_basis: ClampBasisName | None
     room_pi_k: Number | None
     setpoint_c: Number | None
 
@@ -162,6 +165,8 @@ class HouseCurve(ApiModel):
     status: HouseCurveStatusName
     why_not: list[str]
     computed_at: str | None
+    attempted_at: str | None
+    learner_error: str | None
     active: HouseCurveParams | None
     candidate: HouseCurveCandidate | None
     previous: HouseCurveParams | None

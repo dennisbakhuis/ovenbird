@@ -15,9 +15,13 @@ what the fitted emitter misses at low load, when the pump cycles: ``c_full`` at 
     Q     = max(0, H x (target - T_eff) - G - (use_sun ? a x sun : 0))
     water = target + Q / K_s + c_full + c_cycle x max(0, 1 - Q / Q_full)
 
-The result is clamped to the configured curve at ``T_eff`` ± ``max_deviation_k``
-(:class:`HouseCurveClamp`); the safety limits stay with the safety stage. ``T_eff`` is
-the forecast-effective outside temperature
+The result is clamped to the configured curve ± ``max_deviation_k`` at both outside
+temperatures it can be read at: ``T_eff`` and the filtered measured one the configured
+curve (and the owner) uses. The band is the intersection of the two, so the house curve
+never sits further than ``max_deviation_k`` from the configured curve shown next to it;
+when the two bands do not overlap, the measured one holds (:class:`HouseCurveClamp`,
+:class:`ClampBasis`). The safety limits stay with the safety stage. ``T_eff`` is the
+forecast-effective outside temperature
 (:func:`~ovenbird_core.control.forecast.effective_outside`) while the forecast lead is on,
 otherwise the curve's filtered outside temperature.
 
@@ -27,7 +31,10 @@ step in it (a schedule set-back, a manual target) would move the water by about
 answer. The target the house curve uses therefore moves towards the target in effect
 by at most ``target_rate_k_per_h`` (1 K/h by default: about 1.6 K of water per hour,
 0.4 K per 15 min dwell, below the deadband), so the house curve's share of a step
-arrives over hours, as the floor needs anyway; the PI answers the step at once.
+arrives over hours, as the floor needs anyway; the PI answers the step at once. When
+the room PI loses or regains its room value, the room-target offsets move between the
+target and the curve's slope (the schedule, the day shift and a manual target then
+shift the curve), so the target is taken as it is on that tick, never ramped.
 
 **Modes** (:class:`HouseCurveMode`): ``off`` computes nothing; ``advise`` computes and
 records it next to every decision without any effect; ``on`` with valid approved
@@ -70,6 +77,7 @@ __all__ = [
     "Q_FULL_RANGE_W",
     "SUN_RANGE_W_PER_WM2",
     "WATER_J_PER_L_K",
+    "ClampBasis",
     "FlowSource",
     "HouseCurveClamp",
     "HouseCurveFallback",
@@ -77,6 +85,7 @@ __all__ = [
     "HouseCurveParams",
     "HouseCurveResult",
     "HouseCurveStep",
+    "clamp_band",
     "config_fallback",
     "effective_emitter",
     "flow_capacity",
@@ -152,6 +161,49 @@ class HouseCurveClamp(StrEnum):
 
     DEVIATION_LOW = "deviation_low"
     DEVIATION_HIGH = "deviation_high"
+
+
+class ClampBasis(StrEnum):
+    """Which outside temperature's configured curve gave the bound that limited the value."""
+
+    EFFECTIVE = "effective"
+    MEASURED = "measured"
+
+
+def clamp_band(
+    configured_c: float, measured_configured_c: float | None, max_deviation_k: float
+) -> tuple[float, float, ClampBasis, ClampBasis]:
+    """Return the deviation band and which configured curve gives each of its bounds.
+
+    The band is the intersection of ``configured_c ± max_deviation_k`` (at ``T_eff``) and
+    ``measured_configured_c ± max_deviation_k`` (at the filtered measured outside
+    temperature). A bound both give is the measured one's; when the two bands do not
+    overlap, the measured band holds.
+
+    Parameters
+    ----------
+    configured_c
+        The configured curve at ``T_eff``, °C.
+    measured_configured_c
+        The configured curve at the filtered measured outside temperature, °C (``None``:
+        the same as ``configured_c``).
+    max_deviation_k
+        Largest distance from the configured curve, K.
+
+    Returns
+    -------
+    tuple
+        ``(low, high, low_basis, high_basis)``.
+    """
+    measured = configured_c if measured_configured_c is None else measured_configured_c
+    low_m, high_m = measured - max_deviation_k, measured + max_deviation_k
+    low_e, high_e = configured_c - max_deviation_k, configured_c + max_deviation_k
+    low, high = max(low_e, low_m), min(high_e, high_m)
+    if low > high:
+        return low_m, high_m, ClampBasis.MEASURED, ClampBasis.MEASURED
+    low_basis = ClampBasis.EFFECTIVE if low_e > low_m else ClampBasis.MEASURED
+    high_basis = ClampBasis.EFFECTIVE if high_e < high_m else ClampBasis.MEASURED
+    return low, high, low_basis, high_basis
 
 
 class FlowSource(StrEnum):
@@ -288,6 +340,11 @@ class HouseCurveResult:
         Which side of the configured curve ± ``max_deviation_k`` limited it, if any.
     value_c
         The house curve after the deviation clamp, °C (the safety stage follows).
+    measured_configured_c
+        The configured curve at the filtered measured outside temperature, °C (``None``:
+        not given, the band is the one at ``outside_c`` alone).
+    clamp_basis
+        Which configured curve gave the bound that limited the value (``None``: no clamp).
     """
 
     target_c: float
@@ -304,6 +361,8 @@ class HouseCurveResult:
     configured_c: float
     clamp: HouseCurveClamp | None
     value_c: float
+    measured_configured_c: float | None = None
+    clamp_basis: ClampBasis | None = None
 
 
 def _finite(name: str, value: float) -> None:
@@ -320,6 +379,7 @@ def house_curve(
     configured_c: float,
     *,
     max_deviation_k: float,
+    measured_configured_c: float | None = None,
 ) -> HouseCurveResult:
     """Return the house curve at one room target and outside temperature.
 
@@ -338,6 +398,9 @@ def house_curve(
         The configured curve at ``t_eff_c``, °C (the centre of the deviation clamp).
     max_deviation_k
         Largest distance from the configured curve, K (non-negative).
+    measured_configured_c
+        The configured curve at the filtered measured outside temperature, °C: the band
+        is the intersection of both (:func:`clamp_band`); ``None``: ``configured_c`` alone.
 
     Returns
     -------
@@ -364,6 +427,8 @@ def house_curve(
         raise ValueError("max_deviation_k must be non-negative")
     if sun_wm2 is not None:
         _finite("sun_wm2", sun_wm2)
+    if measured_configured_c is not None:
+        _finite("measured_configured_c", measured_configured_c)
     sun = sun_wm2 if params.use_sun and sun_wm2 is not None and sun_wm2 > 0.0 else 0.0
     sun_w = params.sun_w_per_wm2 * sun
     q_w = max(0.0, params.h_w_per_k * (target_c - t_eff_c) - params.g_w - sun_w)
@@ -371,13 +436,16 @@ def house_curve(
     floor_k = q_w / k_s
     cycling_k = params.c_full_k + params.c_cycle_k * max(0.0, 1.0 - q_w / params.q_full_w)
     water_c = target_c + floor_k + cycling_k
-    low, high = configured_c - max_deviation_k, configured_c + max_deviation_k
+    low, high, low_basis, high_basis = clamp_band(
+        configured_c, measured_configured_c, max_deviation_k
+    )
     clamp: HouseCurveClamp | None = None
+    basis: ClampBasis | None = None
     value_c = water_c
     if water_c < low:
-        clamp, value_c = HouseCurveClamp.DEVIATION_LOW, low
+        clamp, basis, value_c = HouseCurveClamp.DEVIATION_LOW, low_basis, low
     elif water_c > high:
-        clamp, value_c = HouseCurveClamp.DEVIATION_HIGH, high
+        clamp, basis, value_c = HouseCurveClamp.DEVIATION_HIGH, high_basis, high
     return HouseCurveResult(
         target_c=target_c,
         outside_c=t_eff_c,
@@ -393,6 +461,8 @@ def house_curve(
         configured_c=configured_c,
         clamp=clamp,
         value_c=value_c,
+        measured_configured_c=measured_configured_c,
+        clamp_basis=basis,
     )
 
 
@@ -404,6 +474,7 @@ def house_curve_series(
     *,
     max_deviation_k: float,
     sun_wm2: float | Sequence[float | None] | None = None,
+    measured_c: Sequence[float | None] | None = None,
 ) -> tuple[HouseCurveResult, ...]:
     """Return the house curve over a series of outside temperatures (a table, a forecast).
 
@@ -427,6 +498,9 @@ def house_curve_series(
         Largest distance from the configured curve, K.
     sun_wm2
         One irradiance for every point, or one per point (``None``: none).
+    measured_c
+        The filtered measured outside temperature per point (``None``, or a ``None``
+        item: the point's own outside temperature), the second centre of the band.
 
     Returns
     -------
@@ -436,8 +510,8 @@ def house_curve_series(
     Raises
     ------
     ValueError
-        When a per-point irradiance sequence has another length than ``outside_c``, or as
-        :func:`house_curve` does.
+        When a per-point irradiance or measured sequence has another length than
+        ``outside_c``, or as :func:`house_curve` does.
     """
     points = tuple(outside_c)
     if sun_wm2 is None or isinstance(sun_wm2, int | float):
@@ -446,6 +520,11 @@ def house_curve_series(
         suns = tuple(sun_wm2)
         if len(suns) != len(points):
             raise ValueError("sun_wm2 needs one value per outside temperature")
+    measured: tuple[float | None, ...] = (
+        (None,) * len(points) if measured_c is None else tuple(measured_c)
+    )
+    if len(measured) != len(points):
+        raise ValueError("measured_c needs one value per outside temperature")
     return tuple(
         house_curve(
             params,
@@ -454,8 +533,9 @@ def house_curve_series(
             sun,
             configured(outside),
             max_deviation_k=max_deviation_k,
+            measured_configured_c=None if seen is None else configured(seen),
         )
-        for outside, sun in zip(points, suns, strict=True)
+        for outside, sun, seen in zip(points, suns, measured, strict=True)
     )
 
 
@@ -609,6 +689,7 @@ def house_curve_step(
     live_flow_lpm: float | None = None,
     room_target_c: float | None = None,
     forecast_issued_ts: float | None = None,
+    measured_c: float | None = None,
 ) -> HouseCurveStep | None:
     """Return the house curve of a controlled tick (``None`` while the mode is ``off``).
 
@@ -630,6 +711,9 @@ def house_curve_step(
         The room target in effect, °C (recorded; ``target_c`` when not given).
     forecast_issued_ts
         Issue time of the newest stored forecast (recorded).
+    measured_c
+        The filtered measured outside temperature, °C (the configured curve the owner
+        sees; ``None``: ``outside_c``), the second centre of the deviation band.
 
     Returns
     -------
@@ -646,6 +730,7 @@ def house_curve_step(
     if reason is None and not _known(outside_c):
         reason = HouseCurveFallback.NO_OUTSIDE
     sun = sun_wm2 if _known(sun_wm2) else None
+    seen = measured_c if _known(measured_c) else None
     params = hc.params(flow)
     result: HouseCurveResult | None = None
     if reason is None and params is not None and target_c is not None and outside_c is not None:
@@ -656,6 +741,7 @@ def house_curve_step(
             sun,
             config.base_water(outside_c),
             max_deviation_k=hc.max_deviation_k,
+            measured_configured_c=config.base_water(outside_c if seen is None else seen),
         )
     return HouseCurveStep(
         mode=hc.mode,
@@ -722,7 +808,9 @@ def house_curve_entries(step: HouseCurveStep | None) -> dict[str, float | int | 
     -------
     dict
         ``house_curve_mode``, ``_applied``, ``_fallback``, ``_c`` (after the deviation clamp),
-        ``_water_c`` (before it), ``_clamp``, ``_configured_c``, ``_target_c`` (after the
+        ``_water_c`` (before it), ``_clamp``, ``_clamp_basis`` (``effective`` or
+        ``measured``), ``_configured_c`` (at ``T_eff``), ``_configured_measured_c`` (at the
+        filtered measured outside temperature), ``_target_c`` (after the
         rate limit), ``_room_target_c``, ``_outside_c`` (``T_eff``), ``_outside_source``,
         ``_forecast_issued_ts``, ``_sun_wm2``, ``_q_w``, ``_sun_w``, ``_flow_lpm``,
         ``_flow_source``, ``_flow_w_per_k``, ``_k_s_w_per_k``, ``_floor_k``, ``_cycling_k`` and
@@ -738,7 +826,13 @@ def house_curve_entries(step: HouseCurveStep | None) -> dict[str, float | int | 
         "house_curve_c": None if result is None else result.value_c,
         "house_curve_water_c": None if result is None else result.water_c,
         "house_curve_clamp": None if result is None or result.clamp is None else result.clamp.value,
+        "house_curve_clamp_basis": None
+        if result is None or result.clamp_basis is None
+        else result.clamp_basis.value,
         "house_curve_configured_c": None if result is None else result.configured_c,
+        "house_curve_configured_measured_c": None
+        if result is None
+        else result.measured_configured_c,
         "house_curve_target_c": step.target_c,
         "house_curve_room_target_c": step.room_target_c,
         "house_curve_outside_c": step.outside_c,

@@ -154,7 +154,7 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             values[item.name] = None if raw is None else StoveTrigger(str(raw))
         elif item.name == "power_owner":
             values[item.name] = None if raw is None else PowerCause(str(raw))
-        elif item.name == "running":
+        elif item.name in ("running", "house_target_pi"):
             values[item.name] = None if raw is None else bool(raw)
         elif item.name in (
             "stove_blocked",

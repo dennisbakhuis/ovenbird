@@ -263,7 +263,7 @@ def _hour(
     water = configured
     params = at_flow(inputs.params, inputs.flow_lpm)
     if params is not None:
-        value = context.evaluate(params, inputs.target_c, outside, sun_wm2)
+        value = context.evaluate(params, inputs.target_c, outside, sun_wm2, stand_in)
         water = value.water_c
         body["q_w"] = num(value.q_w, 0)
         body["house_curve_c"] = num(water, 2)

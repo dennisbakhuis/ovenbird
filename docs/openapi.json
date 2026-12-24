@@ -6113,6 +6113,16 @@
               }
             ]
           },
+          "attempted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "backtest": {
             "items": {
               "$ref": "#/components/schemas/HouseCurveBacktestDay"
@@ -6144,6 +6154,16 @@
           },
           "floor": {
             "$ref": "#/components/schemas/HouseCurveFloor"
+          },
+          "learner_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "loss": {
             "$ref": "#/components/schemas/HouseCurveLoss"
@@ -6190,6 +6210,8 @@
           "status",
           "why_not",
           "computed_at",
+          "attempted_at",
+          "learner_error",
           "active",
           "candidate",
           "previous",
@@ -6390,6 +6412,9 @@
               }
             ]
           },
+          "edited": {
+            "type": "boolean"
+          },
           "flow_lpm": {
             "anyOf": [
               {
@@ -6511,6 +6536,7 @@
           "candidate_id",
           "approved_at",
           "approved_by",
+          "edited",
           "id",
           "created_at",
           "status",
@@ -7167,6 +7193,20 @@
               }
             ]
           },
+          "clamp_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "effective",
+                  "measured"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "configured_curve_c": {
             "anyOf": [
               {
@@ -7293,6 +7333,7 @@
           "house_curve_c",
           "configured_curve_c",
           "clamp",
+          "clamp_basis",
           "room_pi_k",
           "setpoint_c"
         ],
@@ -7353,6 +7394,9 @@
                 "type": "null"
               }
             ]
+          },
+          "edited": {
+            "type": "boolean"
           },
           "flow_lpm": {
             "anyOf": [
@@ -7446,7 +7490,8 @@
           "bands",
           "candidate_id",
           "approved_at",
-          "approved_by"
+          "approved_by",
+          "edited"
         ],
         "type": "object"
       },
@@ -16036,7 +16081,7 @@
     },
     "/api/v1/insight/house-curve": {
       "get": {
-        "description": "``GET insight/house-curve``: the learned house curve, its parts and the candidates.",
+        "description": "``GET insight/house-curve``: the learned house curve, its parts and the candidates.\n\nNever runs the learner (the component and a refit do).",
         "operationId": "house_curve_get_api_v1_insight_house_curve_get",
         "responses": {
           "200": {

@@ -1,6 +1,6 @@
 import { ApiError, getJson, isMissing, postJson } from '$lib/core/api';
 import { formatNum } from '$lib/core/chartSummary';
-import type { Language } from '$lib/i18n';
+import type { Language, MessageKey } from '$lib/i18n';
 import type {
   BacktestDay,
   Band,
@@ -241,6 +241,35 @@ export function canRollback(data: HouseCurveInsight): boolean {
 export function nowIndex(hours: ForecastHour[], nowMs: number): number {
   const index = hours.findIndex((h) => Date.parse(h.at) + 3_600_000 > nowMs);
   return index;
+}
+
+/**
+ * What a candidate changes at an outside temperature, for the approval: against the active curve,
+ * or against the configured heating curve while none is approved (the first approval). Null while
+ * the candidate or both references are missing.
+ */
+export function approvalShiftAt(
+  curves: HouseCurveCurves,
+  outsideC: number,
+): { from: number; to: number; against: 'active' | 'configured' } | null {
+  if (!curves.candidate) return null;
+  const to = valueAtOutside(curves, curves.candidate, outsideC);
+  if (to === null) return null;
+  const reference = curves.active ?? curves.configured;
+  const from = valueAtOutside(curves, reference, outsideC);
+  if (from === null) return null;
+  return { from, to, against: curves.active ? 'active' : 'configured' };
+}
+
+/**
+ * The message key of a failed approve or rollback: a configuration that changed meanwhile
+ * (`code: config_changed`, a race on the base version) has its own message, apart from a
+ * candidate that changed; other failures fall back to `fallback`.
+ */
+export function actionFailureKey(error: unknown, fallback: MessageKey): MessageKey {
+  if (!(error instanceof ApiError) || error.status !== 409) return fallback;
+  const code = (error.body as { code?: unknown } | null)?.code;
+  return code === 'config_changed' ? 'hcConfigChanged' : 'hcConflict';
 }
 
 /**

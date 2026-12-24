@@ -11,11 +11,13 @@ from ovenbird_core.control import HouseCurveConfig, HouseCurveMode, OvenbirdConf
 from ovenbird_core.control.housecurve import (
     FLOW_MAX_STEP_S,
     FLOW_TAU_S,
+    ClampBasis,
     FlowSource,
     HouseCurveClamp,
     HouseCurveFallback,
     HouseCurveParams,
     HouseCurveResult,
+    clamp_band,
     effective_emitter,
     flow_capacity,
     house_curve,
@@ -124,6 +126,63 @@ def test_deviation_clamp_both_sides() -> None:
     assert low.value_c == pytest.approx(29.0)
     assert at(11.0, configured=27.0, dev=3.0).clamp is None
     assert at(11.0, configured=27.4, dev=0.0).value_c == pytest.approx(27.4)
+
+
+def test_the_band_is_the_intersection_of_both_outside_temperatures() -> None:
+    """The value stays within max_deviation_k of the configured curve at T_eff and measured."""
+    high = house_curve(
+        PARAMS, 21.0, 1.0, None, 29.0, max_deviation_k=3.0, measured_configured_c=28.0
+    )
+    assert high.clamp is HouseCurveClamp.DEVIATION_HIGH
+    assert high.clamp_basis is ClampBasis.MEASURED
+    assert high.value_c == pytest.approx(31.0)
+    low = house_curve(
+        PARAMS, 21.0, 25.0, None, 32.0, max_deviation_k=3.0, measured_configured_c=31.0
+    )
+    assert low.clamp is HouseCurveClamp.DEVIATION_LOW
+    assert low.clamp_basis is ClampBasis.EFFECTIVE
+    assert low.value_c == pytest.approx(29.0)
+    assert low.measured_configured_c == pytest.approx(31.0)
+    same = house_curve(
+        PARAMS, 21.0, 1.0, None, 29.0, max_deviation_k=3.0, measured_configured_c=29.0
+    )
+    assert same.clamp_basis is ClampBasis.MEASURED
+    assert same.value_c == pytest.approx(at(1.0, configured=29.0, dev=3.0).value_c)
+    assert at(11.0, configured=27.0, dev=3.0).clamp_basis is None
+
+
+@pytest.mark.parametrize(
+    ("effective", "measured", "dev", "expected"),
+    [
+        (30.0, 30.0, 3.0, (27.0, 33.0, ClampBasis.MEASURED, ClampBasis.MEASURED)),
+        (31.0, 30.0, 3.0, (28.0, 33.0, ClampBasis.EFFECTIVE, ClampBasis.MEASURED)),
+        (29.0, 30.0, 3.0, (27.0, 32.0, ClampBasis.MEASURED, ClampBasis.EFFECTIVE)),
+        (40.0, 30.0, 3.0, (27.0, 33.0, ClampBasis.MEASURED, ClampBasis.MEASURED)),
+        (30.0, None, 2.0, (28.0, 32.0, ClampBasis.MEASURED, ClampBasis.MEASURED)),
+    ],
+)
+def test_clamp_band(
+    effective: float,
+    measured: float | None,
+    dev: float,
+    expected: tuple[float, float, ClampBasis, ClampBasis],
+) -> None:
+    """The intersection of both bands; the measured band when they do not overlap."""
+    assert clamp_band(effective, measured, dev) == pytest.approx(expected)
+
+
+def test_the_series_takes_a_measured_outside_per_point() -> None:
+    """A measured outside temperature per point narrows each point's band."""
+    plain = house_curve_series(PARAMS, 21.0, [-5.0], MIXED.base_water, max_deviation_k=0.5)
+    narrowed = house_curve_series(
+        PARAMS, 21.0, [-5.0], MIXED.base_water, max_deviation_k=0.5, measured_c=[0.0]
+    )
+    assert narrowed[0].value_c <= MIXED.base_water(0.0) + 0.5 + 1e-9
+    assert narrowed[0].value_c < plain[0].value_c
+    with pytest.raises(ValueError, match="measured_c"):
+        house_curve_series(
+            PARAMS, 21.0, [-5.0], MIXED.base_water, max_deviation_k=0.5, measured_c=[]
+        )
 
 
 @pytest.mark.parametrize(

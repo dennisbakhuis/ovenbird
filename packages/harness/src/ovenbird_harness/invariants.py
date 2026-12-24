@@ -541,6 +541,11 @@ class InvariantChecker:
     ) -> None:
         """Check an applied house curve stays within its deviation; advise changes nothing.
 
+        The configured curve is computed here at both outside temperatures (``T_eff`` and
+        the filtered measured one), not read from the record: an applied value must lie
+        within ``max_deviation_k`` of both (or of the measured one alone when the two
+        bands do not overlap).
+
         Parameters
         ----------
         row
@@ -555,24 +560,36 @@ class InvariantChecker:
         if mode is None or curve is None:
             return
         ts = row.ts
+        outside = _number(state.get("outside_filtered_c"))
         if state.get("house_curve_applied"):
             value = _number(state.get("house_curve_c"))
-            configured = _number(state.get("house_curve_configured_c"))
+            effective = _number(state.get("house_curve_outside_c"))
             limit = self.config.house_curve.max_deviation_k
-            if (
-                value is None
-                or configured is None
-                or abs(curve.value - value) > EPSILON
-                or abs(value - configured) > limit + EPSILON
+            if value is None or effective is None or outside is None:
+                self._fail(
+                    "house_curve_within_deviation",
+                    ts,
+                    f"applied house curve {value} without its outside temperatures "
+                    f"(effective {effective}, measured {outside})",
+                )
+                return
+            at_effective = self.config.base_water(effective)
+            at_measured = self.config.base_water(outside)
+            centres = (
+                (at_effective, at_measured)
+                if abs(at_effective - at_measured) <= 2.0 * limit
+                else (at_measured,)
+            )
+            if abs(curve.value - value) > EPSILON or any(
+                abs(value - centre) > limit + EPSILON for centre in centres
             ):
                 self._fail(
                     "house_curve_within_deviation",
                     ts,
                     f"curve term {curve.value} for house curve {value}, configured "
-                    f"{configured} ± {limit}",
+                    f"{at_effective} (effective) and {at_measured} (measured) ± {limit}",
                 )
             return
-        outside = _number(state.get("outside_filtered_c"))
         if outside is None:
             return
         expected = self.config.base_water(outside)

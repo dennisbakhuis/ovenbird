@@ -63,6 +63,13 @@ export const housecurve: Record<keyof typeof en, string> = {
   hcApproved: 'Kandidaat goedgekeurd.',
   hcRolledBack: 'Teruggedraaid naar de vorige waarden.',
   hcConflict: 'De kandidaat is intussen veranderd. Laad opnieuw en kijk nog eens.',
+  hcConfigChanged:
+    'Op hetzelfde moment werd een andere instelling opgeslagen, dus er is niets goedgekeurd. Probeer het opnieuw.',
+  hcApproveNextTick: 'De stand is aan: de nieuwe waarden gelden vanaf de volgende regelstap.',
+  hcShiftAgainstConfigured: 'Er is nog geen huiscurve goedgekeurd; vergeleken met je stooklijn:',
+  hcEdited: 'met de hand aangepast',
+  hcEditedWhy:
+    'De waarden zijn na het goedkeuren met de hand veranderd, dus de onzekerheid van de goedgekeurde kandidaat geldt niet meer.',
   hcRefitStarted: 'Een nieuwe berekening is aangevraagd.',
   hcLeadMore: 'Vooruitkijken met de voorspelling',
   hcLimits: 'Grenzen',
@@ -176,6 +183,10 @@ export const housecurve: Record<keyof typeof en, string> = {
   fact_house_curve_advise:
     'De huiscurve zou {water} °C vragen (wens {target} °C, verwachte buitentemperatuur {outside} °C, benodigde warmte {loss} W); de stookcurve beslist.',
   fact_house_curve_fallback: 'De huiscurve wordt niet gebruikt: {reason}.',
+  fact_house_curve_clamped_low:
+    'De huiscurve vroeg {asked} °C; die wordt op {water} °C gehouden, {limit} K onder de stooklijn ({configured} °C), het grootste toegestane verschil.',
+  fact_house_curve_clamped_high:
+    'De huiscurve vroeg {asked} °C; die wordt op {water} °C gehouden, {limit} K boven de stooklijn ({configured} °C), het grootste toegestane verschil.',
   fact_integral_reset:
     'Toen ovenbird het overnam, begon de kamercorrectie opnieuw bij 0 K (het was {was} K).',
   fact_control_gap: 'ovenbird regelt niet: {gap}.',
@@ -215,6 +226,10 @@ export const housecurve: Record<keyof typeof en, string> = {
   hcWhyNot_fixed_water: 'Weersafhankelijk regelen staat uit, dus de huiscurve wordt niet gebruikt.',
   hcWhyNot_no_outside: 'De buitentemperatuur is onbekend, dus de stookcurve wordt gebruikt.',
   hcWhyNot_learner_not_run: 'Het leren is nog niet gestart; de eerste berekening volgt zo.',
+  hcWhyNot_learner_failed:
+    'De laatste berekening is mislukt ({error}); die draait vannacht opnieuw, of druk op Nu opnieuw berekenen.',
+  hcWhyNot_candidate_params_invalid:
+    'De kandidaat heeft waarden die de regeling niet zou accepteren, dus de curve wordt niet getekend.',
   hcWhyNot_learner_timeout:
     'De laatste berekening duurde te lang en is gestopt; vannacht volgt een nieuwe.',
   hcWhyNot_heat_loss_no_room_signal:
