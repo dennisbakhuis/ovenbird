@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 - 2026-12-24
 
 - New: the house curve, learned from your house and the forecast and proposed nightly, as advice only: it is shown next to every decision; driving the water (mode On) stays locked until a later evaluation passes.
 - Fixed: after Shadow beside another controller, the first night no longer starts with a stale room correction.
