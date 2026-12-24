@@ -14,6 +14,18 @@ const SRC = join(__dirname, '..', '..');
  * or one translated for every server code that i18n.test.ts checks against the fixtures.
  */
 const DYNAMIC_PREFIXES = [
+  'hcWhyNot_',
+  'hcSourceBadge_',
+  'hcParam_',
+  'hcSource_',
+  'hcExcluded_',
+  'hcClamp_',
+  'hcOutsideSource_',
+  'hcMode_',
+  'hcModeHint_',
+  'hcStatus_',
+  'houseCurveFallback_',
+  'controlGap_',
   'accRole_',
   'accRoleText_',
   'accVia_',

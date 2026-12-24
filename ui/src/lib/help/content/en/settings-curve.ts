@@ -76,5 +76,5 @@ export const topic: HelpTopic = {
       a: 'When your curve differs from the preset, a **?** appears above the chart with **Reset to preset**. It is an unsaved change; check and apply as usual.',
     },
   ],
-  related: ['settings/room', 'settings/emitter', 'dayshift', 'setpoint'],
+  related: ['settings/house-curve', 'settings/room', 'settings/emitter', 'dayshift', 'setpoint'],
 };

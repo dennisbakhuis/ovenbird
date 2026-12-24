@@ -24,6 +24,7 @@
     pump: retrying(() => import('./Pump.svelte')),
     weather: retrying(() => import('./Weather.svelte')),
     house: retrying(() => import('./House.svelte')),
+    'house-curve': retrying(() => import('./HouseCurve.svelte')),
     why: retrying(() => import('./Setpoint.svelte')),
   };
 

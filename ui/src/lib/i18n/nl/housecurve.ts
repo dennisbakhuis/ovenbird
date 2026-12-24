@@ -1,0 +1,263 @@
+import type { housecurve as en } from '$lib/i18n/en/housecurve';
+
+export const housecurve: Record<keyof typeof en, string> = {
+  hcTitle: 'Huiscurve',
+  hcLead:
+    'Wat de huiscurve over dit huis heeft geleerd en welke watertemperatuur ze vraagt, onderdeel voor onderdeel. Ze stelt voor; jij beslist in Instellingen → Verwarming.',
+  hcLoading: 'De huiscurve wordt geladen.',
+  hcMissing: 'Deze ovenbird-service is te oud voor de huiscurve.',
+  hcErrorTitle: 'De huiscurve kon niet worden geladen',
+  hcErrorText: 'ovenbird kon de service niet bereiken. Elke minuut volgt een nieuwe poging.',
+  hcSettingsLink: 'Stand en goedkeuring in Instellingen',
+  hcSeeInsights: 'Bekijk de onderdelen in Inzichten',
+  hcFactLink: 'Pagina Huiscurve',
+
+  hcMode_off: 'Uit',
+  hcMode_advise: 'Alleen adviseren',
+  hcMode_on: 'Aan',
+  hcModeHint_off: 'De huiscurve wordt niet gebruikt. De stookcurve beslist, zoals eerder.',
+  hcModeHint_advise:
+    'De huiscurve wordt berekend en bij elke beslissing getoond, maar de stookcurve beslist nog.',
+  hcModeHint_on:
+    'De goedgekeurde huiscurve bepaalt de watertemperatuur, binnen de grenzen hieronder en de veiligheidsgrenzen.',
+  hcStatus_collecting: 'gegevens verzamelen',
+  hcStatus_candidate: 'kandidaat wacht',
+  hcStatus_approved: 'goedgekeurd',
+  hcStatus_fallback: 'terugvaloptie in gebruik',
+
+  hcWhyNot_no_params: 'Nog geen goedgekeurde huiscurve.',
+  hcWhyNot_too_few_days: 'Nog te weinig bruikbare dagen (er zijn er 20 nodig).',
+  hcWhyNot_span_too_small:
+    'De dagen tot nu toe waren allemaal ongeveer even koud (een spreiding van 6 K is nodig).',
+  hcWhyNot_k_not_credible: 'De vloerwaarde is nog niet geloofwaardig.',
+  hcWhyNot_too_few_calibration_days:
+    'Te weinig dagen om de correctie voor aan/uit-lopen te ijken (er zijn er 14 nodig).',
+  hcWhyNot_forecast_stale:
+    'De voorspelling is te oud, dus de gemeten buitentemperatuur wordt gebruikt.',
+  hcWhyNot_forecast_disagrees:
+    'De voorspelling wijkt af van de meting, dus de meting wordt gebruikt.',
+  hcWhyNot_params_out_of_range:
+    'De goedgekeurde waarden vallen buiten het bereik, dus de stookcurve wordt gebruikt.',
+  hcWhyNot_no_target: 'De kamerwens is onbekend, dus de stookcurve wordt gebruikt.',
+  hcWhyNotTitle: 'Waarom er niets wordt aangeboden of gebruikt',
+  hcWhyNotNone: 'Niets houdt de huiscurve tegen.',
+
+  hcCardTitle: 'Huiscurve',
+  hcCardWhat:
+    'Leert hoeveel warmte je huis bij elke buitentemperatuur verliest en welke watertemperatuur daarvoor nodig is, en kijkt met de weersvoorspelling vooruit. Ze stelt alleen voor: er verandert niets totdat je goedkeurt.',
+  hcCardWhy:
+    'De kamercorrectie reageert pas als de kamer is afgedwaald. De huiscurve rekent de watertemperatuur uit het weer, het warmteverlies van het huis en hoe de vloer de warmte afgeeft. Ze leert van elke dag, ook van dagen in Shadow. Jij keurt een nieuwe kandidaat goed; terugdraaien kan altijd.',
+  hcModeLabel: 'Stand van de huiscurve',
+  hcActiveTitle: 'In gebruik:',
+  hcNoActive: 'Er is nog geen huiscurve goedgekeurd.',
+  hcCandidateTitle: 'Kandidaat:',
+  hcCredible: 'klaar om goed te keuren',
+  hcNotCredible: 'nog niet klaar',
+  hcNoCandidate: 'Nog geen kandidaat. De berekening loopt elke nacht.',
+  hcLossPerDegree: 'Je huis verliest {h} W per graad verschil.',
+  hcCandidateDays:
+    'Geleerd uit {days} dagen met {span} K spreiding in buitentemperatuur. Onzekerheid bij −10 °C: ±{band} K water.',
+  hcShiftAt: 'Bij {outside} °C buiten: {from} → {to} °C water',
+  hcBacktest:
+    'Over de laatste {days} dagen zat ze gemiddeld {mean} K ernaast (ergst {worst} K) ten opzichte van de watertemperatuur waarmee de kamer op temperatuur bleef.',
+  hcApprove: 'Goedkeuren',
+  hcRollback: 'Terugdraaien',
+  hcRefit: 'Nu opnieuw berekenen',
+  hcAdminOnly: 'Alleen een beheerder kan goedkeuren, terugdraaien of opnieuw berekenen.',
+  hcApproveTitle: 'Deze kandidaat goedkeuren?',
+  hcApproveText:
+    'De huiscurve gebruikt de waarden van de kandidaat (je huis verliest {h} W per graad, geleerd uit {days} dagen). Dit wordt opgeslagen als elke instelling en kan worden teruggedraaid.',
+  hcApproveNotOn: 'De stand is {mode}: goedkeuren zet de huiscurve niet aan.',
+  hcRollbackTitle: 'Terug naar de vorige waarden?',
+  hcRollbackText: 'De huiscurve gaat terug naar de vorige goedgekeurde waarden ({h} W per graad).',
+  hcApproved: 'Kandidaat goedgekeurd.',
+  hcRolledBack: 'Teruggedraaid naar de vorige waarden.',
+  hcConflict: 'De kandidaat is intussen veranderd. Laad opnieuw en kijk nog eens.',
+  hcRefitStarted: 'Een nieuwe berekening is aangevraagd.',
+  hcLeadMore: 'Vooruitkijken met de voorspelling',
+  hcLimits: 'Grenzen',
+
+  hcNow: 'nu',
+  hcToday: 'vandaag',
+  hcMeasuredEdge: 'rand van de gegevens',
+  hcXOutside: 'Buitentemperatuur (°C)',
+  hcXHeat: 'Geleverde warmte (W)',
+  hcYLoss: 'Warmteverlies van het huis (W)',
+  hcYWater: 'Watertemperatuur (°C)',
+  hcYWaterAboveRoom: 'Water boven kamer (K)',
+
+  hcLossTitle: 'Warmteverlies over de buitentemperatuur',
+  hcLossLead: 'De lijn die de huiscurve gebruikt en de dagen waaruit ze is geleerd.',
+  hcLossWhy:
+    'Elk punt is één dag: de gemiddelde warmte van de warmtepomp tegen de gemiddelde buitentemperatuur. De lijn is H × (kamer − buiten) − G, met een band voor de onzekerheid. Shadow-dagen tellen mee: ze beschrijven het huis, niet de regelaar. Dagen met de houtkachel, afwezigheid of een grote andere warmtevraag zijn weggelaten en grijs.',
+  hcLossLine: 'Warmteverlies (lijn)',
+  hcLossBand: 'Onzekerheid',
+  hcLossNote:
+    'Deze waarden verschillen van Huis: de huiscurve houdt rekening met de zon, wat G verlaagt en H eerlijker maakt.',
+  hcLossNoteLink: 'Huisgegevens',
+  hcMarkOvenbird: 'ovenbird-dag',
+  hcMarkShadow: 'Shadow-dag',
+  hcMarkOther: 'andere regelaar',
+  hcMarkExcluded: 'weggelaten',
+  hcLossPoint: '{date}: {outside} °C buiten, {watts} W ({source})',
+  hcLossPointExcluded: '{date}: {watts} W, weggelaten ({reason})',
+  hcSource_shadow: 'Shadow',
+  hcSource_ovenbird: 'ovenbird',
+  hcSource_other: 'andere regelaar',
+  hcExcluded_stove: 'houtkachel',
+  hcExcluded_away: 'afwezig',
+  hcExcluded_dhw: 'andere warmtevraag overheerst',
+  hcExcluded_gap: 'gat in de gegevens',
+  hcExcluded_no_heating: 'bijna niet gestookt',
+
+  hcFloorTitle: 'Vloer: water boven de kamer voor een vermogen',
+  hcFloorLead: 'Hoeveel warmer dan de kamer het water moet zijn, in twee delen.',
+  hcFloorWhy:
+    'Vast deel: de warmte gedeeld door de vloerwaarde K_s. Aan/uit-deel: bij lage belasting slaat de pomp aan en uit, waardoor de gemiddelde warmte lager is dan de watertemperatuur doet vermoeden; de correctie loopt uit naar de warmte bij volle belasting.',
+  hcFloorTotal: 'Water boven kamer (totaal)',
+  hcFloorSteady: 'Vast deel (warmte ÷ K_s)',
+  hcFloorCycling: 'Extra door aan/uit',
+  hcFloorKs: 'Vloerwaarde K_s',
+  hcFloorCFull: 'Correctie bij volle belasting',
+  hcFloorCCycle: 'Extra door aan/uit bij lage belasting',
+  hcFloorQFull: 'Warmte bij volle belasting',
+
+  hcWaterTitle: 'Benodigd water over de buitentemperatuur',
+  hcWaterLead: 'Voor een kamerwens van {target} °C.',
+  hcWaterWhy:
+    'De ingestelde curve is wat jij hebt gekozen. De actieve curve is de huiscurve met de goedgekeurde waarden; de kandidaat is het voorstel met zijn onzekerheidsband. Waar de lijn gestippeld is, heeft de huiscurve geen zo koude of warme dagen gezien, dus is het een extrapolatie.',
+  hcWaterNote:
+    'De huiscurve leerde van dagen tussen {low} en {high} °C buiten; gestippeld is geëxtrapoleerd.',
+  hcCurveConfigured: 'Ingestelde curve',
+  hcCurveActive: 'Huiscurve in gebruik',
+  hcCurveCandidate: 'Kandidaat',
+  hcCurveBand: 'Onzekerheid kandidaat',
+
+  hcFcTitle: 'Komende 48 uur',
+  hcFcLead: 'Verwachte buitentemperatuur, zon en de watertemperatuur die de huiscurve zou vragen.',
+  hcFcWhy:
+    'De regelaar kijkt vooruit: hij mengt de voorspelling (gecorrigeerd voor het verschil met jouw sensor) met de gemeten buitentemperatuur, omdat de vloer langzaam reageert. Het onderste paneel is de verwachte watertemperatuur per uur; de lijn over de afgelopen uren is wat echt is verstuurd.',
+  hcFcMeta: 'Voorspelling van {source}; jouw sensor meet {bias} K lager.',
+  hcFcNext: 'Verwachte instelling dit uur: {c} °C.',
+  hcFcEmpty: 'Geen voorspelling beschikbaar, dus er is geen vooruitblik.',
+  hcFcOutside: 'Buiten',
+  hcFcSun: 'Zon',
+  hcFcCorrection: 'Correctie',
+  hcFcWater: 'Water-instelling',
+  hcFcForecast: 'Voorspelling',
+  hcFcMeasured: 'Gemeten',
+  hcFcEffective: 'Gebruikt door de curve',
+  hcFcCurveVsConfigured: 'Huiscurve min ingesteld',
+  hcFcLeadLine: 'Voorspelvoorsprong',
+  hcFcExpected: 'Verwachte instelling',
+  hcFcActual: 'Verstuurd',
+
+  hcNowTitle: 'De instelling nu, onderdeel voor onderdeel',
+  hcNowLead: 'Dezelfde onderdelen als in het beslissingsrecord.',
+  hcNowWhy:
+    'Van boven naar beneden: wat je wilt, de buitentemperatuur die de regelaar verwacht, de warmte die het huis dan verliest, het water dat die warmte nodig heeft, de extra voor aan/uit-lopen, het resultaat van de huiscurve, een grens die haar tegenhield, de kamercorrectie en de instelling die is verstuurd.',
+  hcNowSentence:
+    'Je huis verliest {h} W per graad. Bij {outside} °C buiten en {target} °C gewenst is dat {q} W, en vraagt de huiscurve {water} °C water.',
+  hcNowAdvise:
+    'Alleen adviseren: de huiscurve zou {c} °C vragen; de stookcurve beslist en de instelling is {actual} °C.',
+  hcNowTarget: 'Kamerwens',
+  hcNowOutside: 'Verwachte buitentemperatuur',
+  hcNowOutsideText: 'gemeten {measured} °C; bron: {source}; afwijking voorspelling {bias} K',
+  hcNowLoss: 'Benodigde warmte',
+  hcNowLossText: 'Warmteverlies bij die temperatuur, min wat de zon geeft.',
+  hcNowFloor: 'Vloer',
+  hcNowFloorText: 'Water boven de kamer voor die warmte.',
+  hcNowCycling: 'Extra door aan/uit',
+  hcNowCyclingText: 'Extra water voor een pomp die bij lage belasting aan en uit slaat.',
+  hcNowHouseCurve: 'Huiscurve',
+  hcNowHouseCurveText: 'De stookcurve geeft {configured} °C.',
+  hcNowClamp: 'Grens',
+  hcNowNoClamp: 'geen',
+  hcNowRoomPi: 'Kamercorrectie',
+  hcNowRoomPiText: 'Wat de kamerterugkoppeling erbij doet of eraf haalt.',
+  hcNowSetpoint: 'Instelling',
+  hcNowSetpointText: 'Wat ovenbird aan de pomp vraagt (huiscurve: {mode}).',
+  hcClamp_max_deviation: 'hoogstens 3 K van de stookcurve',
+  hcClamp_safety_high: 'veiligheidsmaximum',
+  hcClamp_safety_low: 'veiligheidsminimum',
+  hcOutsideSource_forecast: 'mix met voorspelling',
+  hcOutsideSource_measured: 'gemeten',
+  hcOutsideSource_filtered: 'gefilterde meting',
+  hcOutsideSource_measured_fallback: 'gemeten (voorspelling niet gebruikt)',
+
+  houseCurveFallback_no_params: 'er is nog geen goedgekeurde huiscurve',
+  houseCurveFallback_params_out_of_range: 'de goedgekeurde waarden vallen buiten het bereik',
+  houseCurveFallback_forecast_stale: 'de voorspelling is te oud',
+  houseCurveFallback_no_target: 'de kamerwens is onbekend',
+  fact_house_curve:
+    'De huiscurve zet het water op {water} °C: wens {target} °C, verwachte buitentemperatuur {outside} °C ({source}), zon {sun} W/m², benodigde warmte {loss} W.',
+  fact_house_curve_advise:
+    'De huiscurve zou {water} °C vragen (wens {target} °C, verwachte buitentemperatuur {outside} °C, benodigde warmte {loss} W); de stookcurve beslist.',
+  fact_house_curve_fallback: 'De huiscurve wordt niet gebruikt: {reason}.',
+  fact_integral_reset:
+    'Toen ovenbird het overnam, begon de kamercorrectie opnieuw bij 0 K (het was {was} K).',
+  fact_control_gap: 'ovenbird regelt niet: {gap}.',
+  controlGap_shadow: 'Shadow, een andere regelaar schrijft naar de pomp',
+  controlGap_off: 'regelen staat uit',
+  controlGap_paused: 'gepauzeerd',
+  controlGap_released: 'teruggegeven aan de pomp',
+  controlGap_releasing: 'wordt teruggegeven aan de pomp',
+  controlGap_refused: 'een commando is geweigerd',
+  controlGap_config_reset: 'de instellingen zijn teruggezet',
+  hcSourceBadge_prior: 'beginwaarde uit de analyse',
+  hcSourceBadge_fit_other_controller: 'geleerd terwijl een andere regelaar regelde',
+  hcSourceBadge_fit_ovenbird: 'geleerd uit het eigen regelen van ovenbird',
+  hcSourcesNone: 'Geen informatie over de herkomst.',
+  hcParam_h: 'warmteverlies',
+  hcParam_g: 'gratis warmte',
+  hcParam_a: 'zoneffect',
+  hcParam_sun: 'zoneffect',
+  hcParam_k: 'afgiftesysteem',
+  hcParam_k_s: 'vloerwaarde',
+  hcParam_c_full: 'correctie bij volle belasting',
+  hcParam_c_cycle: 'extra door aan/uit',
+  hcParam_q_full: 'warmte bij volle belasting',
+  hcFloorK: 'Afgiftewaarde K',
+  controlGap_hold: 'een hold is actief',
+  controlGap_budget: 'het commandobudget is op',
+  controlGap_no_adapter: 'geen verbinding met de pomp',
+  'cfg.control_house_curve_mode.label': 'Stand van de huiscurve',
+  'cfg.control_house_curve_mode.help':
+    'Of de huiscurve wordt gebruikt: uit, alleen adviseren (getoond bij elke beslissing) of aan.',
+  'cfg.control_house_curve_h_w_per_k.label': 'Warmteverlies van het huis (H)',
+  'cfg.control_house_curve_h_w_per_k.help':
+    'Goedgekeurd warmteverlies van het huis in watt per kelvin. Wordt gezet door een kandidaat goed te keuren.',
+  'cfg.control_house_curve_g_w.label': 'Gratis warmte (G)',
+  'cfg.control_house_curve_g_w.help':
+    'Goedgekeurde gratis warmte van mensen en apparaten in watt. Wordt gezet door een kandidaat goed te keuren.',
+  'cfg.control_house_curve_sun_w_per_wm2.label': 'Zonwinst',
+  'cfg.control_house_curve_sun_w_per_wm2.help':
+    'Goedgekeurde warmtewinst in watt per W/m² straling. Wordt gezet door een kandidaat goed te keuren.',
+  'cfg.control_house_curve_k_s_w_per_k.label': 'Vloerwaarde (K_s)',
+  'cfg.control_house_curve_k_s_w_per_k.help':
+    'Goedgekeurde afgegeven warmte per kelvin water boven de kamer, in watt per kelvin. Wordt gezet door een kandidaat goed te keuren.',
+  'cfg.control_house_curve_c_full_k.label': 'Correctie bij volle belasting',
+  'cfg.control_house_curve_c_full_k.help':
+    'Goedgekeurde extra watertemperatuur bij volle belasting, in kelvin.',
+  'cfg.control_house_curve_c_cycle_k.label': 'Extra door aan/uit',
+  'cfg.control_house_curve_c_cycle_k.help':
+    'Goedgekeurde extra watertemperatuur bij lage belasting, als de pomp aan en uit slaat, in kelvin.',
+  'cfg.control_house_curve_q_full_w.label': 'Warmte bij volle belasting',
+  'cfg.control_house_curve_q_full_w.help':
+    'De warmte waarboven de pomp niet meer aan en uit slaat, in watt.',
+  'cfg.control_house_curve_candidate_id.label': 'Goedgekeurde kandidaat',
+  'cfg.control_house_curve_candidate_id.help':
+    'De kandidaat waar de goedgekeurde waarden vandaan komen.',
+  'cfg.control_house_curve_max_deviation_k.label': 'Grootste verschil met de stookcurve',
+  'cfg.control_house_curve_max_deviation_k.help':
+    'De huiscurve mag hoogstens zoveel kelvin afwijken van de ingestelde stookcurve.',
+  'cfg.control_house_curve_integral_limit_k.label': 'Grens kamercorrectie met de huiscurve',
+  'cfg.control_house_curve_integral_limit_k.help':
+    'De grootste correctie in kelvin die de kamerterugkoppeling mag opbouwen zolang de huiscurve in gebruik is.',
+  'cfg.control_house_curve_use_sun.label': 'Zonvoorspelling gebruiken',
+  'cfg.control_house_curve_use_sun.help':
+    'Laat de verwachte zon de watertemperatuur vooraf verlagen. Vergrendeld totdat de evaluatie is gehaald.',
+  'cfg.control_house_curve_mode.opt.off': 'Uit',
+  'cfg.control_house_curve_mode.opt.advise': 'Alleen adviseren',
+  'cfg.control_house_curve_mode.opt.on': 'Aan',
+};

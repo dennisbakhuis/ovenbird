@@ -19,8 +19,9 @@ import baseConfig from './fixtures/config.json' with { type: 'json' };
 import schemaJson from './fixtures/schema.json' with { type: 'json' };
 import { buildRecord, makeSeries, roomFacts } from './decisions.ts';
 import { OUTSIDE_SIGNAL, OUTSIDE_STALE_S } from './integrations.ts';
+import { withHouseCurveConfig, withHouseCurveSchema } from './housecurve.ts';
 
-export const schema = schemaJson as unknown as ConfigSchema;
+export const schema = withHouseCurveSchema(schemaJson as unknown as ConfigSchema);
 
 const HOUR = 3_600_000;
 const MOCK_VERSION = 12;
@@ -152,7 +153,7 @@ export const MOCK_BAD_TOKEN = 'wrong-token';
 /** A host the mock's Home Assistant cannot be reached at. */
 export const MOCK_UNREACHABLE_HOST = 'unreachable.local';
 
-const raw = baseConfig as unknown as ConfigDoc;
+const raw = withHouseCurveConfig(baseConfig as unknown as ConfigDoc);
 const base: ConfigDoc = {
   ...raw,
   fields: Object.fromEntries(

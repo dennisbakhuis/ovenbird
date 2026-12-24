@@ -40,6 +40,11 @@
     stove_exited: 'flame',
     outside_source: 'thermometer',
     outside_fallback: 'warning',
+    house_curve: 'chart',
+    house_curve_advise: 'chart',
+    house_curve_fallback: 'warning',
+    integral_reset: 'undo',
+    control_gap: 'pause',
     schedule: 'clock',
   };
   const TONE: Record<FactKind, string> = {
@@ -60,6 +65,11 @@
     stove_exited: 'normal',
     outside_source: 'normal',
     outside_fallback: 'limited',
+    house_curve: 'normal',
+    house_curve_advise: 'normal',
+    house_curve_fallback: 'limited',
+    integral_reset: 'normal',
+    control_gap: 'frozen',
     schedule: 'normal',
   };
 
@@ -105,6 +115,22 @@
       const reason = String(fact.params['reason'] ?? '');
       return t('fact_stove_exited', { reason: tOpt(`stoveExit_${reason}`) ?? reason });
     }
+    if (fact.kind === 'house_curve_fallback')
+      return t('fact_house_curve_fallback', {
+        reason:
+          tOpt(`houseCurveFallback_${String(fact.params['reason'])}`) ??
+          String(fact.params['reason']),
+      });
+    if (fact.kind === 'house_curve' || fact.kind === 'house_curve_advise')
+      return t(fact.kind === 'house_curve' ? 'fact_house_curve' : 'fact_house_curve_advise', {
+        ...fact.params,
+        source:
+          tOpt(`hcOutsideSource_${String(fact.params['source'])}`) ?? String(fact.params['source']),
+      });
+    if (fact.kind === 'control_gap')
+      return t('fact_control_gap', {
+        gap: tOpt(`controlGap_${String(fact.params['gap'])}`) ?? String(fact.params['gap']),
+      });
     if (fact.kind === 'outside_source' || fact.kind === 'outside_fallback') {
       const name = signalName(String(fact.params['signal'] ?? ''), null, tOpt);
       const why = String(fact.params['why'] ?? 'unknown');
@@ -127,6 +153,13 @@
           size={18}
         />
         <span>{text(fact)}</span>
+        {#if fact.kind === 'house_curve' || fact.kind === 'house_curve_advise'}
+          <a
+            class="entry-link"
+            href={buildHash('insights', ['house-curve'])}
+            data-testid="fact-house-curve-link">{t('hcFactLink')}</a
+          >
+        {/if}
         {#if fact.kind === 'schedule'}
           <a
             class="entry-link"

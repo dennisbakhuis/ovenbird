@@ -38,6 +38,7 @@ const INSIGHT_TOPICS: Record<InsightTab, HelpTopicId> = {
   pump: 'pump',
   weather: 'weather',
   house: 'house',
+  'house-curve': 'insights/house-curve',
   why: 'setpoint',
 };
 
@@ -104,6 +105,7 @@ const ALL: Record<HelpTopicId, true> = {
   'settings/device': true,
   'settings/sensors': true,
   'settings/installation': true,
+  'settings/house-curve': true,
   status: true,
   'status/holds': true,
   'status/commands': true,
@@ -122,6 +124,7 @@ const ALL: Record<HelpTopicId, true> = {
   'system/mcp': true,
   more: true,
   house: true,
+  'insights/house-curve': true,
 };
 
 /** Every help topic id: the guides first, then the app's pages and tabs in their order. */
@@ -136,6 +139,8 @@ const TOPIC_HREF: Partial<Record<HelpTopicId, string>> = {
   pump: '#/insights/pump',
   'pump-power': '#/settings/stove',
   house: '#/insights/house',
+  'insights/house-curve': '#/insights/house-curve',
+  'settings/house-curve': '#/settings/heating',
   status: '#/status',
   'status/holds': '#/status/holds',
   'status/commands': '#/status/commands',

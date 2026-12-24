@@ -5,7 +5,9 @@ import recorded from '$mock/fixtures/decisions-sim.json';
 import { withOutsideDecision } from '$mock/integrations';
 import {
   curveOutside,
+  controlGapFacts,
   decisionFacts,
+  houseCurveFacts,
   explain,
   flipModel,
   inputViews,
@@ -604,5 +606,42 @@ describe('outside sensor of the curve', () => {
     ])
       expect(translateOptional(language, key, {}), key).toBeDefined();
     expect(dictionaries[language]).toBeDefined();
+  });
+});
+
+describe('houseCurveFacts and controlGapFacts', () => {
+  const fmt = numberFormats('en');
+  const record = (state: Record<string, string | number | boolean | null>) =>
+    ({ controller_state: state, setpoint: 31 }) as never;
+
+  it('says nothing in mode off or without keys', () => {
+    expect(houseCurveFacts(record({}), fmt)).toEqual([]);
+    expect(houseCurveFacts(record({ house_curve_mode: 'off', house_curve_c: 30 }), fmt)).toEqual(
+      [],
+    );
+  });
+
+  it('gives the term in mode on and "would ask" in advise', () => {
+    const state = { house_curve_c: 30.2, house_curve_target_c: 21, house_curve_q_w: 4400 };
+    expect(houseCurveFacts(record({ ...state, house_curve_mode: 'on' }), fmt)[0]?.kind).toBe(
+      'house_curve',
+    );
+    expect(houseCurveFacts(record({ ...state, house_curve_mode: 'advise' }), fmt)[0]?.kind).toBe(
+      'house_curve_advise',
+    );
+  });
+
+  it('gives the fallback reason', () => {
+    const [fact] = houseCurveFacts(
+      record({ house_curve_mode: 'on', house_curve_fallback: 'forecast_stale' }),
+      fmt,
+    );
+    expect(fact).toEqual({ kind: 'house_curve_fallback', params: { reason: 'forecast_stale' } });
+  });
+
+  it('reports the control gap and the integral reset', () => {
+    const facts = controlGapFacts(record({ control_gap: 'shadow', integral_reset_k: -2.4 }), fmt);
+    expect(facts.map((f) => f.kind)).toEqual(['control_gap', 'integral_reset']);
+    expect(facts[1]?.params['was']).toBe('−2.4');
   });
 });

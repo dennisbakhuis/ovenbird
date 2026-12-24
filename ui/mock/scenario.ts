@@ -1,3 +1,5 @@
+import { HOUSE_CURVE_SCENARIOS, type HouseCurveScenario } from './housecurve.ts';
+
 export const SCENARIO_COOKIE = 'ovenbird_mock';
 export const CLOCK_COOKIE = 'ovenbird_clock';
 
@@ -159,6 +161,7 @@ export interface Scenario {
   tokens?: 'set' | 'unset';
   mqtt?: 'env' | 'commands';
   outside?: 'sensor' | 'stale';
+  'house-curve'?: HouseCurveScenario;
   tag?: string;
   shiftMin?: number;
   apply?: number;
@@ -204,6 +207,7 @@ export const SCENARIO_OPTIONS: {
   tokens: ['set', 'unset'],
   mqtt: ['env', 'commands'],
   outside: ['sensor', 'stale'],
+  'house-curve': HOUSE_CURVE_SCENARIOS,
 };
 
 const CLOCK_OFFSET_MS: Record<NonNullable<Scenario['clock']>, number> = {
