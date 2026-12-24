@@ -76,6 +76,9 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_feedback_integral_limit_k.label': 'Integratiegrens',
   'cfg.control_feedback_integral_limit_k.help':
     'Het meeste dat het integrerende deel mag bijdragen, in K. Het kan niet boven de correctiegrens uitkomen.',
+  'cfg.control_feedback_go_live_reset_after_s.label': 'Integraal opnieuw na',
+  'cfg.control_feedback_go_live_reset_after_s.help':
+    'Zolang ovenbird de pomp niet regelt (Shadow, gepauzeerd, teruggegeven, uit of geweigerd) staat het integrerende deel stil: de kamer volgt dan een andere regeling, niet ovenbird. Neemt ovenbird de regeling weer over na Shadow of uit, of na een pauze van minstens deze duur, dan begint de integraal bij 0. Een kortere pauze houdt hem. 0 zet hem nooit terug.',
   'cfg.safety_room_floor_k.label': 'Marge voor te koude kamer',
   'cfg.safety_room_floor_k.help':
     'Geef een waarschuwing als de kamer zoveel K onder het comfortdoel blijft. Leeg schakelt de bewaking uit.',

@@ -245,6 +245,16 @@ class RoomFeedbackConfig:
             "over the curve while the room value is not trusted."
         ),
     )
+    go_live_reset_after_s: float = setting(
+        6 * _HOUR_S,
+        ge=0.0,
+        le=30 * _DAY_S,
+        unit="s",
+        doc=(
+            "The integrator starts at 0 when ovenbird takes control again (go-live) after "
+            "shadow or off, or after a pause or refusal at least this long; 0 never resets."
+        ),
+    )
 
     def __post_init__(self) -> None:
         """Validate the gains and limits."""

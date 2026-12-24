@@ -25,7 +25,9 @@
 7. **Anti-windup**: the integrator integrates only when nothing saturates in the
    direction of the error (feedback clamp, safety clamp, start ramp, cycling
    floor) and nothing freezes it (defrost, DHW, stale room, override, a pump
-   ovenbird switched off, hold, refusal). The integrator itself is clamped as well.
+   ovenbird switched off, hold, refusal, shadow: ovenbird not in control). The
+   integrator itself is clamped as well; at the go-live after a gap in control it
+   starts at 0 (:mod:`ovenbird_core.control.integrator`).
 8. **Pump duty** (optional): the heat duty while the compressor runs or a DHW run
    is active (never lowered then), the idle duty after the compressor has been
    stopped for ``idle_delay_s``. During a defrost the pump drives its own duty and
@@ -166,7 +168,15 @@ from ovenbird_core.control.config import (
     RoomFallbackConfig,
 )
 from ovenbird_core.control.curve import filter_outside
-from ovenbird_core.control.integrator import freezes, integral_at_life, integrate, rollback
+from ovenbird_core.control.integrator import (
+    control_gap,
+    freezes,
+    go_live,
+    integral_at_life,
+    integrate,
+    outside_control,
+    rollback,
+)
 from ovenbird_core.control.notes import (
     SECONDS_PER_MINUTE,
     NoteInputs,
@@ -182,7 +192,7 @@ from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue, T
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
 from ovenbird_core.control.schedule import ScheduleSlot, ScheduleStep
 from ovenbird_core.control.stages import dwell_time, hard_constraints, soften
-from ovenbird_core.control.state import OvenbirdState, RampPhase
+from ovenbird_core.control.state import ControlGap, OvenbirdState, RampPhase
 from ovenbird_core.control.stove import (
     StoveStep,
 )
@@ -693,11 +703,13 @@ class OvenbirdController:
         observed = self._observe(inputs)
         tracked = self._track(state, observed, inputs.now.monotonic, inputs.power_command)
         refusal = self._refusal(inputs, observed, tracked)
+        gap = control_gap(inputs, None if refusal is None else refusal[0])
+        tracked = outside_control(tracked, gap, inputs.now.monotonic)
         if refusal is not None:
-            return self._refuse(tracked, inputs, observed, *refusal)
+            return self._refuse(tracked, inputs, observed, *refusal, gap=gap)
         if observed.missing:
             detail = "missing or stale: " + ", ".join(observed.missing)
-            return self._hold(tracked, inputs, observed, ReasonCode.INPUTS_MISSING, detail)
+            return self._hold(tracked, inputs, observed, ReasonCode.INPUTS_MISSING, detail, gap=gap)
         override = (
             inputs.override if inputs.override and inputs.override.active(inputs.now) else None
         )
@@ -705,8 +717,10 @@ class OvenbirdController:
             override is None or override.kind != OverrideKind.SETPOINT
         ):
             detail = "manual mode without an active setpoint override"
-            return self._hold(tracked, inputs, observed, ReasonCode.OVERRIDE_MISSING, detail)
-        return self._control(state, tracked, inputs, observed)
+            return self._hold(
+                tracked, inputs, observed, ReasonCode.OVERRIDE_MISSING, detail, gap=gap
+            )
+        return self._control(state, tracked, inputs, observed, gap)
 
     def _observe(self, inputs: ControlInputs) -> _Observed:
         """Read the pump states, outside and outlet values and input references of a tick.
@@ -1037,6 +1051,8 @@ class OvenbirdController:
         observed: _Observed,
         reason: ReasonCode,
         detail: str,
+        *,
+        gap: ControlGap | None = None,
     ) -> StepResult[OvenbirdState]:
         """Return the result of refusing control: no intents and a record saying why.
 
@@ -1052,9 +1068,13 @@ class OvenbirdController:
             Reason code of the refusal.
         detail
             Explanation placed in the record's note.
+        gap
+            Why ovenbird does not control this tick (``control_gap`` in the record).
         """
         note = f"Refusing control: {detail}; no intents, integrator frozen."
         extra: dict[str, StateValue] = {"frozen_by": reason.value}
+        if gap is not None:
+            extra["control_gap"] = gap.value
         if reason is ReasonCode.PUMP_OFF_PANEL:
             extra["pump_power"] = power_mode.PumpPower.OFF_PANEL.value
         record = self._record(
@@ -1076,6 +1096,8 @@ class OvenbirdController:
         observed: _Observed,
         reason: ReasonCode,
         detail: str,
+        *,
+        gap: ControlGap | None = None,
     ) -> StepResult[OvenbirdState]:
         """Repeat the last setpoint and quiet level; the pump duty follows the compressor.
 
@@ -1099,8 +1121,12 @@ class OvenbirdController:
             Reason code of the held intents.
         detail
             Explanation placed in the record's note.
+        gap
+            Why ovenbird does not control this tick (``control_gap`` in the record).
         """
         extra: dict[str, StateValue] = {"frozen_by": reason.value}
+        if gap is not None:
+            extra["control_gap"] = gap.value
         binding: str | None = None
         clamp_note: str | None = None
         held = state.setpoint
@@ -1173,6 +1199,7 @@ class OvenbirdController:
         state: OvenbirdState,
         inputs: ControlInputs,
         observed: _Observed,
+        gap: ControlGap | None = None,
     ) -> StepResult[OvenbirdState]:
         """Run the control stages for one tick and return the new state, intents and record.
 
@@ -1186,15 +1213,23 @@ class OvenbirdController:
             Controller inputs of this tick (snapshot, applied values, mode, plan).
         observed
             What this tick read from the snapshot.
+        gap
+            Why ovenbird does not control this tick (``None``: it does; a gap before
+            it ends here, see :func:`~ovenbird_core.control.integrator.go_live`).
         """
         outside, outlet, outside_f = observed.outside, observed.outlet, state.outside_filtered
         if outside is None or outlet is None or outside_f is None:
             detail = "outside or outlet temperature unavailable"
-            return self._hold(state, inputs, observed, ReasonCode.INPUTS_MISSING, detail)
+            return self._hold(state, inputs, observed, ReasonCode.INPUTS_MISSING, detail, gap=gap)
+        reset_from: float | None = None
+        if gap is None:
+            state, reset_from = go_live(self.config, state, inputs.now.monotonic)
         tick = self._tick(previous, state, inputs, observed, outside, outlet, outside_f)
         total = self._sum(state, tick)
         setpoint = self._setpoint(previous, state, inputs, tick, total)
-        integral, frozen_by, at_life = self._integrator(state, tick, total, setpoint)
+        integral, frozen_by, at_life = self._integrator(
+            state, tick, total, setpoint, held=gap is not None
+        )
         duty, duty_reason = self._pump_duty(state, inputs, observed)
         quiet, quiet_reason = self._quiet(state, inputs, observed, tick.schedule)
         power = self._power(state, inputs, observed, tick)
@@ -1272,6 +1307,8 @@ class OvenbirdController:
             reason,
             intents,
             power,
+            gap=gap,
+            reset_from=reset_from,
         )
         return StepResult(new_state, tuple(intents), record)
 
@@ -1817,7 +1854,13 @@ class OvenbirdController:
         return _Setpoint(final, binding, integer_clamp, reference, dwell, last_change_at)
 
     def _integrator(
-        self, state: OvenbirdState, tick: _Tick, total: _Sum, setpoint: _Setpoint
+        self,
+        state: OvenbirdState,
+        tick: _Tick,
+        total: _Sum,
+        setpoint: _Setpoint,
+        *,
+        held: bool = False,
     ) -> tuple[float, list[str], float | None]:
         """Advance the integrator (stage 7).
 
@@ -1831,6 +1874,9 @@ class OvenbirdController:
             Summed terms of this tick.
         setpoint
             Issued setpoint of this tick.
+        held
+            ovenbird does not control this tick: the integrator holds (``not_in_control``)
+            and the rollback waits.
 
         Returns
         -------
@@ -1848,6 +1894,7 @@ class OvenbirdController:
             manual=tick.manual_setpoint is not None,
             summer=tick.summer,
             pump_off=tick.pump_off,
+            not_in_control=held,
         )
         integral, frozen_by = integrate(
             cfg,
@@ -1875,6 +1922,7 @@ class OvenbirdController:
             dhw=tick.dhw,
             stove=tick.stove.active or tick.summer,
             lost=lost,
+            held=held,
         )
         return integral, frozen_by, at_life
 
@@ -1891,8 +1939,14 @@ class OvenbirdController:
         reason: ReasonCode,
         intents: list[CommandIntent],
         power: power_mode.PowerStep,
+        *,
+        gap: ControlGap | None = None,
+        reset_from: float | None = None,
     ) -> DecisionRecord:
         """Build the decision record (flip distance, controller state, note) of the tick.
+
+        A tick without control adds ``control_gap`` (why) and the go-live tick that reset
+        the integrator ``integral_reset_k`` (what it was); both are absent otherwise.
 
         Parameters
         ----------
@@ -1918,6 +1972,10 @@ class OvenbirdController:
             Intents issued by the decision.
         power
             The tick's pump power decision.
+        gap
+            Why ovenbird does not control this tick, ``None`` when it does.
+        reset_from
+            The integrator this tick's go-live reset to 0, in K (``None``: none).
         """
         cfg = self.config
         feedback, bounds, ramp, floor = total.feedback, total.bounds, total.ramp, total.floor
@@ -1948,6 +2006,10 @@ class OvenbirdController:
             "safety_low_c": bounds.low,
             "safety_high_c": bounds.high,
         }
+        if gap is not None:
+            extra["control_gap"] = gap.value
+        if reset_from is not None:
+            extra["integral_reset_k"] = reset_from
         extra |= self._room_extra(
             inputs.room, feedback.authority, tick.check, tick.implausible, state.stove_active
         )
@@ -2015,6 +2077,8 @@ class OvenbirdController:
                 dwell_left_s=dwell_left,
                 fallback=None if tick.fallback is None else tick.fallback.clause,
                 quiet_defrost=quiet_defrost,
+                not_in_control=gap is not None and pi_room is not None,
+                reset_from_k=reset_from,
             )
         )
         others = self._schedule_sentence(tick, inputs)

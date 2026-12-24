@@ -42,6 +42,8 @@ class ControlInputs:
     power_command: PowerCommand = PowerCommand.NONE  # what became of ovenbird's own
                                      # SetHeatpump 0 of its power-off episode, as the command
                                      # adapter reports it: none | queued | sent | verified
+    paused: bool = False             # an auto installation runs as shadow for a runtime reason
+                                     # (pause, configuration reset, release of control)
 ```
 
 The caller resolves the room sensor into a `RoomInput`, so the controller does not need to

@@ -74,6 +74,9 @@ export const fields = {
   'cfg.control_feedback_integral_limit_k.label': 'Integral limit',
   'cfg.control_feedback_integral_limit_k.help':
     'The most the integral part may contribute, in K. It cannot exceed the correction limit.',
+  'cfg.control_feedback_go_live_reset_after_s.label': 'Reset the integral after',
+  'cfg.control_feedback_go_live_reset_after_s.help':
+    'While ovenbird does not control the pump (Shadow, paused, released, off or refused) the integral part holds: the room then follows another controller, not ovenbird. When ovenbird takes control again after Shadow or off, or after a pause at least this long, the integral starts at 0. A shorter pause keeps it. 0 never resets it.',
   'cfg.safety_room_floor_k.label': 'Room too cold margin',
   'cfg.safety_room_floor_k.help':
     'Raise a warning when the room stays this many K below the comfort target. Empty switches the monitor off.',

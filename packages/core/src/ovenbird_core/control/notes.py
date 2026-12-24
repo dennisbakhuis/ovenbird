@@ -428,6 +428,10 @@ class NoteInputs:
     quiet_defrost
         Quiet level asked during a defrost by the ``default_level`` choice, ``None``
         otherwise.
+    not_in_control
+        ovenbird does not control and the room PI is active: its integral holds.
+    reset_from_k
+        The integral the go-live reset to 0, in K (``None``: no reset this tick).
     """
 
     curve_sp: float
@@ -461,6 +465,8 @@ class NoteInputs:
     dwell_left_s: float = 0.0
     fallback: str | None = None
     quiet_defrost: int | None = None
+    not_in_control: bool = False
+    reset_from_k: float | None = None
 
 
 def decision_note(note: NoteInputs) -> str:
@@ -526,8 +532,12 @@ def _without_feedback(note: NoteInputs) -> str:
 
 
 def _freeze_parts(note: NoteInputs) -> list[str]:
-    """Return the defrost, DHW and skipped-duty clauses."""
+    """Return the go-live reset, not-in-control, defrost, DHW and skipped-duty clauses."""
     parts = []
+    if note.reset_from_k is not None:
+        parts.append(f"integral reset at go-live, was {signed(note.reset_from_k)} K")
+    if note.not_in_control:
+        parts.append("integral held: ovenbird not in control")
     if note.defrost:
         parts.append("defrost in progress: integrator frozen, no decrease")
     if note.dhw:

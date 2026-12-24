@@ -272,6 +272,10 @@ class Settings(
     control_feedback_upper_limit_k
         How far the feedback may raise the water (0 to 15 K); unset takes the output
         limit, which stays the limit downwards.
+    control_feedback_go_live_reset_after_s
+        The feedback's integrator holds while ovenbird does not control and starts at 0
+        when it takes control again after ``shadow`` or ``off``, or after a pause of at
+        least this long (6 h; 0 never resets).
     control_max_supply_c
         Hard maximum water setpoint; unset takes the emitter's (40 °C screed and
         mixed, 55 °C radiators). The configuration API only lowers it.

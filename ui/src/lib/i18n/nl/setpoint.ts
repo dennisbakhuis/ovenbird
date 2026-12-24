@@ -201,6 +201,7 @@ export const setpoint: Record<keyof typeof en, string> = {
   frozenBy_anti_windup: 'op zijn grens',
   frozenBy_room_authority: 'koelzeggenschap verlaagd',
   frozenBy_stove: 'houtkachel',
+  frozenBy_not_in_control: 'ovenbird regelt niet (Shadow, gepauzeerd of teruggegeven)',
   fact_stove:
     'Houtkachelmodus sinds {since} ({source}): de stooklijn staat {backoff} K lager en de ruimtecorrectie wacht; ze bewaart haar {integral} voor daarna.',
   fact_stove_blocked:

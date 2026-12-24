@@ -1181,6 +1181,26 @@
       "type": "boolean",
       "unit": null
     },
+    "control_feedback_go_live_reset_after_s": {
+      "display": "h",
+      "editable": true,
+      "env": "OVENBIRD_CONTROL_FEEDBACK_GO_LIVE_RESET_AFTER_S",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": "room_feedback",
+      "group": "feedback",
+      "max": 2592000.0,
+      "min": 0.0,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": false,
+      "soft_max": null,
+      "soft_min": null,
+      "step": 3600.0,
+      "tier": "advanced",
+      "type": "number",
+      "unit": "s"
+    },
     "control_feedback_integral_limit_k": {
       "display": "K",
       "editable": true,
@@ -4889,7 +4909,8 @@
         "control_feedback_ti_s",
         "control_feedback_output_limit_k",
         "control_feedback_integral_limit_k",
-        "control_feedback_upper_limit_k"
+        "control_feedback_upper_limit_k",
+        "control_feedback_go_live_reset_after_s"
       ],
       "id": "feedback"
     },

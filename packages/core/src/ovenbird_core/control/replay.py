@@ -30,6 +30,7 @@ from ovenbird_core.control.config import RoomSensorProfile
 from ovenbird_core.control.ovenbird import STATS_SIGNAL
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue
 from ovenbird_core.control.state import (
+    ControlGap,
     OvenbirdState,
     PowerCause,
     RampPhase,
@@ -70,6 +71,7 @@ STATE_TIME_FIELDS: Final = frozenset(
         "power_off_at",
         "power_on_at",
         "schedule_checked_at",
+        "uncontrolled_since",
     }
 )
 FLAT_NAMES: Final = MappingProxyType(
@@ -148,6 +150,7 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             "power_wall_override",
             "power_on_wanted",
             "power_panel_off",
+            "uncontrolled_resets",
         ):
             values[item.name] = bool(raw)
         elif item.name in ("ramp_restarts", "schedule_met"):
@@ -287,6 +290,8 @@ def replay_inputs(
         configuration (the curve's outside temperature, flags, the pump's reported
         settings, a cross-check signal) are exactly as recorded; the room
         freshness is the recorded one, decided under the recorded staleness policy.
+        A recorded ``shadow`` tick of a paused ``auto`` installation (``control_gap``
+        ``paused``) is replayed as paused.
     """
     now = record.at
     signals: dict[SignalId, SignalView] = {}
@@ -326,6 +331,7 @@ def replay_inputs(
             heatpump_state=actual.get("heatpump_state"),
         ),
         power_command=_power_command(record.controller_state.get("power_command")),
+        paused=record.controller_state.get("control_gap") == ControlGap.PAUSED.value,
     )
 
 

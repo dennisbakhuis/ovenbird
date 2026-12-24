@@ -17,9 +17,10 @@ from ovenbird_core.store import Snapshot
 class Mode(StrEnum):
     """Operating mode chosen by the owner.
 
-    ``shadow`` and ``auto`` decide identically; whether intents are sent is the
-    arbiter's concern. ``manual`` follows a setpoint override only. ``off``
-    disables the controller (no intents).
+    ``shadow`` and ``auto`` decide alike; whether intents are sent is the arbiter's
+    concern. In ``shadow`` the room PI's integrator holds (ovenbird's setpoint does not
+    reach the pump, so the room says nothing about it). ``manual`` follows a setpoint
+    override only. ``off`` disables the controller (no intents).
     """
 
     OFF = "off"
@@ -334,6 +335,10 @@ class ControlInputs:
     power_command
         What became of ovenbird's switch-off command of its current power-off episode
         (from the command adapter; ``none`` without one).
+    paused
+        An ``auto`` installation runs as ``shadow`` for a runtime reason (an operator
+        pause, a configuration reset, a release of control): the go-live after it
+        resets the integrator only once the gap lasted ``go_live_reset_after_s``.
     """
 
     now: Instant
@@ -345,6 +350,7 @@ class ControlInputs:
     actual: PumpActual
     room_override: Override | None = None
     power_command: PowerCommand = PowerCommand.NONE
+    paused: bool = False
 
 
 @dataclass(frozen=True, slots=True)
