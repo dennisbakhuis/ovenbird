@@ -41,6 +41,9 @@ export const notify = {
   'cfg.notify_events.label': 'Also send events',
   'cfg.notify_events.help':
     'Events are short notes that need no action: a hold, the wood stove starting or stopping, control switched off, switched on or released. Off sends alarms only.',
+  'cfg.notify_house_curve_proposal.label': 'Tell me when a new house curve is proposed',
+  'cfg.notify_house_curve_proposal.help':
+    'Sends one message when the learner has a new house curve that you can review and approve. Nothing changes until you approve it.',
   'cfg.notify_language.label': 'Language of the messages',
   'cfg.notify_language.help':
     'The language of the messages on your phone. It does not change the language of this app.',

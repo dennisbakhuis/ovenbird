@@ -297,6 +297,7 @@ def test_shadow_service_has_no_publisher_and_records_would_be_commands(
         "weather",
         "mqtt-trial",
         "config-maintenance",
+        "house-curve",
     ]
     _feed(service)
     row = service.control.tick()
@@ -328,7 +329,7 @@ async def test_all_three_conditions_build_the_only_publisher(
     """With all three conditions the service builds the command link as its only publisher."""
     service = build_service(make_settings(**ALL_THREE))
     assert service.worker is not None
-    assert [c.name for c in service.components][-1] == "commands"
+    assert [c.name for c in service.components][-2:] == ["commands", "house-curve"]
     assert isinstance(service.worker.connect(), CommandLink)
     _feed(service)
     row = service.control.tick()

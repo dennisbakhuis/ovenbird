@@ -29,6 +29,7 @@ class NotifySettings(FeatureSettings):
     notify_ha_service: str | None = None
     notify_min_severity: NotifySeverity = "warning"
     notify_events: bool = False
+    notify_house_curve_proposal: bool = False
     notify_deadman_url: SecretStr | None = None
     notify_deadman_interval_s: float = Field(default=300.0, ge=60.0, le=3600.0)
     notify_deadman_allow_http: bool = False

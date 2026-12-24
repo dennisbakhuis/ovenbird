@@ -19,6 +19,7 @@ export const QUICK_FIELDS: ReadonlySet<string> = new Set([
   'control_stove_enabled',
   'notify_min_severity',
   'notify_events',
+  'notify_house_curve_proposal',
   'notify_language',
 ]);
 

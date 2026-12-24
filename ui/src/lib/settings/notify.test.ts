@@ -234,7 +234,12 @@ describe('mock PUT config/notify', () => {
   });
 
   it('keeps the schema texts in step: the plain settings are editable in the notify group', () => {
-    for (const id of ['notify_min_severity', 'notify_events', 'notify_language'])
+    for (const id of [
+      'notify_min_severity',
+      'notify_events',
+      'notify_house_curve_proposal',
+      'notify_language',
+    ])
       expect(schema.fields[id]).toMatchObject({ group: 'notify', editable: true });
     for (const id of ['notify_ntfy_topic', 'notify_ntfy_token', 'notify_deadman_url'])
       expect(schema.fields[id]).toMatchObject({ group: 'notify', editable: true, type: 'secret' });

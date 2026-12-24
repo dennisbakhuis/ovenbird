@@ -11,6 +11,7 @@ from canned import (
     BOOST,
     DAILY,
     FEATURES,
+    HOUSE_CURVE,
     LATEST,
     ME,
     PERIODS,
@@ -34,6 +35,7 @@ EXPECTED_READ_TOOLS = {
     "get_energy_periods",
     "get_schedule_preview",
     "get_boost_away_features",
+    "get_house_curve",
     "get_access",
 }
 
@@ -430,3 +432,28 @@ async def test_server_info_carries_the_package_version() -> None:
         assert info is not None
         assert info.version == version("ovenbird-mcp")
         assert info.version != ""
+
+
+async def test_house_curve_keeps_parameters_and_drops_the_daily_points() -> None:
+    """The house curve keeps status, parameters and a few curve points, not the daily data."""
+    api = FakeApi({"GET insight/house-curve": (200, HOUSE_CURVE)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_house_curve", {}))
+    assert api.last().url.path.endswith("/insight/house-curve")
+    assert data["status"] == "candidate"
+    assert data["active"] is None
+    assert data["candidate"]["h_w_per_k"] == 362.0
+    assert data["candidate"]["priors"] == ["c_cycle", "q_full"]
+    assert data["candidate"]["credible"] is True
+    assert "bands" not in data["candidate"]
+    assert [row["outside_c"] for row in data["curve_c"]] == [-10.0, -5.0, 0.0, 5.0, 10.0, 15.0]
+    assert data["curve_c"][0] == {
+        "outside_c": -10.0,
+        "configured": 40.0,
+        "active": None,
+        "candidate": 40.4,
+    }
+    assert data["measured_outside_range_c"] == [1.0, 16.0]
+    assert "loss" not in data
+    assert "floor" not in data
+    assert data["backtest"][0]["error_k"] == 0.1

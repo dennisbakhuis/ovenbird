@@ -1663,6 +1663,13 @@
       "stored": null,
       "value": null
     },
+    "notify_house_curve_proposal": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
     "notify_language": {
       "default": "en",
       "locked": false,

@@ -2197,6 +2197,45 @@ without data) and `cop` = heat / electricity on the days with both. Unlike
 `insight/daily`, which uses the pump's own heat estimate, the heat here is the measured
 loop heat, so the COP can differ. `few_days`: fewer than 3 days in the bin.
 
+## `GET api/v1/insight/house-curve` (read)
+
+The house curve the learner proposes and the one that is approved, with every part of it
+(`ovenbird.housecurve`). Learned nightly at 03:30 local time from the last 60 days
+(Shadow days count): the heat loss with the sun (`H`, `G`, `a`), the floor figure `K` and
+the cycling lift `c_full`, `c_cycle`. `mode` is `control_house_curve_mode`; `status` is
+`collecting`, `candidate` (a credible candidate waits for approval), `approved` or
+`fallback` (mode `on` without usable parameters); `why_not` lists the reasons. `active`,
+`candidate` and `previous` are `Params` objects (`priors` names the parameters that are
+starting values from the analysis, `sources` says per parameter `prior`,
+`fit_other_controller` or `fit_ovenbird`); `curves`, `loss`, `floor`, `now` and
+`backtest` (the last 7 days, asked against held) feed the charts.
+
+## `GET api/v1/insight/house-curve/forecast` (read)
+
+`?hours=48` (1 to 72): per whole hour from 24 h back to `hours` ahead the forecast,
+measured and effective outside temperature, the sun, the heat need, the house curve, the
+configured curve, the correction and the expected setpoint (the actual one for past
+hours). Computed with the controller's functions and the approved parameters, else the
+candidate's (`parameters`). `source` is `forecast`, `stale` or `missing`.
+
+## `POST api/v1/control/house-curve/approve` (admin)
+
+`{"candidate_id": "hc-..."}`: writes the pending candidate's parameters as the
+`control_house_curve_*` settings through the configuration apply (a new version,
+audited as `house_curve_approve`). `200 {"active": Params}`; `409` when the candidate is
+not the pending one (a newer run superseded it) or not credible; `422` for a bad body or
+settings the apply refuses; `429` from the apply rate.
+
+## `POST api/v1/control/house-curve/rollback` (admin)
+
+`{}`: writes the previously approved parameters back the same way
+(`house_curve_rollback`). `200 {"active": Params}`; `409` when nothing was approved before.
+
+## `POST api/v1/control/house-curve/refit` (admin)
+
+`{}`: starts a learner run that stores a new pending candidate. `202 {"accepted": true,
+"next_allowed_at"}`; `429` (with `Retry-After`) within 10 min of the last refit.
+
 ## Shadow mode and the supervised trial
 
 ### `GET api/v1/shadow/divergence?from=<iso>&to=<iso>&step=<s>&threshold_k=1.0` (read)

@@ -63,6 +63,7 @@ from ovenbird.history.archive import AlarmHook, ConfigSource, MonthArchiver, cle
 from ovenbird.history.days import DailyBook
 from ovenbird.history.journal import latest_decision
 from ovenbird.hotwater import dhw_installed
+from ovenbird.housecurve.service import HouseCurve
 from ovenbird.instance import Endpoint, InstanceLock, probe_host
 from ovenbird.mqtt import MqttIngest, SubscribeOnlyClient
 from ovenbird.mqttsetup import MqttSetup
@@ -727,6 +728,9 @@ def build_service(
     if notifier.deadman_configured:
         components.append(Component("deadman", notifier.run_deadman))
     pumps = PumpSettings(runtime, control.guard, control.adapter, manager, settings.history_path)
+    house_curve = HouseCurve(manager, clock, sleep=sleeper(clock))
+    house_curve.proposal_listeners.append(notifier.on_house_curve_proposal)
+    components.append(Component("house-curve", house_curve.run))
     app = create_app(
         runtime,
         settings,
@@ -739,6 +743,7 @@ def build_service(
         supervision=supervision,
         writer=writer,
         mqtt=mqtt_setup,
+        house_curve=house_curve,
     )
     config = uvicorn.Config(
         app,

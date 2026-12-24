@@ -753,6 +753,49 @@ def day_figures(
     return [_day_figures(day, now, *values) for day, *values in zip(windows, *columns, strict=True)]
 
 
+def signal_totals(
+    path: Path,
+    windows: Sequence[LocalDay],
+    names: Sequence[str],
+    *,
+    on: float = FLAG_ON,
+    step: int = QUARTER,
+) -> dict[str, list[Totals]]:
+    """Return each named signal's rollups of ``step`` summed per window.
+
+    Parameters
+    ----------
+    path
+        History database; a missing file yields empty totals.
+    windows
+        Local days, oldest first.
+    names
+        Signal ids; one the history does not know gets empty totals.
+    on
+        Value from which a flag counts as on (``Totals.on_s``).
+    step
+        Rollup step in seconds (15 min by default).
+
+    Returns
+    -------
+    dict
+        Signal id to one :class:`Totals` per window.
+    """
+    found = {name: [Totals() for _ in windows] for name in names}
+    if not windows or not path.exists():
+        return found
+    conn = connect(path, read_only=True)
+    try:
+        if not _has_table(conn, "rollup"):
+            return found
+        ids = _signal_ids(conn, names)
+        for name in names:
+            found[name] = _totals(conn, windows, ids.get(name), on=on, step=step)
+    finally:
+        conn.close()
+    return found
+
+
 def _full_hours(quarters: Sequence[tuple[float, ...]]) -> list[HeatingHour]:
     """Average complete hours of qualifying quarters, keeping those whose previous hour is full."""
     by_hour: dict[int, list[tuple[float, ...]]] = {}
