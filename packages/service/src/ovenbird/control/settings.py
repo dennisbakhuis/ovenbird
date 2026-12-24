@@ -23,7 +23,7 @@ from ovenbird.config.fromcore import FeatureSettings, core_field
 from ovenbird.config.network import normalise_broker
 from ovenbird.config.sources import split_list
 from ovenbird.config.validation.curve import check_curve_pairs, check_integral_time
-from ovenbird.config.validation.housecurve import SUN_LOCKED, on_locked
+from ovenbird.config.validation.housecurve import on_locked, sun_locked
 from ovenbird.config.validation.quiet import check_clock_time
 from ovenbird.config.values import (
     MAX_QUIET_WINDOWS,
@@ -429,7 +429,7 @@ class HouseCurveSettings(FeatureSettings):
             max_deviation_k=self.control_house_curve_max_deviation_k,
             integral_limit_k=self.control_house_curve_integral_limit_k,
             target_rate_k_per_h=self.control_house_curve_target_rate_k_per_h,
-            use_sun=self.control_house_curve_use_sun and not SUN_LOCKED,
+            use_sun=self.control_house_curve_use_sun and not sun_locked(),
         )
 
 

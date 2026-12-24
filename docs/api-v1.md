@@ -1402,8 +1402,8 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `max_supply_raise` | error | `max` | the maximum supply raised above the emitter's default |
 | `dayshift_windows` | error | - | the day shift windows out of order: the day window wraps midnight or is empty, or, going forward from its end, the night does not start, end and reach `control_dayshift_comfort_at` before the next day window |
 | `dayshift_on_needs_ack` | error | - | `control_dayshift_use` = `on` without `control_dayshift_experimental_ok`: switching on, or taking the acknowledgement back while `on` is set |
-| `house_curve_on_locked` | error | - | `control_house_curve_mode` set to `on` while the house curve has not passed its evaluation (locked in the code; `advise` works) |
-| `house_curve_sun_locked` | error | - | `control_house_curve_use_sun` switched on while the house curve's sun gain is not evaluated yet (locked in the code) |
+| `house_curve_on_locked` | error | - | `control_house_curve_mode` set to `on` while the house curve has not passed its evaluation (locked in the code; `advise` works). Only a change is refused: a stored or environment `on` loads with a warning and runs as `advise` |
+| `house_curve_sun_locked` | error | - | `control_house_curve_use_sun` switched on while the house curve's sun gain is not evaluated yet (locked in the code; a stored one runs without the sun) |
 | `schedule_value` | error | `path` | a time-schedule entry whose value does not fit its action (none for `room_comfort`/`room_setback`, 10 to 25 °C for `room_target`, 0 to 3 for `quiet`, 0 or 1 for a switch) |
 | `schedule_condition` | error | `path` | a time-schedule entry whose conditions on one value leave no band (`*_above_c` not below `*_below_c`) or lie outside −30…40 °C (outside) or 5…35 °C (room) |
 | `schedule_id_repeated` | error | `id`, `path` | two time-schedule entries with the same id |
@@ -2269,21 +2269,21 @@ approval (bands, priors and sources are then empty); `candidate` and `previous` 
  "candidate": {"id": "hc-20261224T023011Z-1a2b3c", "created_at": "2026-12-24T03:30:11+01:00",
                "status": "pending", "credible": true, "reasons": [],
                "days_used": 34, "span_k": 12.4, "band_at_minus10_k": 1.4,
-               "h_w_per_k": 340.0, "g_w": 520.0, "sun_w_per_wm2": 9.4,
-               "k_w_per_k": 720.0, "c_full_k": 0.55, "c_cycle_k": 2.6, "q_full_w": 4000.0,
+               "h_w_per_k": 350.0, "g_w": 500.0, "sun_w_per_wm2": 10.0,
+               "k_w_per_k": 700.0, "c_full_k": 0.5, "c_cycle_k": 2.5, "q_full_w": 4000.0,
                "flow_lpm": 24.0, "priors": ["c_cycle_k", "c_full_k", "sun_w_per_wm2"],
                "sources": {"h_w_per_k": "fit_other_controller", "c_cycle_k": "prior"},
                "bands": {"h": [300.0, 390.0], "g": null, "sun": null, "c_cycle": null},
                "candidate_id": "hc-20261224T023011Z-1a2b3c", "approved_at": null, "approved_by": null},
  "previous": null,
  "curves": {"outside_c": [-10, -9, "..."], "configured": [40.0, 39.4, "..."],
-            "active": null, "candidate": [40.4, 39.7, "..."],
+            "active": null, "candidate": [40.5, 39.8, "..."],
             "candidate_low": ["..."], "candidate_high": ["..."], "measured_range": [1.0, 16.0]},
  "loss": {"points": [{"date": "2026-12-23", "outside_c": 5.1, "room_c": 21.4,
                       "heat_w": 5400.0, "sun_wm2": 38.0, "source": "other", "excluded": null}],
           "line": {"outside_c": ["..."], "loss_w": ["..."], "low_w": ["..."], "high_w": ["..."]},
           "today": {"outside_c": 4.0, "loss_w": 5900.0}},
- "floor": {"k_w_per_k": 720.0, "k_s_w_per_k": 590.0, "c_full_k": 0.55, "c_cycle_k": 2.6,
+ "floor": {"k_w_per_k": 700.0, "k_s_w_per_k": 579.0, "c_full_k": 0.5, "c_cycle_k": 2.5,
            "q_full_w": 4000.0, "priors": ["c_cycle_k"],
            "table": [{"heat_w": 2000.0, "water_minus_room_k": 4.8, "cycling_k": 1.8}]},
  "now": {"target_c": 21.0, "outside_measured_c": 4.0, "outside_effective_c": 3.2,
@@ -2306,7 +2306,7 @@ the effective value is then the measured one) or `missing`; `bias_k` is the corr
 forecast.
 
 ```json
-{"source": "forecast", "bias_k": -1.3, "parameters": "candidate",
+{"source": "forecast", "bias_k": -1.0, "parameters": "candidate",
  "hours": [{"at": "2026-12-24T14:00:00+01:00", "outside_forecast_c": 5.0,
             "outside_measured_c": 3.7, "outside_effective_c": 3.5, "sun_wm2": 60.0,
             "q_w": 5100.0, "house_curve_c": 30.2, "configured_curve_c": 29.9,

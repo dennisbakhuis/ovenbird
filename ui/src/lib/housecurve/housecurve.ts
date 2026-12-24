@@ -17,6 +17,12 @@ import type {
 } from './types';
 
 /**
+ * Mode `on` is locked until an evaluation passes, as in the service
+ * (`house_curve_on_locked`): the mode switch shows `On` disabled with the reason.
+ */
+export const HOUSE_CURVE_ON_LOCKED = true;
+
+/**
  * A number for the page, "–" when the service has none.
  */
 export function numOr(value: number | null | undefined, digits: number, lang: Language): string {
@@ -211,7 +217,7 @@ export function backtestSummary(days: BacktestDay[]): BacktestSummary | null {
 }
 
 /**
- * Watts per kelvin of heat loss in whole numbers, for "your house loses 362 W per degree".
+ * Watts per kelvin of heat loss in whole numbers, for "your house loses 350 W per degree".
  */
 export function wattsPerDegree(params: HouseCurveParams | null): number | null {
   return params?.h_w_per_k === null || params?.h_w_per_k === undefined

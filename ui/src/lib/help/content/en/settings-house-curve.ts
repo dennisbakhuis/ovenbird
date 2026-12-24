@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       steps: [
         '**Off**: the house curve is not used. The heating curve decides, as before.',
         '**Advise only**: the house curve is calculated and shown next to every decision ("the house curve would ask 30.2 °C"), but the heating curve still decides. Use this for a few days to compare.',
-        '**On**: the approved house curve sets the water temperature, within the limits. Locked for now: the house curve did not pass its evaluation yet, so ovenbird refuses On and uses advise mode instead.',
+        '**On**: the approved house curve sets the water temperature, within the limits. Locked for now: the house curve did not pass its evaluation yet, so On is shown greyed out and cannot be chosen. A configuration that already holds On (stored or set in the environment) keeps working, as advise.',
       ],
       target: 'settings/house-curve.mode',
     },
@@ -29,7 +29,7 @@ export const topic: HelpTopic = {
       id: 'candidate',
       kind: 'see',
       title: 'The curve in use and the candidate',
-      body: 'Every night ovenbird fits a **candidate** from the last 60 days. The card shows it in plain words ("your house loses 320 W per degree"), how many days and how wide a temperature range it learned from, how uncertain it is at −10 °C, how the water temperatures would have compared with what held the room over the last 7 days, and the effect at −10, 0 and 10 °C outside.\n\nBadges tell where each figure comes from: a **starting value from the analysis**, **learned while another controller was in charge**, or **learned from ovenbird’s own control**. A candidate is **ready to approve** only when it has enough days over a wide enough range and a credible floor figure.',
+      body: 'Every night ovenbird fits a **candidate** from the last 60 days. The card shows it in plain words ("your house loses 320 W per degree"), how many days and how wide a temperature range it learned from, how uncertain it is at −10 °C, how the water temperatures would have compared with what held the room over the last 7 days, and the effect at −10, 0 and 10 °C outside.\n\nBadges tell where each figure comes from: a **generic starting value**, **learned while another controller was in charge**, or **learned from ovenbird’s own control**. A candidate is **ready to approve** only when it has enough days over a wide enough range and a credible floor figure.',
       target: 'settings/house-curve.candidate',
     },
     {

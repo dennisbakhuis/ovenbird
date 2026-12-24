@@ -242,7 +242,7 @@ def clamp(value: float, limit: float) -> float:
 def house_curve_text(house: HouseCurveStep) -> str:
     """Return how a note names the house curve's value and its parts.
 
-    ``house curve 30.2 °C: target 21.8 °C, loss 3.1 kW at 6.5 °C expected (forecast),
+    ``house curve 30.2 °C: target 21.5 °C, loss 3.1 kW at 6.5 °C expected (forecast),
     floor +5.1 K, cycling +0.9 K``, with the deviation clamp when it limited the value.
 
     Parameters

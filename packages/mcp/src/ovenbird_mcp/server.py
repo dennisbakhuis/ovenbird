@@ -183,7 +183,7 @@ def register_read_tools(server: MCPServer, api: OvenbirdApi) -> None:
         """Return the learned house curve: status, approved and candidate parameters, now.
 
         The heat loss (W per K), free heat, sun and floor figures, the cycling lift, which
-        are starting values from the analysis (priors), the water temperature at a few
+        figures are still generic starting values (priors), the water temperature at a few
         outside temperatures, the parts of the curve now and the last 7 days' backtest.
         """
         return shape.house_curve(await api.get("insight/house-curve"))

@@ -39,6 +39,7 @@ from ovenbird.config import (
     options_file,
 )
 from ovenbird.config.validation.ha import check_ha_url
+from ovenbird.config.validation.housecurve import house_curve_change_issues
 from ovenbird.configstore.fields import (
     CONNECTION_FIELDS,
     EDITABLE,
@@ -690,7 +691,7 @@ def validate_doc(
         candidate = merge(base, locked, doc, connection)
     except ValidationError as exc:
         return Validation(validation_issues(exc), [], doc, None)
-    errors = store_rules(candidate, doc, locked)
+    errors = [*store_rules(candidate, doc, locked), *house_curve_change_issues(candidate, changes)]
     normalised = {
         name: (value if name in locked else to_json(getattr(candidate, name)))
         for name, value in storable(doc).items()

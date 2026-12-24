@@ -24,8 +24,8 @@ c(Q)  = c_full + c_cycle x max(0, 1 - Q / Q_full)
 
 It is a steady-state model with a handful of parameters. Dynamics stay with the room
 feedback (PI). This page describes how the parameters and the defaults were chosen from
-recorded data. House-specific numbers stay in the local report next to the recordings.
-Ranges are given here only as generic orders of magnitude.
+recorded data. House-specific numbers stay in the local report next to the recordings;
+this page gives only what was found, and the simulator's own numbers.
 
 ## Data
 
@@ -62,16 +62,16 @@ Ranges are given here only as generic orders of magnitude.
 - **Sun term:** the same fit with the mean irradiance as a second regressor,
   `P = H dT - G0 - a x GHI`.
 - **What the sun term changes:** over a window that runs from autumn into winter, the
-  milder days were also the sunnier ones. The fit without irradiance then reads `H` about
-  10-15 % too high and `G` several times too high. The two lines agree inside the data,
+  milder days were also the sunnier ones. The fit without irradiance then reads `H` too
+  high and `G` far too high. The two lines agree inside the data,
   but they part when extrapolated to the design temperature. With the sun term, `H` and
   `G0` stay stable when the window moves. The sun coefficient `a` is significant
-  (|t| of 3 to 5) only while the window holds days with real sun. In a December-only
+  only while the window holds days with real sun. In a December-only
   window it cannot be identified.
 - **Stability:**
-  - refits over rolling 14-day windows scatter by tens of percent, because the span of
+  - refits over short rolling windows (14 or 30 days) scatter widely, because the span of
     outside temperatures is too narrow;
-  - 60-day windows stay within about ±10 %.
+  - 60-day windows stay stable.
 
 ## Emitter: `K`
 
@@ -80,7 +80,7 @@ through the hour before, with no defrost and no hot water. The fit is the loop h
 against the mean water temperature minus the room. The standard error is clustered by day.
 
 `K_s = K / (1 + K / 2W)` converts it to the supply temperature, where `W` is the loop's
-flow capacity. `K` drifted by about 10 % over three months (operating range, flow). The
+flow capacity. `K` drifted over the months (operating range, flow). The
 learner therefore uses the `K` of its own window.
 
 ## The cycling calibration `c(Q)`
@@ -92,9 +92,9 @@ temperature.
 Per qualifying day, the excess is `delta = mean setpoint - mean room - Q / K_s`, where
 `Q` is the day's mean loop heat. Plotted against `Q`, this excess has a hinge shape:
 
-- it is roughly constant (a few tenths of a kelvin) above the load at which the pump runs
-  most of the time;
-- below that load it rises steeply, to about 2.5-3 K extra near zero load.
+- it is small and roughly constant above the load at which the pump runs most of the
+  time;
+- below that load it rises steeply, to a few kelvin extra near zero load.
 
 Five calibration variants were compared on the error of the predicted daily mean setpoint
 against the setpoint that was in force:
@@ -114,29 +114,29 @@ Each variant was scored two ways:
 
 The results:
 
-- **naive:** a systematic bias of about -1 K, and about -2 K at low load. This is the
+- **naive:** asks systematically too little water, most of all at low load. This is the
   first live night's failure.
 - **linear:** almost as good as the hinge in error. But its two parameters move strongly
-  with the season (`c0` halved between autumn and winter), which makes a poor candidate to
+  with the season (`c0` moved a lot between autumn and winter), which makes a poor candidate to
   approve.
-- **hinge:** the lowest error (RMSE about 0.5 K, 95th percentile about 1 K). Its two
-  parameters stay put across windows.
+- **hinge:** the lowest error, both on average and in the tail. Its two parameters stay
+  put across windows.
 
-The result is flat in `Q_full` between about 4 and 5 kW for the recorded heat pump. It is
-a setting, not a learned value.
+The result is flat in `Q_full` around the default of 4 kW. It is a setting, not a learned
+value.
 
 ## Forecast lead
 
 - **Lag analysis:** a distributed-lag regression of the hourly room change on the hourly
   loop heat and the outside temperature.
-  - The delivered heat acts on the room sensor within roughly 0-3 h.
-  - The outside temperature acts within roughly 1-4 h.
+  - The delivered heat acts on the room sensor within a few hours.
+  - The outside temperature acts within a few hours too.
   - The loss responds about as fast as the heat arrives, so the ideal `T_eff` is the
     outside temperature of the next few hours. A long lead is not needed.
 - **The measured filter's lag:** the measured outside temperature passes a 4 h
   exponential filter, so `T_eff` today lags by hours.
-- **Forecast bias:** the pump's outside sensor reads differently from the forecast by
-  about a kelvin, with a bias that changes from week to week. The forecast is
+- **Forecast bias:** the pump's outside sensor reads differently from the forecast, with
+  a bias that changes from week to week. The forecast is
   bias-corrected with the 24 h running mean of (measured - forecast at lead 0). The
   3 K disagreement check is applied after that correction.
 - **Comparison:** the candidates were compared with the measured outside temperature at
@@ -147,16 +147,16 @@ a setting, not a learned value.
   - a perfect forecast, the measured future, as an upper bound.
 - **Result:** the blend of 0.7 x (bias-corrected forecast mean over the next 6 h) with
   0.3 x the filtered measured value beat the filtered value for every `L >= 1 h`. It cut
-  the RMSE by about a third at `L` = 2-4 h, and it was equal at `L` = 0. The perfect
+  the error clearly at a lead of a few hours, and it was equal at `L` = 0. The perfect
   forecast shows there is room for about the same gain again.
 - **Size of the effect:** an error of 1 K in `T_eff` moves the setpoint by `H / K_s`,
-  about 0.6 K. So the forecast is a small gain next to the calibration.
+  a fraction of a kelvin for a floor-heated house. So the forecast is a small gain next to the calibration.
 
 ## Backtest
 
 For each qualifying day, the curve's setpoint (target = the day's mean room, `T_eff` = the
 day's mean outside) was compared with the day's mean setpoint that was in force. That
-setpoint held the room within ±0.3 K on most days. The error distribution and the per-day
+setpoint held the room close to its target on most days. The error distribution and the per-day
 series are in the local report. The first live night was replayed hour by hour with the
 real forecasts.
 
@@ -164,10 +164,10 @@ real forecasts.
 
 | Setting | Default | Reason |
 |---|---|---|
-| `max_deviation_k` | 3 K | the curve stayed within about 1-2 K of a well-set fixed curve; a 3 K limit leaves room for that and caps a wrong-parameter error |
-| `integral_limit_with_house_k` | 1.5 K | covers the curve's 95th-percentile daily error (about 1 K) plus margin |
+| `max_deviation_k` | 3 K | the curve stayed close to a well-set fixed curve; a 3 K limit leaves room for that and caps a wrong-parameter error |
+| `integral_limit_with_house_k` | 1.5 K | covers the curve's 95th-percentile daily error plus margin |
 | `lead_h` | 6 h | forecast weight 0.7, measured weight 0.3; bias-corrected, fallback after 3 K disagreement |
-| `cycling_full_load_w` (`Q_full`) | 4 kW | flat optimum 4-5 kW for the recorded heat pump |
+| `cycling_full_load_w` (`Q_full`) | 4 kW | the result is flat around this value |
 | learner window | 60 days | 14 and 30 day windows were not stable |
 
 A candidate needs at least:
@@ -183,14 +183,14 @@ Parameters the window cannot identify fall back to a prior and are marked as suc
 
 ## Limits
 
-- **Narrow span of outside temperatures:** the recorded outside temperatures cover
-  roughly 0 to 16 °C. The design point (-10 °C) is an extrapolation, with a band of about
-  ±1.5 K.
+- **Narrow span of outside temperatures:** the recorded outside temperatures cover only
+  a mild autumn and early winter. The design point (-10 °C) is an extrapolation, with a
+  wider band.
 - **Room sensor resolution:** the room sensor's 0.2 K steps limit the dynamic (lag)
   analysis more than the daily balances.
 - **Another controller's cycling:** the calibration describes the cycling under the
   controller that was in charge. Only one night of ovenbird's own cycling exists. It sat
-  about 0.6 K above the fitted hinge, within the scatter.
+  a little above the fitted hinge, within the scatter.
 
 ## Simulator evaluation (WS8)
 
@@ -273,9 +273,9 @@ only some arms.
 
 | | H (W/K) [band] | G (W) | K (W/K) | c_full (K) | c_cycle (K) | sun (W per W/m²) |
 | --- | --- | --- | --- | --- | --- | --- |
-| warm-up seed 0 (used) | 138 [125, 152] | 340 | 281 | -1.11 | 3.47 | 9.4 (prior) |
-| warm-up seed 1 | 147 [137, 157] | 539 | 281 | -0.15 | 1.05 | 9.4 (prior) |
-| warm-up seed 2 | 139 [124, 155] | 467 | 289 | -1.45 | 4.13 | 9.4 (prior) |
+| warm-up seed 0 (used) | 138 [125, 152] | 340 | 281 | -1.11 | 3.47 | prior |
+| warm-up seed 1 | 147 [137, 157] | 539 | 281 | -0.15 | 1.05 | prior |
+| warm-up seed 2 | 139 [124, 155] | 467 | 289 | -1.45 | 4.13 | prior |
 | plant (oracle) | 145 | 399 | 285 | -0.63 | 1.50 | 3.5 |
 
 - **`H` and `K`:** the learner recovers both within about 5 %. The true `H` lies inside
@@ -283,8 +283,8 @@ only some arms.
 - **Trade-off between `G` and `c`:** `G` and the two `c` values trade off against each
   other. The resulting setpoint agrees better than the single values do.
 - **The sun:** a winter warm-up hardly varies the irradiance, so the sun coefficient
-  stays at its prior (from the recorded house, not this plant). It is 2.7 times the
-  plant's value.
+  stays at its prior (a generic starting value, not this plant's). It is several times
+  the plant's value.
 - **Learned curve against the configured one:** on this plant the learned curve sits
   about 1.5 to 2.7 K below the configured one. In A the room PI carries that difference
   as its integral.
@@ -338,8 +338,10 @@ Pooled credible mean of arm minus A, per day, with 95 % intervals:
 ### What was locked
 
 - **Mode `on` is locked** (`HOUSE_CURVE_ON_LOCKED`, validation code
-  `house_curve_on_locked`). The service refuses `on`. A configuration that still holds it
-  runs as `advise`. `advise` and `off` are unchanged. The release ships advise only.
+  `house_curve_on_locked`). The service refuses a change to `on` (validate, apply, import,
+  quick save). A configuration that still holds it, stored or in the environment, loads with
+  a warning and runs as `advise`; nothing else in it is dropped. `advise` and `off` are
+  unchanged. The release ships advise only.
 - **The forecast lead is left as is:** it only feeds the advised curve while `on` is
   locked. Its numbers make it the first candidate for a next evaluation, together with a
   fix for sunny days and for the fallback without a forecast.

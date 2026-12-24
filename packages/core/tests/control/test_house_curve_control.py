@@ -40,12 +40,12 @@ TICK_S = 60.0
 MIXED = replace(OvenbirdConfig.preset("mixed"), comfort_room_c=21.0)
 APPROVED = HouseCurveConfig(
     mode=HouseCurveMode.ON,
-    h_w_per_k=362.0,
-    g_w=496.0,
-    k_w_per_k=735.0,
-    flow_lpm=24.3,
-    c_full_k=0.55,
-    c_cycle_k=2.6,
+    h_w_per_k=350.0,
+    g_w=500.0,
+    k_w_per_k=700.0,
+    flow_lpm=24.0,
+    c_full_k=0.5,
+    c_cycle_k=2.5,
     candidate_id="c-1",
 )
 HOUSE_KEYS = ("house_curve_", "house_flow_", "house_target_")
@@ -256,19 +256,19 @@ def test_the_integral_stays_within_the_house_limit() -> None:
 
 def test_live_flow_sets_the_emitter() -> None:
     """The filtered live flow drives K_s; a flow 30 % low lowers K_s and raises the water."""
-    normal = run(with_house(), 600, flow=24.3)
-    low = run(with_house(), 600, flow=24.3 * 0.7)
+    normal = run(with_house(), 600, flow=24.0)
+    low = run(with_house(), 600, flow=24.0 * 0.7)
     a, b = normal[-1].controller_state, low[-1].controller_state
     assert a["house_curve_flow_source"] == "live"
-    assert a["house_curve_flow_lpm"] == pytest.approx(24.3)
-    assert b["house_curve_flow_lpm"] == pytest.approx(24.3 * 0.7, rel=1e-3)
+    assert a["house_curve_flow_lpm"] == pytest.approx(24.0)
+    assert b["house_curve_flow_lpm"] == pytest.approx(24.0 * 0.7, rel=1e-3)
     assert b["house_curve_k_s_w_per_k"] == pytest.approx(
-        effective_emitter(735.0, 24.3 * 0.7), rel=1e-3
+        effective_emitter(700.0, 24.0 * 0.7), rel=1e-3
     )
     assert num(b, "house_curve_water_c") > num(a, "house_curve_water_c")
     unseen = run(with_house(), 30, flow=None)[-1].controller_state
     assert unseen["house_curve_flow_source"] == "reference"
-    assert unseen["house_curve_flow_lpm"] == pytest.approx(24.3)
+    assert unseen["house_curve_flow_lpm"] == pytest.approx(24.0)
 
 
 def test_a_target_step_reaches_the_house_curve_at_its_rate() -> None:

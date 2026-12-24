@@ -202,6 +202,24 @@ test('the mode goes through the settings draft', async ({ page, context, baseURL
   await expect(page.getByTestId('draft-review')).toBeVisible();
 });
 
+for (const [lang, reason] of [
+  ['en', 'did not pass its evaluation'],
+  ['nl', 'niet door de evaluatie'],
+] as const) {
+  test(`mode on is offered disabled with the locked reason (${lang})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await scenario(context, `house-curve:advise.${tag()}`, baseURL);
+    await language(page, lang);
+    await page.goto('./#/settings/heating');
+    await expect(page.getByTestId('hc-mode-on')).toBeDisabled();
+    await expect(page.getByTestId('hc-mode-advise')).toBeEnabled();
+    await expect(page.getByTestId('hc-mode-on-locked')).toContainText(reason);
+  });
+}
+
 test('a read-only role sees the buttons but cannot press them', async ({
   page,
   context,

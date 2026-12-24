@@ -40,7 +40,7 @@ const TARGET_C = 21;
 const OUTSIDE_NOW_C = 4;
 const SUN_NOW_WM2 = 80;
 const ROOM_PI_K = -0.2;
-const BIAS_K = -1.4;
+const BIAS_K = -1.0;
 const MAX_DEVIATION_K = 3;
 const SAFETY: [number, number] = [20, 55];
 const WATER_J_PER_L_K = 4186;
@@ -51,11 +51,11 @@ const APPROVED: HouseCurveParams = {
   h_w_per_k: 300,
   g_w: 400,
   sun_w_per_wm2: 9,
-  k_w_per_k: 735,
+  k_w_per_k: 700,
   c_full_k: 0.5,
   c_cycle_k: 2.5,
   q_full_w: 4000,
-  flow_lpm: 24.3,
+  flow_lpm: 24,
   priors: ['c_cycle', 'q_full'],
   sources: {
     h: 'fit_other_controller',

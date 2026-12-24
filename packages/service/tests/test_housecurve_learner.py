@@ -13,6 +13,7 @@ from ovenbird.housecurve.days import DaySource, Exclusion, HouseDay
 from ovenbird.housecurve.learner import (
     PRIOR_C_CYCLE_K,
     PRIOR_C_FULL_K,
+    PRIOR_SUN_W_PER_WM2,
     CurveContext,
     Learned,
     calibration_days,
@@ -21,11 +22,11 @@ from ovenbird.housecurve.learner import (
 from ovenbird.insight.daily import DayFigures, HeatingHour, LocalDay
 from ovenbird_core.control.housecurve import HouseCurveParams, effective_emitter, flow_capacity
 
-H, G0, SUN, K, C_FULL, C_CYCLE, Q_FULL = 360.0, 500.0, 9.0, 730.0, 0.55, 2.6, 4000.0
+H, G0, SUN, K, C_FULL, C_CYCLE, Q_FULL = 350.0, 500.0, 8.0, 700.0, 0.7, 2.0, 4000.0
 FLOW_LPM = 24.0
 FLOW = flow_capacity(FLOW_LPM)
 K_S = effective_emitter(K, FLOW_LPM)
-COMFORT = 21.8
+COMFORT = 21.5
 START = datetime(2026, 10, 1, tzinfo=UTC)
 CONTEXT = CurveContext(lambda outside: 34.0 - 0.6 * outside, lambda _outside: (20.0, 55.0))
 
@@ -139,7 +140,7 @@ def test_without_sun_the_sun_gain_is_a_prior() -> None:
     assert learned.params is not None
     assert "sun" in learned.priors
     assert learned.sources["sun"] == "prior"
-    assert learned.params.sun_w_per_wm2 == pytest.approx(9.4)
+    assert learned.params.sun_w_per_wm2 == pytest.approx(PRIOR_SUN_W_PER_WM2)
 
 
 def test_few_days_keep_collecting() -> None:
@@ -167,7 +168,7 @@ def test_without_run_hours_the_emitter_is_not_credible() -> None:
 
 
 def test_few_calibration_days_fall_back_to_the_priors() -> None:
-    """With the room never held the lifts are the analysis' priors, flagged."""
+    """With the room never held the lifts are the generic priors, flagged."""
     days, hours, now = synthetic()
     cold = [replace(day, figures=replace(day.figures, room_c=COMFORT - 2.0)) for day in days]
     learned = run(cold, hours, now)

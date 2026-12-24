@@ -325,9 +325,8 @@ water = target + Q / K_s + c_full + c_cycle x max(0, 1 - Q / Q_full)
 - **Hinge cycling calibration.** `K` is fitted on compressor-on hours. At a low load the pump
   cycles and the mean heat at a setpoint is lower than `K_s x (setpoint - room)` says. The
   calibration adds `c_full` at and above `Q_full` (default 4 kW) and rises linearly to
-  `c_full + c_cycle` at no load. Without it the curve would be about 1 K too cold on
-  average and 1.7 K below 3 kW of load (an analysis of recorded days, see the
-  evaluation).
+  `c_full + c_cycle` at no load. Without it the curve runs too cold at low load,
+  where the pump cycles most.
 - The result is clamped to the **intersection** of the configured curve at `T_eff` ± `max_deviation_k`
   (3 K) and the configured curve at the measured, filtered outside temperature ± `max_deviation_k`,
   so the house curve never sits more than `max_deviation_k` from the configured curve the owner
@@ -384,8 +383,8 @@ separate switch with its own evaluation arm. Times are unix seconds, so a daylig
 does not alter the window.
 
 **The sun.** Irradiance is **always** a regressor of the learner's heat-loss fit: without it `H`
-reads about 13 % high and `G` about three times too high, because the sunny days look like days
-with a lot of free heat. Feeding the sun *forward* into the water temperature
+and `G` both read too high, `G` by a lot, because the sunny days look like days with a lot of
+free heat. Feeding the sun *forward* into the water temperature
 (`control_house_curve_use_sun`, `a x sun` taken off `Q`) is **locked** in the code
 (`house_curve_sun_locked`, `ovenbird.config.validation.housecurve.SUN_LOCKED`) until the
 forecast irradiance has been evaluated against the room; unlocking is a code change in a release,
@@ -419,9 +418,9 @@ failed run); the API answers `503` while the candidate store is unavailable.
   comfort target, trend below 0.5 K per day) and is not the first day under ovenbird. A day the
   room did not hold says nothing about the water the room needed, so it is left out of the
   calibration. Once 14 such days were controlled by ovenbird, only those are used.
-- **Priors.** A parameter the data cannot fit takes a *flagged prior* from the analysis of the
-  recorded house-curve period (`c_cycle` 2.6 K, `c_full` 0.55 K, sun gain 9.4 W per W/m²,
-  `q_full` 4 kW; the evaluation shows where they come from). `sources` says per parameter `prior`,
+- **Priors.** A parameter the data cannot fit takes a *flagged prior*: a generic starting value
+  for an underfloor-heated house with a heat pump, not a figure of any one house (`c_cycle`
+  2.5 K, `c_full` 0.5 K, sun gain 10 W per W/m², `q_full` 4 kW, with wide bands). `sources` says per parameter `prior`,
   `fit_other_controller` or `fit_ovenbird`, and the UI shows them as badges. `c_cycle` needs at
   least three days below `Q_full` to be fitted.
 - **Candidate rules.** At least 20 days in the loss fit spanning at least 6 K of room-minus-outside
