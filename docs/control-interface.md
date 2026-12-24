@@ -42,6 +42,9 @@ class ControlInputs:
     power_command: PowerCommand = PowerCommand.NONE  # what became of ovenbird's own
                                      # SetHeatpump 0 of its power-off episode, as the command
                                      # adapter reports it: none | queued | sent | verified
+    forecast: StoredForecast | None = None  # stored forecast hours and newest issue time,
+                                     # read only by the forecast-effective outside
+                                     # temperature (control_forecast_lead_*, off by default)
 ```
 
 The caller resolves the room sensor into a `RoomInput`, so the controller does not need to

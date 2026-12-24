@@ -166,6 +166,24 @@ export const fields = {
   'cfg.weather_location_source.opt.ha_zone_home': 'Home Assistant home zone',
   'cfg.weather_location_source.opt.manual': 'Entered manually',
   'cfg.weather_location_source.opt.browser': 'This browser',
+  'cfg.control_forecast_lead_enabled.label': 'Expected outside temperature',
+  'cfg.control_forecast_lead_enabled.help':
+    'Work out the outside temperature to expect over the next hours: the measured value blended with the forecast. While on, every decision records it with its source; nothing steers on it yet. Off by default.',
+  'cfg.control_forecast_lead_h.label': 'Look ahead',
+  'cfg.control_forecast_lead_h.help':
+    'How many hours of forecast are averaged, about the time the floor needs to answer (1 to 24 h, 6 h).',
+  'cfg.control_forecast_lead_weight_now.label': 'Weight of the measured value',
+  'cfg.control_forecast_lead_weight_now.help':
+    'Share of the measured outside temperature in the blend; the rest is the forecast average. 0 uses the forecast only, 1 the measured value only (0.3).',
+  'cfg.control_forecast_lead_max_disagreement_k.label': 'Largest forecast error now',
+  'cfg.control_forecast_lead_max_disagreement_k.help':
+    'When the forecast for this hour differs from the measured outside temperature by more than this, the measured value is used (0.5 to 10 K, 3 K).',
+  'cfg.control_forecast_lead_max_age_s.label': 'Oldest usable forecast',
+  'cfg.control_forecast_lead_max_age_s.help':
+    'When the newest forecast is older than this, the measured outside temperature is used (1 to 48 h, 6 h).',
+  'cfg.control_forecast_lead_bias_window_h.label': 'Forecast correction period',
+  'cfg.control_forecast_lead_bias_window_h.help':
+    'The forecast is shifted by its average difference from your outside thermometer over this many past hours, so a sensor that reads lower or higher than the forecast does not skew the blend. Needs at least half of these hours measured; 0 turns the correction off (0 to 24 h, 24 h).',
   'cfg.control_cycling_stop_delta_k.label': 'Cycling model: stop delta',
   'cfg.control_cycling_stop_delta_k.help': 'Part of the model of the pump’s own stop rule.',
   'cfg.control_cycling_margin_k.label': 'Cycling model: margin',

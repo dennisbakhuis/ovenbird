@@ -503,6 +503,48 @@
       "stored": null,
       "value": 30.0
     },
+    "control_forecast_lead_bias_window_h": {
+      "default": 24.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 24.0
+    },
+    "control_forecast_lead_enabled": {
+      "default": false,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": false
+    },
+    "control_forecast_lead_h": {
+      "default": 6.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 6.0
+    },
+    "control_forecast_lead_max_age_s": {
+      "default": 21600.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 21600.0
+    },
+    "control_forecast_lead_max_disagreement_k": {
+      "default": 3.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 3.0
+    },
+    "control_forecast_lead_weight_now": {
+      "default": 0.3,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 0.3
+    },
     "control_interval_s": {
       "default": 60.0,
       "locked": true,

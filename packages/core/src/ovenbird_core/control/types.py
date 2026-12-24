@@ -9,6 +9,7 @@ import math
 from dataclasses import dataclass
 from enum import StrEnum
 
+from ovenbird_core.control.forecast import StoredForecast
 from ovenbird_core.instant import Instant
 from ovenbird_core.readings import SignalId
 from ovenbird_core.store import Snapshot
@@ -334,6 +335,9 @@ class ControlInputs:
     power_command
         What became of ovenbird's switch-off command of its current power-off episode
         (from the command adapter; ``none`` without one).
+    forecast
+        The stored weather forecast (``None``: none given; only the forecast-effective
+        outside temperature reads it).
     """
 
     now: Instant
@@ -345,6 +349,7 @@ class ControlInputs:
     actual: PumpActual
     room_override: Override | None = None
     power_command: PowerCommand = PowerCommand.NONE
+    forecast: StoredForecast | None = None
 
 
 @dataclass(frozen=True, slots=True)

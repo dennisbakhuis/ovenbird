@@ -2,6 +2,7 @@
 
 from ovenbird_core.control.config import (
     CyclingConfig,
+    ForecastLeadConfig,
     OutsideSource,
     OvenbirdConfig,
     PowerConfig,
@@ -102,6 +103,7 @@ __all__ = [
     "CyclingConfig",
     "DecisionRecord",
     "EmitterType",
+    "ForecastLeadConfig",
     "HeatingCurve",
     "InputRef",
     "IntentKind",

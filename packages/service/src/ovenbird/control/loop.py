@@ -101,7 +101,7 @@ from ovenbird.control.alarms import (
     Severity,
 )
 from ovenbird.control.arbiter import Action, arbitrate
-from ovenbird.control.forecastread import PlanContext
+from ovenbird.control.forecastread import ForecastFeed, PlanContext
 from ovenbird.control.guard import PublishGuard
 from ovenbird.control.monitors import SafetyMonitor, monitor_config
 from ovenbird.control.persist import STATE_KEY, encode_state
@@ -138,6 +138,7 @@ from ovenbird_core.control import (
     control_inputs,
 )
 from ovenbird_core.control import power as power_mode
+from ovenbird_core.control.forecast import StoredForecast
 from ovenbird_core.control.observe import as_number
 from ovenbird_core.control.record import InputValue
 
@@ -392,6 +393,7 @@ class ControlLoop:
         self.envelope: EnvelopeWatch | None = None
         self.plan_rule: PlanRule | None = None
         self.dayshift: DayShiftRunner | None = None
+        self.forecast_feed: ForecastFeed | None = None
         self.power_command = PowerCommand.NONE
         if adapter is not None:
             adapter.listeners.append(self._power_feedback)
@@ -501,7 +503,7 @@ class ControlLoop:
         plan = self._plan(moment, inputs)
         if plan is not None:
             inputs = replace(inputs, plan=plan)
-        inputs = replace(inputs, power_command=self.power_command)
+        inputs = replace(inputs, power_command=self.power_command, forecast=self._forecast(moment))
         summer_before = self.state.summer_active
         power_before = self.state
         result = self.controller.step(self.state, inputs)
@@ -616,6 +618,16 @@ class ControlLoop:
         if target is None:
             return None
         return target - self.controller.config.comfort_room_c
+
+    def _forecast(self, moment: Instant) -> StoredForecast | None:
+        """Return the stored forecast for the tick (``None`` while the forecast lead is off)."""
+        feed = self.forecast_feed
+        lead = self.controller.config.forecast_lead
+        if feed is None or not lead.enabled:
+            return None
+        outside = self.controller.config.outside
+        signal = HeishaSignal.OUTSIDE_TEMP if outside is None else outside.signal
+        return feed.read(moment.wall.timestamp(), lead.lead_h, str(signal), lead.bias_window_h)
 
     def _plan(self, moment: Instant, inputs: ControlInputs) -> PlanSlice | None:
         """Return the slice of the plan rule for this tick (``None``: none, or it failed)."""
