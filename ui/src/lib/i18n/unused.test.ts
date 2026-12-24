@@ -15,6 +15,7 @@ const SRC = join(__dirname, '..', '..');
  */
 const DYNAMIC_PREFIXES = [
   'hcWhyNot_',
+  'hcFcSource_',
   'hcSourceBadge_',
   'hcParam_',
   'hcSource_',

@@ -12,7 +12,14 @@
   import { formatNum } from '$lib/core/chartSummary';
   import { buildHash } from '$lib/core/router.svelte';
   import { settings, t, tc } from '$lib/core/settings.svelte';
-  import { curveSegments, shownParams, wattsPerDegree } from '$lib/housecurve/housecurve';
+  import {
+    bandOf,
+    curveSegments,
+    numOr,
+    pairs,
+    shownParams,
+    wattsPerDegree,
+  } from '$lib/housecurve/housecurve';
   import type { HouseCurveInsight } from '$lib/housecurve/types';
   import Card from '$ui/Card.svelte';
   import Why from '$ui/Why.svelte';
@@ -22,7 +29,7 @@
   const lang = $derived(settings.language);
   const params = $derived(shownParams(data));
   const loss = $derived(data.loss);
-  const range = $derived(data.curves.measured_range);
+  const range = $derived(bandOf(data.curves.measured_range));
   const marks = $derived<Record<string, XYMark>>({
     ovenbird: { label: t('hcMarkOvenbird'), color: SERIES.heat, shape: 'dot' },
     shadow: { label: t('hcMarkShadow'), color: SERIES.heat, shape: 'ring' },
@@ -30,49 +37,75 @@
     excluded: { label: t('hcMarkExcluded'), color: SERIES.neutral, shape: 'cross', faded: true },
   });
   const points = $derived<XYPoint[]>(
-    loss.points.map((day) => ({
-      x: day.outside_c,
-      y: day.heat_w,
-      mark: day.excluded ? 'excluded' : day.source,
-      label: day.excluded
-        ? t('hcLossPointExcluded', {
-            date: day.date,
-            watts: formatNum(day.heat_w, 0, lang),
-            reason: tc('hcExcluded_', day.excluded),
-          })
-        : t('hcLossPoint', {
-            date: day.date,
-            outside: formatNum(day.outside_c, 1, lang),
-            watts: formatNum(day.heat_w, 0, lang),
-            source: tc('hcSource_', day.source),
-          }),
-    })),
+    loss.points
+      .flatMap((day) =>
+        day.outside_c === null || day.heat_w === null
+          ? []
+          : [{ ...day, outside_c: day.outside_c, heat_w: day.heat_w }],
+      )
+      .map((day) => ({
+        x: day.outside_c,
+        y: day.heat_w,
+        mark: day.excluded ? 'excluded' : day.source,
+        label: day.excluded
+          ? t('hcLossPointExcluded', {
+              date: day.date,
+              watts: formatNum(day.heat_w, 0, lang),
+              reason: tc('hcExcluded_', day.excluded),
+            })
+          : t('hcLossPoint', {
+              date: day.date,
+              outside: formatNum(day.outside_c, 1, lang),
+              watts: formatNum(day.heat_w, 0, lang),
+              source: tc('hcSource_', day.source),
+            }),
+      })),
   );
   const line = $derived(loss.line);
-  const lines = $derived([
-    {
-      id: 'loss',
-      label: t('hcLossLine'),
-      color: SERIES.heat,
-      segments: curveSegments(line.outside_c, line.loss_w, range).map((s) => ({
-        points: s.points,
-        dashed: s.extrapolated,
-      })),
-    },
-  ]);
-  const bands = $derived([
-    {
-      id: 'loss-band',
-      label: t('hcLossBand'),
-      color: SERIES.heat,
-      upper: line.outside_c.map((x, i): [number, number] => [x, line.high_w[i] as number]),
-      lower: line.outside_c.map((x, i): [number, number] => [x, line.low_w[i] as number]),
-    },
-  ]);
+  const lines = $derived(
+    line
+      ? [
+          {
+            id: 'loss',
+            label: t('hcLossLine'),
+            color: SERIES.heat,
+            segments: curveSegments(line.outside_c, line.loss_w, range).map((s) => ({
+              points: s.points,
+              dashed: s.extrapolated,
+            })),
+          },
+        ]
+      : [],
+  );
+  const bands = $derived(
+    line
+      ? [
+          {
+            id: 'loss-band',
+            label: t('hcLossBand'),
+            color: SERIES.heat,
+            upper: pairs(line.outside_c, line.high_w),
+            lower: pairs(line.outside_c, line.low_w),
+          },
+        ]
+      : [],
+  );
+  const today = $derived(loss.today);
   const marker = $derived(
-    loss.today ? { x: loss.today.outside_c, y: loss.today.loss_w, label: t('hcToday') } : null,
+    today && today.outside_c !== null && today.loss_w !== null
+      ? { x: today.outside_c, y: today.loss_w, label: t('hcToday') }
+      : null,
+  );
+  const rules = $derived(
+    range
+      ? [
+          { x: range[0], label: t('hcMeasuredEdge') },
+          { x: range[1], label: t('hcMeasuredEdge') },
+        ]
+      : [],
   );
   const perDegree = $derived(wattsPerDegree(params));
+  const bandH = $derived(bandOf(params?.bands.h));
 </script>
 
 <Card
@@ -89,9 +122,9 @@
   {#if perDegree !== null && params}
     <p class="big" data-testid="hc-loss-per-degree">
       {t('hcLossPerDegree', { h: formatNum(perDegree, 0, lang) })}
-      <span class="muted"
-        >({formatNum(params.bands.h[0], 0, lang)} – {formatNum(params.bands.h[1], 0, lang)})</span
-      >
+      {#if bandH}
+        <span class="muted">({numOr(bandH[0], 0, lang)} – {numOr(bandH[1], 0, lang)})</span>
+      {/if}
     </p>
   {/if}
   <XYChart
@@ -102,10 +135,7 @@
     {bands}
     {points}
     {marks}
-    rules={[
-      { x: range[0], label: t('hcMeasuredEdge') },
-      { x: range[1], label: t('hcMeasuredEdge') },
-    ]}
+    {rules}
     {marker}
     digits={0}
     testid="hc-loss-chart"

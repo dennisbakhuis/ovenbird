@@ -19,9 +19,9 @@ import baseConfig from './fixtures/config.json' with { type: 'json' };
 import schemaJson from './fixtures/schema.json' with { type: 'json' };
 import { buildRecord, makeSeries, roomFacts } from './decisions.ts';
 import { OUTSIDE_SIGNAL, OUTSIDE_STALE_S } from './integrations.ts';
-import { withHouseCurveConfig, withHouseCurveSchema } from './housecurve.ts';
+import { HOUSE_CURVE_SUN_LOCKED } from './housecurve.ts';
 
-export const schema = withHouseCurveSchema(schemaJson as unknown as ConfigSchema);
+export const schema = schemaJson as unknown as ConfigSchema;
 
 const HOUR = 3_600_000;
 const MOCK_VERSION = 12;
@@ -153,7 +153,7 @@ export const MOCK_BAD_TOKEN = 'wrong-token';
 /** A host the mock's Home Assistant cannot be reached at. */
 export const MOCK_UNREACHABLE_HOST = 'unreachable.local';
 
-const raw = withHouseCurveConfig(baseConfig as unknown as ConfigDoc);
+const raw = baseConfig as unknown as ConfigDoc;
 const base: ConfigDoc = {
   ...raw,
   fields: Object.fromEntries(
@@ -524,6 +524,14 @@ export function validate(state: ConfigState, changes: Values): ValidateResult {
     if (typeof value === 'string' && !CLOCK_PATTERN.test(value))
       errors.push(issue(id, 'clock_time', `${id} must be HH:MM`));
   }
+  if (HOUSE_CURVE_SUN_LOCKED && after['control_house_curve_use_sun']?.value === true)
+    errors.push(
+      issue(
+        'control_house_curve_use_sun',
+        'house_curve_sun_locked',
+        "the house curve's sun gain is not evaluated yet: control_house_curve_use_sun stays off",
+      ),
+    );
   if (
     after['control_dayshift_use']?.value === 'on' &&
     after['control_dayshift_experimental_ok']?.value !== true

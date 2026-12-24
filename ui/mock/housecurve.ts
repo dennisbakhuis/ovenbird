@@ -6,10 +6,11 @@ import type {
   HouseCurveForecast,
   HouseCurveInsight,
   HouseCurveMode,
+  HouseCurveNow,
   HouseCurveParams,
   LossDay,
 } from '../src/lib/housecurve/types';
-import type { ConfigDoc, ConfigField, ConfigSchema, Decision } from '../src/lib/core/types';
+import type { ConfigDoc, Decision } from '../src/lib/core/types';
 
 export type HouseCurveScenario =
   'off' | 'advise' | 'on' | 'candidate-pending' | 'collecting' | 'fallback-stale-forecast';
@@ -25,8 +26,17 @@ export const HOUSE_CURVE_SCENARIOS: readonly HouseCurveScenario[] = [
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
+const PAST_H = 24;
+const MAX_HOURS = 72;
+const REFIT_SPACING_MS = 10 * 60_000;
 const TARGET_C = 21;
 const OUTSIDE_NOW_C = 4;
+const SUN_NOW_WM2 = 80;
+const ROOM_PI_K = -0.2;
+const BIAS_K = -1.4;
+const MAX_DEVIATION_K = 3;
+const SAFETY: [number, number] = [20, 55];
+const WATER_J_PER_L_K = 4186;
 const GRID = Array.from({ length: 31 }, (_, i) => i - 10);
 const MEASURED_RANGE: [number, number] = [0, 14];
 
@@ -35,18 +45,19 @@ const APPROVED: HouseCurveParams = {
   g_w: 400,
   sun_w_per_wm2: 9,
   k_w_per_k: 735,
-  k_s_w_per_k: 600,
   c_full_k: 0.5,
   c_cycle_k: 2.5,
   q_full_w: 4000,
+  flow_lpm: 24.3,
   priors: ['c_cycle', 'q_full'],
   sources: {
     h: 'fit_other_controller',
     g: 'fit_other_controller',
+    sun: 'fit_other_controller',
     k: 'fit_ovenbird',
+    c_full: 'fit_other_controller',
     c_cycle: 'prior',
     q_full: 'prior',
-    a: 'prior',
   },
   bands: { h: [260, 345], g: [250, 560], sun: [5, 13], c_cycle: [1.5, 3.5] },
   candidate_id: 'cand-0',
@@ -58,13 +69,13 @@ const CANDIDATE: HouseCurveCandidate = {
   ...APPROVED,
   h_w_per_k: 320,
   g_w: 450,
-  k_s_w_per_k: 620,
   bands: { h: [285, 360], g: [300, 600], sun: [6, 12], c_cycle: [1.8, 3.2] },
-  candidate_id: null,
+  candidate_id: 'cand-1',
   approved_at: null,
   approved_by: null,
   id: 'cand-1',
   created_at: '2026-12-24T03:30:00Z',
+  status: 'pending',
   days_used: 34,
   span_k: 12,
   band_at_minus10_k: 1.4,
@@ -91,54 +102,89 @@ function configuredCurve(outside: number): number {
   return y0 + ((y1 - y0) * (outside - x0)) / (x1 - x0);
 }
 
+const num = (value: number | null | undefined, fallback = 0) => value ?? fallback;
+
 /**
- * The core formula of the contract: water for a target, an effective outside temperature and sun.
+ * The floor seen from the supply at a flow, as the core's `effective_emitter`:
+ * `K_s = K / (1 + K / (2 W))` with `W = flow / 60 × 4186`.
+ */
+export function effectiveEmitter(params: HouseCurveParams): number {
+  const k = num(params.k_w_per_k, 1);
+  const w = (num(params.flow_lpm, 24) / 60) * WATER_J_PER_L_K;
+  return k / (1 + k / (2 * w));
+}
+
+/**
+ * The core formula: `Q = max(0, H (target − T_eff) − G − a × sun)` (sun only with the
+ * feed-forward on, locked here), `floor = Q / K_s`, `cycling = c_full + c_cycle × max(0, 1 −
+ * Q / Q_full)`; the water is clamped to the configured curve ± 3 K, then the safety bounds.
  */
 export function houseCurveWater(
   params: HouseCurveParams,
   target: number,
   outside: number,
   sun = 0,
-): { q: number; floor: number; cycling: number; water: number } {
-  const q = Math.max(
-    0,
-    params.h_w_per_k * (target - outside) - params.g_w - params.sun_w_per_wm2 * sun,
-  );
-  const floor = q / params.k_s_w_per_k + params.c_full_k;
-  const cycling = params.c_cycle_k * Math.max(0, 1 - q / params.q_full_w);
-  return { q, floor, cycling, water: target + floor + cycling };
+): {
+  q: number;
+  floor: number;
+  cycling: number;
+  water: number;
+  clamp: HouseCurveNow['clamp'];
+} {
+  const sunW = HOUSE_CURVE_SUN_LOCKED ? 0 : num(params.sun_w_per_wm2) * sun;
+  const q = Math.max(0, num(params.h_w_per_k) * (target - outside) - num(params.g_w) - sunW);
+  const floor = q / effectiveEmitter(params);
+  const cycling =
+    num(params.c_full_k) + num(params.c_cycle_k) * Math.max(0, 1 - q / num(params.q_full_w, 4000));
+  const raw = target + floor + cycling;
+  const configured = configuredCurve(outside);
+  let water = raw;
+  let clamp: HouseCurveNow['clamp'] = null;
+  if (water < configured - MAX_DEVIATION_K)
+    [water, clamp] = [configured - MAX_DEVIATION_K, 'deviation_low'];
+  else if (water > configured + MAX_DEVIATION_K)
+    [water, clamp] = [configured + MAX_DEVIATION_K, 'deviation_high'];
+  if (water < SAFETY[0]) [water, clamp] = [SAFETY[0], 'safety_low'];
+  else if (water > SAFETY[1]) [water, clamp] = [SAFETY[1], 'safety_high'];
+  return { q, floor, cycling, water, clamp };
 }
 
 function curveOver(params: HouseCurveParams, widen = 0): number[] {
   return GRID.map((x) => {
     const base = houseCurveWater(params, TARGET_C, x).water;
     const outside = Math.max(0, MEASURED_RANGE[0] - x, x - MEASURED_RANGE[1]);
-    return round(base + widen * (0.35 + outside * 0.09));
+    return round(base + widen * (0.35 + outside * 0.09), 2);
   });
 }
 
 function floorTable(params: HouseCurveParams): FloorRow[] {
-  return [500, 1000, 1500, 2000, 3000, 4000, 5000, 6000, 8000].map((heat) => {
-    const cycling = params.c_cycle_k * Math.max(0, 1 - heat / params.q_full_w);
+  const ks = effectiveEmitter(params);
+  return Array.from({ length: 17 }, (_, i) => i * 500).map((heat) => {
+    const cycling =
+      num(params.c_full_k) +
+      num(params.c_cycle_k) * Math.max(0, 1 - heat / num(params.q_full_w, 4000));
     return {
       heat_w: heat,
-      water_minus_room_k: round(heat / params.k_s_w_per_k + params.c_full_k + cycling, 2),
+      water_minus_room_k: round(heat / ks + cycling, 2),
       cycling_k: round(cycling, 2),
     };
   });
 }
 
+const EXCLUDED: LossDay['excluded'][] = ['stove', 'away', 'hot_water', 'low_coverage'];
+
 function lossDays(now: number, count: number, params: HouseCurveParams): LossDay[] {
   const noise = [60, -110, 90, -40, 130, -80, 20, -150, 100, -30, 70, -90];
-  return Array.from({ length: count }, (_, i): LossDay => {
-    const outside = round(1 + ((i * 7) % 14) + (i % 3) * 0.4, 1);
+  const days = Array.from({ length: count }, (_, i): LossDay => {
+    const outside = round(1 + ((i * 7) % 14) + (i % 3) * 0.4, 2);
     const sun = (i * 53) % 160;
     const heat = Math.max(
       200,
-      params.h_w_per_k * (TARGET_C - outside) - params.g_w - params.sun_w_per_wm2 * sun * 0.4,
+      num(params.h_w_per_k) * (TARGET_C - outside) -
+        num(params.g_w) -
+        num(params.sun_w_per_wm2) * sun * 0.4,
     );
-    const excludedReasons = ['stove', 'away', 'dhw'];
-    const excluded = i % 9 === 4 ? (excludedReasons[(i / 9) | (0 % 3)] ?? 'stove') : null;
+    const excluded = i % 9 === 4 ? (EXCLUDED[Math.floor(i / 9) % EXCLUDED.length] ?? null) : null;
     const source: LossDay['source'] = i % 5 === 3 ? 'shadow' : i % 11 === 6 ? 'other' : 'ovenbird';
     return {
       date: new Date(now - (count - i) * DAY).toISOString().slice(0, 10),
@@ -146,25 +192,25 @@ function lossDays(now: number, count: number, params: HouseCurveParams): LossDay
       room_c: TARGET_C,
       heat_w: Math.round(heat + (noise[i % noise.length] ?? 0) - (excluded ? 700 : 0)),
       sun_wm2: sun,
-      source: i % 5 === 3 ? 'shadow' : source,
+      source,
       excluded,
     };
   });
+  return days;
 }
 
-function band(params: HouseCurveParams, outside: number): number {
+function band(outside: number): number {
   const widen = Math.max(0, MEASURED_RANGE[0] - outside, outside - MEASURED_RANGE[1]);
   return 60 + widen * 22;
 }
 
 function lossLine(params: HouseCurveParams) {
-  const xs = GRID.filter((x) => x <= 18);
-  const loss = xs.map((x) => Math.max(0, params.h_w_per_k * (TARGET_C - x) - params.g_w));
+  const loss = GRID.map((x) => num(params.h_w_per_k) * (TARGET_C - x) - num(params.g_w));
   return {
-    outside_c: xs,
-    loss_w: loss.map(Math.round),
-    low_w: loss.map((v, i) => Math.max(0, Math.round(v - band(params, xs[i] as number)))),
-    high_w: loss.map((v, i) => Math.round(v + band(params, xs[i] as number))),
+    outside_c: GRID,
+    loss_w: loss.map((v) => Math.max(0, Math.round(v))),
+    low_w: loss.map((v, i) => Math.max(0, Math.round(v - band(GRID[i] as number)))),
+    high_w: loss.map((v, i) => Math.max(0, Math.round(v + band(GRID[i] as number)))),
   };
 }
 
@@ -194,12 +240,21 @@ function slotsOf(key: string, scenario: HouseCurveScenario): Slots {
   const baseActive = scenario === 'off' || scenario === 'collecting' ? null : APPROVED;
   const basePrevious = scenario === 'on' || scenario === 'candidate-pending' ? PREVIOUS : null;
   const baseCandidate = scenario === 'off' || scenario === 'candidate-pending' ? CANDIDATE : null;
-  if (step === 'approved')
+  if (step === 'approved') {
+    const { h_w_per_k, g_w, bands, id } = CANDIDATE;
     return {
-      active: { ...CANDIDATE, candidate_id: CANDIDATE.id },
+      active: {
+        ...APPROVED,
+        h_w_per_k,
+        g_w,
+        bands,
+        candidate_id: id,
+        approved_at: '2026-12-24T12:00:00Z',
+      },
       previous: baseActive,
       candidate: null,
     };
+  }
   if (step === 'rolledBack')
     return { active: basePrevious ?? baseActive, previous: null, candidate: baseCandidate };
   return { active: baseActive, previous: basePrevious, candidate: baseCandidate };
@@ -207,18 +262,36 @@ function slotsOf(key: string, scenario: HouseCurveScenario): Slots {
 
 /**
  * Approve the candidate of a scenario for one browser key: the mock then answers with it active,
- * the earlier active parameters as `previous` and no candidate.
+ * the earlier active parameters as `previous` and no candidate. A stale id answers 409 with the
+ * pending candidate's id, as the service does.
  */
 export function approveCandidate(key: string, id: string, scenario: HouseCurveScenario) {
-  if (id !== CANDIDATE.id || slotsOf(key, scenario).candidate === null)
-    return { status: 409, body: { detail: 'candidate is stale or not credible' } };
+  const pending = slotsOf(key, scenario).candidate;
+  if (!id) return { status: 422, body: { detail: 'candidate_id is required' } };
+  if (pending === null || id !== pending.id)
+    return {
+      status: 409,
+      body: {
+        detail: 'the candidate is not the pending one',
+        candidate_id: pending?.id ?? null,
+      },
+    };
+  if (!pending.credible)
+    return {
+      status: 409,
+      body: { detail: 'the candidate is not credible', reasons: pending.reasons },
+    };
   steps.set(key, 'approved');
   return { status: 200, body: { active: slotsOf(key, scenario).active } };
 }
 
 export function rollbackActive(key: string, scenario: HouseCurveScenario) {
-  if (slotsOf(key, scenario).previous === null)
-    return { status: 409, body: { detail: 'nothing to roll back to' } };
+  const slots = slotsOf(key, scenario);
+  if (slots.active === null || slots.previous === null)
+    return {
+      status: 409,
+      body: { detail: 'there is no earlier approved house curve to go back to' },
+    };
   steps.set(key, 'rolledBack');
   return { status: 200, body: { active: slotsOf(key, scenario).active } };
 }
@@ -227,14 +300,25 @@ const refitAt = new Map<string, number>();
 
 export function requestRefit(key: string, now: number) {
   const last = refitAt.get(key);
-  if (last !== undefined && now - last < 10 * 60_000)
-    return { status: 429, body: { detail: 'at most one refit per 10 minutes' } };
+  if (last !== undefined && now - last < REFIT_SPACING_MS)
+    return {
+      status: 429,
+      body: {
+        detail: 'at most one refit per 600 s',
+        retry_after: Math.ceil((REFIT_SPACING_MS - (now - last)) / 1000),
+      },
+    };
   refitAt.set(key, now);
-  return { status: 202, body: {} };
+  return {
+    status: 202,
+    body: { accepted: true, next_allowed_at: new Date(now + REFIT_SPACING_MS).toISOString() },
+  };
 }
 
 /**
- * The `GET insight/house-curve` body of a scenario, at the mock's clock `now`.
+ * The `GET insight/house-curve` body of a scenario, at the mock's clock `now`. A stale forecast
+ * (`fallback-stale-forecast`) makes the controller use the measured outside temperature: the
+ * house curve still runs, its `outside_source` is `measured`.
  */
 export function makeHouseCurve(
   now: number,
@@ -243,289 +327,154 @@ export function makeHouseCurve(
   key: string,
 ): HouseCurveInsight {
   const collecting = scenario === 'collecting';
-  const fallback = scenario === 'fallback-stale-forecast';
+  const stale = scenario === 'fallback-stale-forecast';
   const { active, previous, candidate } = slotsOf(key, scenario);
-  const shown = active ??
-    candidate ?? { ...APPROVED, priors: ['c_cycle', 'q_full', 'c_full', 'a'] };
-  const effectiveOutside = fallback ? OUTSIDE_NOW_C + 0.4 : OUTSIDE_NOW_C - 0.6;
-  const parts = houseCurveWater(shown, TARGET_C, effectiveOutside, 80);
-  const configured = round(configuredCurve(effectiveOutside), 1);
-  const status = collecting
-    ? 'collecting'
-    : fallback
-      ? 'fallback'
-      : candidate && !active
-        ? 'candidate'
-        : active
-          ? 'approved'
-          : 'collecting';
-  const whyNot = collecting
-    ? ['too_few_days', 'span_too_small', 'too_few_calibration_days']
-    : fallback
-      ? ['forecast_stale']
-      : !active
-        ? ['no_params']
-        : [];
+  const shown = active ?? candidate;
+  const effectiveOutside = stale ? OUTSIDE_NOW_C : OUTSIDE_NOW_C - 0.6;
+  const parts = shown ? houseCurveWater(shown, TARGET_C, effectiveOutside, SUN_NOW_WM2) : null;
+  const configured = round(configuredCurve(effectiveOutside), 2);
+  const fallback = mode === 'on' && active === null;
+  const status = fallback
+    ? 'fallback'
+    : candidate?.credible
+      ? 'candidate'
+      : active
+        ? 'approved'
+        : 'collecting';
+  const whyNot = [
+    ...(collecting ? ['few_days', 'narrow_span', 'few_calibration_days'] : []),
+    ...(fallback ? ['no_approved_parameters'] : []),
+  ];
+  const applied = mode === 'on' && parts !== null && active !== null;
   return {
     mode,
     status,
     why_not: whyNot,
+    computed_at: new Date(now - 2 * HOUR).toISOString(),
     active,
     candidate,
     previous,
     curves: {
       outside_c: GRID,
-      configured: GRID.map((x) => round(configuredCurve(x))),
+      configured: GRID.map((x) => round(configuredCurve(x), 2)),
       active: active ? curveOver(active) : null,
       candidate: candidate ? curveOver(candidate) : null,
       candidate_low: candidate ? curveOver(candidate, -1) : null,
       candidate_high: candidate ? curveOver(candidate, 1) : null,
       measured_range: collecting ? [3, 9] : MEASURED_RANGE,
     },
-    loss: {
-      points: lossDays(now, collecting ? 9 : 34, shown),
-      line: lossLine(shown),
-      today: {
-        outside_c: effectiveOutside,
-        loss_w: Math.round(
-          Math.max(0, shown.h_w_per_k * (TARGET_C - effectiveOutside) - shown.g_w),
-        ),
-      },
-    },
-    floor: {
-      k_w_per_k: shown.k_w_per_k,
-      k_s_w_per_k: shown.k_s_w_per_k,
-      c_full_k: shown.c_full_k,
-      c_cycle_k: shown.c_cycle_k,
-      q_full_w: shown.q_full_w,
-      priors: shown.priors,
-      table: floorTable(shown),
-    },
+    loss: collecting
+      ? { points: lossDays(now, 9, APPROVED), line: null, today: null }
+      : {
+          points: lossDays(now, 34, shown ?? APPROVED),
+          line: lossLine(shown ?? APPROVED),
+          today: {
+            outside_c: effectiveOutside,
+            loss_w: Math.round(
+              Math.max(0, num(shown?.h_w_per_k) * (TARGET_C - effectiveOutside) - num(shown?.g_w)),
+            ),
+          },
+        },
+    floor: shown
+      ? {
+          k_w_per_k: shown.k_w_per_k,
+          k_s_w_per_k: round(effectiveEmitter(shown), 1),
+          c_full_k: shown.c_full_k,
+          c_cycle_k: shown.c_cycle_k,
+          q_full_w: shown.q_full_w,
+          priors: shown.priors,
+          table: floorTable(shown),
+        }
+      : {
+          k_w_per_k: null,
+          k_s_w_per_k: null,
+          c_full_k: null,
+          c_cycle_k: null,
+          q_full_w: null,
+          priors: [],
+          table: [],
+        },
     now: {
       target_c: TARGET_C,
       outside_measured_c: OUTSIDE_NOW_C,
       outside_effective_c: effectiveOutside,
-      outside_source: fallback ? 'measured_fallback' : 'forecast',
-      sun_wm2: 80,
-      q_w: Math.round(parts.q),
-      floor_k: round(parts.floor, 2),
-      cycling_k: round(parts.cycling, 2),
-      house_curve_c: round(parts.water),
+      outside_source: stale ? 'measured' : 'forecast',
+      sun_wm2: SUN_NOW_WM2,
+      q_w: parts ? Math.round(parts.q) : null,
+      floor_k: parts ? round(parts.floor, 2) : null,
+      cycling_k: parts ? round(parts.cycling, 2) : null,
+      house_curve_c: parts ? round(parts.water, 2) : null,
       configured_curve_c: configured,
-      clamp: null,
-      room_pi_k: -0.2,
-      setpoint_c: mode === 'on' && !fallback ? round(parts.water - 0.2) : round(configured - 0.2),
+      clamp: parts?.clamp ?? null,
+      room_pi_k: ROOM_PI_K,
+      setpoint_c: applied && parts ? round(parts.water + ROOM_PI_K) : round(configured + ROOM_PI_K),
     },
     backtest: collecting ? [] : backtest(now),
   };
 }
 
 /**
- * The `GET insight/house-curve/forecast` body: 48 hours from the hour before `now`, the first
- * hours measured, with a sun curve in the day and the correction parts per hour.
+ * The `GET insight/house-curve/forecast` body: whole hours from 24 h back to `hours` ahead, the
+ * past hours measured and with the setpoint sent, a sun curve in the day and the correction
+ * parts per hour; computed with the approved parameters, else the candidate's (none while
+ * collecting: then the configured curve plus the room correction).
  */
 export function makeHouseCurveForecast(
   now: number,
   scenario: HouseCurveScenario,
   hours = 48,
+  key = '',
 ): HouseCurveForecast {
-  const params = scenario === 'collecting' ? { ...APPROVED, priors: ['c_cycle'] } : APPROVED;
-  const start = Math.floor(now / HOUR) * HOUR - 6 * HOUR;
-  const list: ForecastHour[] = Array.from({ length: hours }, (_, i) => {
-    const at = start + i * HOUR;
+  const ahead = Math.min(Math.max(1, Math.round(hours)), MAX_HOURS);
+  const { active, candidate } = slotsOf(key, scenario);
+  const params = active ?? candidate;
+  const stale = scenario === 'fallback-stale-forecast';
+  const first = (Math.floor(now / HOUR) - PAST_H + 1) * HOUR;
+  const forecastAt = (i: number) => {
+    const hour = new Date(first + i * HOUR).getHours();
+    return 4 + 3 * Math.sin(((hour - 9) / 24) * 2 * Math.PI) + (i > PAST_H + 30 ? 1.5 : 0);
+  };
+  const list: ForecastHour[] = Array.from({ length: PAST_H + ahead }, (_, i) => {
+    const at = first + i * HOUR;
     const hour = new Date(at).getHours();
-    const outside = round(
-      4 + 3 * Math.sin(((hour - 9) / 24) * 2 * Math.PI) + (i > 30 ? 1.5 : 0),
-      1,
-    );
+    const forecast = round(forecastAt(i), 2);
     const sun =
       hour >= 9 && hour <= 16 ? Math.round(350 * Math.sin(((hour - 9) / 7) * Math.PI)) : 0;
-    const past = at < now;
-    const stale = scenario === 'fallback-stale-forecast';
-    const effective = stale ? outside - 1.4 : round(0.7 * outside + 0.3 * (outside - 1.4), 1);
-    const parts = houseCurveWater(params, TARGET_C, effective, 0);
-    const configured = round(configuredCurve(effective), 1);
-    const water = round(parts.water, 1);
+    const past = at <= now;
+    const measured = round(forecast + BIAS_K, 2);
+    const ahead6 = forecastAt(i + 6) + BIAS_K;
+    const effective = stale && !past ? OUTSIDE_NOW_C : round(0.7 * ahead6 + 0.3 * measured, 2);
+    const configured = configuredCurve(effective);
+    const parts = params ? houseCurveWater(params, TARGET_C, effective, sun) : null;
+    const water = parts ? parts.water : configured;
     return {
       at: new Date(at).toISOString(),
-      outside_forecast_c: outside,
-      outside_measured_c: past ? round(outside - 1.4, 1) : null,
+      outside_forecast_c: forecast,
+      outside_measured_c: past ? measured : null,
       outside_effective_c: effective,
       sun_wm2: sun,
-      q_w: Math.round(parts.q),
-      house_curve_c: water,
-      configured_curve_c: configured,
-      correction_k: round(water - configured, 1),
-      expected_setpoint_c: water,
-      actual_setpoint_c: past ? Math.round(configured - 0.2) : null,
+      q_w: parts ? Math.round(parts.q) : null,
+      house_curve_c: parts ? round(parts.water, 2) : null,
+      configured_curve_c: round(configured, 2),
+      correction_k: parts ? round(parts.water - configured, 2) : null,
+      expected_setpoint_c: round(Math.min(Math.max(water + ROOM_PI_K, SAFETY[0]), SAFETY[1]), 2),
+      actual_setpoint_c: past ? round(configured + ROOM_PI_K, 1) : null,
     };
   });
   return {
-    source: scenario === 'fallback-stale-forecast' ? 'Open-Meteo (stale)' : 'Open-Meteo',
-    bias_k: 1.4,
+    source: stale ? 'stale' : 'forecast',
+    bias_k: BIAS_K,
+    parameters: active ? 'active' : candidate ? 'candidate' : null,
     hours: list,
   };
 }
 
-const MODE_FIELD_DEF = {
-  display: null,
-  editable: true,
-  env: 'OVENBIRD_CONTROL_HOUSE_CURVE_MODE',
-  exclusive_max: false,
-  exclusive_min: false,
-  feature: null,
-  group: 'house_curve',
-  max: null,
-  min: null,
-  nullable: false,
-  options: ['off', 'advise', 'on'],
-  preset_default: false,
-  read_only: false,
-  soft_max: null,
-  soft_min: null,
-  step: null,
-  tier: 'basic',
-  type: 'enum',
-  unit: null,
-} as const;
-
-const NUMBER_DEF = { ...MODE_FIELD_DEF, type: 'number', options: undefined, step: 0.1 } as const;
-
-const FIELD_DEFS: Record<string, Record<string, unknown>> = {
-  control_house_curve_mode: MODE_FIELD_DEF,
-  control_house_curve_h_w_per_k: {
-    ...NUMBER_DEF,
-    tier: 'expert',
-    read_only: true,
-    editable: false,
-    unit: 'W/K',
-    display: 'W/K',
-  },
-  control_house_curve_g_w: {
-    ...NUMBER_DEF,
-    tier: 'expert',
-    read_only: true,
-    editable: false,
-    unit: 'W',
-    display: 'W',
-  },
-  control_house_curve_sun_w_per_wm2: {
-    ...NUMBER_DEF,
-    tier: 'expert',
-    read_only: true,
-    editable: false,
-  },
-  control_house_curve_k_s_w_per_k: {
-    ...NUMBER_DEF,
-    tier: 'expert',
-    read_only: true,
-    editable: false,
-    unit: 'W/K',
-    display: 'W/K',
-  },
-  control_house_curve_c_full_k: {
-    ...NUMBER_DEF,
-    tier: 'expert',
-    read_only: true,
-    editable: false,
-    unit: 'K',
-    display: 'K',
-  },
-  control_house_curve_c_cycle_k: {
-    ...NUMBER_DEF,
-    tier: 'expert',
-    read_only: true,
-    editable: false,
-    unit: 'K',
-    display: 'K',
-  },
-  control_house_curve_q_full_w: {
-    ...NUMBER_DEF,
-    tier: 'expert',
-    read_only: true,
-    editable: false,
-    unit: 'W',
-    display: 'W',
-  },
-  control_house_curve_candidate_id: {
-    ...MODE_FIELD_DEF,
-    type: 'string',
-    options: undefined,
-    nullable: true,
-    tier: 'expert',
-    read_only: true,
-    editable: false,
-  },
-  control_house_curve_max_deviation_k: {
-    ...NUMBER_DEF,
-    tier: 'advanced',
-    unit: 'K',
-    display: 'K',
-    min: 0.5,
-    max: 6,
-    soft_max: 4,
-  },
-  control_house_curve_integral_limit_k: {
-    ...NUMBER_DEF,
-    tier: 'advanced',
-    unit: 'K',
-    display: 'K',
-    min: 0,
-    max: 3,
-    soft_max: null,
-  },
-  control_house_curve_use_sun: {
-    ...MODE_FIELD_DEF,
-    type: 'boolean',
-    options: undefined,
-    tier: 'advanced',
-  },
-};
-
-const FIELD_DEFAULTS: Record<string, unknown> = {
-  control_house_curve_mode: 'off',
-  control_house_curve_h_w_per_k: APPROVED.h_w_per_k,
-  control_house_curve_g_w: APPROVED.g_w,
-  control_house_curve_sun_w_per_wm2: APPROVED.sun_w_per_wm2,
-  control_house_curve_k_s_w_per_k: APPROVED.k_s_w_per_k,
-  control_house_curve_c_full_k: APPROVED.c_full_k,
-  control_house_curve_c_cycle_k: APPROVED.c_cycle_k,
-  control_house_curve_q_full_w: APPROVED.q_full_w,
-  control_house_curve_candidate_id: null,
-  control_house_curve_max_deviation_k: 3,
-  control_house_curve_integral_limit_k: 1.5,
-  control_house_curve_use_sun: false,
-};
-
 /**
- * The schema with the house-curve fields and group added (the checked-in fixture predates them).
+ * The sun feed-forward is locked until its evaluation, as in the service
+ * (`house_curve_sun_locked`): the mock's configuration apply refuses
+ * `control_house_curve_use_sun: true` while this holds.
  */
-export function withHouseCurveSchema(schema: ConfigSchema): ConfigSchema {
-  const fields = { ...schema.fields, ...FIELD_DEFS } as unknown as ConfigSchema['fields'];
-  const groups = [
-    ...schema.groups,
-    { id: 'house_curve', fields: Object.keys(FIELD_DEFS) },
-  ] as unknown as ConfigSchema['groups'];
-  return { ...schema, fields, groups };
-}
-
-/**
- * The config document with the house-curve fields at their defaults.
- */
-export function withHouseCurveConfig(doc: ConfigDoc): ConfigDoc {
-  const fields: Record<string, ConfigField> = { ...doc.fields };
-  for (const [id, value] of Object.entries(FIELD_DEFAULTS)) {
-    if (fields[id] === undefined)
-      fields[id] = {
-        value,
-        source: 'default',
-        locked: false,
-        stored: null,
-        default: value,
-      } as ConfigField;
-  }
-  return { ...doc, fields };
-}
+export const HOUSE_CURVE_SUN_LOCKED = true;
 
 /**
  * The scenario's mode as the configuration default, unless the browser stored one.
@@ -549,30 +498,59 @@ export function withHouseCurveMode(
 }
 
 /**
- * A decision with the house-curve keys in its controller state, as the service records them in
- * modes `advise` and `on` (and a fallback reason while the forecast is stale).
+ * A decision with the house-curve keys in its controller state, as the controller records them
+ * in modes `advise` and `on` (`house_curve_entries` of the core): every input of the term, so a
+ * replay reproduces it. Without approved parameters the record names the fallback (`no_params`);
+ * with a stale forecast the outside temperature is the measured one
+ * (`outside_effective_reason: forecast_stale`, `house_curve_outside_source: measured`).
  */
 export function withHouseCurveDecision(
   decision: Decision,
   scenario: HouseCurveScenario | undefined,
   mode: HouseCurveMode,
   gap: { control_gap?: string; integral_reset_k?: number } = {},
+  key = '',
+  at = Date.now(),
 ): Decision {
   const record = decision.record;
   if (!record) return decision;
   const extra: Record<string, string | number | boolean | null> = { ...gap };
   if (scenario && mode !== 'off') {
-    const parts = houseCurveWater(APPROVED, TARGET_C, OUTSIDE_NOW_C - 0.6, 80);
-    extra['house_curve_mode'] = mode;
-    if (scenario === 'fallback-stale-forecast') extra['house_curve_fallback'] = 'forecast_stale';
-    else {
-      extra['house_curve_c'] = round(parts.water);
-      extra['house_curve_target_c'] = TARGET_C;
-      extra['house_curve_outside_c'] = OUTSIDE_NOW_C - 0.6;
-      extra['house_curve_outside_source'] = 'forecast';
-      extra['house_curve_sun_wm2'] = 80;
-      extra['house_curve_q_w'] = Math.round(parts.q);
-    }
+    const active = slotsOf(key, scenario).active;
+    const stale = scenario === 'fallback-stale-forecast';
+    const outside = stale ? OUTSIDE_NOW_C : OUTSIDE_NOW_C - 0.6;
+    const parts = active ? houseCurveWater(active, TARGET_C, outside, SUN_NOW_WM2) : null;
+    const ks = active ? effectiveEmitter(active) : null;
+    const flow = active?.flow_lpm ?? null;
+    Object.assign(extra, {
+      outside_effective_c: outside,
+      outside_effective_source: stale ? 'measured' : 'forecast',
+      outside_effective_reason: stale ? 'forecast_stale' : null,
+      outside_effective_bias_k: BIAS_K,
+      house_curve_mode: mode,
+      house_curve_applied: mode === 'on' && parts !== null,
+      house_curve_fallback: parts === null ? 'no_params' : null,
+      house_curve_c: parts ? round(parts.water, 2) : null,
+      house_curve_water_c: parts ? round(TARGET_C + parts.floor + parts.cycling, 2) : null,
+      house_curve_clamp: parts?.clamp ?? null,
+      house_curve_configured_c: parts ? round(configuredCurve(outside), 2) : null,
+      house_curve_target_c: TARGET_C,
+      house_curve_room_target_c: TARGET_C,
+      house_curve_outside_c: outside,
+      house_curve_outside_source: stale ? 'measured' : 'forecast',
+      house_curve_forecast_issued_ts: Math.floor(at / 1000) - (stale ? 9 * 3600 : 1800),
+      house_curve_sun_wm2: SUN_NOW_WM2,
+      house_curve_q_w: parts ? Math.round(parts.q) : null,
+      house_curve_sun_w: parts ? 0 : null,
+      house_curve_flow_lpm: flow,
+      house_curve_flow_source: flow === null ? null : 'live',
+      house_curve_flow_w_per_k:
+        flow === null || !parts ? null : round((flow / 60) * WATER_J_PER_L_K, 1),
+      house_curve_k_s_w_per_k: ks === null || !parts ? null : round(ks, 1),
+      house_curve_floor_k: parts ? round(parts.floor, 2) : null,
+      house_curve_cycling_k: parts ? round(parts.cycling, 2) : null,
+      house_curve_candidate_id: active?.candidate_id ?? null,
+    });
   }
   if (Object.keys(extra).length === 0) return decision;
   return {

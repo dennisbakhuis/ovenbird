@@ -925,6 +925,8 @@ export function mockApi(): Plugin {
             ? { integral_reset_k: -2.4 }
             : {}),
         },
+        key,
+        ms,
       );
     const pumpWater = () => pumpWaterOf(decisionAt, now);
     const envelopeFacts = () =>
@@ -1427,8 +1429,12 @@ export function mockApi(): Plugin {
         return send({ detail: 'by must be month, year or season' }, 422);
       return send(makePeriods(by, now, scenario.periods === 'grid'));
     }
-    if (path.endsWith('/api/v1/insight/house-curve/forecast'))
-      return send(makeHouseCurveForecast(now, scenario['house-curve'] ?? 'off'));
+    if (path.endsWith('/api/v1/insight/house-curve/forecast')) {
+      const hours = Number(param('hours') ?? 48);
+      if (!Number.isInteger(hours) || hours < 1 || hours > 72)
+        return send({ detail: 'hours must be 1 to 72' }, 422);
+      return send(makeHouseCurveForecast(now, scenario['house-curve'] ?? 'off', hours, key));
+    }
     if (path.endsWith('/api/v1/insight/house-curve'))
       return send(makeHouseCurve(now, scenario['house-curve'] ?? 'off', houseCurveMode(), key));
     if (path.endsWith('/api/v1/insight/basics')) {

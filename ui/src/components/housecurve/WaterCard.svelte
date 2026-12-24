@@ -10,7 +10,7 @@
   import { SERIES } from '$components/charts/palette';
   import { formatNum } from '$lib/core/chartSummary';
   import { settings, t } from '$lib/core/settings.svelte';
-  import { curveSegments } from '$lib/housecurve/housecurve';
+  import { bandOf, curveSegments, pairs } from '$lib/housecurve/housecurve';
   import type { HouseCurveInsight } from '$lib/housecurve/types';
   import Card from '$ui/Card.svelte';
   import Why from '$ui/Why.svelte';
@@ -19,8 +19,13 @@
 
   const lang = $derived(settings.language);
   const curves = $derived(data.curves);
-  const range = $derived(curves.measured_range);
-  const line = (id: string, label: string, color: string, values: number[] | null): XYLine[] =>
+  const range = $derived(bandOf(curves.measured_range));
+  const line = (
+    id: string,
+    label: string,
+    color: string,
+    values: (number | null)[] | null,
+  ): XYLine[] =>
     values
       ? [
           {
@@ -46,14 +51,8 @@
             id: 'candidate-band',
             label: t('hcCurveBand'),
             color: SERIES.heat,
-            upper: curves.outside_c.map((x, i): [number, number] => [
-              x,
-              (curves.candidate_high as number[])[i] as number,
-            ]),
-            lower: curves.outside_c.map((x, i): [number, number] => [
-              x,
-              (curves.candidate_low as number[])[i] as number,
-            ]),
+            upper: pairs(curves.outside_c, curves.candidate_high),
+            lower: pairs(curves.outside_c, curves.candidate_low),
           },
         ]
       : [],
@@ -89,20 +88,24 @@
     yLabel={t('hcYWater')}
     {lines}
     {bands}
-    rules={[
-      { x: range[0], label: t('hcMeasuredEdge') },
-      { x: range[1], label: t('hcMeasuredEdge') },
-    ]}
+    rules={range
+      ? [
+          { x: range[0], label: t('hcMeasuredEdge') },
+          { x: range[1], label: t('hcMeasuredEdge') },
+        ]
+      : []}
     {marker}
     digits={1}
     testid="hc-water-chart"
   />
-  <p class="note muted" data-testid="hc-water-note">
-    {t('hcWaterNote', {
-      low: formatNum(range[0], 0, lang),
-      high: formatNum(range[1], 0, lang),
-    })}
-  </p>
+  {#if range}
+    <p class="note muted" data-testid="hc-water-note">
+      {t('hcWaterNote', {
+        low: formatNum(range[0], 0, lang),
+        high: formatNum(range[1], 0, lang),
+      })}
+    </p>
+  {/if}
 </Card>
 
 <style>

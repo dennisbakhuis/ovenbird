@@ -24,16 +24,7 @@ export const housecurve = {
   hcStatus_fallback: 'fallback in use',
 
   hcWhyNot_no_params: 'No approved house curve yet.',
-  hcWhyNot_too_few_days: 'Not enough qualifying days yet (20 are needed).',
-  hcWhyNot_span_too_small: 'The days so far were all about equally cold (a 6 K spread is needed).',
-  hcWhyNot_k_not_credible: 'The floor figure is not credible yet.',
-  hcWhyNot_too_few_calibration_days:
-    'Too few days to calibrate the cycling correction (14 are needed).',
-  hcWhyNot_forecast_stale: 'The forecast is too old, so the measured outside temperature is used.',
-  hcWhyNot_forecast_disagrees:
-    'The forecast disagrees with the measurement, so the measurement is used.',
-  hcWhyNot_params_out_of_range:
-    'The approved figures are out of range, so the heating curve is used.',
+  hcWhyNot_params_out_of_range: 'The learned figures lie outside the range the controller accepts.',
   hcWhyNot_no_target: 'The room target is unknown, so the heating curve is used.',
   hcWhyNotTitle: 'Why nothing is offered or used',
   hcWhyNotNone: 'Nothing holds the house curve back.',
@@ -102,8 +93,6 @@ export const housecurve = {
   hcSource_other: 'other controller',
   hcExcluded_stove: 'wood stove',
   hcExcluded_away: 'away',
-  hcExcluded_dhw: 'tap water dominated',
-  hcExcluded_gap: 'data gap',
   hcExcluded_no_heating: 'hardly any heating',
 
   hcFloorTitle: 'Floor: water above the room for a heat output',
@@ -134,7 +123,6 @@ export const housecurve = {
     'Expected outside temperature, sun and the water temperature the house curve would ask.',
   hcFcWhy:
     'The controller looks ahead: it blends the forecast (corrected for the offset of your sensor) with the measured outside temperature, because the floor reacts slowly. The bottom panel is the expected water setpoint per hour; the line over the past hours is what was really sent.',
-  hcFcMeta: 'Forecast from {source}; your sensor reads {bias} K below it.',
   hcFcNext: 'Expected setpoint this hour: {c} °C.',
   hcFcEmpty: 'No forecast available, so there is no look ahead.',
   hcFcOutside: 'Outside',
@@ -145,7 +133,6 @@ export const housecurve = {
   hcFcMeasured: 'Measured',
   hcFcEffective: 'Used by the curve',
   hcFcCurveVsConfigured: 'House curve minus configured',
-  hcFcLeadLine: 'Forecast lead',
   hcFcExpected: 'Expected setpoint',
   hcFcActual: 'Sent',
 
@@ -165,7 +152,8 @@ export const housecurve = {
   hcNowFloor: 'Floor',
   hcNowFloorText: 'Water above the room for that heat.',
   hcNowCycling: 'Cycling extra',
-  hcNowCyclingText: 'More water for a pump that runs on and off at low load.',
+  hcNowCyclingText:
+    'The cycling calibration: a fixed part, plus more water at low load when the pump runs on and off.',
   hcNowHouseCurve: 'House curve',
   hcNowHouseCurveText: 'The heating curve gives {configured} °C.',
   hcNowClamp: 'Limit',
@@ -174,17 +162,12 @@ export const housecurve = {
   hcNowRoomPiText: 'What the room feedback adds or takes away.',
   hcNowSetpoint: 'Setpoint',
   hcNowSetpointText: 'What ovenbird asks of the pump (house curve: {mode}).',
-  hcClamp_max_deviation: 'at most 3 K from the heating curve',
   hcClamp_safety_high: 'safety maximum',
   hcClamp_safety_low: 'safety minimum',
   hcOutsideSource_forecast: 'forecast blend',
   hcOutsideSource_measured: 'measured',
-  hcOutsideSource_filtered: 'filtered measurement',
-  hcOutsideSource_measured_fallback: 'measured (forecast not used)',
 
   houseCurveFallback_no_params: 'no approved house curve yet',
-  houseCurveFallback_params_out_of_range: 'the approved figures are out of range',
-  houseCurveFallback_forecast_stale: 'the forecast is too old',
   houseCurveFallback_no_target: 'the room target is unknown',
   fact_house_curve:
     'The house curve sets the water to {water} °C: target {target} °C, expected outside {outside} °C ({source}), sun {sun} W/m², heat needed {loss} W.',
@@ -197,20 +180,15 @@ export const housecurve = {
   controlGap_shadow: 'Shadow, another controller writes the pump',
   controlGap_off: 'control is off',
   controlGap_paused: 'paused',
-  controlGap_released: 'handed back to the pump',
-  controlGap_releasing: 'handing back to the pump',
-  controlGap_refused: 'a command was refused',
-  controlGap_config_reset: 'settings were reset',
+  controlGap_refused: 'a safety check refused control',
   hcSourceBadge_prior: 'starting value from the analysis',
   hcSourceBadge_fit_other_controller: 'learned while another controller was in charge',
   hcSourceBadge_fit_ovenbird: 'learned from ovenbird’s own control',
   hcSourcesNone: 'No source information.',
   hcParam_h: 'heat loss',
   hcParam_g: 'free heat',
-  hcParam_a: 'sun effect',
   hcParam_sun: 'sun effect',
   hcParam_k: 'emitter',
-  hcParam_k_s: 'floor figure',
   hcParam_c_full: 'full-load correction',
   hcParam_c_cycle: 'cycling extra',
   hcParam_q_full: 'full-load heat',
@@ -218,42 +196,50 @@ export const housecurve = {
   controlGap_hold: 'a hold is active',
   controlGap_budget: 'the command budget is used up',
   controlGap_no_adapter: 'no pump connection',
-  'cfg.control_house_curve_mode.label': 'House curve mode',
-  'cfg.control_house_curve_mode.help':
-    'Whether the house curve is used: off, advise only (shown next to every decision) or on.',
-  'cfg.control_house_curve_h_w_per_k.label': 'House heat loss (H)',
-  'cfg.control_house_curve_h_w_per_k.help':
-    'Approved heat loss of the house in watts per kelvin. Set by approving a candidate.',
-  'cfg.control_house_curve_g_w.label': 'Free heat (G)',
-  'cfg.control_house_curve_g_w.help':
-    'Approved free heat from people and appliances in watts. Set by approving a candidate.',
-  'cfg.control_house_curve_sun_w_per_wm2.label': 'Sun gain',
-  'cfg.control_house_curve_sun_w_per_wm2.help':
-    'Approved heat gain in watts per W/m² of irradiance. Set by approving a candidate.',
-  'cfg.control_house_curve_k_s_w_per_k.label': 'Floor figure (K_s)',
-  'cfg.control_house_curve_k_s_w_per_k.help':
-    'Approved heat delivered per kelvin of water above the room, in watts per kelvin. Set by approving a candidate.',
-  'cfg.control_house_curve_c_full_k.label': 'Correction at full load',
-  'cfg.control_house_curve_c_full_k.help':
-    'Approved extra water temperature at full load, in kelvin.',
-  'cfg.control_house_curve_c_cycle_k.label': 'Cycling extra',
-  'cfg.control_house_curve_c_cycle_k.help':
-    'Approved extra water temperature at low load, when the pump cycles, in kelvin.',
-  'cfg.control_house_curve_q_full_w.label': 'Full-load heat',
-  'cfg.control_house_curve_q_full_w.help':
-    'The heat above which the pump no longer cycles, in watts.',
-  'cfg.control_house_curve_candidate_id.label': 'Approved candidate',
-  'cfg.control_house_curve_candidate_id.help': 'The candidate the approved figures came from.',
-  'cfg.control_house_curve_max_deviation_k.label': 'Largest difference from the heating curve',
-  'cfg.control_house_curve_max_deviation_k.help':
-    'The house curve may differ at most this many kelvin from the configured heating curve.',
-  'cfg.control_house_curve_integral_limit_k.label': 'Room correction limit with the house curve',
-  'cfg.control_house_curve_integral_limit_k.help':
-    'The largest correction in kelvin the room feedback may build up while the house curve is in use.',
-  'cfg.control_house_curve_use_sun.label': 'Use the sun forecast',
-  'cfg.control_house_curve_use_sun.help':
-    'Lets the expected sun lower the water temperature ahead of time. Locked until it has passed its evaluation.',
-  'cfg.control_house_curve_mode.opt.off': 'Off',
-  'cfg.control_house_curve_mode.opt.advise': 'Advise only',
-  'cfg.control_house_curve_mode.opt.on': 'On',
+  hcWhyNot_collecting: 'Still collecting days: there is not enough to fit yet.',
+  hcWhyNot_few_days: 'Not enough qualifying days yet (20 are needed).',
+  hcWhyNot_narrow_span: 'The days so far were all about equally cold (a 6 K spread is needed).',
+  hcWhyNot_emitter_not_credible:
+    'The floor figure is not credible yet (about 100 heating hours on 7 days are needed).',
+  hcWhyNot_emitter_no_flow: 'No pump flow was recorded, so the floor figure cannot be used yet.',
+  hcWhyNot_few_calibration_days:
+    'Too few days to calibrate the cycling correction (14 are needed).',
+  hcWhyNot_no_approved_parameters:
+    'The mode is on, but no house curve has been approved yet, so the heating curve is used.',
+  hcWhyNot_invalid_params:
+    'The approved figures are incomplete or out of range, so the heating curve is used.',
+  hcWhyNot_fixed_water: 'Weather-dependent control is off, so the house curve is not used.',
+  hcWhyNot_no_outside: 'The outside temperature is unknown, so the heating curve is used.',
+  hcWhyNot_learner_not_run: 'The learner has not run yet; the first fit follows shortly.',
+  hcWhyNot_learner_timeout: 'The last fit took too long and was stopped; it runs again tonight.',
+  hcWhyNot_heat_loss_no_room_signal: 'No room sensor is set, so the heat loss cannot be learned.',
+  hcWhyNot_heat_loss_too_few_days: 'Not enough days for the heat loss yet.',
+  hcWhyNot_heat_loss_span_too_small:
+    'The outside temperature has not varied enough yet to learn the heat loss.',
+  hcWhyNot_heat_loss_too_uncertain: 'The heat loss is still too uncertain.',
+  hcWhyNot_heat_loss_slope_not_positive: 'The heat-loss fit does not look like a house yet.',
+  hcWhyNot_heat_loss_slope_implausible: 'The heat-loss fit gives an implausible figure.',
+  hcWhyNot_emitter_no_room_signal: 'No room sensor is set, so the floor figure cannot be learned.',
+  hcWhyNot_emitter_too_few_hours: 'Not enough heating hours for the floor figure yet.',
+  hcWhyNot_emitter_too_uncertain: 'The floor figure is still too uncertain.',
+  hcWhyNot_emitter_slope_not_positive: 'The floor fit does not look like a floor yet.',
+  hcWhyNot_emitter_slope_implausible: 'The floor fit gives an implausible figure.',
+  hcExcluded_hot_water: 'tap water dominated',
+  hcExcluded_no_data: 'data gap',
+  hcExcluded_low_coverage: 'too few readings',
+  hcExcluded_today: 'today, not over yet',
+  hcClamp_deviation_low: 'the largest difference below the heating curve',
+  hcClamp_deviation_high: 'the largest difference above the heating curve',
+  houseCurveFallback_invalid_params: 'the approved figures are incomplete or out of range',
+  houseCurveFallback_fixed_water: 'weather-dependent control is off',
+  houseCurveFallback_no_outside: 'the outside temperature is unknown',
+  controlGap_foreign_writer: 'another controller changed the pump setting, so ovenbird holds off',
+  hcFcSource_forecast: 'The forecast is fresh.',
+  hcFcSource_stale: 'The forecast is too old, so the measured outside temperature is used.',
+  hcFcSource_missing: 'There is no forecast, so the measured outside temperature is used.',
+  hcFcBiasBelow: 'Your sensor reads {bias} K below it.',
+  hcFcBiasAbove: 'Your sensor reads {bias} K above it.',
+  hcFcBiasNone: 'Your sensor and the forecast agree.',
+  hcParamsMore:
+    'Approved figures (expert): Approve and Roll back write them; change them by hand only when you know why',
 } as const;

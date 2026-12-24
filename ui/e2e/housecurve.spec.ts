@@ -104,13 +104,19 @@ test('advise mode says what the house curve would ask; the setpoint view shows t
   await expect(page.locator('[data-fact="house_curve_advise"]').first()).toContainText('would ask');
 });
 
-test('the fallback state names the stale forecast', async ({ page, context, baseURL }) => {
+test('a stale forecast falls back to the measured outside temperature', async ({
+  page,
+  context,
+  baseURL,
+}) => {
   await scenario(context, `house-curve:fallback-stale-forecast.${tag()}`, baseURL);
   await language(page, 'en');
   await page.goto('./#/insights/house-curve');
-  await expect(page.getByTestId('hc-why-not')).toContainText('forecast is too old');
+  await expect(page.getByTestId('hc-fc-source')).toHaveAttribute('data-source', 'stale');
+  await expect(page.getByTestId('hc-fc-meta')).toContainText('forecast is too old');
+  await expect(page.getByTestId('hc-now-table')).toContainText('measured');
   await page.goto('./#/insights/why');
-  await expect(page.locator('[data-fact="house_curve_fallback"]').first()).toBeVisible();
+  await expect(page.locator('[data-fact="house_curve"]').first()).toContainText('measured');
 });
 
 test('Shadow shows the control gap and the go-live reset as facts', async ({

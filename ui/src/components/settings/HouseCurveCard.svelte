@@ -19,7 +19,6 @@
   import SourceBadges from '$components/housecurve/SourceBadges.svelte';
   import FieldGroup from './FieldGroup.svelte';
   import { failureKind } from '$lib/core/api';
-  import { formatNum } from '$lib/core/chartSummary';
   import { actionKey, type ControlStore } from '$lib/core/control.svelte';
   import { draft } from '$lib/core/draft.svelte';
   import { role } from '$lib/core/role.svelte';
@@ -29,9 +28,11 @@
   import {
     approveHouseCurve,
     backtestSummary,
+    bandOf,
     candidateShiftAt,
     canApprove,
     canRollback,
+    numOr,
     refitHouseCurve,
     rollbackHouseCurve,
     shownParams,
@@ -52,6 +53,7 @@
   const LIMITS = [
     'control_house_curve_max_deviation_k',
     'control_house_curve_integral_limit_k',
+    'control_house_curve_target_rate_k_per_h',
     'control_house_curve_use_sun',
   ];
 
@@ -74,8 +76,23 @@
     'control_forecast_lead_max_disagreement_k',
     'control_forecast_lead_max_age_s',
     'control_forecast_lead_bias_window_h',
+    'control_forecast_lead_max_bias_k',
+  ];
+  const PARAMS = [
+    'control_house_curve_h_w_per_k',
+    'control_house_curve_g_w',
+    'control_house_curve_sun_w_per_wm2',
+    'control_house_curve_k_w_per_k',
+    'control_house_curve_flow_lpm',
+    'control_house_curve_flow_min_lpm',
+    'control_house_curve_flow_max_lpm',
+    'control_house_curve_c_full_k',
+    'control_house_curve_c_cycle_k',
+    'control_house_curve_q_full_w',
+    'control_house_curve_candidate_id',
   ];
   const leadIds = $derived(LEAD.filter((id) => schema.fields[id] !== undefined));
+  const paramIds = $derived(PARAMS.filter((id) => schema.fields[id] !== undefined));
   const limitIds = $derived(LIMITS.filter((id) => schema.fields[id] !== undefined));
   const shifts = $derived(
     data
@@ -97,7 +114,9 @@
   let busy = $state(false);
   let failure = $state<string | null>(null);
 
-  const num = (v: number, digits = 1) => formatNum(v, digits, lang);
+  const num = (v: number | null | undefined, digits = 1) => numOr(v, digits, lang);
+  const activeBand = $derived(bandOf(params?.bands.h));
+  const candidateBand = $derived(bandOf(candidate?.bands.h));
 
   async function run(action: 'approve' | 'rollback'): Promise<void> {
     if (!data) return;
@@ -193,9 +212,9 @@
         <p data-testid="hc-active">
           <strong>{t('hcActiveTitle')}</strong>
           {t('hcLossPerDegree', { h: num(wattsPerDegree(params) ?? 0, 0) })}
-          <span class="muted">
-            ({num(params.bands.h[0], 0)} – {num(params.bands.h[1], 0)})
-          </span>
+          {#if activeBand}
+            <span class="muted">({num(activeBand[0], 0)} – {num(activeBand[1], 0)})</span>
+          {/if}
         </p>
       {:else}
         <p class="muted" data-testid="hc-no-active">{t('hcNoActive')}</p>
@@ -210,13 +229,13 @@
           </p>
           <p data-testid="hc-candidate-loss">
             {t('hcLossPerDegree', { h: num(candidate.h_w_per_k, 0) })}
-            <span class="muted">
-              ({num(candidate.bands.h[0], 0)} – {num(candidate.bands.h[1], 0)})
-            </span>
+            {#if candidateBand}
+              <span class="muted">({num(candidateBand[0], 0)} – {num(candidateBand[1], 0)})</span>
+            {/if}
           </p>
           <p class="muted" data-testid="hc-candidate-days">
             {t('hcCandidateDays', {
-              days: candidate.days_used,
+              days: candidate.days_used ?? 0,
               span: num(candidate.span_k, 0),
               band: num(candidate.band_at_minus10_k, 1),
             })}
@@ -312,6 +331,17 @@
       testid="hc-lead"
     />
   {/if}
+  {#if settings.expert && paramIds.length > 0}
+    <FieldGroup
+      {schema}
+      {config}
+      groups={['house_curve']}
+      only={paramIds}
+      headings={false}
+      more={t('hcParamsMore')}
+      testid="hc-params"
+    />
+  {/if}
 </Card>
 
 {#if confirm && data}
@@ -324,7 +354,7 @@
       <p>
         {t('hcApproveText', {
           h: num(candidate.h_w_per_k, 0),
-          days: candidate.days_used,
+          days: candidate.days_used ?? 0,
         })}
       </p>
       {#if shifts.length > 0}

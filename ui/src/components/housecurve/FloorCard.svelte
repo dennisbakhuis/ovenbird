@@ -9,12 +9,11 @@
 <script lang="ts">
   import XYChart from '$components/charts/XYChart.svelte';
   import { SERIES } from '$components/charts/palette';
-  import { formatNum } from '$lib/core/chartSummary';
   import { settings, t } from '$lib/core/settings.svelte';
   import type { HouseCurveInsight } from '$lib/housecurve/types';
   import Card from '$ui/Card.svelte';
   import SourceBadges from './SourceBadges.svelte';
-  import { shownParams } from '$lib/housecurve/housecurve';
+  import { numOr, shownParams } from '$lib/housecurve/housecurve';
   import Why from '$ui/Why.svelte';
 
   let { data }: { data: HouseCurveInsight } = $props();
@@ -22,8 +21,11 @@
   const lang = $derived(settings.language);
   const floor = $derived(data.floor);
   const rows = $derived(floor.table);
-  const series = (pick: (r: (typeof rows)[number]) => number): [number, number][] =>
-    rows.map((r) => [r.heat_w, pick(r)]);
+  const series = (pick: (r: (typeof rows)[number]) => number | null): [number, number][] =>
+    rows.flatMap((r): [number, number][] => {
+      const y = pick(r);
+      return r.heat_w === null || y === null ? [] : [[r.heat_w, y]];
+    });
   const lines = $derived([
     {
       id: 'total',
@@ -35,7 +37,15 @@
       id: 'steady',
       label: t('hcFloorSteady'),
       color: SERIES.outlet,
-      segments: [{ points: series((r) => r.water_minus_room_k - r.cycling_k) }],
+      segments: [
+        {
+          points: series((r) =>
+            r.water_minus_room_k === null || r.cycling_k === null
+              ? null
+              : r.water_minus_room_k - r.cycling_k,
+          ),
+        },
+      ],
     },
     {
       id: 'cycling',
@@ -70,23 +80,23 @@
   <dl class="facts">
     <div data-testid="hc-floor-k">
       <dt>{t('hcFloorK')}</dt>
-      <dd>{formatNum(floor.k_w_per_k, 0, lang)} W/K</dd>
+      <dd>{numOr(floor.k_w_per_k, 0, lang)} W/K</dd>
     </div>
     <div data-testid="hc-floor-ks">
       <dt>{t('hcFloorKs')}</dt>
-      <dd>{formatNum(floor.k_s_w_per_k, 0, lang)} W/K</dd>
+      <dd>{numOr(floor.k_s_w_per_k, 0, lang)} W/K</dd>
     </div>
     <div data-testid="hc-floor-cfull">
       <dt>{t('hcFloorCFull')}</dt>
-      <dd>{formatNum(floor.c_full_k, 2, lang)} K</dd>
+      <dd>{numOr(floor.c_full_k, 2, lang)} K</dd>
     </div>
     <div data-testid="hc-floor-ccycle">
       <dt>{t('hcFloorCCycle')}</dt>
-      <dd>{formatNum(floor.c_cycle_k, 2, lang)} K</dd>
+      <dd>{numOr(floor.c_cycle_k, 2, lang)} K</dd>
     </div>
     <div data-testid="hc-floor-qfull">
       <dt>{t('hcFloorQFull')}</dt>
-      <dd>{formatNum(floor.q_full_w / 1000, 1, lang)} kW</dd>
+      <dd>{numOr(floor.q_full_w === null ? null : floor.q_full_w / 1000, 1, lang)} kW</dd>
     </div>
   </dl>
   {#if params}

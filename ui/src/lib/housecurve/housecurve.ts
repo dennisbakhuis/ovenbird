@@ -1,16 +1,48 @@
 import { ApiError, getJson, isMissing, postJson } from '$lib/core/api';
+import { formatNum } from '$lib/core/chartSummary';
+import type { Language } from '$lib/i18n';
 import type {
   BacktestDay,
   Band,
   ForecastHour,
+  HouseCurveActive,
   HouseCurveCandidate,
   HouseCurveCurves,
   HouseCurveForecast,
   HouseCurveInsight,
   HouseCurveParams,
+  HouseCurveRefit,
   LossDay,
   ParamSource,
 } from './types';
+
+/**
+ * A number for the page, "–" when the service has none.
+ */
+export function numOr(value: number | null | undefined, digits: number, lang: Language): string {
+  return value === null || value === undefined ? '–' : formatNum(value, digits, lang);
+}
+
+/**
+ * A `[low, high]` band from the service, null when it is missing or malformed.
+ */
+export function bandOf(value: number[] | null | undefined): Band | null {
+  if (!value || value.length !== 2) return null;
+  const [low, high] = value as [number, number];
+  return [low, high];
+}
+
+/**
+ * Pairs of x and y values with the null values left out, for a chart line.
+ */
+export function pairs(xs: (number | null)[], ys: (number | null)[]): [number, number][] {
+  const out: [number, number][] = [];
+  xs.forEach((x, i) => {
+    const y = ys[i];
+    if (x !== null && y !== null && y !== undefined) out.push([x, y]);
+  });
+  return out;
+}
 
 export type HouseCurveResult = { kind: 'ok'; data: HouseCurveInsight } | { kind: 'missing' };
 
@@ -47,15 +79,15 @@ export async function fetchHouseCurveForecast(
 }
 
 export const approveHouseCurve = (candidateId: string) =>
-  postJson<{ active: HouseCurveParams }>(APPROVE, { candidate_id: candidateId });
+  postJson<HouseCurveActive>(APPROVE, { candidate_id: candidateId });
 
-export const rollbackHouseCurve = () => postJson<{ active: HouseCurveParams }>(ROLLBACK, {});
+export const rollbackHouseCurve = () => postJson<HouseCurveActive>(ROLLBACK, {});
 
 /**
- * Ask for a new fit; the service answers 202 without a body and 429 within ten minutes of the
- * last request.
+ * Ask for a new fit; the service answers 202 with `{accepted, next_allowed_at}` and 429 within
+ * ten minutes of the last request.
  */
-export async function refitHouseCurve(): Promise<void> {
+export async function refitHouseCurve(): Promise<HouseCurveRefit> {
   const response = await fetch(REFIT, {
     method: 'POST',
     headers: {
@@ -66,6 +98,7 @@ export async function refitHouseCurve(): Promise<void> {
     body: '{}',
   });
   if (!response.ok) throw new ApiError(REFIT, response.status);
+  return (await response.json()) as HouseCurveRefit;
 }
 
 export type CurveView = 'collecting' | 'candidate' | 'approved' | 'fallback';
@@ -96,13 +129,13 @@ export interface CurveSegment {
 export function curveSegments(
   outside: number[],
   values: (number | null)[],
-  range: Band,
+  range: Band | null,
 ): CurveSegment[] {
   const segments: CurveSegment[] = [];
   outside.forEach((x, i) => {
     const y = values[i];
     if (y === null || y === undefined) return;
-    const extrapolated = x < range[0] || x > range[1];
+    const extrapolated = range !== null && (x < range[0] || x > range[1]);
     const last = segments.at(-1);
     if (last && last.extrapolated === extrapolated) {
       last.points.push([x, y]);
@@ -121,7 +154,7 @@ export function curveSegments(
  */
 export function valueAtOutside(
   curves: HouseCurveCurves,
-  values: number[],
+  values: (number | null)[],
   x: number,
 ): number | null {
   const grid = curves.outside_c;
@@ -130,8 +163,9 @@ export function valueAtOutside(
   if (upper <= 0) return values[0] ?? null;
   const x0 = grid[upper - 1] as number;
   const x1 = grid[upper] as number;
-  const y0 = values[upper - 1] as number;
-  const y1 = values[upper] as number;
+  const y0 = values[upper - 1];
+  const y1 = values[upper];
+  if (y0 === null || y0 === undefined || y1 === null || y1 === undefined) return null;
   return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
 }
 
@@ -180,7 +214,9 @@ export function backtestSummary(days: BacktestDay[]): BacktestSummary | null {
  * Watts per kelvin of heat loss in whole numbers, for "your house loses 362 W per degree".
  */
 export function wattsPerDegree(params: HouseCurveParams | null): number | null {
-  return params ? Math.round(params.h_w_per_k) : null;
+  return params?.h_w_per_k === null || params?.h_w_per_k === undefined
+    ? null
+    : Math.round(params.h_w_per_k);
 }
 
 /**

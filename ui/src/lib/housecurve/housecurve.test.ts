@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { houseCurveWater, makeHouseCurve } from '$mock/housecurve';
+import { initialConfigState, validate } from '$mock/config';
+import { makeDecision } from '$mock/decisions';
+import {
+  houseCurveWater,
+  makeHouseCurve,
+  makeHouseCurveForecast,
+  requestRefit,
+  withHouseCurveDecision,
+} from '$mock/housecurve';
 import {
   backtestSummary,
   candidateShiftAt,
@@ -90,8 +98,82 @@ describe('the contract formula in the mock', () => {
     expect(houseCurveWater(params, 21, 21).q).toBe(0);
     const cold = houseCurveWater(params, 21, -5);
     const mild = houseCurveWater(params, 21, 12);
-    expect(cold.cycling).toBe(0);
-    expect(mild.cycling).toBeGreaterThan(0);
+    expect(cold.cycling).toBe(params.c_full_k);
+    expect(mild.cycling).toBeGreaterThan(cold.cycling);
     expect(cold.water).toBeGreaterThan(mild.water);
+  });
+});
+
+const CORE_RECORD_KEYS = [
+  'house_curve_mode',
+  'house_curve_applied',
+  'house_curve_fallback',
+  'house_curve_c',
+  'house_curve_water_c',
+  'house_curve_clamp',
+  'house_curve_configured_c',
+  'house_curve_target_c',
+  'house_curve_room_target_c',
+  'house_curve_outside_c',
+  'house_curve_outside_source',
+  'house_curve_forecast_issued_ts',
+  'house_curve_sun_wm2',
+  'house_curve_q_w',
+  'house_curve_sun_w',
+  'house_curve_flow_lpm',
+  'house_curve_flow_source',
+  'house_curve_flow_w_per_k',
+  'house_curve_k_s_w_per_k',
+  'house_curve_floor_k',
+  'house_curve_cycling_k',
+  'house_curve_candidate_id',
+];
+
+describe('the mock mirrors the service', () => {
+  it('records the keys the controller writes (house_curve_entries)', () => {
+    const decision = withHouseCurveDecision(makeDecision(NOW, NOW), 'on', 'on', {}, 'g', NOW);
+    const keys = Object.keys(decision.record.controller_state).filter((k) =>
+      k.startsWith('house_curve_'),
+    );
+    expect(keys.sort()).toEqual([...CORE_RECORD_KEYS].sort());
+    expect(decision.record.controller_state['house_curve_applied']).toBe(true);
+  });
+
+  it('falls back without approved parameters and on a stale forecast uses the measured value', () => {
+    const none = withHouseCurveDecision(makeDecision(NOW, NOW), 'collecting', 'on', {}, 'h', NOW);
+    expect(none.record.controller_state['house_curve_fallback']).toBe('no_params');
+    const stale = withHouseCurveDecision(
+      makeDecision(NOW, NOW),
+      'fallback-stale-forecast',
+      'on',
+      {},
+      'h',
+      NOW,
+    );
+    expect(stale.record.controller_state['house_curve_outside_source']).toBe('measured');
+    expect(stale.record.controller_state['outside_effective_reason']).toBe('forecast_stale');
+    expect(makeHouseCurve(NOW, 'collecting', 'on', 'h').why_not).toContain(
+      'no_approved_parameters',
+    );
+  });
+
+  it('gives the forecast 24 hours back and the hours asked ahead', () => {
+    const body = makeHouseCurveForecast(NOW, 'on', 6, 'i');
+    expect(body.hours).toHaveLength(24 + 6);
+    expect(body.parameters).toBe('active');
+    expect(body.hours.filter((h) => Date.parse(h.at) <= NOW)).toHaveLength(24);
+    expect(makeHouseCurveForecast(NOW, 'collecting', 3, 'i').parameters).toBeNull();
+  });
+
+  it('answers a refit with its next allowed time, then 429', () => {
+    const first = requestRefit('j', NOW);
+    expect(first.status).toBe(202);
+    expect(first.body).toMatchObject({ accepted: true });
+    expect(requestRefit('j', NOW + 1000).status).toBe(429);
+  });
+
+  it('refuses the sun feed-forward while it is locked', () => {
+    const result = validate(initialConfigState(), { control_house_curve_use_sun: true });
+    expect(result.errors.map((e) => e.code)).toContain('house_curve_sun_locked');
   });
 });

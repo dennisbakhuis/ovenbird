@@ -630,6 +630,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/control/house-curve/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve
+     * @description ``POST control/house-curve/approve``: approve the pending candidate (compare-and-set).
+     */
+    post: operations['approve_api_v1_control_house_curve_approve_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/control/house-curve/refit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Refit
+     * @description ``POST control/house-curve/refit``: start a learner run that stores a candidate.
+     */
+    post: operations['refit_api_v1_control_house_curve_refit_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/control/house-curve/rollback': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Rollback
+     * @description ``POST control/house-curve/rollback``: back to the previously approved parameters.
+     */
+    post: operations['rollback_api_v1_control_house_curve_rollback_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/control/pause': {
     parameters: {
       query?: never;
@@ -1070,6 +1130,46 @@ export interface paths {
      * @description ``GET insight/daily``: the last ``days`` local days.
      */
     get: operations['daily_api_v1_insight_daily_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/insight/house-curve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * House Curve Get
+     * @description ``GET insight/house-curve``: the learned house curve, its parts and the candidates.
+     */
+    get: operations['house_curve_get_api_v1_insight_house_curve_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/insight/house-curve/forecast': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Forecast Get
+     * @description ``GET insight/house-curve/forecast``: the house curve hour by hour (24 h back, then ahead).
+     */
+    get: operations['forecast_get_api_v1_insight_house_curve_forecast_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -2842,6 +2942,188 @@ export interface components {
       /** @enum {string} */
       setting: 'auto' | 'on' | 'off';
       shown: boolean;
+    };
+    /** @description ``GET insight/house-curve``: the learned house curve and its parts. */
+    HouseCurve: {
+      active: components['schemas']['HouseCurveParams'] | null;
+      backtest: components['schemas']['HouseCurveBacktestDay'][];
+      candidate: components['schemas']['HouseCurveCandidate'] | null;
+      computed_at: string | null;
+      curves: components['schemas']['HouseCurveCurves'];
+      floor: components['schemas']['HouseCurveFloor'];
+      loss: components['schemas']['HouseCurveLoss'];
+      /** @enum {string} */
+      mode: 'off' | 'advise' | 'on';
+      now: components['schemas']['HouseCurveNow'];
+      previous: components['schemas']['HouseCurveParams'] | null;
+      /** @enum {string} */
+      status: 'collecting' | 'candidate' | 'approved' | 'fallback';
+      why_not: string[];
+    };
+    /** @description ``POST control/house-curve/approve`` and ``rollback``: the parameters now approved. */
+    HouseCurveActive: {
+      active: components['schemas']['HouseCurveParams'] | null;
+    };
+    /** @description What the curve would have asked on one day against the mean setpoint that held. */
+    HouseCurveBacktestDay: {
+      asked_c: number;
+      date: string;
+      error_k: number;
+      held_c: number;
+    };
+    /** @description 95 % bands ``[low, high]`` of the uncertain parameters (``null``: unknown). */
+    HouseCurveBands: {
+      c_cycle: number[] | null;
+      g: number[] | null;
+      h: number[] | null;
+      sun: number[] | null;
+    };
+    /** @description A learned candidate: its parameters plus the learner's summary. */
+    HouseCurveCandidate: {
+      approved_at: string | null;
+      approved_by: string | null;
+      band_at_minus10_k: number | null;
+      bands: components['schemas']['HouseCurveBands'];
+      c_cycle_k: number | null;
+      c_full_k: number | null;
+      candidate_id: string | null;
+      created_at: string;
+      credible: boolean;
+      days_used: number | null;
+      flow_lpm: number | null;
+      g_w: number | null;
+      h_w_per_k: number | null;
+      id: string;
+      k_w_per_k: number | null;
+      priors: string[];
+      q_full_w: number | null;
+      reasons: string[];
+      sources: {
+        [key: string]: 'prior' | 'fit_other_controller' | 'fit_ovenbird';
+      };
+      span_k: number | null;
+      /** @enum {string} */
+      status: 'pending' | 'approved' | 'superseded' | 'rejected';
+      sun_w_per_wm2: number | null;
+    };
+    /** @description Water temperature over outside temperature: configured, active and candidate. */
+    HouseCurveCurves: {
+      active: (number | null)[] | null;
+      candidate: (number | null)[] | null;
+      candidate_high: (number | null)[] | null;
+      candidate_low: (number | null)[] | null;
+      configured: (number | null)[];
+      measured_range: number[] | null;
+      outside_c: number[];
+    };
+    /** @description The floor figure and the cycling calibration. */
+    HouseCurveFloor: {
+      c_cycle_k: number | null;
+      c_full_k: number | null;
+      k_s_w_per_k: number | null;
+      k_w_per_k: number | null;
+      priors: string[];
+      q_full_w: number | null;
+      table: components['schemas']['HouseCurveFloorRow'][];
+    };
+    /** @description Supply over room at one heat, with the cycling lift in it. */
+    HouseCurveFloorRow: {
+      cycling_k: number | null;
+      heat_w: number | null;
+      water_minus_room_k: number | null;
+    };
+    /** @description ``GET insight/house-curve/forecast``: the house curve hour by hour. */
+    HouseCurveForecast: {
+      bias_k: number | null;
+      hours: components['schemas']['HouseCurveForecastHour'][];
+      parameters: ('active' | 'candidate') | null;
+      /** @enum {string} */
+      source: 'forecast' | 'stale' | 'missing';
+    };
+    /** @description One hour of the forecast house curve. */
+    HouseCurveForecastHour: {
+      actual_setpoint_c: number | null;
+      at: string;
+      configured_curve_c: number | null;
+      correction_k: number | null;
+      expected_setpoint_c: number | null;
+      house_curve_c: number | null;
+      outside_effective_c: number | null;
+      outside_forecast_c: number | null;
+      outside_measured_c: number | null;
+      q_w: number | null;
+      sun_wm2: number | null;
+    };
+    /** @description The heat loss: the daily points, the line and today. */
+    HouseCurveLoss: {
+      line: components['schemas']['HouseCurveLossLine'] | null;
+      points: components['schemas']['HouseCurveLossPoint'][];
+      today: components['schemas']['HouseCurveLossToday'] | null;
+    };
+    /** @description The fitted heat loss over outside temperature with its band. */
+    HouseCurveLossLine: {
+      high_w: (number | null)[];
+      loss_w: (number | null)[];
+      low_w: (number | null)[];
+      outside_c: number[];
+    };
+    /** @description One local day of the heat-loss fit. */
+    HouseCurveLossPoint: {
+      date: string;
+      excluded:
+        | ('low_coverage' | 'stove' | 'away' | 'no_heating' | 'hot_water' | 'no_data' | 'today')
+        | null;
+      heat_w: number | null;
+      outside_c: number | null;
+      room_c: number | null;
+      /** @enum {string} */
+      source: 'shadow' | 'ovenbird' | 'other';
+      sun_wm2: number | null;
+    };
+    /** @description The loss at today's outside temperature. */
+    HouseCurveLossToday: {
+      loss_w: number | null;
+      outside_c: number | null;
+    };
+    /** @description The house curve's parts at the latest decision. */
+    HouseCurveNow: {
+      clamp: ('deviation_low' | 'deviation_high' | 'safety_low' | 'safety_high') | null;
+      configured_curve_c: number | null;
+      cycling_k: number | null;
+      floor_k: number | null;
+      house_curve_c: number | null;
+      outside_effective_c: number | null;
+      outside_measured_c: number | null;
+      outside_source: string;
+      q_w: number | null;
+      room_pi_k: number | null;
+      setpoint_c: number | null;
+      sun_wm2: number | null;
+      target_c: number | null;
+    };
+    /** @description The parameters of a house curve, where each comes from and their bands. */
+    HouseCurveParams: {
+      approved_at: string | null;
+      approved_by: string | null;
+      bands: components['schemas']['HouseCurveBands'];
+      c_cycle_k: number | null;
+      c_full_k: number | null;
+      candidate_id: string | null;
+      flow_lpm: number | null;
+      g_w: number | null;
+      h_w_per_k: number | null;
+      k_w_per_k: number | null;
+      priors: string[];
+      q_full_w: number | null;
+      sources: {
+        [key: string]: 'prior' | 'fit_other_controller' | 'fit_ovenbird';
+      };
+      sun_w_per_wm2: number | null;
+    };
+    /** @description ``POST control/house-curve/refit``: the run started. */
+    HouseCurveRefit: {
+      accepted: boolean;
+      next_allowed_at: string;
     };
     HTTPValidationError: {
       detail?: components['schemas']['ValidationError'][];
@@ -5027,6 +5309,66 @@ export interface operations {
       };
     };
   };
+  approve_api_v1_control_house_curve_approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HouseCurveActive'];
+        };
+      };
+    };
+  };
+  refit_api_v1_control_house_curve_refit_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HouseCurveRefit'];
+        };
+      };
+    };
+  };
+  rollback_api_v1_control_house_curve_rollback_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HouseCurveActive'];
+        };
+      };
+    };
+  };
   pause_api_v1_control_pause_post: {
     parameters: {
       query?: never;
@@ -5624,6 +5966,57 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['InsightDaily'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  house_curve_get_api_v1_insight_house_curve_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HouseCurve'];
+        };
+      };
+    };
+  };
+  forecast_get_api_v1_insight_house_curve_forecast_get: {
+    parameters: {
+      query?: {
+        hours?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HouseCurveForecast'];
         };
       };
       /** @description Validation Error */
