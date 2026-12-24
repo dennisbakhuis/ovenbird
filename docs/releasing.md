@@ -35,6 +35,9 @@ jobs run in parallel):
 **Full tier**, `full (0/4)` to `full (3/4)`: `pytest -m "gate or full"` over four jobs, about
 5 minutes. It holds the day shift gate (`-m gate`, one test per scenario plus the defaults
 check) and the real-service comparison (`packages/harness/tests/test_compare.py`, `-m full`).
+`full (0/4)` also runs `make golden-advise-check`: every synthetic golden stream with the house
+curve in `advise` must give byte-identical decisions (about 2 minutes). `make ci-local-full`
+runs it next to the full-tier tests.
 
 The full tier runs:
 

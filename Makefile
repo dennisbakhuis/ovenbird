@@ -57,7 +57,7 @@ help:
 	@echo "Targets:"
 	@echo "  sync           Install all workspace packages and the dev group (uv sync --all-packages)."
 	@echo "  ci-local       The CI fast tier in Linux containers (Python, UI with Playwright, image smoke); run before every push."
-	@echo "  ci-local-full  ci-local plus the full tier (the day shift gate and the real-service comparison)."
+	@echo "  ci-local-full  ci-local plus the full tier (the day shift gate, the real-service comparison, golden-advise-check)."
 	@echo "  test           Run the full test suite."
 	@echo "  test-fast      Run the test suite without the tests marked slow."
 	@echo "  typecheck      Run mypy (strict) on packages and capture/src."
