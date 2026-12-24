@@ -19,6 +19,7 @@ export const GROUP_SECTION: Readonly<Record<string, SectionId>> = {
   pump: 'house',
   emitter: 'heating',
   curve: 'heating',
+  house_curve: 'heating',
   feedback: 'heating',
   dayshift: 'heating',
   house_curve: 'heating',

@@ -61,9 +61,11 @@ __all__ = [
     "OutsideBasis",
     "StoredForecast",
     "bias_min_hours",
+    "effective_entries",
     "effective_outside",
     "forecast_at",
     "forecast_bias",
+    "lead_outside",
     "outside_effective_state",
 ]
 
@@ -503,6 +505,70 @@ def _rounded(value: float | None) -> float | None:
     return None if value is None else round(value, STATE_DIGITS)
 
 
+def lead_outside(
+    config: ForecastLeadConfig,
+    forecast: StoredForecast | None,
+    now: datetime,
+    measured_filtered_c: float | None,
+) -> EffectiveOutside | None:
+    """Return the forecast-effective outside temperature of a tick (``None`` while off).
+
+    Parameters
+    ----------
+    config
+        The forecast-lead settings.
+    forecast
+        The stored forecast of the tick (``None``: none given, a ``no_forecast`` fallback).
+    now
+        The tick's wall time.
+    measured_filtered_c
+        The controller's filtered outside temperature.
+    """
+    if not config.enabled:
+        return None
+    given = forecast or StoredForecast()
+    return effective_outside(
+        given.hours,
+        now,
+        measured_filtered_c,
+        issued_ts=given.issued_ts,
+        lead_h=config.lead_h,
+        weight_now=config.weight_now,
+        max_disagreement_k=config.max_disagreement_k,
+        max_age_s=config.max_age_s,
+        measured_hours=given.measured_hours,
+        bias_window_h=config.bias_window_h,
+    )
+
+
+def effective_entries(result: EffectiveOutside | None) -> dict[str, float | int | str | None]:
+    """Return the decision-record entries of an effective outside temperature.
+
+    Parameters
+    ----------
+    result
+        The tick's effective outside temperature (``None``: the forecast lead is off).
+
+    Returns
+    -------
+    dict
+        Empty for ``None``; otherwise ``outside_effective_c``, ``_source``, ``_reason``,
+        ``_forecast_c`` (the corrected window mean), ``_hours``, ``_sun_wm2`` and
+        ``_bias_k``.
+    """
+    if result is None:
+        return {}
+    return {
+        "outside_effective_c": _rounded(result.value_c),
+        "outside_effective_source": result.source.value,
+        "outside_effective_reason": None if result.reason is None else result.reason.value,
+        "outside_effective_forecast_c": _rounded(result.forecast_mean_c),
+        "outside_effective_hours": result.hours_used,
+        "outside_effective_sun_wm2": _rounded(result.sun_wm2),
+        "outside_effective_bias_k": _rounded(result.bias_k),
+    }
+
+
 def outside_effective_state(
     config: ForecastLeadConfig,
     forecast: StoredForecast | None,
@@ -525,31 +591,7 @@ def outside_effective_state(
     Returns
     -------
     dict
-        Empty while the feature is off; otherwise ``outside_effective_c``, ``_source``,
-        ``_reason``, ``_forecast_c`` (the corrected window mean), ``_hours``,
-        ``_sun_wm2`` and ``_bias_k``.
+        Empty while the feature is off; otherwise the entries of
+        :func:`effective_entries`.
     """
-    if not config.enabled:
-        return {}
-    given = forecast or StoredForecast()
-    result = effective_outside(
-        given.hours,
-        now,
-        measured_filtered_c,
-        issued_ts=given.issued_ts,
-        lead_h=config.lead_h,
-        weight_now=config.weight_now,
-        max_disagreement_k=config.max_disagreement_k,
-        max_age_s=config.max_age_s,
-        measured_hours=given.measured_hours,
-        bias_window_h=config.bias_window_h,
-    )
-    return {
-        "outside_effective_c": _rounded(result.value_c),
-        "outside_effective_source": result.source.value,
-        "outside_effective_reason": None if result.reason is None else result.reason.value,
-        "outside_effective_forecast_c": _rounded(result.forecast_mean_c),
-        "outside_effective_hours": result.hours_used,
-        "outside_effective_sun_wm2": _rounded(result.sun_wm2),
-        "outside_effective_bias_k": _rounded(result.bias_k),
-    }
+    return effective_entries(lead_outside(config, forecast, now, measured_filtered_c))

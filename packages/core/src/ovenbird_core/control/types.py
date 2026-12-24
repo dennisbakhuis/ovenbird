@@ -9,7 +9,7 @@ import math
 from dataclasses import dataclass
 from enum import StrEnum
 
-from ovenbird_core.control.forecast import StoredForecast
+from ovenbird_core.control.forecast import EffectiveOutside, StoredForecast
 from ovenbird_core.instant import Instant
 from ovenbird_core.readings import SignalId
 from ovenbird_core.store import Snapshot
@@ -343,6 +343,10 @@ class ControlInputs:
         An ``auto`` installation runs as ``shadow`` for a runtime reason (an operator
         pause, a configuration reset, a release of control): the go-live after it
         resets the integrator only once the gap lasted ``go_live_reset_after_s``.
+    outside_effective
+        A recorded forecast-effective outside temperature (replay rebuilds it from the
+        record): used instead of computing it from ``forecast`` (``None``: computed; a
+        recorded ``measured`` fallback takes this tick's filtered value).
     """
 
     now: Instant
@@ -356,6 +360,7 @@ class ControlInputs:
     power_command: PowerCommand = PowerCommand.NONE
     forecast: StoredForecast | None = None
     paused: bool = False
+    outside_effective: EffectiveOutside | None = None
 
 
 @dataclass(frozen=True, slots=True)

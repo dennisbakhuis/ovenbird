@@ -68,6 +68,8 @@ TIME_FIELDS: Final = frozenset(
         "room_untrusted_since",
         "schedule_checked_at",
         "uncontrolled_since",
+        "house_flow_at",
+        "house_target_at",
     }
 )
 POWER_FIELDS: Final = frozenset(
@@ -97,6 +99,10 @@ OPTIONAL_FIELDS: Final = (
             "schedule_sig",
             "uncontrolled_since",
             "uncontrolled_resets",
+            "house_flow_lpm",
+            "house_flow_at",
+            "house_target_c",
+            "house_target_at",
         }
     )
     | POWER_FIELDS

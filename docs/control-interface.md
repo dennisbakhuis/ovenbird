@@ -47,6 +47,9 @@ class ControlInputs:
                                      # temperature (control_forecast_lead_*, off by default)
     paused: bool = False             # an auto installation runs as shadow for a runtime reason
                                      # (pause, configuration reset, release of control)
+    outside_effective: EffectiveOutside | None = None  # a recorded forecast-effective
+                                     # outside temperature (replay): used instead of
+                                     # computing it from `forecast`
 ```
 
 The caller resolves the room sensor into a `RoomInput`, so the controller does not need to

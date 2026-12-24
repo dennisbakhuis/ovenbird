@@ -7,6 +7,7 @@ export const settings = {
   sectionChanges: '{n} unsaved changes in this section',
   group_house: 'Facts about the house',
   group_curve: 'Curve',
+  group_house_curve: 'House curve',
   group_room: 'Room sensor and target',
   group_feedback: 'Room correction',
   group_monitors: 'Monitors',

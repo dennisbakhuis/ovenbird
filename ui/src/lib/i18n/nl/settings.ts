@@ -9,6 +9,7 @@ export const settings: Record<keyof typeof en, string> = {
   sectionChanges: '{n} niet-opgeslagen wijzigingen in dit onderdeel',
   group_house: 'Gegevens over het huis',
   group_curve: 'Stooklijn',
+  group_house_curve: 'Huiscurve',
   group_room: 'Kamersensor en doel',
   group_feedback: 'Ruimtecorrectie',
   group_monitors: 'Bewaking',

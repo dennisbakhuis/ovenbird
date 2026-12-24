@@ -16,6 +16,7 @@ import ovenbird.stove.validation as stove_validation
 from ovenbird.config.validation.dayshift import dayshift_issues
 from ovenbird.config.validation.duty import duty_issues
 from ovenbird.config.validation.grid import grid_issues
+from ovenbird.config.validation.housecurve import house_curve_issues
 from ovenbird.config.validation.inputs import input_issues
 from ovenbird.config.validation.limits import limit_issues
 from ovenbird.config.validation.room import outside_issues, room_issues
@@ -37,7 +38,8 @@ def control_issues(settings: Settings) -> list[Issue]:
     supply]`` and the safety envelope, the integrator limit within the output
     limit, the start ramp inside the envelope, a complete weather location, the order of
     the day shift windows, the acknowledgement ``control_dayshift_use`` = ``on`` needs, the
-    time schedule's entries (:mod:`ovenbird.config.validation.schedule`) and finally the
+    time schedule's entries (:mod:`ovenbird.config.validation.schedule`), the house
+    curve's locked sun gain (:mod:`ovenbird.config.validation.housecurve`) and finally the
     controller's own checks on the merged configuration.
 
     Parameters
@@ -61,6 +63,7 @@ def control_issues(settings: Settings) -> list[Issue]:
         *weather_issues(settings),
         *dayshift_issues(settings),
         *schedule_issues(settings),
+        *house_curve_issues(settings),
     ]
     if issues:
         return issues

@@ -115,6 +115,8 @@ class RunConfig:
         Seed of the sensor noise.
     progress
         Log one line per simulated day.
+    settings
+        Further settings fields as ``(name, value)`` pairs (e.g. the house curve's).
     """
 
     start: datetime
@@ -130,6 +132,7 @@ class RunConfig:
     preroll_hours: float = 48.0
     seed: int = 0
     progress: bool = False
+    settings: tuple[tuple[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         """Validate the span."""
@@ -208,7 +211,7 @@ class FullRun:
     def __init__(self, config: RunConfig) -> None:
         self.config = config
         fresh_output(config.out)
-        self.settings = harness_settings(config.out, config.profile)
+        self.settings = harness_settings(config.out, config.profile, **dict(config.settings))
         check_intervals(self.settings.control_interval_s, self.settings.safety_interval_s)
         args = board_args(config)
         self.board: SimulatedHeishaMon = build_board(args)

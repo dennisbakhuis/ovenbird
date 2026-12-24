@@ -168,7 +168,21 @@ from ovenbird_core.control.config import (
     RoomFallbackConfig,
 )
 from ovenbird_core.control.curve import filter_outside
-from ovenbird_core.control.forecast import outside_effective_state
+from ovenbird_core.control.forecast import (
+    EffectiveOutside,
+    OutsideBasis,
+    effective_entries,
+    lead_outside,
+)
+from ovenbird_core.control.housecurve import (
+    HouseCurveMode,
+    HouseCurveStep,
+    house_curve_entries,
+    house_curve_step,
+    ramp_target,
+    room_pi,
+    track_flow,
+)
 from ovenbird_core.control.integrator import (
     control_gap,
     freezes,
@@ -257,8 +271,10 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     The issued setpoint, its change time (dwell timer), the run and filter state
     survive, so a new configuration moves the setpoint only through deadband and
     dwell (or a hard constraint). The integrator and its mark at the room
-    sensor's last proof of life are clamped to the new limits, and reset (the mark
-    forgotten) when the new configuration has no integral part; a disabled start ramp
+    sensor's last proof of life are clamped to the new limits (the house curve's
+    integral limit while it drives the curve term), and reset (the mark forgotten) when
+    the new configuration has no integral part; a configuration with the house curve
+    ``off`` forgets its live flow and its rate-limited target; a disabled start ramp
     ends a running ramp; a configuration without the room-sensor fallback forgets
     since when the room sensor is untrusted; a changed cross-check signal forgets the
     learned offset; a configuration without wood-stove mode ends an episode and
@@ -280,7 +296,7 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     OvenbirdState
         The state to continue with under ``new``.
     """
-    feedback = new.feedback
+    feedback = room_pi(new)
     proportional_only = feedback.ki_per_s == 0.0
     integral = 0.0 if proportional_only else feedback.clamp_integral(state.integral_k)
     mark = state.integral_at_life_k
@@ -313,6 +329,14 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
         )
     if new.schedule is None:
         carried = replace(carried, schedule_met=0, schedule_checked_at=None, schedule_sig=None)
+    if new.house_curve.mode is HouseCurveMode.OFF:
+        carried = replace(
+            carried,
+            house_flow_lpm=None,
+            house_flow_at=None,
+            house_target_c=None,
+            house_target_at=None,
+        )
     return carried
 
 
@@ -443,6 +467,7 @@ class _Observed:
     room: RoomInput | None
     refs: tuple[InputRef, ...]
     missing: tuple[str, ...]
+    flow: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -557,6 +582,9 @@ class _Tick:
     schedule: ScheduleStep | None = None
     schedule_shift: ScheduleShift | None = None
     stove_config: OvenbirdConfig | None = None
+    effective: EffectiveOutside | None = None
+    state: OvenbirdState = field(default_factory=OvenbirdState)
+    issued_ts: float | None = None
 
     @property
     def control_room(self) -> RoomInput | None:
@@ -638,6 +666,7 @@ class _Sum:
     floor: Floor
     pre_clamp: float
     pre_round: float
+    house: HouseCurveStep | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -779,6 +808,9 @@ class OvenbirdController:
             refs.append(_view_ref(snapshot, stove.reference))
         if self.config.outside is not None:
             refs.append(_view_ref(snapshot, self.config.outside.signal))
+        house = self.config.house_curve.mode is not HouseCurveMode.OFF
+        if house:
+            refs.append(_view_ref(snapshot, HeishaSignal.PUMP_FLOW))
         heartbeat = snapshot.heishamon
         refs.append(
             InputRef(STATS_SIGNAL, heartbeat.alive, heartbeat.heartbeat_age, heartbeat.alive)
@@ -801,6 +833,7 @@ class OvenbirdController:
             room=room,
             refs=tuple(refs),
             missing=tuple(str(signal) for signal, value in required if value is None),
+            flow=_fresh_number(snapshot.get(HeishaSignal.PUMP_FLOW)) if house else None,
         )
 
     def _track(
@@ -857,6 +890,12 @@ class OvenbirdController:
             )
             outside_at = now
         summer = self._track_summer(state, observed, now)
+        flow, flow_at = state.house_flow_lpm, state.house_flow_at
+        if self.config.house_curve.mode is not HouseCurveMode.OFF:
+            heating = (
+                observed.running is True and observed.defrost is False and observed.dhw is False
+            )
+            flow, flow_at = track_flow(flow, flow_at, observed.flow, now, heating=heating)
         power = self.config.power
         state = power_mode.track(
             state,
@@ -881,6 +920,8 @@ class OvenbirdController:
             summer_mean_at=summer[1],
             summer_mean_from=summer[2],
             summer_active=summer[3],
+            house_flow_lpm=flow,
+            house_flow_at=flow_at,
         )
 
     def _restarts_hold(
@@ -1026,11 +1067,7 @@ class OvenbirdController:
         """
         flat = state.as_flat()
         flat.update(extra or {})
-        flat.update(
-            outside_effective_state(
-                self.config.forecast_lead, inputs.forecast, inputs.now.wall, state.outside_filtered
-            )
-        )
+        flat.update(effective_entries(self._effective(inputs, state.outside_filtered)))
         return DecisionRecord(
             at=inputs.now,
             controller=self.name,
@@ -1266,6 +1303,10 @@ class OvenbirdController:
                 crosscheck_latched=tick.check.latched,
                 room_lost_at=tick.room_lost_at,
                 integral_at_life_k=at_life,
+                house_target_c=(
+                    state.house_target_c if total.house is None else total.house.target_c
+                ),
+                house_target_at=state.house_target_at if total.house is None else tick.now,
             ),
             tick.stove,
         )
@@ -1500,6 +1541,71 @@ class OvenbirdController:
                 replaced=room_override is not None,
             ),
             stove_config=None if stove_config is cfg else stove_config,
+            effective=self._effective(inputs, outside_f),
+            state=state,
+            issued_ts=None if inputs.forecast is None else inputs.forecast.issued_ts,
+        )
+
+    def _effective(
+        self, inputs: ControlInputs, measured_c: float | None
+    ) -> EffectiveOutside | None:
+        """Return the forecast-effective outside temperature of a tick (``None`` while off).
+
+        A recorded one in the inputs (a replay) is used as it is; a recorded ``measured``
+        fallback takes this tick's filtered value.
+
+        Parameters
+        ----------
+        inputs
+            Controller inputs of this tick (the forecast, a recorded effective value).
+        measured_c
+            The filtered outside temperature of this tick, in °C.
+        """
+        lead = self.config.forecast_lead
+        if not lead.enabled:
+            return None
+        given = inputs.outside_effective
+        if given is None:
+            return lead_outside(lead, inputs.forecast, inputs.now.wall, measured_c)
+        if given.source is OutsideBasis.MEASURED:
+            return replace(given, value_c=measured_c)
+        return given
+
+    def _house(self, tick: _Tick, target: float) -> HouseCurveStep | None:
+        """Return the house curve of this tick (``None`` while it is ``off``).
+
+        It follows the room target the PI works on and the forecast-effective outside
+        temperature while the forecast lead is on (else the filtered one).
+
+        Parameters
+        ----------
+        tick
+            What this tick sees (the filtered and the effective outside temperature).
+        target
+            The room target of this tick, in °C.
+        """
+        hc = self.config.house_curve
+        if hc.mode is HouseCurveMode.OFF:
+            return None
+        effective = tick.effective
+        outside, source = tick.outside_f, OutsideBasis.MEASURED.value
+        sun: float | None = None
+        if effective is not None and effective.value_c is not None:
+            outside, source = effective.value_c, effective.source.value
+            sun = effective.sun_wm2
+        state = tick.state
+        followed = ramp_target(
+            state.house_target_c, state.house_target_at, target, tick.now, hc.target_rate_k_per_h
+        )
+        return house_curve_step(
+            self.config,
+            followed,
+            outside,
+            outside_source=source,
+            sun_wm2=sun,
+            live_flow_lpm=state.house_flow_lpm,
+            room_target_c=target,
+            forecast_issued_ts=tick.issued_ts,
         )
 
     def _schedule(
@@ -1678,8 +1784,6 @@ class OvenbirdController:
         """
         cfg = self.config
         raw = tick.outside if tick.curve.value is None else tick.curve.value
-        curve_sp, curve = curve_term(cfg, tick.outside_f, raw, tick.curve.note)
-        terms: list[Term] = [curve]
         shift = tick.plan
         applied = shift is not None and shift.paused is None and tick.pi_room is not None
         plan_room = shift.offset_k if applied and shift is not None else 0.0
@@ -1696,6 +1800,9 @@ class OvenbirdController:
             else 0.0
         )
         target = cfg.comfort_room_c + scheduled_room + plan_room + manual_room
+        house = self._house(tick, target)
+        curve_sp, curve = curve_term(cfg, tick.outside_f, raw, tick.curve.note, house)
+        terms: list[Term] = [curve]
         feedback = room_feedback(
             cfg,
             state,
@@ -1796,6 +1903,7 @@ class OvenbirdController:
             floor=floor,
             pre_clamp=pre_clamp,
             pre_round=pre_round,
+            house=house,
         )
 
     def _setpoint(
@@ -2035,6 +2143,7 @@ class OvenbirdController:
         if cfg.ramp.restart:
             extra["ramp_relaxed_hz"] = cfg.ramp.threshold_hz(observed.outside)
         extra |= self._fallback_extra(tick)
+        extra |= house_curve_entries(total.house)
         if not cfg.weather_compensation:
             extra["base"] = "fixed"
         if cfg.outside is not None:
@@ -2085,6 +2194,11 @@ class OvenbirdController:
                 quiet_defrost=quiet_defrost,
                 not_in_control=gap is not None and pi_room is not None,
                 reset_from_k=reset_from,
+                house_outside_c=(
+                    total.house.outside_c
+                    if total.house is not None and total.house.applied
+                    else None
+                ),
             )
         )
         others = self._schedule_sentence(tick, inputs)

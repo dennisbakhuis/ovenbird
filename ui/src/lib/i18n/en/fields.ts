@@ -169,6 +169,57 @@ export const fields = {
   'cfg.weather_location_source.opt.ha_zone_home': 'Home Assistant home zone',
   'cfg.weather_location_source.opt.manual': 'Entered manually',
   'cfg.weather_location_source.opt.browser': 'This browser',
+  'cfg.control_house_curve_mode.label': 'House curve',
+  'cfg.control_house_curve_mode.help':
+    'A water temperature worked out from what ovenbird learned about your house: its heat loss, free heat and floor. Off: not used. Advise: worked out and shown next to every decision, without any effect. On: it replaces the heating curve while approved figures are set, never more than the allowed distance from your curve.',
+  'cfg.control_house_curve_mode.opt.off': 'Off',
+  'cfg.control_house_curve_mode.opt.advise': 'Advise',
+  'cfg.control_house_curve_mode.opt.on': 'On',
+  'cfg.control_house_curve_h_w_per_k.label': 'Heat loss',
+  'cfg.control_house_curve_h_w_per_k.help':
+    'Heat the house loses per degree between the room target and outside. Set by approving a house-curve analysis.',
+  'cfg.control_house_curve_g_w.label': 'Free heat',
+  'cfg.control_house_curve_g_w.help':
+    'Heat the house gets without the heating: people, appliances. Set by approving a house-curve analysis.',
+  'cfg.control_house_curve_sun_w_per_wm2.label': 'Sun gain',
+  'cfg.control_house_curve_sun_w_per_wm2.help':
+    'Heat from the sun per W/m² of sunshine, like an effective window area. Only used with the sun switched on.',
+  'cfg.control_house_curve_k_w_per_k.label': 'Floor output',
+  'cfg.control_house_curve_k_w_per_k.help':
+    'Heat the floor gives per degree of average water above the room. Set by approving a house-curve analysis.',
+  'cfg.control_house_curve_flow_lpm.label': 'Analysis flow',
+  'cfg.control_house_curve_flow_lpm.help':
+    'The water flow of the analysis. Used until ovenbird has measured the flow during a run; after that the measured flow counts.',
+  'cfg.control_house_curve_flow_min_lpm.label': 'Lowest flow used',
+  'cfg.control_house_curve_flow_min_lpm.help':
+    'A measured flow below this counts as this value when the floor output is worked out.',
+  'cfg.control_house_curve_flow_max_lpm.label': 'Highest flow used',
+  'cfg.control_house_curve_flow_max_lpm.help':
+    'A measured flow above this counts as this value when the floor output is worked out.',
+  'cfg.control_house_curve_c_full_k.label': 'Correction at full load',
+  'cfg.control_house_curve_c_full_k.help':
+    'Degrees added to the water when the house needs a lot of heat and the pump runs steadily.',
+  'cfg.control_house_curve_c_cycle_k.label': 'Extra correction at low load',
+  'cfg.control_house_curve_c_cycle_k.help':
+    'Degrees added on top when the house needs little heat and the pump starts and stops; it fades out towards full load.',
+  'cfg.control_house_curve_q_full_w.label': 'Full load from',
+  'cfg.control_house_curve_q_full_w.help':
+    'Heat demand from which the pump runs steadily and only the full-load correction applies.',
+  'cfg.control_house_curve_candidate_id.label': 'Approved analysis',
+  'cfg.control_house_curve_candidate_id.help':
+    'Which house-curve analysis the figures came from. For information only.',
+  'cfg.control_house_curve_max_deviation_k.label': 'Largest distance from the curve',
+  'cfg.control_house_curve_max_deviation_k.help':
+    'The house curve never asks more than this above or below your heating curve.',
+  'cfg.control_house_curve_integral_limit_k.label': 'Room correction memory while on',
+  'cfg.control_house_curve_integral_limit_k.help':
+    'While the house curve sets the water, the slow part of the room correction stays within this many degrees. The house curve carries the rest.',
+  'cfg.control_house_curve_target_rate_k_per_h.label': 'Target change speed',
+  'cfg.control_house_curve_target_rate_k_per_h.help':
+    'How fast a new room target reaches the house curve, in degrees per hour. The room correction reacts at once; the house curve follows gradually, as the floor does.',
+  'cfg.control_house_curve_use_sun.label': 'Use the sun',
+  'cfg.control_house_curve_use_sun.help':
+    'Take the forecast sunshine off the heat loss. Locked until it has been evaluated.',
   'cfg.control_forecast_lead_enabled.label': 'Expected outside temperature',
   'cfg.control_forecast_lead_enabled.help':
     'Work out the outside temperature to expect over the next hours: the measured value blended with the forecast. While on, every decision records it with its source; nothing steers on it yet. Off by default.',

@@ -27,6 +27,12 @@ from types import MappingProxyType
 from typing import Final
 
 from ovenbird_core.control.config import RoomSensorProfile
+from ovenbird_core.control.forecast import (
+    EffectiveOutside,
+    LeadFallback,
+    OutsideBasis,
+    StoredForecast,
+)
 from ovenbird_core.control.ovenbird import STATS_SIGNAL
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue
 from ovenbird_core.control.state import (
@@ -72,6 +78,8 @@ STATE_TIME_FIELDS: Final = frozenset(
         "power_on_at",
         "schedule_checked_at",
         "uncontrolled_since",
+        "house_flow_at",
+        "house_target_at",
     }
 )
 FLAT_NAMES: Final = MappingProxyType(
@@ -332,6 +340,50 @@ def replay_inputs(
         ),
         power_command=_power_command(record.controller_state.get("power_command")),
         paused=record.controller_state.get("control_gap") == ControlGap.PAUSED.value,
+        forecast=_recorded_forecast(record.controller_state),
+        outside_effective=recorded_effective(record.controller_state),
+    )
+
+
+def _recorded_forecast(state: Mapping[str, StateValue]) -> StoredForecast | None:
+    """Return a forecast carrying only the recorded issue time (``None`` without one)."""
+    issued = _float(state.get("house_curve_forecast_issued_ts"))
+    return None if issued is None else StoredForecast(issued_ts=issued)
+
+
+def recorded_effective(state: Mapping[str, StateValue]) -> EffectiveOutside | None:
+    """Return the forecast-effective outside temperature a record kept (``None``: none).
+
+    Built from the ``outside_effective_*`` entries; the house curve's full-precision
+    ``house_curve_outside_c`` and ``house_curve_sun_wm2`` replace the rounded value and
+    sun when present, so a replay reproduces the house curve exactly without the
+    forecast feed.
+
+    Parameters
+    ----------
+    state
+        A record's ``controller_state``.
+    """
+    source = state.get("outside_effective_source")
+    try:
+        basis = OutsideBasis(str(source))
+        raw_reason = state.get("outside_effective_reason")
+        reason = None if raw_reason is None else LeadFallback(str(raw_reason))
+    except ValueError:
+        return None
+    value = _float(state.get("outside_effective_c"))
+    sun = _float(state.get("outside_effective_sun_wm2"))
+    if state.get("house_curve_outside_source") == basis.value:
+        value = _float(state.get("house_curve_outside_c"))
+        sun = _float(state.get("house_curve_sun_wm2"))
+    return EffectiveOutside(
+        value,
+        basis,
+        reason,
+        forecast_mean_c=_float(state.get("outside_effective_forecast_c")),
+        hours_used=_int(state.get("outside_effective_hours")) or 0,
+        sun_wm2=sun,
+        bias_k=_float(state.get("outside_effective_bias_k")),
     )
 
 

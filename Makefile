@@ -305,13 +305,16 @@ fullrun-faults:
 fullrun-replay:
 	uv run python -m ovenbird_harness.validate $(ARGS)
 
-.PHONY: golden golden-check test-fixture ui-sim-fixtures
+.PHONY: golden golden-check golden-advise-check test-fixture ui-sim-fixtures
 
 golden:
 	uv run python -m ovenbird_harness.golden write
 
 golden-check:
 	uv run python -m ovenbird_harness.golden check
+
+golden-advise-check:
+	uv run python -m ovenbird_harness.golden check-advise
 
 test-fixture:
 	uv run python -m ovenbird_sim.heishamon.fixture

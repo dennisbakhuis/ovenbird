@@ -16,6 +16,10 @@ The state keeps since when ovenbird has not controlled (:func:`outside_control`)
 the first controlled tick after it (go-live, :func:`go_live`) the integrator starts
 at 0 after a configured ``shadow`` or ``off``, or after a pause or refusal of at
 least ``go_live_reset_after_s`` (6 h; 0 never resets). A shorter pause keeps it.
+
+**With the house curve.** While the house curve drives the curve term the integrator is
+clamped to the house curve's ``integral_limit_k`` instead of the feedback's own
+(:func:`~ovenbird_core.control.housecurve.room_pi`).
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ovenbird_core.control.config import OvenbirdConfig
+from ovenbird_core.control.housecurve import room_pi
 from ovenbird_core.control.notes import HARD_HIGH
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
 from ovenbird_core.control.stages import round_half_up
@@ -230,7 +235,7 @@ def integrate(
         The new integrator and ``frozen_by`` with ``anti_windup`` or
         ``room_authority`` appended when one of them stopped the integration.
     """
-    fb = cfg.feedback
+    fb = room_pi(cfg)
     error = feedback.error
     u_raw = feedback.u_raw
     frozen = list(frozen_by)
@@ -342,7 +347,7 @@ def rollback(
     """
     if defrost or dhw or stove or held or at_life is None or integral >= at_life:
         return integral, frozen_by
-    at_life = cfg.feedback.clamp_integral(at_life)
+    at_life = room_pi(cfg).clamp_integral(at_life)
     if integral >= at_life:
         return integral, frozen_by
     if lost:
