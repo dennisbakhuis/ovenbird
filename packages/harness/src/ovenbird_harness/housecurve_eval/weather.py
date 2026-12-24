@@ -119,7 +119,19 @@ class Scenario:
 
 
 def _spring(name: str, description: str, mean_c: float, sky: str, told: str) -> Scenario:
-    """Return a March scenario (longer days, stronger sun)."""
+    """Return a March scenario (longer days, stronger sun).
+
+    Parameters
+    ----------
+    name, description
+        The scenario's name and one-line description.
+    mean_c
+        Mean outside temperature, °C.
+    sky
+        The sky that is delivered.
+    told
+        The sky the forecast is told.
+    """
     return Scenario(
         name,
         description,
@@ -183,7 +195,19 @@ def _between(u: float, bounds: tuple[float, float]) -> float:
 
 
 def _peaks(scenario: Scenario, sky: str, rep: Replica, days: int) -> FloatArray:
-    """Return the peak irradiance of every day of a sky."""
+    """Return the peak irradiance of every day of a sky.
+
+    Parameters
+    ----------
+    scenario
+        The weather scenario (its clear and overcast peaks).
+    sky
+        Clear, overcast or mixed.
+    rep
+        The replica (its draws).
+    days
+        Number of days.
+    """
     peaks = np.zeros(days)
     for day in range(days):
         u = rep.u(SALT_CLEAR, day)
@@ -196,7 +220,19 @@ def _peaks(scenario: Scenario, sky: str, rep: Replica, days: int) -> FloatArray:
 
 
 def _sun(scenario: Scenario, hours: FloatArray, peaks: FloatArray, rep: Replica) -> FloatArray:
-    """Return the irradiance per tick: a half sine per day with the replica's timing."""
+    """Return the irradiance per tick: a half sine per day with the replica's timing.
+
+    Parameters
+    ----------
+    scenario
+        The weather scenario (sunrise and day length).
+    hours
+        Local hour of every tick.
+    peaks
+        Peak irradiance of every day, W/m².
+    rep
+        The replica (its timing draws).
+    """
     elapsed_day = np.floor(np.arange(hours.size) * TICK_S / DAY_S).astype(np.int64)
     shift = np.asarray([SUN_SHIFT_H * (2.0 * rep.u(SALT_SUN, d) - 1.0) for d in range(peaks.size)])
     start = scenario.sun_start_h + shift[elapsed_day]
@@ -206,7 +242,19 @@ def _sun(scenario: Scenario, hours: FloatArray, peaks: FloatArray, rep: Replica)
 
 
 def _outside(scenario: Scenario, rep: Replica, hours: FloatArray, days: int) -> FloatArray:
-    """Return the outside temperature per tick with the known front, without snaps."""
+    """Return the outside temperature per tick with the known front, without snaps.
+
+    Parameters
+    ----------
+    scenario
+        The weather scenario.
+    rep
+        The replica (its draws).
+    hours
+        Local hour of every tick.
+    days
+        Number of days.
+    """
     elapsed_h = np.arange(hours.size) * TICK_S / HOUR_S
     centres = DAY_H * (np.arange(days) + 0.5)
     swings = [_between(rep.u(SALT_SWING, d), scenario.swing_k) for d in range(days)]

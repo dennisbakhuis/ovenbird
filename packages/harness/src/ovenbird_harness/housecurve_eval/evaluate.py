@@ -394,6 +394,8 @@ class Options:
         The smoke run.
     screen_limit_k
         Also screen the wrong-parameter cells with this integral limit (``None``: no).
+    arms
+        Only the cells of these arms (``None``: every arm).
     """
 
     replicas: int = BASE_REPLICAS
@@ -402,6 +404,7 @@ class Options:
     workers: int | None = None
     quick: bool = False
     screen_limit_k: float | None = None
+    arms: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -436,7 +439,19 @@ class Evaluation:
 def _judge(
     cell: Cell, rows: Mapping[RunSpec, Mapping[str, float]], n: int, seed: int
 ) -> CellResult:
-    """Return the gate's checks of a cell on its first ``n`` replicas."""
+    """Return the gate's checks of a cell on its first ``n`` replicas.
+
+    Parameters
+    ----------
+    cell
+        The cell.
+    rows
+        KPI rows of every run so far.
+    n
+        Replicas to judge.
+    seed
+        Base seed.
+    """
     planned = [cell.spec(r, seed) for r in range(n)]
     with_arm = tuple(rows[s] for s in planned)
     without = tuple(rows[s.baseline] for s in planned)
@@ -450,7 +465,19 @@ def _simulate(
     progress: Callable[[int, int], None] | None,
     done: dict[RunSpec, dict[str, float]],
 ) -> list[CellResult]:
-    """Run and judge cells, with the one starts extension."""
+    """Run and judge cells, with the one starts extension.
+
+    Parameters
+    ----------
+    chosen
+        The cells.
+    options
+        Replicas, seed and workers.
+    progress
+        Called with ``(done, total)`` runs of each batch.
+    done
+        KPI rows of the runs so far; the new ones are added.
+    """
     first = [s for c in chosen for r in range(options.replicas) for s in (c.spec(r, options.seed),)]
     specs = first + [s.baseline for s in first]
     done |= run_all([s for s in specs if s not in done], options.workers, progress)
@@ -473,6 +500,11 @@ def _simulate(
     return judged
 
 
+def _wanted(cell: Cell, options: Options) -> bool:
+    """Whether the options select the cell's arm."""
+    return options.arms is None or cell.arm in options.arms
+
+
 def evaluate(options: Options, progress: Callable[[int, int], None] | None = None) -> Evaluation:
     """Fit the learner on the warm-ups, then simulate and judge every cell.
 
@@ -491,13 +523,16 @@ def evaluate(options: Options, progress: Callable[[int, int], None] | None = Non
     seeds = WARMUP_SEEDS[:1] if options.quick else WARMUP_SEEDS
     with ProcessPoolExecutor(max_workers=len(seeds)) as pool:
         found = tuple(pool.map(warmup, seeds))
-    chosen = cells(found[0], options.quick)
+    chosen = [c for c in cells(found[0], options.quick) if _wanted(c, options)]
     started = time.perf_counter()
     done: dict[RunSpec, dict[str, float]] = {}
     results = _simulate(chosen, options, progress, done)
     screened: list[CellResult] = []
     if options.screen_limit_k is not None:
-        screened = _simulate(screening(found[0], options.screen_limit_k), options, progress, done)
+        screening_cells = [
+            c for c in screening(found[0], options.screen_limit_k) if _wanted(c, options)
+        ]
+        screened = _simulate(screening_cells, options, progress, done)
     runtime = time.perf_counter() - started
     arms = sorted({c.arm for c in chosen if c.arm != runs.A})
     verdicts = {arm: arm_verdict(arm, [r for r in results if r.cell.arm == arm]) for arm in arms}
@@ -684,6 +719,7 @@ def as_json(ev: Evaluation) -> dict[str, Any]:
             "max_replicas": ev.options.max_replicas,
             "seed": ev.options.seed,
             "quick": ev.options.quick,
+            "arms": None if ev.options.arms is None else list(ev.options.arms),
         },
         "runtime_s": ev.runtime_s,
         "runs": ev.runs_count,

@@ -282,7 +282,15 @@ class Diagnostics:
     distance: list[float] = field(default_factory=list)
 
     def __call__(self, k: int, result: StepResult[Any]) -> None:
-        """Count one decision."""
+        """Count one decision.
+
+        Parameters
+        ----------
+        k
+            Tick index (unused).
+        result
+            The tick's step result.
+        """
         del k
         if result.decision.at.wall.timestamp() < self.kept_from:
             return

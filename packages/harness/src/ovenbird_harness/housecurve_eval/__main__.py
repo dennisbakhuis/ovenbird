@@ -16,6 +16,7 @@ from ovenbird_harness.housecurve_eval.evaluate import (
     Options,
     evaluate,
     verdict_lines,
+    with_options,
     write_outputs,
 )
 
@@ -36,11 +37,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         help="also screen the wrong-parameter cells with this house-curve integral limit",
     )
+    parser.add_argument("--arms", nargs="+", help="only the cells of these arms (e.g. C D)")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the evaluation; the status is 0 once the outputs are written."""
+    """Run the evaluation; the status is 0 once the outputs are written.
+
+    Parameters
+    ----------
+    argv
+        Command-line arguments (``None``: the process's own).
+    """
     args = build_parser().parse_args(argv)
     options = Options(seed=args.seed, workers=args.workers, quick=args.quick)
     if args.quick:
@@ -62,6 +70,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             options.quick,
             args.screen_integral_limit,
         )
+
+    if args.arms:
+        options = with_options(options, arms=tuple(args.arms))
 
     def progress(done: int, total: int) -> None:
         """Print every tenth of the runs of a batch."""
