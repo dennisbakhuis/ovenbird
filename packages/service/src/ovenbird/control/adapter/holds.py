@@ -17,6 +17,7 @@ from ovenbird.clock import iso_z
 from ovenbird.control.adapter.base import _Hold
 from ovenbird.control.adapter.envelope import EnvelopeMixin
 from ovenbird.control.adapter.model import (
+    FOREIGN_WRITER_HOLD,
     LOGGER,
     OPERATOR_WINDOW_S,
     CommandKind,
@@ -169,7 +170,7 @@ class HoldsMixin(EnvelopeMixin):
         now
             Current time.
         """
-        record, _ = self._plan_hold(now, "foreign writer")
+        record, _ = self._plan_hold(now, FOREIGN_WRITER_HOLD)
         held = view.held if view is not None else None
         since = now.wall - timedelta(seconds=held) if held is not None else now.wall
         return {
@@ -381,5 +382,5 @@ class HoldsMixin(EnvelopeMixin):
             )
             self._await(AlarmCode.FOREIGN_WRITER, kind, message, now, detail)
             self._verified.clear()
-            self._start_hold(now, "foreign writer")
+            self._start_hold(now, FOREIGN_WRITER_HOLD)
             return

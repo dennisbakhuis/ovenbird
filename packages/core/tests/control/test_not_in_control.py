@@ -37,11 +37,19 @@ AT_TARGET = PlantView(room=TARGET)
 
 
 def inputs_at(
-    t: float, plant: PlantView = WARM, *, mode: Mode = Mode.AUTO, paused: bool = False
+    t: float,
+    plant: PlantView = WARM,
+    *,
+    mode: Mode = Mode.AUTO,
+    paused: bool = False,
+    reason: ControlGap | None = None,
 ) -> ControlInputs:
-    """Return the synthetic inputs ``t`` seconds after the test epoch."""
+    """Return the synthetic inputs ``t`` seconds after the test epoch.
+
+    ``paused`` sets ``uncontrolled_reason`` ``paused``; ``reason`` any other one.
+    """
     base = synthetic_inputs(Instant.from_unix(T0 + t), plant, mode=mode)
-    return replace(base, paused=paused)
+    return replace(base, uncontrolled_reason=ControlGap.PAUSED if paused else reason)
 
 
 def step(
@@ -51,10 +59,11 @@ def step(
     *,
     mode: Mode = Mode.AUTO,
     paused: bool = False,
+    reason: ControlGap | None = None,
     controller: OvenbirdController = CTRL,
 ) -> StepResult[OvenbirdState]:
     """Step the controller once."""
-    return controller.step(state, inputs_at(t, plant, mode=mode, paused=paused))
+    return controller.step(state, inputs_at(t, plant, mode=mode, paused=paused, reason=reason))
 
 
 def run(
@@ -129,9 +138,32 @@ class TestFreeze:
         assert all(r.state.integral_k == 0.7 for r in results)
         last = results[-1]
         assert last.decision.reason is reason
-        expected = ControlGap.OFF if reason is ReasonCode.MODE_OFF else ControlGap.REFUSED
-        assert last.decision.controller_state["control_gap"] == expected.value
-        assert last.state.uncontrolled_since == Instant.from_unix(T0).monotonic
+        if reason is ReasonCode.MODE_OFF:
+            assert last.decision.controller_state["control_gap"] == ControlGap.OFF.value
+            assert last.state.uncontrolled_since == Instant.from_unix(T0).monotonic
+        elif mode is Mode.SHADOW:
+            assert last.decision.controller_state["control_gap"] == ControlGap.SHADOW.value
+            assert last.state.uncontrolled_resets
+        else:
+            assert last.decision.controller_state["control_gap"] == ControlGap.REFUSED.value
+            assert last.state.uncontrolled_since is None
+
+    @pytest.mark.parametrize(
+        "reason",
+        [ControlGap.FOREIGN_WRITER, ControlGap.HOLD, ControlGap.BUDGET, ControlGap.NO_ADAPTER],
+    )
+    def test_auto_without_delivery_holds_the_integral(self, reason: ControlGap) -> None:
+        """In auto an adapter hold, a spent budget or no adapter hold the integral too."""
+        results = run(wound(0.7), 0.0, 120, reason=reason)
+        assert all(r.state.integral_k == 0.7 for r in results)
+        last = results[-1]
+        assert last.decision.mode is Mode.AUTO
+        assert last.decision.controller_state["control_gap"] == reason.value
+        assert "not_in_control" in str(last.decision.controller_state["frozen_by"]).split(",")
+        assert "integral held: ovenbird not in control" in last.decision.note
+        marked = reason in (ControlGap.FOREIGN_WRITER, ControlGap.NO_ADAPTER)
+        assert (last.state.uncontrolled_since is not None) is marked
+        assert not last.state.uncontrolled_resets
 
     def test_a_hold_in_shadow_marks_the_gap(self) -> None:
         """A held tick in shadow (inputs missing) counts as a tick without control."""
@@ -171,8 +203,22 @@ class TestFreeze:
         assert control_gap(replace(auto, mode=Mode.OFF), ReasonCode.MODE_OFF) is ControlGap.OFF
         assert control_gap(auto, ReasonCode.HEISHAMON_DEAD) is ControlGap.REFUSED
         assert control_gap(replace(auto, mode=Mode.SHADOW), None) is ControlGap.SHADOW
-        shadow = replace(auto, mode=Mode.SHADOW, paused=True)
+        shadow = replace(auto, mode=Mode.SHADOW, uncontrolled_reason=ControlGap.PAUSED)
         assert control_gap(shadow, None) is ControlGap.PAUSED
+        held = replace(auto, uncontrolled_reason=ControlGap.FOREIGN_WRITER)
+        assert control_gap(held, None) is ControlGap.FOREIGN_WRITER
+        assert control_gap(held, ReasonCode.HEISHAMON_DEAD) is ControlGap.FOREIGN_WRITER
+        assert control_gap(shadow, ReasonCode.HEISHAMON_DEAD) is ControlGap.PAUSED
+        verification = replace(auto, uncontrolled_reason=ControlGap.HOLD)
+        assert control_gap(verification, None) is ControlGap.HOLD
+        assert control_gap(verification, ReasonCode.MODE_MISMATCH) is ControlGap.REFUSED
+        assert control_gap(replace(auto, mode=Mode.MANUAL), ReasonCode.HEISHAMON_DEAD) is (
+            ControlGap.REFUSED
+        )
+        budget = replace(auto, mode=Mode.SHADOW, uncontrolled_reason=ControlGap.BUDGET)
+        assert control_gap(budget, None) is ControlGap.SHADOW
+        manual = replace(auto, mode=Mode.MANUAL, uncontrolled_reason=ControlGap.HOLD)
+        assert control_gap(manual, None) is None
 
 
 class TestGoLive:
@@ -220,12 +266,68 @@ class TestGoLive:
         assert result.state.integral_k == 0.0
         assert result.decision.controller_state["integral_reset_k"] == -3.0
 
-    def test_zero_never_resets(self) -> None:
-        """``go_live_reset_after_s`` 0 keeps the integrator even after configured shadow."""
+    def test_zero_keeps_the_integral_after_a_long_pause(self) -> None:
+        """``go_live_reset_after_s`` 0 turns the length-based reset off."""
         config = replace(MIXED, feedback=replace(MIXED.feedback, go_live_reset_after_s=0.0))
-        result = self.shadow_then_auto(8.0, paused=False, controller=OvenbirdController(config))
+        result = self.shadow_then_auto(8.0, paused=True, controller=OvenbirdController(config))
         assert result.state.integral_k == -3.0
         assert result.state.uncontrolled_since is None
+
+    def test_zero_still_resets_after_configured_shadow(self) -> None:
+        """``go_live_reset_after_s`` 0 never keeps the integrator after configured shadow."""
+        config = replace(MIXED, feedback=replace(MIXED.feedback, go_live_reset_after_s=0.0))
+        result = self.shadow_then_auto(0.5, paused=False, controller=OvenbirdController(config))
+        assert result.state.integral_k == 0.0
+        assert result.decision.controller_state["integral_reset_k"] == -3.0
+
+    def test_zero_still_resets_after_configured_off(self) -> None:
+        """``go_live_reset_after_s`` 0 never keeps the integrator after configured off."""
+        config = replace(MIXED, feedback=replace(MIXED.feedback, go_live_reset_after_s=0.0))
+        controller = OvenbirdController(config)
+        state = step(wound(), 0.0, mode=Mode.OFF, controller=controller).state
+        assert step(state, 60.0, AT_TARGET, controller=controller).state.integral_k == 0.0
+
+    def held_then_auto(self, hours: float, reason: ControlGap) -> StepResult[OvenbirdState]:
+        """Run ``hours`` in auto with ``reason`` keeping the setpoint off the pump, then auto."""
+        current = wound()
+        for t in (0.0, hours * HOUR - 60.0):
+            current = step(current, t, reason=reason).state
+        return step(current, hours * HOUR, AT_TARGET)
+
+    def test_a_long_foreign_writer_hold_resets(self) -> None:
+        """Another writer for at least the reset time counts like a pause: start at 0."""
+        result = self.held_then_auto(6.0, ControlGap.FOREIGN_WRITER)
+        assert result.state.integral_k == 0.0
+        assert result.decision.controller_state["integral_reset_k"] == -3.0
+
+    def test_a_short_foreign_writer_hold_keeps_the_integral(self) -> None:
+        """A foreign-writer hold shorter than the reset time keeps the held integrator."""
+        assert self.held_then_auto(1.0, ControlGap.FOREIGN_WRITER).state.integral_k == -3.0
+
+    @pytest.mark.parametrize("reason", [ControlGap.HOLD, ControlGap.BUDGET])
+    def test_a_verification_hold_or_budget_never_resets(self, reason: ControlGap) -> None:
+        """A failed verification or a spent budget freezes, however long, and never resets."""
+        result = self.held_then_auto(12.0, reason)
+        assert result.state.integral_k == -3.0
+        assert "integral_reset_k" not in result.decision.controller_state
+
+    def test_a_long_refusal_never_resets(self) -> None:
+        """A HeishaMon dead for longer than the reset time keeps the held integrator."""
+        state = step(wound(), 0.0, replace(WARM, alive=False)).state
+        state = step(state, 8 * HOUR, replace(WARM, alive=False)).state
+        assert state.uncontrolled_since is None
+        result = step(state, 8 * HOUR + 60.0, AT_TARGET)
+        assert result.state.integral_k == -3.0
+        assert "integral_reset_k" not in result.decision.controller_state
+
+    def test_a_refusal_inside_a_long_pause_counts_towards_it(self) -> None:
+        """The pause's length runs from its first tick, through a refusal inside it."""
+        state = step(wound(), 0.0, mode=Mode.SHADOW, paused=True).state
+        dead = replace(WARM, alive=False)
+        state = step(state, 7 * HOUR, dead, mode=Mode.SHADOW, paused=True).state
+        assert state.uncontrolled_since == Instant.from_unix(T0).monotonic
+        assert not state.uncontrolled_resets
+        assert step(state, 7 * HOUR + 60.0, AT_TARGET).state.integral_k == 0.0
 
     def test_off_to_auto_resets(self) -> None:
         """A configured off, then auto: the integrator starts at 0."""
@@ -309,11 +411,28 @@ class TestRecordAndReplay:
         assert not {"uncontrolled_since", "uncontrolled_resets", "control_gap"} & set(flat)
 
     def test_a_paused_tick_replays_as_paused(self) -> None:
-        """The replay of a paused tick passes ``paused`` again."""
+        """The replay of a paused tick passes ``uncontrolled_reason`` ``paused`` again."""
         record = step(wound(), 0.0, mode=Mode.SHADOW, paused=True).decision
-        assert replay_inputs(record, room_signal=None).paused
+        replayed = replay_inputs(record, room_signal=None)
+        assert replayed.uncontrolled_reason is ControlGap.PAUSED
         configured = step(wound(), 0.0, mode=Mode.SHADOW).decision
-        assert not replay_inputs(configured, room_signal=None).paused
+        assert replay_inputs(configured, room_signal=None).uncontrolled_reason is None
+
+    @pytest.mark.parametrize(
+        "reason",
+        [ControlGap.FOREIGN_WRITER, ControlGap.HOLD, ControlGap.BUDGET, ControlGap.NO_ADAPTER],
+    )
+    def test_a_held_auto_tick_replays_with_its_reason(self, reason: ControlGap) -> None:
+        """The replay of an auto tick the adapter kept from the pump passes the reason again."""
+        record = step(wound(), 0.0, reason=reason).decision
+        replayed = replay_inputs(record, room_signal=None)
+        assert replayed.uncontrolled_reason is reason
+        assert CTRL.step(wound(), replayed).state.integral_k == -3.0
+
+    def test_a_refused_tick_replays_without_a_reason(self) -> None:
+        """A refusal is the controller's own gap: the replay passes no reason."""
+        record = step(wound(), 0.0, replace(WARM, alive=False)).decision
+        assert replay_inputs(record, room_signal=None).uncontrolled_reason is None
 
 
 class TestSetting:

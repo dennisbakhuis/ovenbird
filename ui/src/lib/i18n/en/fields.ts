@@ -76,7 +76,7 @@ export const fields = {
     'The most the integral part may contribute, in K. It cannot exceed the correction limit.',
   'cfg.control_feedback_go_live_reset_after_s.label': 'Reset the integral after',
   'cfg.control_feedback_go_live_reset_after_s.help':
-    'While ovenbird does not control the pump (Shadow, paused, released, off or refused) the integral part holds: the room then follows another controller, not ovenbird. When ovenbird takes control again after Shadow or off, or after a pause at least this long, the integral starts at 0. A shorter pause keeps it. 0 never resets it.',
+    'While ovenbird’s setpoint does not reach the pump (Shadow, paused, released, off, refused, a command hold, the daily write budget used up) the integral part holds: the room then follows another controller or the pump’s last value, not ovenbird. When ovenbird takes control again after Shadow or off, the integral always starts at 0. After a pause or a hold because someone else changed the setpoint, it starts at 0 only when that lasted at least this long; a shorter one keeps it. A refusal, a failed check of a command or a used-up budget never resets it. 0 turns off the reset after a long pause or hold, not the one after Shadow or off.',
   'cfg.safety_room_floor_k.label': 'Room too cold margin',
   'cfg.safety_room_floor_k.help':
     'Raise a warning when the room stays this many K below the comfort target. Empty switches the monitor off.',
@@ -187,6 +187,9 @@ export const fields = {
   'cfg.control_forecast_lead_bias_window_h.label': 'Forecast correction period',
   'cfg.control_forecast_lead_bias_window_h.help':
     'The forecast is shifted by its average difference from your outside thermometer over this many past hours, so a sensor that reads lower or higher than the forecast does not skew the blend. Needs at least half of these hours measured; 0 turns the correction off (0 to 24 h, 24 h).',
+  'cfg.control_forecast_lead_max_bias_k.label': 'Largest forecast correction',
+  'cfg.control_forecast_lead_max_bias_k.help':
+    'When the forecast and your outside thermometer differ on average by more than this, the difference is no sensor offset but a fault in one of them: the measured value is used until they agree again (0.5 to 10 K, 3 K).',
   'cfg.control_cycling_stop_delta_k.label': 'Cycling model: stop delta',
   'cfg.control_cycling_stop_delta_k.help': 'Part of the model of the pump’s own stop rule.',
   'cfg.control_cycling_margin_k.label': 'Cycling model: margin',

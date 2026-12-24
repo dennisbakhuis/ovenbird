@@ -98,3 +98,25 @@ def test_enabled_in_shadow_and_off_records_it_too() -> None:
     for mode in (Mode.SHADOW, Mode.OFF):
         state = decide(ON, FORECAST, mode).controller_state
         assert state["outside_effective_source"] == "forecast"
+
+
+@pytest.mark.parametrize(("max_bias_k", "reason"), [(3.0, "bias_large"), (5.0, None)])
+def test_a_large_bias_is_recorded_with_its_fallback(max_bias_k: float, reason: str | None) -> None:
+    """A forecast 4 K off the sensor falls back under the default limit; the bias is kept."""
+    measured = tuple((T0 - h * HOUR_S, 6.0) for h in range(24))
+    forecast = replace(FORECAST, measured_hours=measured)
+    hours = tuple(ForecastHour(T0 + h * HOUR_S, 2.0, 50.0) for h in range(-26, 10))
+    forecast = replace(forecast, hours=hours)
+    lead = ForecastLeadConfig(enabled=True, max_bias_k=max_bias_k, max_disagreement_k=5.0)
+    state = decide(replace(MIXED, forecast_lead=lead), forecast).controller_state
+    assert state["outside_effective_reason"] == reason
+    assert state["outside_effective_bias_k"] == pytest.approx(4.0)
+    expected = "measured" if reason is not None else "forecast"
+    assert state["outside_effective_source"] == expected
+
+
+def test_max_bias_k_defaults_to_three_and_is_validated() -> None:
+    """``max_bias_k`` defaults to 3 K and refuses values outside 0.5 to 10 K."""
+    assert ForecastLeadConfig().max_bias_k == 3.0
+    with pytest.raises(ValueError, match="max_bias_k"):
+        ForecastLeadConfig(max_bias_k=0.1)

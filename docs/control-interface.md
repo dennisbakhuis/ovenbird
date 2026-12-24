@@ -45,8 +45,11 @@ class ControlInputs:
     forecast: StoredForecast | None = None  # stored forecast hours and newest issue time,
                                      # read only by the forecast-effective outside
                                      # temperature (control_forecast_lead_*, off by default)
-    paused: bool = False             # an auto installation runs as shadow for a runtime reason
-                                     # (pause, configuration reset, release of control)
+    uncontrolled_reason: ControlGap | None = None  # why ovenbird's setpoint does not
+                                     # reach the pump, as the service knows it: paused (an
+                                     # auto installation runs as shadow: pause, configuration
+                                     # reset, release of control) | foreign_writer | hold |
+                                     # budget | no_adapter (auto); the integrator holds
 ```
 
 The caller resolves the room sensor into a `RoomInput`, so the controller does not need to
