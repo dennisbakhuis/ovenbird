@@ -46,6 +46,14 @@ Decisions (``ovenbird_core.control.ovenbird``)
       and dwell of the new configuration or a hard constraint (cycling floor, safety
       bound), and keeps the change time of an unchanged setpoint (the dwell timer).
 
+House curve (``ovenbird_core.control.housecurve``)
+    - the integrator's clamp is the house curve's ``integral_limit_k`` while it drives
+      the curve term (``room_pi``);
+    - ``house_curve_within_deviation``: an applied house curve is the curve term's value
+      and lies within the configured curve at ``T_eff`` ± ``max_deviation_k``;
+    - ``house_curve_advise_no_effect``: in ``advise`` (and on a fallback) the curve term
+      is the configured curve at the filtered outside temperature.
+
 Commands (``ovenbird.control.adapter``)
     - every event has a detail; values are integers inside the clamp range; topic and
       payload match the configured command;
@@ -139,6 +147,7 @@ from ovenbird_core import (
     PumpSetting,
 )
 from ovenbird_core.control import IntentKind, LadderLevel, Mode, OvenbirdConfig, ReasonCode
+from ovenbird_core.control.housecurve import room_pi
 from ovenbird_core.control.record import DecisionRecord
 from ovenbird_core.control.safety import Bound
 
@@ -484,7 +493,8 @@ class InvariantChecker:
         self._check_queued_against(row, record)
         self._check_schedule_power(row, record)
         self._check_unsent_off(row, record, state)
-        feedback = self.config.feedback
+        self._check_house_curve(row, record, state)
+        feedback = room_pi(self.config)
         low, high = -feedback.integral_low_k, feedback.integral_high_k
         integral = _number(state.get("integral_k"))
         if integral is None or not low - EPSILON <= integral <= high + EPSILON:
@@ -515,6 +525,43 @@ class InvariantChecker:
                     row.ts,
                     f"pump_power {intent.value} for the schedule without control_schedule_power",
                 )
+
+    def _check_house_curve(
+        self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
+    ) -> None:
+        """Check an applied house curve stays within its deviation; advise changes nothing."""
+        mode = state.get("house_curve_mode")
+        curve = record.term("curve")
+        if mode is None or curve is None:
+            return
+        ts = row.ts
+        if state.get("house_curve_applied"):
+            value = _number(state.get("house_curve_c"))
+            configured = _number(state.get("house_curve_configured_c"))
+            limit = self.config.house_curve.max_deviation_k
+            if (
+                value is None
+                or configured is None
+                or abs(curve.value - value) > EPSILON
+                or abs(value - configured) > limit + EPSILON
+            ):
+                self._fail(
+                    "house_curve_within_deviation",
+                    ts,
+                    f"curve term {curve.value} for house curve {value}, configured "
+                    f"{configured} ± {limit}",
+                )
+            return
+        outside = _number(state.get("outside_filtered_c"))
+        if outside is None:
+            return
+        expected = self.config.base_water(outside)
+        if abs(curve.value - expected) > EPSILON:
+            self._fail(
+                "house_curve_advise_no_effect",
+                ts,
+                f"{mode}: curve term {curve.value}, configured curve {expected}",
+            )
 
     def _check_unsent_off(
         self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]

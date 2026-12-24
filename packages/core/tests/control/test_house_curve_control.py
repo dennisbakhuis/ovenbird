@@ -78,8 +78,8 @@ def plant(index: int, flow: float | None = 20.0, room_k: float = 0.0) -> PlantVi
     )
 
 
-def forecast_at(ts: float) -> StoredForecast:
-    """Return a forecast issued an hour before ``ts``: the plant's outside 1 K low, some sun."""
+def forecast_at(ts: float, offset_k: float = -1.0, age_h: float = 1.0) -> StoredForecast:
+    """Return a forecast issued ``age_h`` before ``ts``: the plant's outside + ``offset_k``."""
     base = ts - ts % HOUR_S
     origin = START.timestamp()
 
@@ -90,13 +90,13 @@ def forecast_at(ts: float) -> StoredForecast:
     hours = tuple(
         ForecastHour(
             base + h * HOUR_S,
-            outside(base + h * HOUR_S) - 1.0,
+            outside(base + h * HOUR_S) + offset_k,
             max(0.0, 300.0 * math.sin((base + h * HOUR_S - origin) / HOUR_S / 3.0)),
         )
         for h in range(-24, 12)
     )
     measured = tuple((base - h * HOUR_S, outside(base - h * HOUR_S)) for h in range(1, 24))
-    return StoredForecast(hours, base - HOUR_S, measured)
+    return StoredForecast(hours, base - age_h * HOUR_S, measured)
 
 
 def run(
@@ -104,6 +104,8 @@ def run(
     ticks: int,
     *,
     forecast: bool = False,
+    offset_k: float = -1.0,
+    age_h: float = 1.0,
     room_override: Override | None = None,
     **plant_args: Any,
 ) -> list[DecisionRecord]:
@@ -118,7 +120,7 @@ def run(
             snapshot, room_signal=ROOM_SIGNAL, room_profile=config.room, room_override=room_override
         )
         if forecast:
-            inputs = replace(inputs, forecast=forecast_at(now.wall.timestamp()))
+            inputs = replace(inputs, forecast=forecast_at(now.wall.timestamp(), offset_k, age_h))
         result = controller.step(state, inputs)
         state = result.state
         text = json.dumps(result.decision.to_json_dict())
@@ -349,3 +351,40 @@ def test_state_round_trips_with_the_house_fields() -> None:
     )
     assert state_from_flat(state.as_flat()) == state
     assert "house_flow_lpm" not in OvenbirdState().as_flat()
+
+
+LEAD = ForecastLeadConfig(enabled=True)
+
+
+def test_a_stale_forecast_falls_back_to_the_measured_outside() -> None:
+    """A forecast older than its limit: the house curve uses the filtered outside, and says so."""
+    config = replace(with_house(), forecast_lead=LEAD)
+    records = run(config, 120, forecast=True, age_h=LEAD.max_age_s / HOUR_S + 2.0)
+    for record in records:
+        state = record.controller_state
+        if "house_curve_outside_source" not in state:
+            continue
+        assert state["house_curve_outside_source"] == "measured"
+        assert state["outside_effective_reason"] == "forecast_stale"
+        assert num(state, "house_curve_outside_c") == pytest.approx(
+            num(state, "outside_filtered_c")
+        )
+    assert [r.to_json_dict() for r in replay(config, records)] == [
+        r.to_json_dict() for r in records
+    ]
+
+
+@pytest.mark.parametrize("offset_k", [-4.0, 4.0])
+def test_a_biased_forecast_stays_within_the_deviation(offset_k: float) -> None:
+    """A forecast 4 K off: bias correction or fallback holds T_eff, the clamp the curve."""
+    config = replace(with_house(), forecast_lead=LEAD)
+    records = run(config, 480, forecast=True, offset_k=offset_k)
+    applied = [r for r in records if r.controller_state.get("house_curve_applied")]
+    assert applied
+    for record in applied:
+        state = record.controller_state
+        assert abs(num(state, "house_curve_outside_c") - num(state, "outside_filtered_c")) < 4.0
+        assert abs(num(state, "house_curve_c") - num(state, "house_curve_configured_c")) <= 3.0
+    assert [r.to_json_dict() for r in replay(config, records)] == [
+        r.to_json_dict() for r in records
+    ]
