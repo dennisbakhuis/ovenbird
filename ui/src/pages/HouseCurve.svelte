@@ -54,7 +54,7 @@
       {#if data.why_not.length > 0}
         <ul class="why" data-testid="hc-why-not">
           {#each data.why_not as reason (reason)}
-            <li>{tc('hcWhyNot_', reason)}</li>
+            <li>{tc('hcWhyNot_', reason, { error: data.learner_error ?? '–' })}</li>
           {/each}
         </ul>
       {/if}

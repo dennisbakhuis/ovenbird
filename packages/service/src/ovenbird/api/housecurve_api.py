@@ -5,6 +5,9 @@ open to every role. ``POST control/house-curve/approve {candidate_id}``, ``rollb
 and ``refit {}`` need ``admin`` and follow the request rules of :mod:`ovenbird.api.deps`.
 Approve and rollback write the parameters through the configuration apply (a version,
 audited); a refit starts a learner run (``202``), at most once per 10 min (``429``).
+A read never runs the learner; before its first run the body says ``collecting`` with
+``learner_not_run`` (or why the last attempt failed). While the candidate table cannot be
+opened every route answers ``503`` with the reason.
 See :mod:`ovenbird.housecurve.service`.
 """
 
@@ -42,7 +45,13 @@ from ovenbird.housecurve.payload import (
     params_json,
     params_of,
 )
-from ovenbird.housecurve.service import HouseCurve, HouseCurveRefusedError, setting, sun_on
+from ovenbird.housecurve.service import (
+    HouseCurve,
+    HouseCurveRefusedError,
+    HouseCurveUnavailableError,
+    setting,
+    sun_on,
+)
 from ovenbird.payloads import Json
 from ovenbird.runtime import Runtime
 from ovenbird_core import HeishaSignal
@@ -84,7 +93,7 @@ def _flow(deps: HouseCurveDeps) -> float | None:
     The flow the controller's latest decision used (``house_curve_flow_lpm``: filtered and
     clamped to the calibrated range); without one the fresh ``Pump_Flow`` clamped the same
     way (:meth:`~ovenbird_core.control.config.HouseCurveConfig.flow_in_use`), else the
-    learner's mean flow.
+    learner's mean flow clamped the same way.
     """
     record = _record(deps)
     state = record.get("controller_state") if record is not None else None
@@ -94,10 +103,13 @@ def _flow(deps: HouseCurveDeps) -> float | None:
     now = deps.runtime.clock()
     view = deps.runtime.store.view(HeishaSignal.PUMP_FLOW.value, now)
     flow = as_number(view.value) if view is not None and view.fresh else None
+    config = deps.house_curve.settings.house_curve_config()
     if flow is not None and flow > 0.0:
-        return deps.house_curve.settings.house_curve_config().flow_in_use(flow)[0]
+        return config.flow_in_use(flow)[0]
     learned = deps.house_curve.latest
-    return learned.flow_lpm if learned is not None else None
+    if learned is None or learned.flow_lpm is None:
+        return None
+    return config.flow_in_use(learned.flow_lpm)[0]
 
 
 def _record(deps: HouseCurveDeps) -> dict[str, Any] | None:
@@ -126,17 +138,62 @@ def _mode(settings: Settings) -> str:
     return mode if mode in MODES else "off"
 
 
-async def house_curve_get(deps: HouseCurveDeps) -> Json:
+def unavailable(exc: HouseCurveUnavailableError) -> JSONResponse:
+    """Return the ``503`` of a house curve whose candidate table cannot be opened."""
+    return JSONResponse(
+        {
+            "detail": "the house curve is unavailable: its table in config.db cannot be opened",
+            "code": "house_curve_unavailable",
+            "reason": exc.reason,
+        },
+        status_code=503,
+        headers={"Retry-After": "600"},
+    )
+
+
+def learner_why(hc: HouseCurve) -> str | None:
+    """Return why there is no learner run yet (``None``: there is one).
+
+    ``learner_not_run`` before the first attempt, ``learner_timeout`` after one that
+    took too long, else ``learner_failed`` (the error is in ``learner_error``).
+    """
+    if hc.latest is not None:
+        return None
+    if hc.last_error is None:
+        return "learner_not_run"
+    return "learner_timeout" if hc.last_error == "timeout" else "learner_failed"
+
+
+async def house_curve_get(deps: HouseCurveDeps) -> Json | JSONResponse:
     """``GET insight/house-curve``: the learned house curve, its parts and the candidates.
+
+    Never runs the learner (the component and a refit do).
 
     Parameters
     ----------
     deps
         House-curve dependencies.
     """
+    try:
+        return _house_curve_body(deps)
+    except HouseCurveUnavailableError as exc:
+        return unavailable(exc)
+
+
+def _house_curve_body(deps: HouseCurveDeps) -> Json:
+    """Return the body of ``GET insight/house-curve`` (see :func:`house_curve_get`).
+
+    Parameters
+    ----------
+    deps
+        House-curve dependencies.
+
+    Raises
+    ------
+    HouseCurveUnavailableError
+        While the candidate table cannot be opened.
+    """
     hc = deps.house_curve
-    if hc.latest is None:
-        await hc.refresh(propose=False)
     settings = hc.settings
     learned = hc.latest
     context = hc.context()
@@ -148,8 +205,12 @@ async def house_curve_get(deps: HouseCurveDeps) -> Json:
     shown, _, priors = _shown(deps)
     mode = _mode(settings)
     why: list[str] = []
-    if learned is None:
-        why.append(f"learner_{hc.last_error or 'not_run'}")
+    learner = learner_why(hc)
+    if learner is not None:
+        why.append(learner)
+    use_sun = sun_on(settings)
+    if pending is not None and params_of(pending.params, use_sun=use_sun, flow_lpm=flow) is None:
+        why.append("candidate_params_invalid")
     if pending is not None and pending.credible:
         status = "candidate"
     elif active is not None:
@@ -170,6 +231,8 @@ async def house_curve_get(deps: HouseCurveDeps) -> Json:
         "status": status,
         "why_not": list(dict.fromkeys(why)),
         "computed_at": None if learned is None else iso_from_unix(learned.computed_at),
+        "attempted_at": None if hc.last_attempt_at is None else iso_from_unix(hc.last_attempt_at),
+        "learner_error": None if learned is not None else hc.last_error,
         "active": active_body,
         "candidate": None if pending is None else candidate_json(pending),
         "previous": None
@@ -192,7 +255,7 @@ async def house_curve_get(deps: HouseCurveDeps) -> Json:
 
 async def forecast_get(
     deps: HouseCurveDeps, hours: Annotated[int, Query(ge=1, le=MAX_HOURS)] = 48
-) -> Json:
+) -> Json | JSONResponse:
     """``GET insight/house-curve/forecast``: the house curve hour by hour (24 h back, then ahead).
 
     Parameters
@@ -206,7 +269,10 @@ async def forecast_get(
     settings = hc.settings
     config = settings.controller_config()
     inputs = now_inputs(_record(deps), settings.control_comfort_c)
-    shown, origin, _ = _shown(deps)
+    try:
+        shown, origin, _ = _shown(deps)
+    except HouseCurveUnavailableError as exc:
+        return unavailable(exc)
     outside = config.outside
     signal = HeishaSignal.OUTSIDE_TEMP.value if outside is None else str(outside.signal)
     body = ForecastInputs(
@@ -247,6 +313,8 @@ async def approve(deps: HouseCurveDeps, request: Request) -> Json | JSONResponse
         return deps.house_curve.approve(candidate_id, who.actor)
     except HouseCurveRefusedError as exc:
         return _refused(exc)
+    except HouseCurveUnavailableError as exc:
+        return unavailable(exc)
 
 
 async def rollback(deps: HouseCurveDeps, request: Request) -> Json | JSONResponse:
@@ -257,14 +325,19 @@ async def rollback(deps: HouseCurveDeps, request: Request) -> Json | JSONRespons
         return deps.house_curve.roll_back(who.actor)
     except HouseCurveRefusedError as exc:
         return _refused(exc)
+    except HouseCurveUnavailableError as exc:
+        return unavailable(exc)
 
 
 async def refit(deps: HouseCurveDeps, request: Request) -> JSONResponse:
     """``POST control/house-curve/refit``: start a learner run that stores a candidate."""
     who = require_role(request, deps.settings, Role.ADMIN, deps.audit)
     await read_json(request)
+    hc = deps.house_curve
+    if hc.unavailable is not None:
+        return unavailable(HouseCurveUnavailableError(hc.unavailable))
     try:
-        return JSONResponse(deps.house_curve.request_refit(who.actor), status_code=202)
+        return JSONResponse(hc.request_refit(who.actor), status_code=202)
     except HouseCurveRefusedError as exc:
         return _refused(exc)
 

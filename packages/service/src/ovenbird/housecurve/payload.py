@@ -17,10 +17,11 @@ from typing import Any, Final
 from ovenbird.clock import iso_from_unix
 from ovenbird.housecurve.learner import CurveContext, Learned, band_at
 from ovenbird.housecurve.store import CandidateRow
-from ovenbird_core.control.housecurve import HouseCurveParams, params_issue
+from ovenbird_core.control.housecurve import FLOW_RANGE_LPM, HouseCurveParams, params_issue
 
 type Json = dict[str, Any]
 
+DEVIATION_CLAMPS: Final = frozenset({"deviation_low", "deviation_high"})
 OUTSIDE_GRID: Final = tuple(float(value) for value in range(-10, 21))
 FLOOR_HEAT_STEP_W: Final = 500.0
 FLOOR_HEAT_MAX_W: Final = 8000.0
@@ -75,7 +76,8 @@ def params_of(
     use_sun
         The sun feeds forward.
     flow_lpm
-        The flow to evaluate at (``None``: the calibration flow).
+        The flow to evaluate at (``None``: the calibration flow), clamped to
+        :data:`~ovenbird_core.control.housecurve.FLOW_RANGE_LPM`.
 
     Returns
     -------
@@ -90,18 +92,31 @@ def params_of(
         if value is None:
             return None
         found[name] = value
-    flow = flow_lpm if flow_lpm is not None else _given(values.get(FLOW_FIELD))
+    flow = clamped_flow(flow_lpm) if flow_lpm is not None else _given(values.get(FLOW_FIELD))
     if flow is None:
         return None
     params = HouseCurveParams(flow_lpm=flow, use_sun=use_sun, **found)
     return params if params_issue(params) is None else None
 
 
+def clamped_flow(flow_lpm: float) -> float:
+    """Return a flow clamped to the range the controller accepts (a NaN stays NaN)."""
+    low, high = FLOW_RANGE_LPM
+    return min(max(flow_lpm, low), high)
+
+
 def at_flow(params: HouseCurveParams | None, flow_lpm: float | None) -> HouseCurveParams | None:
-    """Return ``params`` at another flow (unchanged without one, ``None`` stays ``None``)."""
-    if params is None or flow_lpm is None:
-        return params
-    return replace(params, flow_lpm=flow_lpm)
+    """Return ``params`` at another flow, clamped to the accepted range.
+
+    Unchanged without a flow; ``None`` when ``params`` is ``None`` or the controller would
+    refuse the result (:func:`~ovenbird_core.control.housecurve.params_issue`), so a
+    body never computes with parameters the controller cannot use.
+    """
+    if params is None:
+        return None
+    if flow_lpm is not None:
+        params = replace(params, flow_lpm=clamped_flow(flow_lpm))
+    return params if params_issue(params) is None else None
 
 
 def free_heat(values: Mapping[str, Any], use_sun: bool) -> Any:
@@ -157,6 +172,7 @@ def params_json(
         if row is None or row.approved_at is None
         else iso_from_unix(row.approved_at),
         "approved_by": None if row is None else row.approved_by,
+        "edited": False,
     }
 
 
@@ -505,18 +521,23 @@ def now_json(
         "house_curve_c": None,
         "configured_curve_c": None if outside is None else num(context.configured(outside), 2),
         "clamp": None,
+        "clamp_basis": None,
         "room_pi_k": num(inputs.room_pi_k, 2),
         "setpoint_c": num(inputs.setpoint_c, 1),
     }
     shown = at_flow(params, flow)
     if shown is None or outside is None:
         return body
-    value = context.evaluate(shown, inputs.target_c, outside, inputs.sun_wm2)
+    value = context.evaluate(
+        shown, inputs.target_c, outside, inputs.sun_wm2, inputs.outside_measured_c
+    )
+    basis = value.result.clamp_basis if value.clamp in DEVIATION_CLAMPS else None
     body |= {
         "q_w": num(value.q_w, 0),
         "floor_k": num(value.floor_k, 2),
         "cycling_k": num(value.cycling_k, 2),
         "house_curve_c": num(value.water_c, 2),
         "clamp": value.clamp,
+        "clamp_basis": None if basis is None else basis.value,
     }
     return body

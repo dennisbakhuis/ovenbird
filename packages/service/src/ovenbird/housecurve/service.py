@@ -24,6 +24,11 @@ guided path that fills them from a candidate.
 
 ``notify_house_curve_proposal`` (off by default) sends "new house curve proposed" through
 the notifier when a pending candidate becomes credible.
+
+A ``config.db`` the candidate table cannot be opened in (locked, broken) does not stop the
+service: the house curve is *unavailable* (:attr:`HouseCurve.unavailable` names why), its
+routes answer ``503`` and the component retries opening it every :data:`SLEEP_CHUNK_S`.
+A read never runs the learner: only the component does (at start, nightly) and a refit.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import sqlite3
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -74,8 +80,23 @@ LEARN_TIMEOUT_S: Final = 300.0
 REFIT_SPACING_S: Final = 600.0
 SLEEP_CHUNK_S: Final = 600.0
 START_DELAY_S: Final = 30.0
+EDIT_TOLERANCE: Final = 1e-6
 
 type Learn = Callable[..., Learned]
+
+
+class HouseCurveUnavailableError(Exception):
+    """The candidate store cannot be used (``config.db`` locked or broken).
+
+    Parameters
+    ----------
+    reason
+        Why, as a code (``store_<exception name>``).
+    """
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 class HouseCurveRefusedError(Exception):
@@ -124,6 +145,30 @@ def context_of(settings: Settings) -> CurveContext:
     )
 
 
+def edited(values: dict[str, Any], stored: dict[str, Any], use_sun: bool) -> bool:
+    """Whether the settings' parameters differ from what the approved candidate stored.
+
+    Parameters
+    ----------
+    values
+        The parameters from the settings (:func:`~ovenbird.housecurve.payload.settings_values`).
+    stored
+        The candidate's stored parameters.
+    use_sun
+        The sun switch in effect (it chooses the candidate's ``g_w``).
+    """
+    expected = {**stored, "g_w": free_heat(stored, use_sun)}
+    for name, digits in (*PARAM_FIELDS, (FLOW_FIELD, 1)):
+        have, want = values.get(name), expected.get(name)
+        if not isinstance(have, int | float) or not isinstance(want, int | float):
+            if have != want:
+                return True
+            continue
+        if abs(round(float(have), digits) - round(float(want), digits)) > EDIT_TOLERANCE:
+            return True
+    return False
+
+
 def last_slot(now: datetime, timezone: str) -> datetime:
     """Return the latest nightly slot at or before ``now``."""
     local = now.astimezone(ZoneInfo(timezone))
@@ -161,9 +206,10 @@ class HouseCurve:
     clock: Clock
     learn: Learn = compute
     sleep: Sleep | None = None
-    store: CandidateStore = field(init=False)
     latest: Learned | None = field(default=None, init=False)
     last_error: str | None = field(default=None, init=False)
+    last_attempt_at: float | None = field(default=None, init=False)
+    unavailable: str | None = field(default=None, init=False)
     proposal_listeners: list[Callable[[CandidateRow], None]] = field(
         default_factory=list, init=False
     )
@@ -171,10 +217,40 @@ class HouseCurve:
     _busy: asyncio.Lock | None = field(default=None, init=False, repr=False)
     _last_refit: float | None = field(default=None, init=False, repr=False)
     _tasks: set[asyncio.Task[Learned | None]] = field(default_factory=set, init=False, repr=False)
+    _store: CandidateStore | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
-        """Open the candidate table."""
-        self.store = CandidateStore(self.config.store)
+        """Open the candidate table (a failure marks the house curve unavailable)."""
+        self.open_store()
+
+    def open_store(self) -> bool:
+        """Open the candidate table when it is not open; return whether it is.
+
+        A locked or broken ``config.db`` is logged and kept in :attr:`unavailable`.
+        """
+        if self._store is not None:
+            return True
+        try:
+            self._store = CandidateStore(self.config.store)
+        except (sqlite3.Error, OSError) as exc:
+            LOGGER.exception("the house-curve candidate table cannot be opened")
+            self.unavailable = f"store_{type(exc).__name__}"
+            return False
+        self.unavailable = None
+        return True
+
+    @property
+    def store(self) -> CandidateStore:
+        """The candidate store.
+
+        Raises
+        ------
+        HouseCurveUnavailableError
+            While the candidate table cannot be opened.
+        """
+        if self._store is None:
+            raise HouseCurveUnavailableError(self.unavailable or "store_unavailable")
+        return self._store
 
     @property
     def settings(self) -> Settings:
@@ -196,6 +272,7 @@ class HouseCurve:
             Store the run's candidate.
         """
         settings = self.settings
+        self.last_attempt_at = self.clock().wall.timestamp()
         try:
             learned = self.learn(
                 settings.history_path,
@@ -290,9 +367,14 @@ class HouseCurve:
             await sleep(min(left, SLEEP_CHUNK_S))
 
     async def run(self) -> None:
-        """Make up a missed nightly run, then run nightly forever (a supervised component)."""
+        """Make up a missed nightly run, then run nightly forever (a supervised component).
+
+        While the candidate table cannot be opened it retries every :data:`SLEEP_CHUNK_S`.
+        """
         sleep = self.sleep or asyncio.sleep
         await sleep(START_DELAY_S)
+        while not self.open_store():
+            await sleep(SLEEP_CHUNK_S)
         await self.refresh(propose=self.missed_nightly())
         while True:
             await self._sleep_until(next_slot(self.clock().wall, self.settings.control_timezone))
@@ -332,15 +414,29 @@ class HouseCurve:
         return {"accepted": True, "next_allowed_at": iso_from_unix(now + REFIT_SPACING_S)}
 
     def active(self) -> tuple[HouseCurveParams | None, dict[str, Any] | None]:
-        """Return the approved parameters from the settings and their ``Params`` body."""
+        """Return the approved parameters from the settings and their ``Params`` body.
+
+        Parameters edited by hand under the approved candidate's id (they differ from
+        what the candidate stored) are reported ``edited``, without the candidate's
+        bands, priors and sources: those describe the candidate, not the edit.
+        """
         values = settings_values(self.settings)
-        params = params_of(values, use_sun=sun_on(self.settings))
+        use_sun = sun_on(self.settings)
+        params = params_of(values, use_sun=use_sun)
         if params is None:
             return None, None
         candidate_id = values.get("candidate_id")
         row = self.store.approved()
         if row is not None and row.id != candidate_id:
             row = None
+        if row is not None and edited(values, row.params, use_sun):
+            body = params_json(values, None, candidate_id)
+            body["approved_at"] = (
+                None if row.approved_at is None else iso_from_unix(row.approved_at)
+            )
+            body["approved_by"] = row.approved_by
+            body["edited"] = True
+            return params, body
         return params, params_json(values, row, candidate_id)
 
     def _write(self, values: dict[str, Any], candidate_id: str, actor: Actor, action: str) -> None:
@@ -361,12 +457,18 @@ class HouseCurve:
         Raises
         ------
         HouseCurveRefusedError
-            With the apply's status and body when it refuses.
+            With the apply's status and body when it refuses; a ``base_version`` race
+            (another change applied meanwhile) is ``409`` with code ``config_changed``.
         """
         flow = values.get(FLOW_FIELD)
         if not isinstance(flow, int | float) or isinstance(flow, bool):
             raise HouseCurveRefusedError(
-                409, {"detail": "the parameters have no calibration flow", "candidate_id": None}
+                409,
+                {
+                    "detail": "the parameters have no calibration flow",
+                    "code": "no_calibration_flow",
+                    "candidate_id": None,
+                },
             )
         changes: dict[str, Any] = {SETTING_PREFIX + name: values[name] for name, _ in PARAM_FIELDS}
         changes[SETTING_PREFIX + "g_w"] = free_heat(values, sun_on(self.settings))
@@ -391,6 +493,15 @@ class HouseCurve:
                 detail={"candidate_id": candidate_id},
             )
         except ConfigRefusedError as exc:
+            if exc.status == 409 and "version" in exc.body:
+                raise HouseCurveRefusedError(
+                    409,
+                    {
+                        "detail": "the configuration changed meanwhile; reload and try again",
+                        "code": "config_changed",
+                        "version": exc.body["version"],
+                    },
+                ) from None
             raise HouseCurveRefusedError(exc.status, exc.body) from None
 
     def approve(self, candidate_id: str, actor: Actor) -> dict[str, Any]:
@@ -422,6 +533,7 @@ class HouseCurve:
                     409,
                     {
                         "detail": "the candidate is not the pending one",
+                        "code": "candidate_not_pending",
                         "candidate_id": None if pending is None else pending.id,
                     },
                 )
@@ -430,6 +542,7 @@ class HouseCurve:
                     409,
                     {
                         "detail": "the candidate is not credible",
+                        "code": "candidate_not_credible",
                         "reasons": row.summary.get("reasons", []),
                     },
                 )
@@ -468,7 +581,11 @@ class HouseCurve:
             previous = self.store.previous()
             if current is None or previous is None:
                 raise HouseCurveRefusedError(
-                    409, {"detail": "there is no earlier approved house curve to go back to"}
+                    409,
+                    {
+                        "detail": "there is no earlier approved house curve to go back to",
+                        "code": "nothing_to_roll_back",
+                    },
                 )
             self._write(previous.params, previous.id, actor, "house_curve_rollback")
             try:

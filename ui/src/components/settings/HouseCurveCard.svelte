@@ -3,7 +3,10 @@
   settings draft like any setting. Below it: the curve in use (what the house loses per degree),
   the candidate the nightly fit proposes with its uncertainty and how it would have done the
   last seven days, the reasons it is not offered yet, and the buttons Approve, Roll back and
-  Refit. Approving and rolling back ask for confirmation; only an admin can use the buttons.
+  Refit. Approving and rolling back ask for confirmation; only an admin can use the buttons. The
+  confirmation compares the candidate with the active curve, or with the configured heating curve
+  on the first approval, and says when the figures take effect in mode on. Figures edited by hand
+  after an approval carry an "edited by hand" badge.
 
   Props: ctl, schema, config.
 -->
@@ -26,6 +29,8 @@
   import { settings, t, tc, tOpt } from '$lib/core/settings.svelte';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
   import {
+    actionFailureKey,
+    approvalShiftAt,
     approveHouseCurve,
     backtestSummary,
     bandOf,
@@ -102,6 +107,15 @@
         })
       : [],
   );
+  const approvalShifts = $derived(
+    data
+      ? [-10, 0, 10].flatMap((outside) => {
+          const shift = approvalShiftAt(data.curves, outside);
+          return shift ? [{ outside, ...shift }] : [];
+        })
+      : [],
+  );
+  const againstConfigured = $derived(approvalShifts[0]?.against === 'configured');
   const modeOptions = $derived(
     (schema.fields[MODE]?.options ?? ['off', 'advise', 'on']).map((value) => ({
       value,
@@ -133,7 +147,7 @@
       void ctl.refresh();
     } catch (error) {
       const kind = failureKind(error);
-      failure = t(kind === 'conflict' ? 'hcConflict' : actionKey(kind));
+      failure = t(actionFailureKey(error, actionKey(kind)));
     } finally {
       busy = false;
     }
@@ -215,7 +229,13 @@
           {#if activeBand}
             <span class="muted">({num(activeBand[0], 0)} – {num(activeBand[1], 0)})</span>
           {/if}
+          {#if data.active.edited}
+            <Pill tone="warn" testid="hc-active-edited">{t('hcEdited')}</Pill>
+          {/if}
         </p>
+        {#if data.active.edited}
+          <p class="muted" data-testid="hc-active-edited-why">{t('hcEditedWhy')}</p>
+        {/if}
       {:else}
         <p class="muted" data-testid="hc-no-active">{t('hcNoActive')}</p>
       {/if}
@@ -274,7 +294,7 @@
         <p><strong>{t('hcWhyNotTitle')}</strong></p>
         <ul>
           {#each data.why_not as reason (reason)}
-            <li>{tc('hcWhyNot_', reason)}</li>
+            <li>{tc('hcWhyNot_', reason, { error: data.learner_error ?? '–' })}</li>
           {/each}
         </ul>
       {:else}
@@ -357,20 +377,25 @@
           days: candidate.days_used ?? 0,
         })}
       </p>
-      {#if shifts.length > 0}
-        <ul class="shifts">
-          {#each shifts as s (s.outside)}
+      {#if approvalShifts.length > 0}
+        {#if againstConfigured}<p class="muted" data-testid="hc-confirm-against-configured">
+            {t('hcShiftAgainstConfigured')}
+          </p>{/if}
+        <ul class="shifts" data-testid="hc-confirm-shifts">
+          {#each approvalShifts as s (s.outside)}
             <li>
               {t('hcShiftAt', {
                 outside: num(s.outside, 0),
-                from: num(s.active),
-                to: num(s.candidate),
+                from: num(s.from),
+                to: num(s.to),
               })}
             </li>
           {/each}
         </ul>
       {/if}
-      {#if data.mode !== 'on'}<p class="muted">
+      {#if data.mode === 'on'}<p data-testid="hc-confirm-next-tick">
+          {t('hcApproveNextTick')}
+        </p>{:else}<p class="muted">
           {t('hcApproveNotOn', { mode: tc('hcMode_', data.mode) })}
         </p>{/if}
     {:else if data.previous}

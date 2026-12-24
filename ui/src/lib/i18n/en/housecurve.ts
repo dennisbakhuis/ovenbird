@@ -60,6 +60,13 @@ export const housecurve = {
   hcApproved: 'Candidate approved.',
   hcRolledBack: 'Rolled back to the previous figures.',
   hcConflict: 'The candidate changed in the meantime. Reload and look again.',
+  hcConfigChanged:
+    'Another settings change was saved at the same moment, so nothing was approved. Try again.',
+  hcApproveNextTick: 'The mode is on: the new figures take effect at the next control tick.',
+  hcShiftAgainstConfigured: 'No house curve is approved yet; compared with your heating curve:',
+  hcEdited: 'edited by hand',
+  hcEditedWhy:
+    'The figures were changed by hand after approval, so the uncertainty of the approved candidate no longer applies.',
   hcRefitStarted: 'A new fit was requested.',
   hcLeadMore: 'Forecast look-ahead',
   hcLimits: 'Limits',
@@ -174,6 +181,10 @@ export const housecurve = {
   fact_house_curve_advise:
     'The house curve would ask {water} °C (target {target} °C, expected outside {outside} °C, heat needed {loss} W); the heating curve decides.',
   fact_house_curve_fallback: 'The house curve is not used: {reason}.',
+  fact_house_curve_clamped_low:
+    'The house curve asked {asked} °C; it is held at {water} °C, {limit} K below the heating curve ({configured} °C), the largest difference allowed.',
+  fact_house_curve_clamped_high:
+    'The house curve asked {asked} °C; it is held at {water} °C, {limit} K above the heating curve ({configured} °C), the largest difference allowed.',
   fact_integral_reset:
     'When ovenbird took over, the room correction started again from 0 K (it was {was} K).',
   fact_control_gap: 'ovenbird is not controlling: {gap}.',
@@ -211,6 +222,10 @@ export const housecurve = {
   hcWhyNot_fixed_water: 'Weather-dependent control is off, so the house curve is not used.',
   hcWhyNot_no_outside: 'The outside temperature is unknown, so the heating curve is used.',
   hcWhyNot_learner_not_run: 'The learner has not run yet; the first fit follows shortly.',
+  hcWhyNot_learner_failed:
+    'The last fit failed ({error}); it runs again tonight, or press Fit again now.',
+  hcWhyNot_candidate_params_invalid:
+    'The candidate has figures the controller would not accept, so its curve is not drawn.',
   hcWhyNot_learner_timeout: 'The last fit took too long and was stopped; it runs again tonight.',
   hcWhyNot_heat_loss_no_room_signal: 'No room sensor is set, so the heat loss cannot be learned.',
   hcWhyNot_heat_loss_too_few_days: 'Not enough days for the heat loss yet.',
