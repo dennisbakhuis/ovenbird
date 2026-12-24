@@ -117,6 +117,7 @@ __all__ = [
     "TCAP_BELOW_C",
     "TCAP_RELAXED_HZ",
     "CyclingConfig",
+    "ForecastLeadConfig",
     "OvenbirdConfig",
     "PowerConfig",
     "PowerMode",
@@ -889,6 +890,66 @@ class SummerConfig:
         return self.off_c - self.hysteresis_k
 
 
+@dataclass(frozen=True, slots=True)
+class ForecastLeadConfig:
+    """The forecast-effective outside temperature (off by default).
+
+    The effective outside temperature blends the filtered measured value with the mean
+    forecast air temperature over the next ``lead_h`` hours
+    (:func:`~ovenbird_core.control.forecast.effective_outside`); while enabled, every
+    decision record carries it (``outside_effective_*``). Nothing steers on it yet. The
+    forecast is first corrected by its mean difference from the measured value over the
+    last ``bias_window_h`` hours (at most the 24 h of forecast history the service reads).
+    The settings are described on the fields.
+    """
+
+    enabled: bool = setting(
+        False,
+        doc="Compute the forecast-effective outside temperature and record it.",
+    )
+    lead_h: float = setting(
+        6.0,
+        ge=1.0,
+        le=24.0,
+        unit="h",
+        doc="How far ahead the forecast is averaged.",
+    )
+    weight_now: float = setting(
+        0.3,
+        ge=0.0,
+        le=1.0,
+        doc="Weight of the measured outside temperature in the blend (0: forecast only).",
+    )
+    max_disagreement_k: float = setting(
+        3.0,
+        ge=0.5,
+        le=10.0,
+        unit="K",
+        doc="The measured value is used when the forecast for now differs from it by more.",
+    )
+    max_age_s: float = setting(
+        6 * _HOUR_S,
+        ge=_HOUR_S,
+        le=2 * _DAY_S,
+        unit="s",
+        doc="The measured value is used when the newest forecast is older than this.",
+    )
+    bias_window_h: float = setting(
+        24.0,
+        ge=0.0,
+        le=24.0,
+        unit="h",
+        doc=(
+            "Hours back over which the forecast is corrected by its mean difference from "
+            "the measured outside temperature (0: no correction)."
+        ),
+    )
+
+    def __post_init__(self) -> None:
+        """Validate the limits."""
+        check_settings(self)
+
+
 def default_curve(emitter: EmitterType) -> HeatingCurve:
     """Return the preset heating curve for ``emitter``.
 
@@ -1040,6 +1101,8 @@ class OvenbirdConfig:
     schedule
         Optional weekly time schedule (room target, quiet level, pump power, feature
         switches); ``None`` disables it.
+    forecast_lead
+        The forecast-effective outside temperature (recorded only, off by default).
     """
 
     emitter: EmitterType
@@ -1097,6 +1160,7 @@ class OvenbirdConfig:
     power: PowerConfig | None = None
     room_fallback: RoomFallbackConfig | None = None
     schedule: ScheduleConfig | None = None
+    forecast_lead: ForecastLeadConfig = field(default_factory=ForecastLeadConfig)
 
     def __post_init__(self) -> None:
         """Validate the settings and the cross-field constraints."""

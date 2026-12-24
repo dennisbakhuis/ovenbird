@@ -42,6 +42,7 @@ from ovenbird.control.dayshift import DEFAULT_MIN_SUN_WM2, DEFAULT_RECOVERY_S
 from ovenbird.stove.settings import power_config
 from ovenbird_core.control import (
     CyclingConfig,
+    ForecastLeadConfig,
     OutsideSource,
     OvenbirdConfig,
     PowerConfig,
@@ -314,6 +315,45 @@ class SummerSettings(FeatureSettings):
             off_c=self.control_summer_off_c,
             hysteresis_k=self.control_summer_hysteresis_k,
             mean_tau_s=self.control_summer_mean_s,
+        )
+
+
+class ForecastLeadSettings(FeatureSettings):
+    """The forecast-effective outside temperature (``control_forecast_lead_*``).
+
+    Parameters
+    ----------
+    control_forecast_lead_enabled
+        Compute it and record it in every decision (off by default; nothing steers on it
+        yet).
+    control_forecast_lead_h, control_forecast_lead_weight_now,
+    control_forecast_lead_max_disagreement_k, control_forecast_lead_max_age_s,
+    control_forecast_lead_bias_window_h
+        :class:`~ovenbird_core.control.ForecastLeadConfig`: how far ahead the forecast is
+        averaged, the measured value's weight in the blend, when the measured value is
+        used instead (the corrected forecast for now too far from it, the forecast too
+        old) and over how many hours the forecast's offset from the measured value is
+        averaged.
+    """
+
+    control_forecast_lead_enabled: bool = core_field(ForecastLeadConfig, "enabled")
+    control_forecast_lead_h: float = core_field(ForecastLeadConfig, "lead_h")
+    control_forecast_lead_weight_now: float = core_field(ForecastLeadConfig, "weight_now")
+    control_forecast_lead_max_disagreement_k: float = core_field(
+        ForecastLeadConfig, "max_disagreement_k"
+    )
+    control_forecast_lead_max_age_s: float = core_field(ForecastLeadConfig, "max_age_s")
+    control_forecast_lead_bias_window_h: float = core_field(ForecastLeadConfig, "bias_window_h")
+
+    def forecast_lead_config(self) -> ForecastLeadConfig:
+        """Return the forecast-lead configuration."""
+        return ForecastLeadConfig(
+            enabled=self.control_forecast_lead_enabled,
+            lead_h=self.control_forecast_lead_h,
+            weight_now=self.control_forecast_lead_weight_now,
+            max_disagreement_k=self.control_forecast_lead_max_disagreement_k,
+            max_age_s=self.control_forecast_lead_max_age_s,
+            bias_window_h=self.control_forecast_lead_bias_window_h,
         )
 
 
@@ -664,6 +704,7 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         plan_rule_max_k=settings.control_plan_rule_max_k,
         room_fallback=room_fallback(settings),
         schedule=schedule_config(settings),
+        forecast_lead=settings.forecast_lead_config(),
     )
 
 

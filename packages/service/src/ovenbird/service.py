@@ -49,6 +49,7 @@ from ovenbird.control import (
 from ovenbird.control.adapter import CommandSender
 from ovenbird.control.dayshiftrun import DayShiftRunner
 from ovenbird.control.envelope import EnvelopeWatch
+from ovenbird.control.forecastread import ForecastFeed
 from ovenbird.control.guard import ModeHold
 from ovenbird.control.loop import alarm_row
 from ovenbird.control.monitors import SafetyMonitor, monitor_config
@@ -461,7 +462,8 @@ def build_control(
     tuple
         The control loop (its safety monitor in ``loop.safety``, the release
         manager in ``loop.release``, the envelope watch in ``loop.envelope``, the sun day
-        shift in its plan slot ``loop.plan_rule`` and in ``loop.dayshift``) and
+        shift in its plan slot ``loop.plan_rule`` and in ``loop.dayshift``, the stored
+        forecast for the tick inputs in ``loop.forecast_feed``) and
         the command worker (``None`` when publishing is refused).
     """
     config = controller_config(settings)
@@ -535,6 +537,7 @@ def build_control(
     loop.plan_rule = dayshift
     loop.dayshift = dayshift
     loop.reconfigure_hooks.append(dayshift.reconfigure)
+    loop.forecast_feed = ForecastFeed(settings.history_path)
     runtime.defrost = loop.safety.defrost_state
     latest = latest_decision(settings.history_path)
     loop.release = ReleaseManager(

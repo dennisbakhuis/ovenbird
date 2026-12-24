@@ -166,6 +166,7 @@ from ovenbird_core.control.config import (
     RoomFallbackConfig,
 )
 from ovenbird_core.control.curve import filter_outside
+from ovenbird_core.control.forecast import outside_effective_state
 from ovenbird_core.control.integrator import freezes, integral_at_life, integrate, rollback
 from ovenbird_core.control.notes import (
     SECONDS_PER_MINUTE,
@@ -1011,6 +1012,11 @@ class OvenbirdController:
         """
         flat = state.as_flat()
         flat.update(extra or {})
+        flat.update(
+            outside_effective_state(
+                self.config.forecast_lead, inputs.forecast, inputs.now.wall, state.outside_filtered
+            )
+        )
         return DecisionRecord(
             at=inputs.now,
             controller=self.name,

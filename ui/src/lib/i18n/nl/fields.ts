@@ -171,6 +171,24 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.weather_location_source.opt.ha_zone_home': 'Thuiszone van Home Assistant',
   'cfg.weather_location_source.opt.manual': 'Handmatig ingevuld',
   'cfg.weather_location_source.opt.browser': 'Deze browser',
+  'cfg.control_forecast_lead_enabled.label': 'Verwachte buitentemperatuur',
+  'cfg.control_forecast_lead_enabled.help':
+    'Bereken de buitentemperatuur die de komende uren te verwachten is: de gemeten waarde gemengd met de weersverwachting. Aan legt elke beslissing haar vast met de bron; er wordt nog niet op gestuurd. Standaard uit.',
+  'cfg.control_forecast_lead_h.label': 'Vooruitkijken',
+  'cfg.control_forecast_lead_h.help':
+    'Hoeveel uur verwachting wordt gemiddeld, ongeveer de tijd die de vloer nodig heeft om te reageren (1 tot 24 uur, 6 uur).',
+  'cfg.control_forecast_lead_weight_now.label': 'Gewicht van de gemeten waarde',
+  'cfg.control_forecast_lead_weight_now.help':
+    'Aandeel van de gemeten buitentemperatuur in de menging; de rest is het gemiddelde van de verwachting. 0 gebruikt alleen de verwachting, 1 alleen de gemeten waarde (0,3).',
+  'cfg.control_forecast_lead_max_disagreement_k.label': 'Grootste afwijking van de verwachting nu',
+  'cfg.control_forecast_lead_max_disagreement_k.help':
+    'Wijkt de verwachting voor dit uur meer dan dit af van de gemeten buitentemperatuur, dan wordt de gemeten waarde gebruikt (0,5 tot 10 K, 3 K).',
+  'cfg.control_forecast_lead_max_age_s.label': 'Oudste bruikbare verwachting',
+  'cfg.control_forecast_lead_max_age_s.help':
+    'Is de nieuwste verwachting ouder dan dit, dan wordt de gemeten buitentemperatuur gebruikt (1 tot 48 uur, 6 uur).',
+  'cfg.control_forecast_lead_bias_window_h.label': 'Correctieperiode van de verwachting',
+  'cfg.control_forecast_lead_bias_window_h.help':
+    'De verwachting wordt verschoven met haar gemiddelde verschil met je buitenthermometer over zoveel voorbije uren, zodat een sensor die lager of hoger meet dan de verwachting de menging niet scheeftrekt. Er moet minstens de helft van die uren gemeten zijn; 0 zet de correctie uit (0 tot 24 uur, 24 uur).',
   'cfg.control_cycling_stop_delta_k.label': 'Pendelmodel: stopdelta',
   'cfg.control_cycling_stop_delta_k.help':
     'Onderdeel van het model van de eigen stopregel van de pomp.',
