@@ -204,6 +204,13 @@ describe('the mock mirrors the service', () => {
     expect(requestRefit('j', NOW + 1000).status).toBe(429);
   });
 
+  it('refuses mode on while it is locked', () => {
+    const result = validate(initialConfigState(), { control_house_curve_mode: 'on' });
+    expect(result.errors.map((e) => e.code)).toContain('house_curve_on_locked');
+    const advise = validate(initialConfigState(), { control_house_curve_mode: 'advise' });
+    expect(advise.errors.map((e) => e.code)).not.toContain('house_curve_on_locked');
+  });
+
   it('refuses the sun feed-forward while it is locked', () => {
     const result = validate(initialConfigState(), { control_house_curve_use_sun: true });
     expect(result.errors.map((e) => e.code)).toContain('house_curve_sun_locked');

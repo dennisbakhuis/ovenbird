@@ -16,6 +16,13 @@ from ovenbird_harness.testing import RecordedRun, recorded_run, reference_config
 
 pytestmark = pytest.mark.slow
 
+
+@pytest.fixture(autouse=True)
+def on_unlocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unlock mode ``on``, which the release keeps locked after its evaluation."""
+    monkeypatch.setattr("ovenbird.config.validation.housecurve.HOUSE_CURVE_ON_LOCKED", False)
+
+
 APPROVED: dict[str, Any] = dict(ADVISE_SETTINGS) | {"control_house_curve_mode": "on"}
 DRILLS: dict[str, dict[str, Any]] = {
     "approved": {},

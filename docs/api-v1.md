@@ -1402,6 +1402,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `max_supply_raise` | error | `max` | the maximum supply raised above the emitter's default |
 | `dayshift_windows` | error | - | the day shift windows out of order: the day window wraps midnight or is empty, or, going forward from its end, the night does not start, end and reach `control_dayshift_comfort_at` before the next day window |
 | `dayshift_on_needs_ack` | error | - | `control_dayshift_use` = `on` without `control_dayshift_experimental_ok`: switching on, or taking the acknowledgement back while `on` is set |
+| `house_curve_on_locked` | error | - | `control_house_curve_mode` set to `on` while the house curve has not passed its evaluation (locked in the code; `advise` works) |
 | `house_curve_sun_locked` | error | - | `control_house_curve_use_sun` switched on while the house curve's sun gain is not evaluated yet (locked in the code) |
 | `schedule_value` | error | `path` | a time-schedule entry whose value does not fit its action (none for `room_comfort`/`room_setback`, 10 to 25 °C for `room_target`, 0 to 3 for `quiet`, 0 or 1 for a switch) |
 | `schedule_condition` | error | `path` | a time-schedule entry whose conditions on one value leave no band (`*_above_c` not below `*_below_c`) or lie outside −30…40 °C (outside) or 5…35 °C (room) |

@@ -19,7 +19,7 @@ import baseConfig from './fixtures/config.json' with { type: 'json' };
 import schemaJson from './fixtures/schema.json' with { type: 'json' };
 import { buildRecord, makeSeries, roomFacts } from './decisions.ts';
 import { OUTSIDE_SIGNAL, OUTSIDE_STALE_S } from './integrations.ts';
-import { HOUSE_CURVE_SUN_LOCKED } from './housecurve.ts';
+import { HOUSE_CURVE_ON_LOCKED, HOUSE_CURVE_SUN_LOCKED } from './housecurve.ts';
 
 export const schema = schemaJson as unknown as ConfigSchema;
 
@@ -524,6 +524,14 @@ export function validate(state: ConfigState, changes: Values): ValidateResult {
     if (typeof value === 'string' && !CLOCK_PATTERN.test(value))
       errors.push(issue(id, 'clock_time', `${id} must be HH:MM`));
   }
+  if (HOUSE_CURVE_ON_LOCKED && changes['control_house_curve_mode'] === 'on')
+    errors.push(
+      issue(
+        'control_house_curve_mode',
+        'house_curve_on_locked',
+        'the house curve did not pass its evaluation: control_house_curve_mode on is locked, use advise',
+      ),
+    );
   if (HOUSE_CURVE_SUN_LOCKED && after['control_house_curve_use_sun']?.value === true)
     errors.push(
       issue(

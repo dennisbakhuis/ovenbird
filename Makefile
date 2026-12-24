@@ -17,7 +17,7 @@ MQTT_PORT ?= 1884
         capture-info capture-synthetic replay replay-ignore replay-fixture \
         dev-up dev-down dev-logs image image-check ui-dev ui-build ui-check \
         ui-e2e ui-fixtures dev-check shadow-check dev-sim-logs sim evaluate-open-loop \
-        evaluate-sensorcheck convert-capture api-schema api-check mcp-tools mcp-tools-check bump coverage \
+        evaluate-house-curve evaluate-sensorcheck convert-capture api-schema api-check mcp-tools mcp-tools-check bump coverage \
         ci-local ci-local-full
 
 .DEFAULT_GOAL := help
@@ -87,6 +87,7 @@ help:
 	@echo "  sim            Run the simulated HeishaMon locally [SPEED= START=YYYY-MM-DD SIM_ROOM_PROFILE=on_change|periodic]."
 	@echo "  evaluate-open-loop       Open-loop run with the install profile [RECORDED_ROOM_SOURCE=auto|datalake|mirror ROOM_MAX_AGE=1800 OUT=dir]."
 	@echo "  convert-capture          Convert a recorded period into an ovenbird history.db for System -> Replay: CF_FROM= CF_TO= [CONVERT_CONFIG=dev/config-seed.json CONVERT_OUT=capture/captures/replay-db RECORDED_ROOM_SOURCE=auto CONVERT_ROOM_MAX_AGE=s, default the room profile's silence limit CONVERT_ARGS=--force]."
+	@echo "  evaluate-house-curve     Simulator evaluation of the house curve arms (about 35 min on 11 cores) [HC_EVAL_OUT=capture/captures/evaluations/house-curve HC_EVAL_ARGS=--quick]."
 	@echo "  evaluate-sensorcheck     Propose a room sensor profile from the Datalake HA states [SENSOR_ENTITY= SENSOR_LIVENESS=]."
 	@echo "  fullrun        B1: stepped closed-loop run of the whole service over the recorded span [ARGS=--from/--to/--out]."
 	@echo "  fullrun-faults B1 with every fault scenario injected [ARGS=]."
@@ -290,6 +291,12 @@ evaluate-open-loop:
 
 convert-capture:
 	uv run python -m ovenbird_harness.convert --capture capture/captures/live --datalake capture/captures/datalake --from $(CF_FROM) --to $(CF_TO) --config $(CONVERT_CONFIG) --room $(RECORDED_ROOM_SOURCE) $(if $(CONVERT_ROOM_MAX_AGE),--room-max-age $(CONVERT_ROOM_MAX_AGE),) --out $(CONVERT_OUT) $(CONVERT_ARGS)
+
+HC_EVAL_OUT ?= capture/captures/evaluations/house-curve
+HC_EVAL_ARGS ?=
+
+evaluate-house-curve:
+	uv run python -m ovenbird_harness.housecurve_eval --out $(HC_EVAL_OUT) --screen-integral-limit 3.0 $(HC_EVAL_ARGS)
 
 evaluate-sensorcheck:
 	uv run python -m ovenbird_sim.sensorcheck --datalake capture/captures/datalake --entity $(SENSOR_ENTITY) $(if $(SENSOR_LIVENESS),--liveness $(SENSOR_LIVENESS),)

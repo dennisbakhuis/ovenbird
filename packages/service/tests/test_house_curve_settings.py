@@ -1,4 +1,4 @@
-"""The house curve's settings: the core configuration they build and the sun lock."""
+"""The house curve's settings: the core configuration they build, the on lock and the sun lock."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from collections.abc import Callable
 import pytest
 
 from ovenbird.config import Settings
-from ovenbird.config.validation.housecurve import SUN_LOCKED
+from ovenbird.config.validation.housecurve import HOUSE_CURVE_ON_LOCKED, SUN_LOCKED
 from ovenbird.config.validation.issues import control_issues
 from ovenbird.config.values import ConfigError
 from ovenbird_core.control import HouseCurveMode
@@ -24,6 +24,12 @@ APPROVED = {
 }
 
 
+@pytest.fixture
+def unlocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unlock mode ``on`` (the sun stays locked)."""
+    monkeypatch.setattr("ovenbird.config.validation.housecurve.HOUSE_CURVE_ON_LOCKED", False)
+
+
 def test_off_by_default(make_settings: Callable[..., Settings]) -> None:
     """Without house-curve settings the controller gets the core default."""
     hc = make_settings().controller_config().house_curve
@@ -31,6 +37,7 @@ def test_off_by_default(make_settings: Callable[..., Settings]) -> None:
     assert hc.params() is None
 
 
+@pytest.mark.usefixtures("unlocked")
 def test_approved_parameters_reach_the_controller(make_settings: Callable[..., Settings]) -> None:
     """The approved parameters and limits arrive in the core configuration unchanged."""
     settings = make_settings(
@@ -54,6 +61,21 @@ def test_out_of_range_parameters_are_refused(make_settings: Callable[..., Settin
         make_settings(control_house_curve_flow_min_lpm=30.0, control_house_curve_flow_max_lpm=20.0)
 
 
+def test_on_is_locked(make_settings: Callable[..., Settings]) -> None:
+    """Mode on is refused while locked; a forced one reaches the controller as advise."""
+    assert HOUSE_CURVE_ON_LOCKED
+    with pytest.raises(ConfigError, match="did not pass its evaluation"):
+        make_settings(**APPROVED)
+    advise = APPROVED | {"control_house_curve_mode": "advise"}
+    forced = make_settings(**advise).model_copy(update={"control_house_curve_mode": "on"})
+    assert [(i.field, i.code) for i in control_issues(forced)] == [
+        ("control_house_curve_mode", "house_curve_on_locked")
+    ]
+    assert forced.controller_config().house_curve.mode is HouseCurveMode.ADVISE
+    assert make_settings(**advise).controller_config().house_curve.mode is HouseCurveMode.ADVISE
+
+
+@pytest.mark.usefixtures("unlocked")
 def test_the_sun_is_locked(make_settings: Callable[..., Settings]) -> None:
     """Switching the sun's gain on is refused while locked, and never reaches the controller."""
     assert SUN_LOCKED

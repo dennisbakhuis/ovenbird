@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       steps: [
         '**Uit**: de huiscurve wordt niet gebruikt. De stookcurve beslist, zoals eerder.',
         '**Alleen adviseren**: de huiscurve wordt berekend en bij elke beslissing getoond ("de huiscurve zou 30,2 °C vragen"), maar de stookcurve beslist nog. Gebruik dit een paar dagen om te vergelijken.',
-        '**Aan**: de goedgekeurde huiscurve bepaalt de watertemperatuur, binnen de grenzen. Zet haar pas aan nadat je in de adviesstand hebt vergeleken.',
+        '**Aan**: de goedgekeurde huiscurve bepaalt de watertemperatuur, binnen de grenzen. Voorlopig vergrendeld: de huiscurve is nog niet door de evaluatie gekomen, dus ovenbird weigert Aan en gebruikt de adviesstand.',
       ],
       target: 'settings/house-curve.mode',
     },
