@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from ovenbird.api.app import create_app
 from ovenbird.config import Settings
-from ovenbird.configstore import Actor, ConfigManager
+from ovenbird.configstore import Actor, ConfigManager, ConfigRefusedError
 from ovenbird.configstore.store import ConfigStore
 from ovenbird.history import open_history
 from ovenbird.history.forecast import ForecastRow, write_forecast
@@ -288,24 +288,8 @@ def test_the_learner_never_raises(rig: Rig) -> None:
     assert rig.house_curve.last_error == "ValueError"
 
 
-def test_approve_without_the_controller_settings_changes_nothing(rig: Rig) -> None:
-    """Until the controller's settings exist the apply refuses and the candidate stays pending."""
-    if "control_house_curve_h_w_per_k" in Settings.model_fields:
-        pytest.skip("the controller's house-curve settings exist")
-    stored = rig.house_curve.propose(rig.learner.runs[0])
-    assert stored is not None
-    with pytest.raises(HouseCurveRefusedError) as refused:
-        rig.house_curve.approve(stored.id, Actor("admin"))
-    assert refused.value.status == 422
-    pending = rig.house_curve.store.pending()
-    assert pending is not None
-    assert pending.id == stored.id
-
-
 def test_approve_writes_a_configuration_version(rig: Rig) -> None:
-    """Approve writes the parameters as settings: a new version, audited (needs WS4)."""
-    if "control_house_curve_h_w_per_k" not in Settings.model_fields:
-        pytest.skip("the controller's house-curve settings are not merged yet")
+    """Approve writes the parameters as settings: a new version, audited, used by the controller."""
     stored = rig.house_curve.propose(rig.learner.runs[0])
     assert stored is not None
     before = rig.manager.store.latest()
@@ -316,6 +300,60 @@ def test_approve_writes_a_configuration_version(rig: Rig) -> None:
     assert body["active"]["candidate_id"] == stored.id
     settings = rig.manager.settings
     assert settings.control_house_curve_h_w_per_k == stored.params["h_w_per_k"]
+    assert settings.control_house_curve_g_w == stored.params["g_mean_sun_w"]
+    assert settings.control_house_curve_flow_lpm == stored.params["flow_lpm"]
+    assert settings.control_house_curve_candidate_id == stored.id
+    assert not settings.control_house_curve_use_sun
+    config = settings.house_curve_config()
+    assert config.params() is not None
+    assert config.candidate_id == stored.id
+    (event,) = rig.manager.store.latest_audit("house_curve_approve")
+    assert event.actor == "admin"
+
+
+def test_rollback_writes_a_configuration_version(rig: Rig) -> None:
+    """A rollback goes through the same apply: a new version with the earlier parameters."""
+    first = rig.house_curve.propose(rig.learner.runs[0])
+    assert first is not None
+    rig.house_curve.approve(first.id, Actor("admin"))
+    rig.clock.advance(120.0)
+    second = rig.house_curve.propose(learned_at(rig.clock().wall.timestamp(), seed=7))
+    assert second is not None
+    rig.house_curve.approve(second.id, Actor("admin"))
+    approved = rig.manager.store.latest()
+    assert approved is not None
+    rig.clock.advance(120.0)
+    body = rig.house_curve.roll_back(Actor("admin"))
+    after = rig.manager.store.latest()
+    assert after is not None
+    assert after.version > approved.version
+    assert body["active"]["candidate_id"] == first.id
+    assert rig.manager.settings.control_house_curve_h_w_per_k == first.params["h_w_per_k"]
+    assert rig.manager.store.latest_audit("house_curve_rollback")
+
+
+def test_the_parameters_stay_editable_as_advanced_settings(rig: Rig) -> None:
+    """An admin may set the approved parameters by hand: advanced tier, not locked."""
+    latest = rig.manager.store.latest()
+    rig.manager.apply(
+        0 if latest is None else latest.version,
+        {"control_house_curve_h_w_per_k": 300.0},
+        Actor("admin"),
+    )
+    assert rig.manager.settings.control_house_curve_h_w_per_k == 300.0
+
+
+def test_the_sun_stays_locked_through_the_apply(rig: Rig) -> None:
+    """``control_house_curve_use_sun`` is refused while the sun is locked."""
+    latest = rig.manager.store.latest()
+    with pytest.raises(ConfigRefusedError) as refused:
+        rig.manager.apply(
+            0 if latest is None else latest.version,
+            {"control_house_curve_use_sun": True},
+            Actor("admin"),
+        )
+    assert "house_curve_sun_locked" in str(refused.value.body)
+    assert not rig.manager.settings.control_house_curve_use_sun
 
 
 @dataclass
