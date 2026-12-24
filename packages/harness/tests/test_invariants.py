@@ -842,3 +842,51 @@ def test_a_switch_off_needs_a_sending_tick(
     row = dataclasses.replace(row, mode=mode)
     check = feed(checker(short_run), [*short_run.decisions[:index], row])
     assert check.counts["pump_power_unsent"] == violations
+
+
+@pytest.mark.parametrize(
+    ("mode", "ladder", "moved", "violations"),
+    [
+        ("shadow", None, True, 1),
+        ("off", "refuse", True, 1),
+        ("auto", "refuse", True, 1),
+        ("shadow", None, False, 0),
+        ("auto", None, True, 0),
+    ],
+)
+def test_the_integral_holds_outside_control(
+    short_run: RecordedRun, mode: str, ladder: str | None, moved: bool, violations: int
+) -> None:
+    """An integrator that moves on a shadow, off or refusing decision is a violation."""
+    first, second = _change_pair(short_run)
+    before = json.loads(first.record)["controller_state"]["integral_k"]
+
+    def outside(record: dict[str, Any]) -> None:
+        """Put the decision in ``mode`` (refusing when ``ladder`` is given), moving the integral."""
+        record["mode"] = mode
+        if ladder is not None:
+            record["ladder"] = ladder
+        record["controller_state"]["integral_k"] = before + (0.1 if moved else 0.0)
+
+    row = dataclasses.replace(mutate(second, outside), mode=mode)
+    if ladder is not None:
+        row = dataclasses.replace(row, ladder=ladder)
+    check = feed(checker(short_run), [first, row])
+    assert check.counts["integral_frozen_outside_control"] == violations
+
+
+def test_a_go_live_reset_in_a_defrost_is_no_freeze_violation(short_run: RecordedRun) -> None:
+    """The go-live reset (``integral_reset_k``) may move the integrator during a defrost."""
+    first, second = _change_pair(short_run)
+    before = json.loads(first.record)["controller_state"]["integral_k"]
+
+    def reset_in_defrost(record: dict[str, Any]) -> None:
+        """Report a defrost and reset the integrator at go-live."""
+        ref(record, "main/Defrosting_State")["value"] = 1
+        ref(record, "main/Defrosting_State")["fresh"] = True
+        record["controller_state"]["integral_k"] = before + 0.7
+        record["controller_state"]["integral_reset_k"] = before
+        record["intents"] = [i for i in record["intents"] if i["kind"] != "max_pump_duty"]
+
+    check = feed(checker(short_run), [first, mutate(second, reset_in_defrost)])
+    assert check.counts["freeze"] == 0

@@ -21,7 +21,8 @@ Decisions (``ovenbird_core.control.ovenbird``)
       the applied dwell is ``dwell_s``, or ``ramp_dwell_s`` only while a start ramp
       runs, or 0 only on a ramp's first tick;
     - defrost and DHW: no setpoint decrease (unless a safety upper bound forces it),
-      the integrator and the start-ramp cap unchanged; no pump-duty decrease in DHW;
+      the integrator (unless the go-live after a gap in control reset it,
+      ``integral_reset_k``) and the start-ramp cap unchanged; no pump-duty decrease in DHW;
     - defrost: no pump-duty intent at all (the pump drives its own duty);
     - wood-stove mode: while an episode runs the integrator stays at the value it had
       when the episode started (``stove_integral_k``) and the room feedback term is 0;
@@ -36,6 +37,10 @@ Decisions (``ovenbird_core.control.ovenbird``)
       the envelope's points and band (piecewise-linear interpolation written out,
       not ``SafetyLimits.bounds``);
     - the integrator stays within its clamp;
+    - outside control (``integral_frozen_outside_control``): on a decision in ``shadow``
+      or ``off``, or one that refuses, the integrator equals the previous decision's
+      (ovenbird's setpoint does not reach the pump, so nothing may integrate or roll
+      back; a configuration apply between the two may clamp it);
     - configuration apply: the configuration is swapped between ticks; the first
       decision under a new version changes the issued setpoint only through deadband
       and dwell of the new configuration or a hard constraint (cycling floor, safety
@@ -472,6 +477,7 @@ class InvariantChecker:
         self._check_apply(row, record, state)
         self._check_duty(row, record)
         self._check_frozen(row, record, state)
+        self._check_outside_control(row, record, state)
         self._check_stove(row, record, state)
         self._check_bypass(row, record, state)
         self._check_envelope(row, record)
@@ -565,7 +571,8 @@ class InvariantChecker:
             return
         what = "defrost" if defrost else "DHW"
         before, after = _number(prev.get("integral_k")), _number(state.get("integral_k"))
-        if before is not None and after is not None and abs(after - before) > EPSILON:
+        reset = "integral_reset_k" in state
+        if before is not None and after is not None and abs(after - before) > EPSILON and not reset:
             self._fail("freeze", row.ts, f"integrator {before:.4f} → {after:.4f} during {what}")
         cap_before, cap_after = _number(prev.get("ramp_cap_c")), _number(state.get("ramp_cap_c"))
         if (
@@ -575,6 +582,24 @@ class InvariantChecker:
         ):
             self._fail(
                 "freeze", row.ts, f"ramp cap {cap_before:.2f} → {cap_after:.2f} during {what}"
+            )
+
+    def _check_outside_control(
+        self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
+    ) -> None:
+        """Check that the integrator holds on a decision where ovenbird does not control."""
+        prev = self._prev
+        uncontrolled = record.mode in (Mode.SHADOW, Mode.OFF) or record.ladder is LadderLevel.REFUSE
+        if prev is None or not uncontrolled or self._just_applied:
+            return
+        self.observations["decisions_outside_control"] += 1
+        before, after = _number(prev.get("integral_k")), _number(state.get("integral_k"))
+        if before is not None and after is not None and abs(after - before) > EPSILON:
+            self._fail(
+                "integral_frozen_outside_control",
+                row.ts,
+                f"integrator {before:.4f} → {after:.4f} in a {record.mode.value} "
+                f"{record.ladder.value} decision",
             )
 
     def _check_stove(self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]) -> None:

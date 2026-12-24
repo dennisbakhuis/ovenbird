@@ -1,7 +1,7 @@
 """What the control path recovers after a restart.
 
 - **Controller state** (integrator, filters, run timers, ramp, last setpoints, the
-  wood-stove episode) is
+  wood-stove episode, since when ovenbird has not controlled) is
   stored after every tick in ``control_state`` under ``controller``. Times in the
   state are monotonic seconds, which do not survive a restart, so they are stored as
   ages relative to the tick's wall time and re-anchored on load; the gap since the
@@ -67,6 +67,7 @@ TIME_FIELDS: Final = frozenset(
         "power_on_at",
         "room_untrusted_since",
         "schedule_checked_at",
+        "uncontrolled_since",
     }
 )
 POWER_FIELDS: Final = frozenset(
@@ -94,6 +95,8 @@ OPTIONAL_FIELDS: Final = (
             "schedule_met",
             "schedule_checked_at",
             "schedule_sig",
+            "uncontrolled_since",
+            "uncontrolled_resets",
         }
     )
     | POWER_FIELDS
@@ -121,7 +124,8 @@ def encode_state(state: OvenbirdState, now: Instant) -> str:
     str
         ``{"schema", "wall", "state"}`` with times as ages in seconds; the summer
         switch's, the pump power's, the soft-start restart count's, the room-sensor
-        fallback's and the time schedule's fields are left out while at their defaults
+        fallback's, the time schedule's and the control gap's fields are left out while
+        at their defaults
         (a missing field loads as its default), so a configuration without them stores
         what it did before.
     """

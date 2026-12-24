@@ -176,6 +176,7 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_feedback_output_limit_k": FieldMeta("feedback", A, step=0.1, preset=True),
     "control_feedback_integral_limit_k": FieldMeta("feedback", A, step=0.1, preset=True),
     "control_feedback_upper_limit_k": FieldMeta("feedback", A, step=0.5, soft_max=5.0),
+    "control_feedback_go_live_reset_after_s": FieldMeta("feedback", A, display="h", step=3600.0),
     "control_min_setpoint_c": FieldMeta(
         "limits", B, step=0.5, soft_min=20.0, soft_max=30.0, preset=True
     ),

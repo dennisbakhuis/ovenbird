@@ -326,12 +326,18 @@ class TestHoldAndModes:
         assert result.decision.reason is ReasonCode.OVERRIDE
 
     def test_shadow_decides_like_auto(self) -> None:
-        """Shadow mode produces the same intents and state as auto mode."""
+        """Shadow mode produces the same intents and state as auto, apart from the gap marks.
+
+        The state also says since when ovenbird has not controlled (its integrator holds).
+        """
         plant = replace(IDLE, room=20.3)
         auto = tick(CTRL.initial_state(), 0, plant)
         shadow = tick(CTRL.initial_state(), 0, plant, mode=Mode.SHADOW)
         assert shadow.intents == auto.intents
-        assert shadow.state == auto.state
+        assert replace(shadow.state, uncontrolled_since=None, uncontrolled_resets=False) == (
+            auto.state
+        )
+        assert shadow.state.uncontrolled_since == at(0).monotonic
 
 
 class TestPlan:

@@ -14,7 +14,10 @@ The effective mode is the configured one, except that an ``auto`` installation r
 as ``shadow`` while the publish guard's :class:`~ovenbird.control.guard.ModeHold`
 holds (operator pause, configuration reset) or a release of control restores the
 go-live snapshot (``ModeHold.releasing``: the controller is stopped but the adapter
-still sends the restore commands). A new configuration
+still sends the restore commands). Such a tick reaches the controller as ``shadow``
+with ``ControlInputs.paused``: the room PI's integrator holds while ovenbird does not
+control, and the go-live after a pause resets it only once the pause lasted
+``go_live_reset_after_s`` (a configured ``shadow`` or ``off`` always resets it). A new configuration
 (:meth:`ControlLoop.reconfigure`) is swapped in between ticks: the controller state
 is carried over (:func:`~ovenbird_core.control.carry_state`), and the store's
 staleness policy, the adapter's setpoint clamp, the safety monitor's limits and the
@@ -503,7 +506,12 @@ class ControlLoop:
         plan = self._plan(moment, inputs)
         if plan is not None:
             inputs = replace(inputs, plan=plan)
-        inputs = replace(inputs, power_command=self.power_command, forecast=self._forecast(moment))
+        inputs = replace(
+            inputs,
+            power_command=self.power_command,
+            forecast=self._forecast(moment),
+            paused=self.mode is Mode.AUTO and mode is Mode.SHADOW,
+        )
         summer_before = self.state.summer_active
         power_before = self.state
         result = self.controller.step(self.state, inputs)

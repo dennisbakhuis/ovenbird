@@ -454,6 +454,13 @@
       "stored": null,
       "value": true
     },
+    "control_feedback_go_live_reset_after_s": {
+      "default": 21600.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 21600.0
+    },
     "control_feedback_integral_limit_k": {
       "default": 3.0,
       "locked": false,

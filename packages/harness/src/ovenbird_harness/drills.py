@@ -45,6 +45,14 @@ or overrides the setpoint shows the expected ``mode`` or ``dwell`` violations th
     forged reading releases nothing (a setpoint goes out during the hold only below both
     the reading and ovenbird's verified value); the queued setpoint goes out once the
     error clears.
+``go_live_after_warm_shadow``
+    Control is paused for seven days while another controller (a PI on the board's
+    setpoint, the drill's own) holds the room about 0.5 K above ovenbird's target, as
+    HeishaMoNR did before the first live night. The integrator ovenbird held at the
+    pause (-1.5 K, learned in other weather) holds through that shadow
+    (``not_in_control``) instead of winding down to its limit, and the go-live after the
+    long pause starts it at 0: the room stays within 0.3 K below the target in the
+    first 24 h.
 """
 
 from __future__ import annotations
@@ -70,6 +78,7 @@ from ovenbird_harness.faults import (
     FOREIGN_STEP_K,
     HARNESS_ADMIN,
     HOUR,
+    TICK_S,
     Check,
     Scenario,
     verdict,
@@ -501,6 +510,141 @@ class GoLiveRestore(Drill):
 
 
 @dataclass
+class GoLiveAfterWarmShadow(Drill):
+    """Seven days paused while a warmer controller holds the room, then the go-live.
+
+    The foreign controller writes the board's water setpoint every
+    :attr:`foreign_every_s`: ovenbird's curve value plus a PI on the true room against
+    the target plus :attr:`warm_k`. ovenbird's integrator stands at :attr:`stale_k` at
+    the pause.
+    """
+
+    name: str = "go_live_after_warm_shadow"
+    shadow_s: float = 7 * 24 * HOUR
+    live_s: float = 24 * HOUR
+    window_s: float = 8 * 24 * HOUR
+    warm_k: float = 0.5
+    max_below_k: float = 0.3
+    foreign_every_s: float = 600.0
+    foreign_kp: float = 2.0
+    foreign_ti_s: float = 4 * HOUR
+    foreign_i: float = 0.0
+    stale_k: float = -1.5
+    held_at: float | None = None
+    live_at: float | None = None
+    integral_paused: float | None = None
+
+    def plan(self, run: FullRun) -> None:
+        """Pause control, start the foreign controller, then resume after seven days."""
+        run.follow_mode = True
+        self.at(0.0, self._stale)
+        self.at(2 * TICK_S, self._pause)
+        self.at(self.shadow_s, self._resume)
+
+    def _stale(self, run: FullRun, t: float) -> None:
+        """Set the integrator learned in other weather (a controlled tick follows)."""
+        loop = run.system.loop
+        loop.state = replace(loop.state, integral_k=self.stale_k)
+
+    def _pause(self, run: FullRun, t: float) -> None:
+        """Pause control and start the foreign controller."""
+        run.system.config.pause(Actor(DRILL_ACTOR), "golden drill: another controller")
+        self.held_at = t
+        self.integral_paused = run.system.loop.state.integral_k
+        self.notes["integral_at_pause_k"] = round(self.integral_paused, 6)
+        self._foreign(run, t)
+
+    def _foreign(self, run: FullRun, t: float) -> None:
+        """Write the foreign controller's setpoint to the board while control is paused.
+
+        Parameters
+        ----------
+        run
+            The full run.
+        t
+            Simulation time of the call in unix seconds.
+        """
+        if self.live_at is not None:
+            return
+        observation = run.board.observation
+        terms = {item.get("name"): item.get("value") for item in self.latest.get("terms", [])}
+        curve = terms.get("curve")
+        if observation is not None and isinstance(curve, int | float):
+            target = run.config.profile.comfort_c + self.warm_k
+            error = target - observation.room_temp
+            self.foreign_i += self.foreign_kp / self.foreign_ti_s * error * self.foreign_every_s
+            low, high = run.system.adapter.config.setpoint_range
+            value = min(max(round(curve + self.foreign_kp * error + self.foreign_i), low), high)
+            if value != run.board.registers.curve_target_high:
+                payload = json.dumps({"zone1": {"heat": {"target": {"high": value}}}})
+                run.board.receive(f"{run.board.config.base}/commands/SetCurves", payload)
+                self.notes["foreign_writes"] = self.notes.get("foreign_writes", 0) + 1
+        self.at(t - self.start + self.foreign_every_s, self._foreign)
+
+    def _resume(self, run: FullRun, t: float) -> None:
+        """Stop the foreign controller and resume control (the go-live)."""
+        self.live_at = t
+        self.notes["integral_at_go_live_k"] = round(run.system.loop.state.integral_k, 6)
+        run.system.config.resume(Actor(DRILL_ACTOR))
+
+    def checks(self, run: FullRun) -> list[Check]:
+        """Check the warm shadow, the held integrator, the reset and the room after go-live."""
+        if self.held_at is None or self.live_at is None or self.integral_paused is None:
+            return [Check("drill started", "fail", f"paused {self.held_at}, live {self.live_at}")]
+        comfort = run.config.profile.comfort_c
+        day_s = 24 * HOUR
+        last_day = [room for ts, room in self.rooms if self.live_at - day_s <= ts < self.live_at]
+        warm = sum(last_day) / len(last_day) - comfort if last_day else math.nan
+        shadow = self.between(self.held_at + TICK_S, self.live_at)
+        moved = [
+            d.ts
+            for d in shadow
+            if abs(float(d.state.get("integral_k", math.nan)) - self.integral_paused) > 1e-9
+        ]
+        first = next(
+            (
+                d
+                for d in self.decisions
+                if d.ts >= self.live_at and d.ladder != "hold" and "control_gap" not in d.state
+            ),
+            None,
+        )
+        reset = None if first is None else first.state.get("integral_reset_k")
+        day = [room for ts, room in self.rooms if self.live_at <= ts < self.live_at + self.live_s]
+        lowest = min(day) - comfort if day else math.nan
+        self.notes |= {
+            "shadow_warm_k": round(warm, 3),
+            "shadow_decisions": len(shadow),
+            "integral_reset_k": reset,
+            "lowest_after_go_live_k": round(lowest, 3),
+        }
+        return [
+            verdict(
+                "the foreign controller holds the room warm in the shadow",
+                warm >= self.warm_k - 0.2,
+                f"{warm:+.2f} K over the last shadow day",
+            ),
+            verdict(
+                "the integrator holds while paused",
+                bool(shadow) and not moved,
+                f"{len(moved)} of {len(shadow)} decisions moved it",
+            ),
+            verdict(
+                "the go-live after the long pause resets the integrator",
+                first is not None
+                and reset is not None
+                and abs(reset - self.integral_paused) < 1e-6,
+                f"reset from {reset}",
+            ),
+            verdict(
+                f"the room stays within {self.max_below_k} K below the target for 24 h",
+                lowest >= -self.max_below_k,
+                f"lowest {lowest:+.2f} K",
+            ),
+        ]
+
+
+@dataclass
 class StuckWarmFlagged(Drill):
     """A stuck warm reading the cross-check flags while the integrator is well positive."""
 
@@ -858,4 +1002,5 @@ DRILLS: Final[dict[str, Callable[[], Drill]]] = {
     "stuck_warm_flagged": StuckWarmFlagged,
     "schedule_week": ScheduleWeek,
     "forged_target_hold": ForgedTargetHold,
+    "go_live_after_warm_shadow": GoLiveAfterWarmShadow,
 }

@@ -375,6 +375,10 @@ class TuningSettings(FeatureSettings):
     control_feedback_upper_limit_k
         How far the room feedback may raise the water (0 to 15 K); unset takes the
         correction limit ``control_feedback_output_limit_k``, which stays the cooling limit.
+    control_feedback_go_live_reset_after_s
+        The room feedback's integrator starts at 0 when ovenbird takes control again
+        after ``shadow`` or ``off``, or after a pause of at least this long (0 to 30 days,
+        6 h; 0 never resets). It holds while ovenbird does not control.
     control_ramp_restart, control_ramp_relaxed_hz, control_ramp_tcap, control_ramp_tcap_hz,
     control_ramp_tcap_below_c, control_ramp_max_restarts
         Frequency-based soft start (off by default, see
@@ -415,6 +419,9 @@ class TuningSettings(FeatureSettings):
         RoomFeedbackConfig, "integral_limit_k", unset=True
     )
     control_feedback_upper_limit_k: float | None = core_field(RoomFeedbackConfig, "upper_limit_k")
+    control_feedback_go_live_reset_after_s: float = core_field(
+        RoomFeedbackConfig, "go_live_reset_after_s"
+    )
     control_max_supply_c: float | None = core_field(SafetyLimits, "max_supply_c", unset=True)
     control_deadband_k: float | None = core_field(SetpointStageConfig, "deadband_k", unset=True)
     control_dwell_s: float | None = core_field(SetpointStageConfig, "dwell_s", unset=True, ge=300.0)
@@ -621,6 +628,7 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         ti_s=pick(settings.control_feedback_ti_s, fb.ti_s) if enabled else 0.0,
         output_limit_k=pick(settings.control_feedback_output_limit_k, fb.output_limit_k),
         upper_limit_k=settings.control_feedback_upper_limit_k,
+        go_live_reset_after_s=settings.control_feedback_go_live_reset_after_s,
         integral_limit_k=pick(settings.control_feedback_integral_limit_k, fb.integral_limit_k),
         max_integration_step_s=pick(
             settings.control_feedback_max_integration_step_s, fb.max_integration_step_s

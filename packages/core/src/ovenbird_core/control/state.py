@@ -37,6 +37,21 @@ class StoveTrigger(StrEnum):
     HANDOVER = "handover"
 
 
+class ControlGap(StrEnum):
+    """Why ovenbird does not control this tick (its integrator holds).
+
+    ``shadow`` and ``off``: the configured mode; ``paused``: an ``auto`` installation
+    runs as ``shadow`` for a runtime reason (an operator pause, a configuration reset,
+    a release of control); ``refused``: a gate refused control (a dead HeishaMon, the
+    pump off at the panel, a heating or operating mode that is not ovenbird's).
+    """
+
+    SHADOW = "shadow"
+    OFF = "off"
+    PAUSED = "paused"
+    REFUSED = "refused"
+
+
 class PowerCause(StrEnum):
     """Why ovenbird has the pump switched off (its own power-off episode).
 
@@ -174,6 +189,12 @@ class OvenbirdState:
         schedule has no conditions).
     schedule_sig
         Signature of the schedule the verdicts belong to (``None`` without a schedule).
+    uncontrolled_since
+        Since when ovenbird has not controlled (shadow, off, paused or refused; ``None``
+        while it controls). The integrator holds meanwhile.
+    uncontrolled_resets
+        The configured mode was ``shadow`` or ``off`` during that gap: the go-live resets
+        the integrator whatever the gap's length.
     """
 
     setpoint: int | None = None
@@ -230,6 +251,8 @@ class OvenbirdState:
     schedule_met: int = 0
     schedule_checked_at: float | None = None
     schedule_sig: int | None = None
+    uncontrolled_since: float | None = None
+    uncontrolled_resets: bool = False
 
     @property
     def stove_active(self) -> bool:
@@ -264,8 +287,8 @@ class OvenbirdState:
         entries only once its slow mean has a value,
         and the pump power entries only once one of them left its default
         (``power_verified`` only during an episode of ovenbird's), the time schedule's
-        only with a schedule, so a configuration without these features records exactly
-        what it did before.
+        only with a schedule, and the gap in control only while ovenbird does not control,
+        so a configuration without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
             "setpoint": self.setpoint,
@@ -334,5 +357,10 @@ class OvenbirdState:
                 "schedule_met": self.schedule_met,
                 "schedule_checked_at": self.schedule_checked_at,
                 "schedule_sig": self.schedule_sig,
+            }
+        if self.uncontrolled_since is not None:
+            flat |= {
+                "uncontrolled_since": self.uncontrolled_since,
+                "uncontrolled_resets": self.uncontrolled_resets,
             }
         return flat
