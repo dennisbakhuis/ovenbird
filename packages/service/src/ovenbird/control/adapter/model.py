@@ -32,6 +32,7 @@ VERIFY_SIGNALS: Final[dict[IntentKind, SignalId]] = {
 POWER_SIGNAL: Final[SignalId] = HeishaSignal.HEATPUMP_STATE
 CONTROLLER_KINDS: Final = frozenset({*VERIFY_SIGNALS, IntentKind.PUMP_POWER})
 SAFETY_REASON: Final = "safety_correction"
+FOREIGN_WRITER_HOLD: Final = "foreign writer"
 OPERATOR_REASON: Final = "operator"
 OPERATOR_PREFIX: Final = "operator: "
 RESTORE_REASON: Final = "release"

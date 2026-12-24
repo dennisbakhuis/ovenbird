@@ -68,6 +68,7 @@ from ovenbird.control.adapter.envelope import BAND_EPSILON_K
 from ovenbird.control.adapter.holds import CONFIRM_CODES
 from ovenbird.control.adapter.link import SIM_VERSION_SUFFIX, UPTIME_TOLERANCE_S
 from ovenbird.control.adapter.model import (
+    FOREIGN_WRITER_HOLD,
     LOGGER,
     OPERATOR_PREFIX,
     OPERATOR_REASON,
@@ -113,6 +114,7 @@ __all__ = [
     "CHANGE_NOTICE_S",
     "COMMANDS",
     "CONFIRM_CODES",
+    "FOREIGN_WRITER_HOLD",
     "LOGGER",
     "OPERATOR_DAY_LIMIT",
     "OPERATOR_EXPIRY_S",

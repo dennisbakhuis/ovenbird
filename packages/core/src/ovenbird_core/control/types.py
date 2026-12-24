@@ -8,11 +8,15 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from ovenbird_core.control.forecast import EffectiveOutside, StoredForecast
 from ovenbird_core.instant import Instant
 from ovenbird_core.readings import SignalId
 from ovenbird_core.store import Snapshot
+
+if TYPE_CHECKING:
+    from ovenbird_core.control.state import ControlGap
 
 
 class Mode(StrEnum):
@@ -339,10 +343,13 @@ class ControlInputs:
     forecast
         The stored weather forecast (``None``: none given; only the forecast-effective
         outside temperature reads it).
-    paused
-        An ``auto`` installation runs as ``shadow`` for a runtime reason (an operator
-        pause, a configuration reset, a release of control): the go-live after it
-        resets the integrator only once the gap lasted ``go_live_reset_after_s``.
+    uncontrolled_reason
+        Why ovenbird's setpoint does not reach the pump for a reason the service knows
+        (``None``: nothing stops it): ``paused`` with mode ``shadow`` (an ``auto``
+        installation paused, reset or releasing control), or in ``auto`` an adapter
+        hold (``foreign_writer``, ``hold``), a spent write budget (``budget``) or no
+        publishing adapter (``no_adapter``). The integrator holds; see
+        :mod:`ovenbird_core.control.integrator` for which of them reset it at go-live.
     outside_effective
         A recorded forecast-effective outside temperature (replay rebuilds it from the
         record): used instead of computing it from ``forecast`` (``None``: computed; a
@@ -359,7 +366,7 @@ class ControlInputs:
     room_override: Override | None = None
     power_command: PowerCommand = PowerCommand.NONE
     forecast: StoredForecast | None = None
-    paused: bool = False
+    uncontrolled_reason: ControlGap | None = None
     outside_effective: EffectiveOutside | None = None
 
 

@@ -1421,6 +1421,26 @@
       "type": "number",
       "unit": "s"
     },
+    "control_forecast_lead_max_bias_k": {
+      "display": "K",
+      "editable": true,
+      "env": "OVENBIRD_CONTROL_FORECAST_LEAD_MAX_BIAS_K",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": null,
+      "group": "weather",
+      "max": 10.0,
+      "min": 0.5,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": false,
+      "soft_max": null,
+      "soft_min": null,
+      "step": 0.5,
+      "tier": "advanced",
+      "type": "number",
+      "unit": "K"
+    },
     "control_forecast_lead_max_disagreement_k": {
       "display": "K",
       "editable": true,
@@ -5582,7 +5602,8 @@
         "control_forecast_lead_weight_now",
         "control_forecast_lead_max_disagreement_k",
         "control_forecast_lead_max_age_s",
-        "control_forecast_lead_bias_window_h"
+        "control_forecast_lead_bias_window_h",
+        "control_forecast_lead_max_bias_k"
       ],
       "id": "weather"
     },

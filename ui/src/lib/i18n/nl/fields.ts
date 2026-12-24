@@ -78,7 +78,7 @@ export const fields: Record<keyof typeof en, string> = {
     'Het meeste dat het integrerende deel mag bijdragen, in K. Het kan niet boven de correctiegrens uitkomen.',
   'cfg.control_feedback_go_live_reset_after_s.label': 'Integraal opnieuw na',
   'cfg.control_feedback_go_live_reset_after_s.help':
-    'Zolang ovenbird de pomp niet regelt (Shadow, gepauzeerd, teruggegeven, uit of geweigerd) staat het integrerende deel stil: de kamer volgt dan een andere regeling, niet ovenbird. Neemt ovenbird de regeling weer over na Shadow of uit, of na een pauze van minstens deze duur, dan begint de integraal bij 0. Een kortere pauze houdt hem. 0 zet hem nooit terug.',
+    'Zolang de setpoint van ovenbird de pomp niet bereikt (Shadow, gepauzeerd, teruggegeven, uit, geweigerd, een blokkade van de commando’s, het dagbudget voor schrijfacties op) staat het integrerende deel stil: de kamer volgt dan een andere regeling of de laatste waarde van de pomp, niet ovenbird. Neemt ovenbird de regeling weer over na Shadow of uit, dan begint de integraal altijd bij 0. Na een pauze of een blokkade omdat iemand anders de setpoint veranderde begint hij alleen bij 0 als die minstens deze duur duurde; een kortere houdt hem. Een weigering, een mislukte controle van een commando of een opgebruikt budget zet hem nooit terug. 0 zet het terugzetten na een lange pauze of blokkade uit, niet dat na Shadow of uit.',
   'cfg.safety_room_floor_k.label': 'Marge voor te koude kamer',
   'cfg.safety_room_floor_k.help':
     'Geef een waarschuwing als de kamer zoveel K onder het comfortdoel blijft. Leeg schakelt de bewaking uit.',
@@ -243,6 +243,9 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_forecast_lead_bias_window_h.label': 'Correctieperiode van de verwachting',
   'cfg.control_forecast_lead_bias_window_h.help':
     'De verwachting wordt verschoven met haar gemiddelde verschil met je buitenthermometer over zoveel voorbije uren, zodat een sensor die lager of hoger meet dan de verwachting de menging niet scheeftrekt. Er moet minstens de helft van die uren gemeten zijn; 0 zet de correctie uit (0 tot 24 uur, 24 uur).',
+  'cfg.control_forecast_lead_max_bias_k.label': 'Grootste correctie van de verwachting',
+  'cfg.control_forecast_lead_max_bias_k.help':
+    'Verschillen de verwachting en je buitenthermometer gemiddeld meer dan dit, dan is dat geen afwijking van de sensor maar een fout in een van beide: de gemeten waarde wordt gebruikt tot ze weer overeenkomen (0,5 tot 10 K, 3 K).',
   'cfg.control_cycling_stop_delta_k.label': 'Pendelmodel: stopdelta',
   'cfg.control_cycling_stop_delta_k.help':
     'Onderdeel van het model van de eigen stopregel van de pomp.',

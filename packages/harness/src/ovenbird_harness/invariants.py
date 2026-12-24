@@ -21,8 +21,9 @@ Decisions (``ovenbird_core.control.ovenbird``)
       the applied dwell is ``dwell_s``, or ``ramp_dwell_s`` only while a start ramp
       runs, or 0 only on a ramp's first tick;
     - defrost and DHW: no setpoint decrease (unless a safety upper bound forces it),
-      the integrator (unless the go-live after a gap in control reset it,
-      ``integral_reset_k``) and the start-ramp cap unchanged; no pump-duty decrease in DHW;
+      the integrator and the start-ramp cap unchanged (a go-live reset in a defrost or
+      DHW run, ``integral_reset_k``, leaves the integrator at exactly 0 and resets the
+      previous decision's value); no pump-duty decrease in DHW;
     - defrost: no pump-duty intent at all (the pump drives its own duty);
     - wood-stove mode: while an episode runs the integrator stays at the value it had
       when the episode started (``stove_integral_k``) and the room feedback term is 0;
@@ -38,9 +39,14 @@ Decisions (``ovenbird_core.control.ovenbird``)
       not ``SafetyLimits.bounds``);
     - the integrator stays within its clamp;
     - outside control (``integral_frozen_outside_control``): on a decision in ``shadow``
-      or ``off``, or one that refuses, the integrator equals the previous decision's
+      or ``off``, one that refuses, or one with a ``control_gap`` (an adapter hold, a
+      spent budget, no adapter), the integrator equals the previous decision's
       (ovenbird's setpoint does not reach the pump, so nothing may integrate or roll
-      back; a configuration apply between the two may clamp it);
+      back; a configuration apply between the two may only move it towards 0);
+    - go-live (``go_live_starts_at_zero``): the first controlled decision after a
+      decision in configured ``shadow`` or ``off`` (``control_gap`` ``shadow`` or
+      ``off``, or a restart restoring such a gap) carries ``integral_reset_k`` and an
+      integrator no further from 0 than one integration step of its room error;
     - configuration apply: the configuration is swapped between ticks; the first
       decision under a new version changes the issued setpoint only through deadband
       and dwell of the new configuration or a hard constraint (cycling floor, safety
@@ -160,6 +166,7 @@ CONTROL_LEVELS: Final = frozenset(
         LadderLevel.CURVE_ONLY,
     }
 )
+RESETTING_GAPS: Final = frozenset({"shadow", "off"})
 HOLD_REASONS: Final = frozenset({ReasonCode.INPUTS_MISSING, ReasonCode.OVERRIDE_MISSING})
 REFUSE_REASONS: Final = frozenset(
     {
@@ -413,6 +420,7 @@ class InvariantChecker:
     _duty_due: float | None = None
     _duty_blocked: bool = False
     _just_applied: bool = False
+    _go_live_due: bool = False
     _own_off: bool = False
     _started_at: float | None = None
     _powered_at: float | None = None
@@ -447,6 +455,7 @@ class InvariantChecker:
         """Start a new service instance: continue from its restored controller state."""
         self._prev = restored
         self._prev_duty = None if restored is None else restored.get("pump_duty")
+        self._go_live_due = restored is not None and bool(restored.get("uncontrolled_resets"))
         self._in_flight = None
         self._awaited_action = None
         self._queued.clear()
@@ -487,6 +496,7 @@ class InvariantChecker:
         self._check_duty(row, record)
         self._check_frozen(row, record, state)
         self._check_outside_control(row, record, state)
+        self._check_go_live(row, record, state)
         self._check_stove(row, record, state)
         self._check_bypass(row, record, state)
         self._check_envelope(row, record)
@@ -618,8 +628,15 @@ class InvariantChecker:
             return
         what = "defrost" if defrost else "DHW"
         before, after = _number(prev.get("integral_k")), _number(state.get("integral_k"))
-        reset = "integral_reset_k" in state
-        if before is not None and after is not None and abs(after - before) > EPSILON and not reset:
+        if "integral_reset_k" in state:
+            was = _number(state.get("integral_reset_k"))
+            if after is None or abs(after) > EPSILON:
+                self._fail("freeze", row.ts, f"integrator {after} after a go-live reset in {what}")
+            if before is not None and (was is None or abs(was - before) > EPSILON):
+                self._fail(
+                    "freeze", row.ts, f"go-live reset from {was}, but the integrator was {before}"
+                )
+        elif before is not None and after is not None and abs(after - before) > EPSILON:
             self._fail("freeze", row.ts, f"integrator {before:.4f} → {after:.4f} during {what}")
         cap_before, cap_after = _number(prev.get("ramp_cap_c")), _number(state.get("ramp_cap_c"))
         if (
@@ -634,19 +651,68 @@ class InvariantChecker:
     def _check_outside_control(
         self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
     ) -> None:
-        """Check that the integrator holds on a decision where ovenbird does not control."""
+        """Check that the integrator holds on a decision where ovenbird does not control.
+
+        After a configuration apply it may only move towards 0 (a smaller clamp, a reset).
+        """
         prev = self._prev
-        uncontrolled = record.mode in (Mode.SHADOW, Mode.OFF) or record.ladder is LadderLevel.REFUSE
-        if prev is None or not uncontrolled or self._just_applied:
+        uncontrolled = (
+            record.mode in (Mode.SHADOW, Mode.OFF)
+            or record.ladder is LadderLevel.REFUSE
+            or state.get("control_gap") is not None
+        )
+        if prev is None or not uncontrolled:
             return
         self.observations["decisions_outside_control"] += 1
         before, after = _number(prev.get("integral_k")), _number(state.get("integral_k"))
-        if before is not None and after is not None and abs(after - before) > EPSILON:
+        if before is None or after is None:
+            return
+        gap = state.get("control_gap") or record.mode.value
+        if self._just_applied:
+            if abs(after) > abs(before) + EPSILON:
+                self._fail(
+                    "integral_frozen_outside_control",
+                    row.ts,
+                    f"integrator {before:.4f} → {after:.4f} away from 0 by a configuration "
+                    f"apply in a {gap} {record.ladder.value} decision",
+                )
+        elif abs(after - before) > EPSILON:
             self._fail(
                 "integral_frozen_outside_control",
                 row.ts,
-                f"integrator {before:.4f} → {after:.4f} in a {record.mode.value} "
-                f"{record.ladder.value} decision",
+                f"integrator {before:.4f} → {after:.4f} in a {gap} {record.ladder.value} decision",
+            )
+
+    def _check_go_live(
+        self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
+    ) -> None:
+        """Check that the first controlled decision after configured shadow or off starts at 0.
+
+        A held decision without a gap (missing inputs) ends no gap; the next decision that
+        runs the control stages must carry the reset and integrate at most one step from 0.
+        """
+        gap = state.get("control_gap")
+        if gap is not None:
+            if gap in RESETTING_GAPS:
+                self._go_live_due = True
+            return
+        if not self._go_live_due:
+            return
+        reset = "integral_reset_k" in state
+        if not reset and record.ladder not in CONTROL_LEVELS:
+            return
+        self._go_live_due = False
+        self.observations["go_live_checked"] += 1
+        integral = _number(state.get("integral_k"))
+        error = _number(state.get("room_error_k"))
+        feedback = self.config.feedback
+        step = feedback.ki_per_s * feedback.max_integration_step_s * abs(error or 0.0)
+        if not reset or integral is None or abs(integral) > step + EPSILON:
+            self._fail(
+                "go_live_starts_at_zero",
+                row.ts,
+                f"first controlled decision after configured shadow or off: integrator "
+                f"{integral}, reset {state.get('integral_reset_k')} (one step {step:.4f} K)",
             )
 
     def _check_stove(self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]) -> None:

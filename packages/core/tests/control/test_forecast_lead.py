@@ -334,14 +334,45 @@ def test_drifting_offset_is_the_window_mean() -> None:
 def test_disagreement_is_checked_after_the_correction() -> None:
     """A 4 K gap the bias explains is accepted; without the bias it is a disagreement."""
     measured = past(lambda h: -4.0)
-    corrected = run(FLAT, measured=0.0, measured_hours=measured, bias_window_h=24.0)
+    corrected = run(FLAT, measured=0.0, measured_hours=measured, bias_window_h=24.0, max_bias_k=5.0)
     assert corrected.source is OutsideBasis.FORECAST
     assert corrected.value_c == pytest.approx(0.0)
     plain = run(FLAT, measured=0.0, measured_hours=measured, bias_window_h=0.0)
     assert plain.reason is LeadFallback.FORECAST_DISAGREES
-    sudden = run(FLAT, measured=4.0, measured_hours=measured, bias_window_h=24.0)
+    sudden = run(FLAT, measured=4.0, measured_hours=measured, bias_window_h=24.0, max_bias_k=5.0)
     assert sudden.reason is LeadFallback.FORECAST_DISAGREES
     assert sudden.bias_k == pytest.approx(-4.0)
+
+
+@pytest.mark.parametrize("offset", [-3.5, 3.5, -8.0])
+def test_a_large_bias_falls_back(offset: float) -> None:
+    """A bias beyond ``max_bias_k`` (3 K by default) uses the measured value, bias kept."""
+    measured = past(lambda h: offset)
+    result = run(FLAT, measured=4.0 + offset, measured_hours=measured, bias_window_h=24.0)
+    assert result.source is OutsideBasis.MEASURED
+    assert result.reason is LeadFallback.BIAS_LARGE
+    assert result.value_c == pytest.approx(4.0 + offset)
+    assert result.bias_k == pytest.approx(offset)
+    assert result.bias_hours == 24
+
+
+def test_a_bias_at_the_limit_is_used() -> None:
+    """A bias of exactly ``max_bias_k`` is still a correction."""
+    measured = past(lambda h: -3.0)
+    result = run(FLAT, measured=1.0, measured_hours=measured, bias_window_h=24.0)
+    assert result.source is OutsideBasis.FORECAST
+    assert result.bias_k == pytest.approx(-3.0)
+    wider = run(FLAT, measured=1.0, measured_hours=measured, bias_window_h=24.0, max_bias_k=2.5)
+    assert wider.reason is LeadFallback.BIAS_LARGE
+
+
+def test_max_bias_k_is_checked() -> None:
+    """A negative or non-finite ``max_bias_k`` is a programming error."""
+    rows = hours({0: 1.0, 1: 1.0})
+    with pytest.raises(ValueError, match="non-negative"):
+        run(rows, max_bias_k=-1.0)
+    with pytest.raises(ValueError, match="max_bias_k"):
+        run(rows, max_bias_k=math.nan)
 
 
 def test_non_finite_measured_hours_are_skipped() -> None:

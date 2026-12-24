@@ -15,8 +15,9 @@ Bias correction: the house's own thermometer and the forecast differ by an offse
 that drifts from week to week. The bias is the mean of ``measured - forecast`` over the
 matched hours of the last ``bias_window_h`` hours (a measured hourly value and a
 forecast value at the same whole hour); with fewer than half the window matched
-(:func:`bias_min_hours`) no correction is made. The corrected forecast (forecast + bias)
-is what the blend and the disagreement check use.
+(:func:`bias_min_hours`) no correction is made. A bias larger than ``max_bias_k`` (3 K by
+default) is no sensor offset but a broken sensor or forecast: the result falls back. The
+corrected forecast (forecast + bias) is what the blend and the disagreement check use.
 
 The forecast air temperature is a point value at each whole hour; between two valid
 points it is taken as linear, so the mean is the integral of that line over the window
@@ -31,10 +32,11 @@ of its rows.
 Fallback to the measured value, in this order of checks (:class:`LeadFallback`): the
 measured value is missing or not finite (the value is then ``None``); no forecast hour
 has a temperature; the newest issue is unknown, not finite or older than ``max_age_s``;
-the forecast has no value at ``now``; the corrected forecast at ``now`` differs from the
-measured value by more than ``max_disagreement_k``; the window is covered too little; the result
-is not finite. Times are unix seconds, so a daylight-saving change does not alter the
-window: ``lead_h`` hours are always ``lead_h`` real hours.
+the bias exceeds ``max_bias_k`` (``bias_large``); the forecast has no value at ``now``;
+the corrected forecast at ``now`` differs from the measured value by more than
+``max_disagreement_k``; the window is covered too little; the result is not finite.
+Times are unix seconds, so a daylight-saving change does not alter the window:
+``lead_h`` hours are always ``lead_h`` real hours.
 """
 
 from __future__ import annotations
@@ -51,6 +53,7 @@ if TYPE_CHECKING:
     from ovenbird_core.control.config import ForecastLeadConfig
 
 __all__ = [
+    "DEFAULT_MAX_BIAS_K",
     "HISTORY_S",
     "HOUR_S",
     "LEAD_MAX_GAP_S",
@@ -73,6 +76,7 @@ HOUR_S: Final = 3600.0
 HISTORY_S: Final = 24 * HOUR_S
 LEAD_MAX_GAP_S: Final = 2 * HOUR_S
 LEAD_MIN_COVERAGE: Final = 0.75
+DEFAULT_MAX_BIAS_K: Final = 3.0
 STATE_DIGITS: Final = 2
 
 
@@ -147,6 +151,7 @@ class LeadFallback(StrEnum):
     MEASURED_MISSING = "measured_missing"
     NO_FORECAST = "no_forecast"
     FORECAST_STALE = "forecast_stale"
+    BIAS_LARGE = "bias_large"
     NO_FORECAST_NOW = "no_forecast_now"
     FORECAST_DISAGREES = "forecast_disagrees"
     FORECAST_SHORT = "forecast_short"
@@ -343,12 +348,13 @@ def _check_params(
     max_disagreement_k: float,
     max_age_s: float,
     bias_window_h: float,
+    max_bias_k: float,
 ) -> None:
     """Raise ``ValueError`` for a parameter outside its domain.
 
     Parameters
     ----------
-    lead_h, weight_now, max_disagreement_k, max_age_s, bias_window_h
+    lead_h, weight_now, max_disagreement_k, max_age_s, bias_window_h, max_bias_k
         The parameters of :func:`effective_outside`.
     """
     for name, value in (
@@ -357,14 +363,17 @@ def _check_params(
         ("max_disagreement_k", max_disagreement_k),
         ("max_age_s", max_age_s),
         ("bias_window_h", bias_window_h),
+        ("max_bias_k", max_bias_k),
     ):
         _require_finite(name, value)
     if lead_h <= 0.0:
         raise ValueError("lead_h must be positive")
     if not 0.0 <= weight_now <= 1.0:
         raise ValueError("weight_now must lie in [0, 1]")
-    if min(max_disagreement_k, max_age_s, bias_window_h) < 0.0:
-        raise ValueError("max_disagreement_k, max_age_s and bias_window_h must be non-negative")
+    if min(max_disagreement_k, max_age_s, bias_window_h, max_bias_k) < 0.0:
+        raise ValueError(
+            "max_disagreement_k, max_age_s, bias_window_h and max_bias_k must be non-negative"
+        )
 
 
 def _fallback(
@@ -416,6 +425,7 @@ def effective_outside(
     max_age_s: float,
     measured_hours: Iterable[tuple[float, float]] = (),
     bias_window_h: float = 0.0,
+    max_bias_k: float = DEFAULT_MAX_BIAS_K,
 ) -> EffectiveOutside:
     """Return the forecast-effective outside temperature at ``now`` (see the module docstring).
 
@@ -442,6 +452,8 @@ def effective_outside(
         ``(ts, value_c)`` measured outside temperatures at past whole hours.
     bias_window_h
         Hours back the bias is averaged over (0: no correction).
+    max_bias_k
+        Largest accepted bias; a larger one falls back (``bias_large``, the bias kept).
 
     Returns
     -------
@@ -455,7 +467,7 @@ def effective_outside(
     """
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
-    _check_params(lead_h, weight_now, max_disagreement_k, max_age_s, bias_window_h)
+    _check_params(lead_h, weight_now, max_disagreement_k, max_age_s, bias_window_h, max_bias_k)
     measured = measured_filtered_c
     if measured is None:
         return EffectiveOutside(None, OutsideBasis.MEASURED, LeadFallback.MEASURED_MISSING)
@@ -471,6 +483,8 @@ def effective_outside(
     if issued_ts is None or now_ts - issued_ts > max_age_s:
         return _fallback(measured, LeadFallback.FORECAST_STALE)
     bias = forecast_bias(rows, measured_hours, now_ts, bias_window_h)
+    if bias[0] is not None and abs(bias[0]) > max_bias_k:
+        return _fallback(measured, LeadFallback.BIAS_LARGE, bias=bias)
     shift = bias[0] or 0.0
     raw_now = forecast_at(rows, now_ts)
     if raw_now is None:
@@ -538,6 +552,7 @@ def lead_outside(
         max_age_s=config.max_age_s,
         measured_hours=given.measured_hours,
         bias_window_h=config.bias_window_h,
+        max_bias_k=config.max_bias_k,
     )
 
 

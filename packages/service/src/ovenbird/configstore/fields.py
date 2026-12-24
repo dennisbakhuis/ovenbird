@@ -317,6 +317,7 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_forecast_lead_max_disagreement_k": FieldMeta("weather", A, step=0.5),
     "control_forecast_lead_max_age_s": FieldMeta("weather", A, display="h", step=3600.0),
     "control_forecast_lead_bias_window_h": FieldMeta("weather", A, step=1.0),
+    "control_forecast_lead_max_bias_k": FieldMeta("weather", A, step=0.5),
     "house_floor_area_m2": FieldMeta("house", B, "m²", step=1.0, soft_min=30.0, soft_max=1000.0),
     "house_volume_m3": FieldMeta("house", A, "m³", step=10.0),
     "house_build_period": FieldMeta("house", B),

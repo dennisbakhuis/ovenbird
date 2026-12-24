@@ -332,12 +332,12 @@ class ForecastLeadSettings(FeatureSettings):
         yet).
     control_forecast_lead_h, control_forecast_lead_weight_now,
     control_forecast_lead_max_disagreement_k, control_forecast_lead_max_age_s,
-    control_forecast_lead_bias_window_h
+    control_forecast_lead_bias_window_h, control_forecast_lead_max_bias_k
         :class:`~ovenbird_core.control.ForecastLeadConfig`: how far ahead the forecast is
         averaged, the measured value's weight in the blend, when the measured value is
         used instead (the corrected forecast for now too far from it, the forecast too
-        old) and over how many hours the forecast's offset from the measured value is
-        averaged.
+        old), over how many hours the forecast's offset from the measured value is
+        averaged and the largest offset accepted (a larger one uses the measured value).
     """
 
     control_forecast_lead_enabled: bool = core_field(ForecastLeadConfig, "enabled")
@@ -348,6 +348,7 @@ class ForecastLeadSettings(FeatureSettings):
     )
     control_forecast_lead_max_age_s: float = core_field(ForecastLeadConfig, "max_age_s")
     control_forecast_lead_bias_window_h: float = core_field(ForecastLeadConfig, "bias_window_h")
+    control_forecast_lead_max_bias_k: float = core_field(ForecastLeadConfig, "max_bias_k")
 
     def forecast_lead_config(self) -> ForecastLeadConfig:
         """Return the forecast-lead configuration."""
@@ -358,6 +359,7 @@ class ForecastLeadSettings(FeatureSettings):
             max_disagreement_k=self.control_forecast_lead_max_disagreement_k,
             max_age_s=self.control_forecast_lead_max_age_s,
             bias_window_h=self.control_forecast_lead_bias_window_h,
+            max_bias_k=self.control_forecast_lead_max_bias_k,
         )
 
 
@@ -448,8 +450,9 @@ class TuningSettings(FeatureSettings):
         correction limit ``control_feedback_output_limit_k``, which stays the cooling limit.
     control_feedback_go_live_reset_after_s
         The room feedback's integrator starts at 0 when ovenbird takes control again
-        after ``shadow`` or ``off``, or after a pause of at least this long (0 to 30 days,
-        6 h; 0 never resets). It holds while ovenbird does not control.
+        after ``shadow`` or ``off`` (always), or after a pause, a foreign-writer hold or
+        a missing adapter of at least this long (0 to 30 days, 6 h; 0: never after
+        those). It holds while ovenbird does not control; a refusal never resets it.
     control_ramp_restart, control_ramp_relaxed_hz, control_ramp_tcap, control_ramp_tcap_hz,
     control_ramp_tcap_below_c, control_ramp_max_restarts
         Frequency-based soft start (off by default, see

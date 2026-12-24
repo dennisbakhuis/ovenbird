@@ -42,14 +42,25 @@ class ControlGap(StrEnum):
 
     ``shadow`` and ``off``: the configured mode; ``paused``: an ``auto`` installation
     runs as ``shadow`` for a runtime reason (an operator pause, a configuration reset,
-    a release of control); ``refused``: a gate refused control (a dead HeishaMon, the
-    pump off at the panel, a heating or operating mode that is not ovenbird's).
+    a release of control); ``refused``: a gate refused control in ``auto`` or ``manual``
+    (a dead HeishaMon, the pump off at the panel, a heating or operating mode that is
+    not ovenbird's; in ``shadow`` or a pause the tick keeps that gap's name).
+
+    In ``auto`` the command adapter may not deliver the setpoint either:
+    ``foreign_writer``: a hold (timed or latched) after another writer changed a value
+    ovenbird had verified; ``hold``: any other adapter hold (a failed verification, a
+    mode or board problem); ``budget``: the daily write budget is used up;
+    ``no_adapter``: nothing publishes (commands not permitted).
     """
 
     SHADOW = "shadow"
     OFF = "off"
     PAUSED = "paused"
     REFUSED = "refused"
+    FOREIGN_WRITER = "foreign_writer"
+    HOLD = "hold"
+    BUDGET = "budget"
+    NO_ADAPTER = "no_adapter"
 
 
 class PowerCause(StrEnum):
@@ -190,8 +201,11 @@ class OvenbirdState:
     schedule_sig
         Signature of the schedule the verdicts belong to (``None`` without a schedule).
     uncontrolled_since
-        Since when ovenbird has not controlled (shadow, off, paused or refused; ``None``
-        while it controls). The integrator holds meanwhile.
+        Since when another controller may have acted on the pump: the first tick of
+        this gap in control that was ``shadow``, ``off``, ``paused``, ``foreign_writer``
+        or ``no_adapter`` (``None`` while ovenbird controls, and through a gap of only
+        refusals, adapter holds or a spent budget: those freeze the integrator but
+        never reset it).
     uncontrolled_resets
         The configured mode was ``shadow`` or ``off`` during that gap: the go-live resets
         the integrator whatever the gap's length.

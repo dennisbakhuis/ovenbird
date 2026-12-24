@@ -278,8 +278,9 @@ class Settings(
         limit, which stays the limit downwards.
     control_feedback_go_live_reset_after_s
         The feedback's integrator holds while ovenbird does not control and starts at 0
-        when it takes control again after ``shadow`` or ``off``, or after a pause of at
-        least this long (6 h; 0 never resets).
+        when it takes control again after ``shadow`` or ``off`` (always), or after a
+        pause, a foreign-writer hold or a missing adapter of at least this long (6 h;
+        0: never after those). A refusal never resets it.
     control_max_supply_c
         Hard maximum water setpoint; unset takes the emitter's (40 °C screed and
         mixed, 55 °C radiators). The configuration API only lowers it.

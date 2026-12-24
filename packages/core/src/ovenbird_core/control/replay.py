@@ -82,6 +82,16 @@ STATE_TIME_FIELDS: Final = frozenset(
         "house_target_at",
     }
 )
+SERVICE_GAPS: Final = frozenset(
+    gap.value
+    for gap in (
+        ControlGap.PAUSED,
+        ControlGap.FOREIGN_WRITER,
+        ControlGap.HOLD,
+        ControlGap.BUDGET,
+        ControlGap.NO_ADAPTER,
+    )
+)
 FLAT_NAMES: Final = MappingProxyType(
     {
         "outside_filtered": "outside_filtered_c",
@@ -298,8 +308,9 @@ def replay_inputs(
         configuration (the curve's outside temperature, flags, the pump's reported
         settings, a cross-check signal) are exactly as recorded; the room
         freshness is the recorded one, decided under the recorded staleness policy.
-        A recorded ``shadow`` tick of a paused ``auto`` installation (``control_gap``
-        ``paused``) is replayed as paused.
+        A recorded gap the service decided (``control_gap`` ``paused``,
+        ``foreign_writer``, ``hold``, ``budget`` or ``no_adapter``) is replayed as the
+        same ``uncontrolled_reason``.
     """
     now = record.at
     signals: dict[SignalId, SignalView] = {}
@@ -339,7 +350,7 @@ def replay_inputs(
             heatpump_state=actual.get("heatpump_state"),
         ),
         power_command=_power_command(record.controller_state.get("power_command")),
-        paused=record.controller_state.get("control_gap") == ControlGap.PAUSED.value,
+        uncontrolled_reason=_service_gap(record.controller_state.get("control_gap")),
         forecast=_recorded_forecast(record.controller_state),
         outside_effective=recorded_effective(record.controller_state),
     )
@@ -385,6 +396,13 @@ def recorded_effective(state: Mapping[str, StateValue]) -> EffectiveOutside | No
         sun_wm2=sun,
         bias_k=_float(state.get("outside_effective_bias_k")),
     )
+
+
+def _service_gap(raw: StateValue) -> ControlGap | None:
+    """Return the recorded gap the service decided (``None``: none, or the controller's own)."""
+    if not isinstance(raw, str) or raw not in SERVICE_GAPS:
+        return None
+    return ControlGap(raw)
 
 
 def _restore_fallback_held(

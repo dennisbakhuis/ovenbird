@@ -538,6 +538,13 @@
       "stored": null,
       "value": 21600.0
     },
+    "control_forecast_lead_max_bias_k": {
+      "default": 3.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 3.0
+    },
     "control_forecast_lead_max_disagreement_k": {
       "default": 3.0,
       "locked": false,

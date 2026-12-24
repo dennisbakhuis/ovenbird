@@ -267,7 +267,8 @@ class RoomFeedbackConfig:
         unit="s",
         doc=(
             "The integrator starts at 0 when ovenbird takes control again (go-live) after "
-            "shadow or off, or after a pause or refusal at least this long; 0 never resets."
+            "shadow or off (always), or after a pause, a foreign-writer hold or a missing "
+            "adapter at least this long (0: never after those); a refusal never resets it."
         ),
     )
 
@@ -966,6 +967,16 @@ class ForecastLeadConfig:
         doc=(
             "Hours back over which the forecast is corrected by its mean difference from "
             "the measured outside temperature (0: no correction)."
+        ),
+    )
+    max_bias_k: float = setting(
+        3.0,
+        ge=0.5,
+        le=10.0,
+        unit="K",
+        doc=(
+            "The measured value is used when that correction is larger than this (a broken "
+            "sensor or forecast, not an offset)."
         ),
     )
 
