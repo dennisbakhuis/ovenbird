@@ -156,7 +156,7 @@ test('Home and Insights lead to the House page', async ({ page, context, baseURL
   const link = page.getByTestId('week-house-link');
   await expect(link).toHaveAttribute('href', '#/insights/house');
   const tabs = page.getByRole('navigation', { name: 'Insights sections' });
-  await tabs.getByRole('link', { name: 'House' }).click();
+  await tabs.getByRole('link', { name: 'House', exact: true }).click();
   await expect(page).toHaveURL(/#\/insights\/house$/);
   await expect(page.getByTestId('house-loss-now')).toBeVisible();
 });
@@ -170,7 +170,7 @@ test('the desktop navigation reaches House and Settings', async ({ page, context
   await nav.getByRole('link', { name: 'Insights' }).click();
   await page
     .getByRole('navigation', { name: 'Insights sections' })
-    .getByRole('link', { name: 'House' })
+    .getByRole('link', { name: 'House', exact: true })
     .click();
   await expect(page).toHaveURL(/#\/insights\/house$/);
   await expect(nav.getByRole('link', { name: 'Insights' })).toHaveAttribute('aria-current', 'page');

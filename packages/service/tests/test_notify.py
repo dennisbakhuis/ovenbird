@@ -18,6 +18,7 @@ from ovenbird.config import ConfigError, Settings
 from ovenbird.configstore import Actor, ConfigManager
 from ovenbird.configstore.store import MARKER_NAME
 from ovenbird.control.alarms import AlarmBoard, AlarmCode
+from ovenbird.housecurve.store import CandidateRow
 from ovenbird.notify import deadman as deadman_module
 from ovenbird.notify import notifier as notifier_module
 from ovenbird.notify import transport as transport_module
@@ -377,6 +378,37 @@ def test_events_are_sent_only_when_enabled(make_settings: Callable[..., Settings
     loud.on_audit(ACTOR, "control_release", {"phase": "finished", "outcome": "ok"})
     loud.on_audit(ACTOR, "config_apply", {})
     assert len(loud.event_queue) == 2
+
+
+def test_a_house_curve_proposal_is_sent_only_when_enabled(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """A proposed house curve is one event, in the configured language, only when switched on."""
+    candidate = CandidateRow(
+        id="hc-1",
+        created_at=0.0,
+        params={"h_w_per_k": 350.0},
+        bands={},
+        backtest=[],
+        summary={"days_used": 40, "band_at_minus10_k": 1.2},
+        credible=True,
+    )
+    transport = FakeTransport()
+    quiet = Notifier(make_settings(**NTFY), FakeClock(), Facts(), transport=transport)
+    quiet.on_house_curve_proposal(candidate)
+    assert not quiet.event_queue
+    loud = Notifier(
+        make_settings(**NTFY, notify_language="nl", notify_house_curve_proposal=True),
+        FakeClock(),
+        Facts(),
+        transport=transport,
+        monotonic=Ticker(),
+    )
+    loud.on_house_curve_proposal(candidate)
+    flush(loud)
+    (sent,) = transport.bodies()
+    assert sent["title"] == "ovenbird · Nieuwe stooklijn van het huis voorgesteld"
+    assert sent["message"].startswith("Geleerd uit 40 dagen: het huis verliest 350.0 W per graad")
 
 
 def test_the_state_survives_a_restart_and_is_replayed(

@@ -52,6 +52,7 @@ from ovenbird.api.export import (
     Format,
     csv_response,
 )
+from ovenbird.api.housecurve_api import build_house_curve_router
 from ovenbird.api.insight_api import build_insight_router
 from ovenbird.api.keys_api import build_keys_router
 from ovenbird.api.models.app import (
@@ -90,6 +91,7 @@ from ovenbird.history.journal import (
     query_decisions,
 )
 from ovenbird.history.query import HistoryQueryError, default_step, query_series
+from ovenbird.housecurve.service import HouseCurve
 from ovenbird.mqttsetup import MqttSetup
 from ovenbird.payloads import Json
 from ovenbird.pump.settings import PumpSettings
@@ -496,6 +498,7 @@ def create_app(
     ha_check: HaCheck = check_connection,
     writer: HistoryWriter | None = None,
     mqtt: MqttSetup | None = None,
+    house_curve: HouseCurve | None = None,
 ) -> FastAPI:
     """Build the FastAPI application.
 
@@ -529,6 +532,9 @@ def create_app(
     mqtt
         Broker test and change (``config/mqtt``); without it those endpoints
         answer 404.
+    house_curve
+        The house-curve learner and its candidates; built on ``config`` when omitted
+        (without its nightly job), absent without ``config``.
 
     Returns
     -------
@@ -610,6 +616,13 @@ def create_app(
         ),
         prefix=API_PREFIX,
     )
+    if config is not None:
+        curve = house_curve or HouseCurve(config, runtime.clock)
+        app.state.house_curve = curve
+        app.include_router(
+            build_house_curve_router(runtime, settings, curve, control, audit),
+            prefix=API_PREFIX,
+        )
     facts_view = supervision or Supervision(
         runtime,
         lambda: config.settings if config is not None else settings,

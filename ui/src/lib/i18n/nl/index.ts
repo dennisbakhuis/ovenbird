@@ -26,6 +26,7 @@ import { house as nlHouse } from './house';
 import { weather as nlWeather } from './weather';
 import { schedule as nlSchedule } from './schedule';
 import { access as nlAccess } from './access';
+import { housecurve as nlHousecurve } from './housecurve';
 
 export const nl: Dictionary = {
   ...nlShell,
@@ -55,4 +56,5 @@ export const nl: Dictionary = {
   ...nlBoard,
   ...nlSchedule,
   ...nlAccess,
+  ...nlHousecurve,
 };

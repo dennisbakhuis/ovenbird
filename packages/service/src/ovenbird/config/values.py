@@ -59,6 +59,7 @@ MAX_CLOCK_SPEED: Final = 1000.0
 type ControlModeName = Literal["off", "shadow", "auto"]
 type RoomProfileName = Literal["periodic", "on_change"]
 type PowerModeName = Literal["absolute", "relative"]
+type HouseCurveModeName = Literal["off", "advise", "on"]
 type QuietDefrostName = Literal["keep", "default_level"]
 type EmitterName = Literal["screed_floor", "radiators", "mixed"]
 type SetpointRegister = Literal["setcurves_target_high", "z1_heat_request_temperature"]

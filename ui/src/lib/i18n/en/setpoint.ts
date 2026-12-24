@@ -193,6 +193,7 @@ export const setpoint = {
   frozenBy_anti_windup: 'at its limit',
   frozenBy_room_authority: 'cooling authority reduced',
   frozenBy_stove: 'wood stove',
+  frozenBy_not_in_control: 'ovenbird not in control (Shadow, paused or released)',
   fact_stove:
     'Wood-stove mode since {since} ({source}): the heating curve is lowered by {backoff} K and the room correction waits, keeping its {integral} for afterwards.',
   fact_stove_blocked:

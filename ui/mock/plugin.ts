@@ -73,6 +73,15 @@ import {
 } from './integrations.ts';
 import { framePage } from './frame.ts';
 import { makeBasics } from './basics.ts';
+import {
+  approveCandidate,
+  makeHouseCurve,
+  makeHouseCurveForecast,
+  requestRefit,
+  rollbackActive,
+  withHouseCurveDecision,
+  withHouseCurveMode,
+} from './housecurve.ts';
 import { makeInsightDaily } from './insight.ts';
 import { makePeriods } from './periods.ts';
 import { notAdmin, parseScenario, scenarioKey, scenarioNow, type Scenario } from './scenario.ts';
@@ -156,6 +165,8 @@ const WAVE3_PATHS = [
   '/insight/runs',
   '/control/snapshot',
   '/control/release',
+  '/insight/house-curve',
+  '/control/house-curve',
   '/notifications/status',
   '/notifications/test',
   '/shadow/episodes/explain',
@@ -380,9 +391,13 @@ export function scenarioConfig(base: ConfigDoc, scenario: Scenario): ConfigDoc {
     hot_water: hotWaterState(base.hot_water.setting, scenario.dhw !== 'none'),
   };
   const simulation = doc.fields['simulation'];
-  const fields = simulation
+  const withSimulation = simulation
     ? { ...doc.fields, simulation: { ...simulation, value: scenario.simulation === 'on' } }
     : doc.fields;
+  const fields = withHouseCurveMode(
+    { ...doc, fields: withSimulation },
+    scenario['house-curve'],
+  ).fields;
   if (scenario.mode === 'shadow')
     return {
       ...doc,
@@ -878,24 +893,40 @@ export function mockApi(): Plugin {
       : typeof stored === 'string' && stored
         ? stored
         : null;
+    const houseCurveMode = () => {
+      const value = doc().fields['control_house_curve_mode']?.value;
+      return value === 'advise' || value === 'on' ? value : 'off';
+    };
     const decisionAt = (ms: number) =>
-      withScheduleDecision(
-        withPumpOff(
-          withOutsideDecision(
-            scenarioDecision(
-              makeDecision(ms, now, mode(), decisionOptions),
-              scenario,
-              holdActive(),
-              paused(),
+      withHouseCurveDecision(
+        withScheduleDecision(
+          withPumpOff(
+            withOutsideDecision(
+              scenarioDecision(
+                makeDecision(ms, now, mode(), decisionOptions),
+                scenario,
+                holdActive(),
+                paused(),
+              ),
+              outsideSignal,
+              scenario.outside === 'stale',
             ),
-            outsideSignal,
-            scenario.outside === 'stale',
+            scenario,
+            ms,
+            now,
           ),
-          scenario,
-          ms,
-          now,
+          scheduleStatus(doc(), scenario, now, stoveOn()),
         ),
-        scheduleStatus(doc(), scenario, now, stoveOn()),
+        scenario['house-curve'],
+        houseCurveMode(),
+        {
+          ...(scenario.mode === 'shadow' ? { control_gap: 'shadow' } : {}),
+          ...(scenario['house-curve'] === 'candidate-pending' && now - ms < 5 * MINUTE
+            ? { integral_reset_k: -2.4 }
+            : {}),
+        },
+        key,
+        ms,
       );
     const pumpWater = () => pumpWaterOf(decisionAt, now);
     const envelopeFacts = () =>
@@ -1035,6 +1066,16 @@ export function mockApi(): Plugin {
             paused(),
             doc().fields['pump_pro_enabled']?.value === true,
           );
+          return send(result.body, result.status);
+        }
+        if (path.includes('/api/v1/control/house-curve/')) {
+          if (notAdmin(scenario)) return send({ detail: 'this action needs the admin role' }, 403);
+          const name = scenario['house-curve'] ?? 'off';
+          const result = path.endsWith('/approve')
+            ? approveCandidate(key, String(body['candidate_id'] ?? ''), name)
+            : path.endsWith('/rollback')
+              ? rollbackActive(key, name)
+              : requestRefit(key, now);
           return send(result.body, result.status);
         }
         if (path.endsWith('/control/release-hold')) {
@@ -1388,6 +1429,14 @@ export function mockApi(): Plugin {
         return send({ detail: 'by must be month, year or season' }, 422);
       return send(makePeriods(by, now, scenario.periods === 'grid'));
     }
+    if (path.endsWith('/api/v1/insight/house-curve/forecast')) {
+      const hours = Number(param('hours') ?? 48);
+      if (!Number.isInteger(hours) || hours < 1 || hours > 72)
+        return send({ detail: 'hours must be 1 to 72' }, 422);
+      return send(makeHouseCurveForecast(now, scenario['house-curve'] ?? 'off', hours, key));
+    }
+    if (path.endsWith('/api/v1/insight/house-curve'))
+      return send(makeHouseCurve(now, scenario['house-curve'] ?? 'off', houseCurveMode(), key));
     if (path.endsWith('/api/v1/insight/basics')) {
       if (scenario.basics === 'error') return send({ detail: 'internal error' }, 500);
       return send(makeBasics(now, scenario.basics));

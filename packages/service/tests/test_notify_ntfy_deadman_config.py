@@ -287,6 +287,7 @@ def test_a_configuration_change_refuses_the_new_channel_fields(
         "notify_ha_service",
         "notify_min_severity",
         "notify_events",
+        "notify_house_curve_proposal",
         "notify_deadman_url",
         "notify_deadman_interval_s",
         "notify_deadman_allow_http",

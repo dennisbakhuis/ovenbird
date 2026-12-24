@@ -76,6 +76,9 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_feedback_integral_limit_k.label': 'Integratiegrens',
   'cfg.control_feedback_integral_limit_k.help':
     'Het meeste dat het integrerende deel mag bijdragen, in K. Het kan niet boven de correctiegrens uitkomen.',
+  'cfg.control_feedback_go_live_reset_after_s.label': 'Integraal opnieuw na',
+  'cfg.control_feedback_go_live_reset_after_s.help':
+    'Zolang de setpoint van ovenbird de pomp niet bereikt (Shadow, gepauzeerd, teruggegeven, uit, geweigerd, een blokkade van de commando’s, het dagbudget voor schrijfacties op) staat het integrerende deel stil: de kamer volgt dan een andere regeling of de laatste waarde van de pomp, niet ovenbird. Neemt ovenbird de regeling weer over na Shadow of uit, dan begint de integraal altijd bij 0. Na een pauze of een blokkade omdat iemand anders de setpoint veranderde begint hij alleen bij 0 als die minstens deze duur duurde; een kortere houdt hem. Een weigering, een mislukte controle van een commando of een opgebruikt budget zet hem nooit terug. 0 zet het terugzetten na een lange pauze of blokkade uit, niet dat na Shadow of uit.',
   'cfg.safety_room_floor_k.label': 'Marge voor te koude kamer',
   'cfg.safety_room_floor_k.help':
     'Geef een waarschuwing als de kamer zoveel K onder het comfortdoel blijft. Leeg schakelt de bewaking uit.',
@@ -171,6 +174,78 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.weather_location_source.opt.ha_zone_home': 'Thuiszone van Home Assistant',
   'cfg.weather_location_source.opt.manual': 'Handmatig ingevuld',
   'cfg.weather_location_source.opt.browser': 'Deze browser',
+  'cfg.control_house_curve_mode.label': 'Huiscurve',
+  'cfg.control_house_curve_mode.help':
+    'Een watertemperatuur berekend uit wat ovenbird over je huis heeft geleerd: het warmteverlies, de gratis warmte en de vloer. Uit: niet gebruikt. Advies: berekend en bij elke beslissing getoond, zonder effect. Aan: vervangt de stooklijn zolang er goedgekeurde waarden zijn, nooit verder dan de toegestane afstand van je stooklijn.',
+  'cfg.control_house_curve_mode.opt.off': 'Uit',
+  'cfg.control_house_curve_mode.opt.advise': 'Advies',
+  'cfg.control_house_curve_mode.opt.on': 'Aan',
+  'cfg.control_house_curve_h_w_per_k.label': 'Warmteverlies',
+  'cfg.control_house_curve_h_w_per_k.help':
+    'Warmte die het huis verliest per graad tussen het kamerdoel en buiten. Wordt gezet door een huiscurve-analyse goed te keuren.',
+  'cfg.control_house_curve_g_w.label': 'Gratis warmte',
+  'cfg.control_house_curve_g_w.help':
+    'Warmte die het huis krijgt zonder de verwarming: mensen, apparaten. Wordt gezet door een huiscurve-analyse goed te keuren.',
+  'cfg.control_house_curve_sun_w_per_wm2.label': 'Zonwinst',
+  'cfg.control_house_curve_sun_w_per_wm2.help':
+    'Warmte van de zon per W/m² zonnestraling, als een effectief raamoppervlak. Alleen gebruikt als de zon aan staat.',
+  'cfg.control_house_curve_k_w_per_k.label': 'Afgifte van de vloer',
+  'cfg.control_house_curve_k_w_per_k.help':
+    'Warmte die de vloer afgeeft per graad gemiddeld water boven de kamer. Wordt gezet door een huiscurve-analyse goed te keuren.',
+  'cfg.control_house_curve_flow_lpm.label': 'Debiet van de analyse',
+  'cfg.control_house_curve_flow_lpm.help':
+    'Het waterdebiet van de analyse. Gebruikt tot ovenbird het debiet tijdens een run heeft gemeten; daarna telt het gemeten debiet.',
+  'cfg.control_house_curve_flow_min_lpm.label': 'Laagste gebruikte debiet',
+  'cfg.control_house_curve_flow_min_lpm.help':
+    'Een gemeten debiet hieronder telt als deze waarde bij het berekenen van de afgifte van de vloer.',
+  'cfg.control_house_curve_flow_max_lpm.label': 'Hoogste gebruikte debiet',
+  'cfg.control_house_curve_flow_max_lpm.help':
+    'Een gemeten debiet hierboven telt als deze waarde bij het berekenen van de afgifte van de vloer.',
+  'cfg.control_house_curve_c_full_k.label': 'Correctie bij vol vermogen',
+  'cfg.control_house_curve_c_full_k.help':
+    'Graden die bij het water worden opgeteld als het huis veel warmte vraagt en de pomp rustig doorloopt.',
+  'cfg.control_house_curve_c_cycle_k.label': 'Extra correctie bij lage last',
+  'cfg.control_house_curve_c_cycle_k.help':
+    'Graden die er bovenop komen als het huis weinig warmte vraagt en de pomp aan en uit gaat; ze nemen af naar vol vermogen.',
+  'cfg.control_house_curve_q_full_w.label': 'Vol vermogen vanaf',
+  'cfg.control_house_curve_q_full_w.help':
+    'Warmtevraag vanaf waar de pomp rustig doorloopt en alleen de correctie bij vol vermogen geldt.',
+  'cfg.control_house_curve_candidate_id.label': 'Goedgekeurde analyse',
+  'cfg.control_house_curve_candidate_id.help':
+    'Van welke huiscurve-analyse de waarden komen. Alleen ter informatie.',
+  'cfg.control_house_curve_max_deviation_k.label': 'Grootste afstand tot de stooklijn',
+  'cfg.control_house_curve_max_deviation_k.help':
+    'De huiscurve vraagt nooit meer dan dit boven of onder je stooklijn.',
+  'cfg.control_house_curve_integral_limit_k.label': 'Geheugen van de ruimtecorrectie bij aan',
+  'cfg.control_house_curve_integral_limit_k.help':
+    'Zolang de huiscurve het water bepaalt, blijft het trage deel van de ruimtecorrectie binnen zoveel graden. De huiscurve draagt de rest.',
+  'cfg.control_house_curve_target_rate_k_per_h.label': 'Snelheid van doelwijzigingen',
+  'cfg.control_house_curve_target_rate_k_per_h.help':
+    'Hoe snel een nieuw kamerdoel de huiscurve bereikt, in graden per uur. De ruimtecorrectie reageert meteen; de huiscurve volgt geleidelijk, zoals de vloer.',
+  'cfg.control_house_curve_use_sun.label': 'Zon gebruiken',
+  'cfg.control_house_curve_use_sun.help':
+    'Trek de verwachte zonneschijn af van het warmteverlies. Vergrendeld tot dit is geëvalueerd.',
+  'cfg.control_forecast_lead_enabled.label': 'Verwachte buitentemperatuur',
+  'cfg.control_forecast_lead_enabled.help':
+    'Bereken de buitentemperatuur die de komende uren te verwachten is: de gemeten waarde gemengd met de weersverwachting. Aan legt elke beslissing haar vast met de bron, en de huiscurve (als die aan staat of adviseert) gebruikt haar in plaats van de gemeten waarde. Standaard uit.',
+  'cfg.control_forecast_lead_h.label': 'Vooruitkijken',
+  'cfg.control_forecast_lead_h.help':
+    'Hoeveel uur verwachting wordt gemiddeld, ongeveer de tijd die de vloer nodig heeft om te reageren (1 tot 24 uur, 6 uur).',
+  'cfg.control_forecast_lead_weight_now.label': 'Gewicht van de gemeten waarde',
+  'cfg.control_forecast_lead_weight_now.help':
+    'Aandeel van de gemeten buitentemperatuur in de menging; de rest is het gemiddelde van de verwachting. 0 gebruikt alleen de verwachting, 1 alleen de gemeten waarde (0,3).',
+  'cfg.control_forecast_lead_max_disagreement_k.label': 'Grootste afwijking van de verwachting nu',
+  'cfg.control_forecast_lead_max_disagreement_k.help':
+    'Wijkt de verwachting voor dit uur meer dan dit af van de gemeten buitentemperatuur, dan wordt de gemeten waarde gebruikt (0,5 tot 10 K, 3 K).',
+  'cfg.control_forecast_lead_max_age_s.label': 'Oudste bruikbare verwachting',
+  'cfg.control_forecast_lead_max_age_s.help':
+    'Is de nieuwste verwachting ouder dan dit, dan wordt de gemeten buitentemperatuur gebruikt (1 tot 48 uur, 6 uur).',
+  'cfg.control_forecast_lead_bias_window_h.label': 'Correctieperiode van de verwachting',
+  'cfg.control_forecast_lead_bias_window_h.help':
+    'De verwachting wordt verschoven met haar gemiddelde verschil met je buitenthermometer over zoveel voorbije uren, zodat een sensor die lager of hoger meet dan de verwachting de menging niet scheeftrekt. Er moet minstens de helft van die uren gemeten zijn; 0 zet de correctie uit (0 tot 24 uur, 24 uur).',
+  'cfg.control_forecast_lead_max_bias_k.label': 'Grootste correctie van de verwachting',
+  'cfg.control_forecast_lead_max_bias_k.help':
+    'Verschillen de verwachting en je buitenthermometer gemiddeld meer dan dit, dan is dat geen afwijking van de sensor maar een fout in een van beide: de gemeten waarde wordt gebruikt tot ze weer overeenkomen (0,5 tot 10 K, 3 K).',
   'cfg.control_cycling_stop_delta_k.label': 'Pendelmodel: stopdelta',
   'cfg.control_cycling_stop_delta_k.help':
     'Onderdeel van het model van de eigen stopregel van de pomp.',

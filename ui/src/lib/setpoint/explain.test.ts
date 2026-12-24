@@ -5,7 +5,9 @@ import recorded from '$mock/fixtures/decisions-sim.json';
 import { withOutsideDecision } from '$mock/integrations';
 import {
   curveOutside,
+  controlGapFacts,
   decisionFacts,
+  houseCurveFacts,
   explain,
   flipModel,
   inputViews,
@@ -604,5 +606,69 @@ describe('outside sensor of the curve', () => {
     ])
       expect(translateOptional(language, key, {}), key).toBeDefined();
     expect(dictionaries[language]).toBeDefined();
+  });
+});
+
+describe('houseCurveFacts and controlGapFacts', () => {
+  const fmt = numberFormats('en');
+  const record = (state: Record<string, string | number | boolean | null>) =>
+    ({ controller_state: state, setpoint: 31 }) as never;
+
+  it('says nothing in mode off or without keys', () => {
+    expect(houseCurveFacts(record({}), fmt)).toEqual([]);
+    expect(houseCurveFacts(record({ house_curve_mode: 'off', house_curve_c: 30 }), fmt)).toEqual(
+      [],
+    );
+  });
+
+  it('gives the term in mode on and "would ask" in advise', () => {
+    const state = { house_curve_c: 30.2, house_curve_target_c: 21, house_curve_q_w: 4400 };
+    expect(houseCurveFacts(record({ ...state, house_curve_mode: 'on' }), fmt)[0]?.kind).toBe(
+      'house_curve',
+    );
+    expect(houseCurveFacts(record({ ...state, house_curve_mode: 'advise' }), fmt)[0]?.kind).toBe(
+      'house_curve_advise',
+    );
+  });
+
+  it('says in mode on when the deviation clamp held the value', () => {
+    const state = {
+      house_curve_c: 31,
+      house_curve_water_c: 33.4,
+      house_curve_clamp: 'deviation_high',
+      house_curve_clamp_basis: 'measured',
+      house_curve_configured_c: 28.5,
+      house_curve_configured_measured_c: 28,
+    };
+    const on = houseCurveFacts(record({ ...state, house_curve_mode: 'on' }), fmt);
+    expect(on.map((f) => f.kind)).toEqual(['house_curve', 'house_curve_clamped']);
+    expect(on[1]?.params).toEqual({
+      side: 'high',
+      asked: '33.4',
+      water: '31',
+      limit: '3',
+      configured: '28',
+    });
+    const advise = houseCurveFacts(record({ ...state, house_curve_mode: 'advise' }), fmt);
+    expect(advise.map((f) => f.kind)).toEqual(['house_curve_advise']);
+    const free = houseCurveFacts(
+      record({ ...state, house_curve_mode: 'on', house_curve_clamp: null }),
+      fmt,
+    );
+    expect(free.map((f) => f.kind)).toEqual(['house_curve']);
+  });
+
+  it('gives the fallback reason', () => {
+    const [fact] = houseCurveFacts(
+      record({ house_curve_mode: 'on', house_curve_fallback: 'forecast_stale' }),
+      fmt,
+    );
+    expect(fact).toEqual({ kind: 'house_curve_fallback', params: { reason: 'forecast_stale' } });
+  });
+
+  it('reports the control gap and the integral reset', () => {
+    const facts = controlGapFacts(record({ control_gap: 'shadow', integral_reset_k: -2.4 }), fmt);
+    expect(facts.map((f) => f.kind)).toEqual(['control_gap', 'integral_reset']);
+    expect(facts[1]?.params['was']).toBe('−2.4');
   });
 });

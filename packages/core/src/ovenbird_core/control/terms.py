@@ -15,6 +15,12 @@ from typing import Final
 
 from ovenbird_core.control.config import OvenbirdConfig, SummerConfig
 from ovenbird_core.control.curve import room_offset_to_water
+from ovenbird_core.control.housecurve import (
+    FALLBACK_TEXT,
+    ClampBasis,
+    HouseCurveClamp,
+    HouseCurveStep,
+)
 from ovenbird_core.control.notes import SECONDS_PER_HOUR, duration_text, kept, room_status, signed
 from ovenbird_core.control.record import Term
 from ovenbird_core.control.safety import SafetyBounds
@@ -233,13 +239,66 @@ def clamp(value: float, limit: float) -> float:
     return min(max(value, -limit), limit)
 
 
-def curve_term(
-    cfg: OvenbirdConfig, outside_f: float, outside: float, source: str | None = None
-) -> tuple[float, Term]:
-    """Return the base water setpoint (curve or fixed) and its term.
+def house_curve_text(house: HouseCurveStep) -> str:
+    """Return how a note names the house curve's value and its parts.
 
-    The term keeps the name ``curve`` in both cases; its note says which applies and,
-    with a chosen outside sensor, where the raw value came from (``source``).
+    ``house curve 30.2 °C: target 21.5 °C, loss 3.1 kW at 6.5 °C expected (forecast),
+    floor +5.1 K, cycling +0.9 K``, with the deviation clamp when it limited the value.
+
+    Parameters
+    ----------
+    house
+        The tick's house curve.
+    """
+    result = house.result
+    if result is None:
+        return "house curve not computed"
+    where = "expected (forecast)" if house.outside_source == "forecast" else "outside (measured)"
+    target = f"target {result.target_c:.1f} °C"
+    room = house.room_target_c
+    if room is not None and abs(room - result.target_c) > 1e-9:
+        target += f" (moving to {room:.1f} °C)"
+    text = (
+        f"house curve {result.value_c:.1f} °C: {target}, loss "
+        f"{result.q_w / 1000.0:.1f} kW at {result.outside_c:.1f} °C {where}"
+    )
+    if result.sun_w > 0.0:
+        text += f", sun {result.sun_w / 1000.0:.1f} kW"
+    text += (
+        f", floor {signed(result.floor_k)} K (K_s {result.k_s_w_per_k:.0f} W/K at "
+        f"{result.flow_lpm:.1f} l/min), cycling {signed(result.cycling_k)} K"
+    )
+    if result.clamp is not None:
+        side = "below" if result.clamp is HouseCurveClamp.DEVIATION_LOW else "above"
+        centre = result.configured_c
+        where = ""
+        if result.clamp_basis is ClampBasis.MEASURED and result.measured_configured_c is not None:
+            centre = result.measured_configured_c
+            if abs(centre - result.configured_c) > 1e-9:
+                where = " at the measured outside temperature"
+        limit = abs(result.value_c - centre)
+        text += (
+            f" ({result.water_c:.1f} °C held at {limit:g} K {side} the configured "
+            f"{centre:.1f} °C{where})"
+        )
+    return text
+
+
+def curve_term(
+    cfg: OvenbirdConfig,
+    outside_f: float,
+    outside: float,
+    source: str | None = None,
+    house: HouseCurveStep | None = None,
+) -> tuple[float, Term]:
+    """Return the base water setpoint (curve, house curve or fixed) and its term.
+
+    The term keeps the name ``curve`` in every case; its note says which applies and,
+    with a chosen outside sensor, where the raw value came from (``source``). With the
+    house curve applied (mode ``on``, valid parameters) the term is the house curve:
+    ``raw`` before and ``value`` after its deviation clamp. In ``advise`` and on a
+    fallback the value is the configured curve's and the note only says what the house
+    curve would ask or why it is not used.
 
     Parameters
     ----------
@@ -251,6 +310,8 @@ def curve_term(
         Raw outside temperature, in °C.
     source
         Name of the chosen outside sensor, ``None`` for the pump's own.
+    house
+        The house curve of this tick (``None``: mode ``off``).
     """
     curve_sp = cfg.base_water(outside_f)
     if cfg.weather_compensation:
@@ -258,6 +319,17 @@ def curve_term(
         note = f"curve at {outside_f:.2f} °C filtered outside ({raw})"
     else:
         note = "fixed water temperature (weather-dependent control off)"
+    if house is None:
+        return curve_sp, Term("curve", curve_sp, curve_sp, "°C", note)
+    result = house.result
+    if house.applied and result is not None:
+        text = f"{house_curve_text(house)}; configured {note}"
+        return result.value_c, Term("curve", result.water_c, result.value_c, "°C", text)
+    if result is not None:
+        asked = house_curve_text(house).replace("house curve", "house curve would ask", 1)
+        note = f"{note}; {asked}"
+    elif house.reason is not None:
+        note = f"{note}; house curve not used: {FALLBACK_TEXT[house.reason]}"
     return curve_sp, Term("curve", curve_sp, curve_sp, "°C", note)
 
 

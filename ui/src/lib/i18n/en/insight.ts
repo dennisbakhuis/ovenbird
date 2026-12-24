@@ -6,6 +6,7 @@ export const insight = {
   tab_pump: 'Heat pump',
   tab_weather: 'Weather',
   tab_house: 'House',
+  'tab_house-curve': 'House curve',
   tab_why: 'Why',
   insightTitle: 'Daily figures',
   insightLoading: 'Loading…',

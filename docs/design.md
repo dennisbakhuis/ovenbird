@@ -295,6 +295,209 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
 - Reason codes as plan data, incl. "why not heating". Forecasts used in open-loop runs must be
   **lead-time correct** (as issued at decision time) — no peeking at the future.
 
+## House curve
+
+Added in 0.11.0. It replaces the *value* of the heating-curve term with the water temperature
+the house itself asks for, learned from its own days. It is off by default
+(`control_house_curve_mode`), and `on` is the owner's switch after an approved candidate
+and a period in `advise`. Decision: [the house curve](decisions/2026-12-24-house-curve.md);
+evaluation: [evaluation/house-curve.md](evaluation/house-curve.md); record keys:
+[control-interface.md](control-interface.md#the-house-curve-term).
+
+### The formula
+
+Steady state only, one pure implementation (`ovenbird_core.control.housecurve`) used by the
+controller, the API's curves and the forecast table, so they cannot disagree:
+
+```text
+Q     = max(0, H x (target - T_eff) - G - (use_sun ? a x sun : 0))
+water = target + Q / K_s + c_full + c_cycle x max(0, 1 - Q / Q_full)
+```
+
+- `H` (W/K) is the heat loss per kelvin between the room target and the outside, `G` (W) the free
+  heat (people, appliances, the average sun), `a` (W per W/m²) the sun's gain.
+- `K_s` is the floor seen from the **supply** setpoint. The emitter figure `K` is defined on the
+  mean water temperature, the floor is fed from the supply: `K_s = K / (1 + K / (2 W))` with
+  `W = flow x c_p`. ovenbird sets its own pump duty, so `W` comes from the **live flow**
+  (`Pump_Flow`, filtered over compressor-run time, clamped to `control_house_curve_flow_min_lpm`
+  … `_max_lpm`); until a flow was seen it uses the calibration's flow
+  (`control_house_curve_flow_lpm`, `flow_source` `reference`).
+- **Hinge cycling calibration.** `K` is fitted on compressor-on hours. At a low load the pump
+  cycles and the mean heat at a setpoint is lower than `K_s x (setpoint - room)` says. The
+  calibration adds `c_full` at and above `Q_full` (default 4 kW) and rises linearly to
+  `c_full + c_cycle` at no load. Without it the curve runs too cold at low load,
+  where the pump cycles most.
+- The result is clamped to the **intersection** of the configured curve at `T_eff` ± `max_deviation_k`
+  (3 K) and the configured curve at the measured, filtered outside temperature ± `max_deviation_k`,
+  so the house curve never sits more than `max_deviation_k` from the configured curve the owner
+  sees, even when the forecast lead moves `T_eff` away from the measurement. Then the safety
+  stage's limits apply as always. The clamp is recorded (`deviation_low|high`, with
+  `house_curve_clamp_basis` `effective|measured` saying which curve bound it; `safety_low|high`
+  in the API).
+- **Target steps.** The house curve follows the room target the room PI works on, but its own
+  copy of the target moves at most `control_house_curve_target_rate_k_per_h` (1 K/h) towards the
+  target in effect, because a target step would otherwise move the water by about 1.6 times the
+  step at once on top of the PI's answer. The PI answers a step immediately; the house
+  curve's share arrives over hours, as a floor needs anyway. A room-sensor flip (stale, then back)
+  snaps the house curve's target to the target in effect instead of ramping.
+- **Fallbacks.** When the house curve cannot be computed the configured curve stays and the
+  record says why: `no_params`, `invalid_params` (a value outside its range or a partial set),
+  `fixed_water` (weather-dependent control off), `no_target`, `no_outside`.
+
+### Modes
+
+`off` computes nothing (decisions byte-identical to 0.10.1). `advise` computes the house curve
+and records it next to every decision ("the house curve would ask 30.2 °C"); the decision itself
+is byte-identical to `off` and a golden test enforces that. `on` replaces the curve term's
+value when the approved parameters are valid. The mode is an ordinary setting (audit, config
+versions); switching it is the owner's decision.
+
+### The forecast lead
+
+A floor answers in hours, so the water it needs follows the weather ahead more than the weather
+now. With `control_forecast_lead_enabled` the outside temperature the house curve uses is
+
+```text
+T_eff = weight_now x measured + (1 - weight_now) x (mean forecast over the next lead_h h + bias)
+```
+
+with `lead_h` 6 h and `weight_now` 0.3 by default (`control_forecast_lead_*`). The **bias** is the
+mean of measured minus forecast over the last 24 h (`bias_window_h`): the house's thermometer
+reads about a kelvin or more away from the weather service and the offset drifts, so the
+forecast is shifted before it is blended. The result falls back to the measured, filtered
+outside temperature (`outside_effective_source` `measured`, with the reason) when:
+
+| Reason | Meaning |
+| --- | --- |
+| `measured_missing` | no measured value (the effective value is then unknown too) |
+| `no_forecast` | no forecast hour has a temperature |
+| `forecast_stale` | the newest issue is unknown or older than `max_age_s` (6 h): the **measured** value is used, nothing else |
+| `bias_large` | the bias exceeds `max_bias_k` (3 K): a broken sensor or forecast, not an offset |
+| `no_forecast_now` | no forecast value at this hour |
+| `forecast_disagrees` | after the bias correction the forecast for now is more than `max_disagreement_k` (3 K) from the measured value |
+| `forecast_short` | less than 75 % of the lead window is covered |
+| `not_finite` | the result is not a finite number |
+
+Without the lead the house curve uses the filtered measured outside temperature: the lead is a
+separate switch with its own evaluation arm. Times are unix seconds, so a daylight-saving change
+does not alter the window.
+
+**The sun.** Irradiance is **always** a regressor of the learner's heat-loss fit: without it `H`
+and `G` both read too high, `G` by a lot, because the sunny days look like days with a lot of
+free heat. Feeding the sun *forward* into the water temperature
+(`control_house_curve_use_sun`, `a x sun` taken off `Q`) is **locked** in the code
+(`house_curve_sun_locked`, `ovenbird.config.validation.housecurve.SUN_LOCKED`) until the
+forecast irradiance has been evaluated against the room; unlocking is a code change in a release,
+never a setting. While it is off the learner puts the mean sun of the last 14 days into
+`G`, so the sun is never counted twice.
+
+### The learner
+
+`ovenbird.housecurve`, a nightly job at 03:30 local time (`control_timezone`) and on request
+(`POST control/house-curve/refit`, at most once per 10 minutes). A missed night is made up at start.
+It reads the last **60 days** of `history.db` and stores a *candidate* in `config.db`
+(table `house_curve_candidate`, created idempotently: the store is "schema 4 + table
+`house_curve_candidate`", `user_version` stays 4 so 0.10.1 still starts). It never changes control by itself. `GET insight/house-curve` never runs the learner: before the
+first run it answers status `collecting` with the reason `learner_not_run` (`learner_failed` after a
+failed run); the API answers `503` while the candidate store is unavailable.
+
+- **Days.** The house basics' qualifying days, **Shadow days included**: they describe the house
+  (how much heat it needed), not the controller. Each day carries an **era** tag from the decision
+  journal: `shadow` (ovenbird decided, another controller wrote), `ovenbird` (ovenbird wrote) or
+  `other`. Excluded: wood-stove days and their tail, away days, days with too little data, mild
+  days, days with more than 25 % of the run time on hot water, and today. The loss fit is the
+  basics' robust line `P + a x GHI = H x dT - G0` over 48 h windows; `a` is kept only when the
+  irradiance varies and its t value is at least 3, otherwise it is a prior.
+- **Floor figure.** `K` from the basics' emitter fit over the run hours of the window (stove
+  hours left out), `K_s` at the mean flow of those hours; no flow, no candidate
+  (`emitter_no_flow`).
+- **Cycling calibration.** Per calibration day `delta = mean setpoint - mean room - Q / K_s`
+  with `Q` the **modelled** heat need of that day (the measured heat would make the fit depend on
+  the controller's own output), least squares of `delta` on the hinge. A calibration day
+  qualifies for the loss fit, has a setpoint, **held the room** (mean within 0.5 K of the
+  comfort target, trend below 0.5 K per day) and is not the first day under ovenbird. A day the
+  room did not hold says nothing about the water the room needed, so it is left out of the
+  calibration. Once 14 such days were controlled by ovenbird, only those are used.
+- **Priors.** A parameter the data cannot fit takes a *flagged prior*: a generic starting value
+  for an underfloor-heated house with a heat pump, not a figure of any one house (`c_cycle`
+  2.5 K, `c_full` 0.5 K, sun gain 10 W per W/m², `q_full` 4 kW, with wide bands). `sources` says per parameter `prior`,
+  `fit_other_controller` or `fit_ovenbird`, and the UI shows them as badges. `c_cycle` needs at
+  least three days below `Q_full` to be fitted.
+- **Candidate rules.** At least 20 days in the loss fit spanning at least 6 K of room-minus-outside
+  difference, a credible `K` (at least 100 run hours on 7 days) and at least 14 calibration
+  days. A failing rule is a reason (`few_days`, `narrow_span`, `emitter_not_credible`,
+  `few_calibration_days`, `emitter_no_flow`, `params_out_of_range`) and the candidate is
+  not credible, so it cannot be approved. The API also gives the 95 % bands, the band at -10 °C,
+  the measured range (the UI dashes the curve outside it) and a 7-day backtest (asked against
+  held).
+
+### Approval
+
+*Learning proposes, the owner approves* ([2026-11-14](decisions/2026-11-14-learning-proposes-owner-approves.md)
+stays in force). `POST control/house-curve/approve {candidate_id}` (admin) is compare-and-set on
+the pending candidate and writes its parameters as the `control_house_curve_*` settings through
+the normal configuration apply: a new config version, audited as `house_curve_approve`,
+rate-limited like every apply, atomic with the candidate's status. `rollback` writes the previous
+approved parameters back the same way. The approved parameters are ordinary **advanced
+settings** an admin may also edit by hand (`control_house_curve_h_w_per_k`, `_g_w`, `_k_w_per_k`,
+`_flow_lpm`, `_c_full_k`, `_c_cycle_k`, `_q_full_w`, `_sun_w_per_wm2`, `_candidate_id`); the
+approval is the guided path. Once the active parameters were edited by hand the API
+reports `edited: true` next to them, so a curve is never shown as the approved candidate when it is
+not. `notify_house_curve_proposal` (off) sends "new house curve
+proposed" through the notifier.
+
+### The room PI with the house curve
+
+The house curve carries the steady part of the water temperature, so the room PI only trims: while
+the house curve drives the curve term, the integrator is clamped to
+`control_house_curve_integral_limit_k` (1.5 K) instead of `control_feedback_integral_limit_k`
+(at most the correction limit). The proportional part is unchanged.
+
+### The integrator outside control and at go-live
+
+Version 0.11.0 fixes a problem that is independent of the house curve: the integrator used to keep
+integrating while ovenbird's setpoint never reached the pump (Shadow beside a warmer controller),
+concluded that its curve was too warm, and wound to its negative limit. At go-live it kept that
+value and unwound slowly, so the first night was cold. Now:
+
+- **Freeze (`not_in_control`).** Whenever ovenbird's setpoint does not reach the pump the room says
+  nothing about it, so the integrator holds and nothing is rolled back. The proportional part
+  still acts, so a Shadow decision shows what ovenbird would ask with the held integrator. The
+  record carries `control_gap`, why ovenbird does not control: `shadow`, `off` (the configured
+  mode), `paused` (an operator pause, a configuration reset, a release of control),
+  `refused` (a gate refused control: a dead HeishaMon, the pump off at the panel, stale inputs),
+  and, in `auto`, the command adapter not delivering: `foreign_writer` (a hold after another
+  writer changed a verified value), `hold` (any other adapter hold: a failed verification, a latch),
+  `budget` (the daily write budget is used up), `no_adapter` (commands are not permitted).
+- **Reset to 0 at go-live.** At the first controlled tick after a gap the integrator starts at 0
+  **only when another controller may have steered the room meanwhile**: always after a configured
+  `shadow` or `off`; after a `paused`, `foreign_writer` or `no_adapter` gap once it lasted
+  `control_feedback_go_live_reset_after_s` (6 h). The reset tick records `integral_reset_k`, the value
+  it had.
+- **Freeze without reset.** `refused`, `hold` and `budget` freeze the integrator but never reset
+  it: nobody else acted. Where a refusal sits inside a long pause the gap's length counts from its
+  first tick.
+- **`go_live_reset_after_s` = 0** turns off only the length-based reset after a pause or hold. The
+  reset after a configured `shadow` or `off` is not a setting: a Shadow period is exactly when
+  another controller held the room, so the integral is always stale.
+- The "since when" of a gap is persisted in the state as ages, so a restart keeps the rule.
+
+### Why this is not the removed house model
+
+The learned three-node dynamic model of 0.5.0 and its water feed-forward failed their evaluation
+on comfort and starts ([note](notes/house-model-attempt.md), [decision](decisions/2026-11-28-house-model-removed.md)).
+The house curve differs in what it asks of the data and of the controller:
+
+- **Steady state.** Daily balances, no dynamics; time behaviour stays with the PI and the
+  simple forecast lead. Nothing in it needs a simulation of the house.
+- **Three to five parameters** (`H`, `G`, `K`, plus the calibration `c_full`, `c_cycle` with the
+  `Q_full` hinge), each readable ("your house loses 300 W per degree"), each with a band.
+- **Bounded.** It never leaves the configured curve by more than 3 K and the safety limits stay
+  in front of it, so a wrong parameter costs a few kelvin, not the house.
+- **The PI stays**, with a smaller integral, as the one thing that sees the room.
+- **Gated.** `on` and the forecast lead and sun are unlocked by the paired evaluation
+  harness of the model plan, arm by arm.
+
 ## Evaluation modes
 
 | Mode | Inputs | Sends | Legitimate claims |

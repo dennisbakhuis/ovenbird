@@ -2,6 +2,9 @@
 
 from ovenbird_core.control.config import (
     CyclingConfig,
+    ForecastLeadConfig,
+    HouseCurveConfig,
+    HouseCurveMode,
     OutsideSource,
     OvenbirdConfig,
     PowerConfig,
@@ -63,6 +66,7 @@ from ovenbird_core.control.replay import (
 from ovenbird_core.control.safety import Bound, EmitterType, SafetyBounds, SafetyLimits
 from ovenbird_core.control.stages import round_half_up
 from ovenbird_core.control.state import (
+    ControlGap,
     OvenbirdState,
     PowerCause,
     RampPhase,
@@ -95,6 +99,7 @@ __all__ = [
     "ActualValue",
     "Bound",
     "CommandIntent",
+    "ControlGap",
     "ControlInputs",
     "Controller",
     "CurveOutside",
@@ -102,7 +107,10 @@ __all__ = [
     "CyclingConfig",
     "DecisionRecord",
     "EmitterType",
+    "ForecastLeadConfig",
     "HeatingCurve",
+    "HouseCurveConfig",
+    "HouseCurveMode",
     "InputRef",
     "IntentKind",
     "JsonDict",

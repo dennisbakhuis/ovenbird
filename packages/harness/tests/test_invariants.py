@@ -842,3 +842,140 @@ def test_a_switch_off_needs_a_sending_tick(
     row = dataclasses.replace(row, mode=mode)
     check = feed(checker(short_run), [*short_run.decisions[:index], row])
     assert check.counts["pump_power_unsent"] == violations
+
+
+@pytest.mark.parametrize(
+    ("mode", "ladder", "moved", "violations"),
+    [
+        ("shadow", None, True, 1),
+        ("off", "refuse", True, 1),
+        ("auto", "refuse", True, 1),
+        ("shadow", None, False, 0),
+        ("auto", None, True, 0),
+    ],
+)
+def test_the_integral_holds_outside_control(
+    short_run: RecordedRun, mode: str, ladder: str | None, moved: bool, violations: int
+) -> None:
+    """An integrator that moves on a shadow, off or refusing decision is a violation."""
+    first, second = _change_pair(short_run)
+    before = json.loads(first.record)["controller_state"]["integral_k"]
+
+    def outside(record: dict[str, Any]) -> None:
+        """Put the decision in ``mode`` (refusing when ``ladder`` is given), moving the integral."""
+        record["mode"] = mode
+        if ladder is not None:
+            record["ladder"] = ladder
+        record["controller_state"]["integral_k"] = before + (0.1 if moved else 0.0)
+
+    row = dataclasses.replace(mutate(second, outside), mode=mode)
+    if ladder is not None:
+        row = dataclasses.replace(row, ladder=ladder)
+    check = feed(checker(short_run), [first, row])
+    assert check.counts["integral_frozen_outside_control"] == violations
+
+
+@pytest.mark.parametrize(
+    ("after", "was_shift", "violations"),
+    [(0.0, 0.0, 0), (0.7, 0.0, 1), (0.0, 0.4, 1), (0.7, 0.4, 2)],
+)
+def test_a_go_live_reset_in_a_defrost_leaves_exactly_zero(
+    short_run: RecordedRun, after: float, was_shift: float, violations: int
+) -> None:
+    """A go-live reset in a defrost ends at 0 and resets the previous decision's integrator."""
+    first, second = _change_pair(short_run)
+    before = json.loads(first.record)["controller_state"]["integral_k"]
+
+    def reset_in_defrost(record: dict[str, Any]) -> None:
+        """Report a defrost and reset the integrator at go-live."""
+        ref(record, "main/Defrosting_State")["value"] = 1
+        ref(record, "main/Defrosting_State")["fresh"] = True
+        record["controller_state"]["integral_k"] = after
+        record["controller_state"]["integral_reset_k"] = before + was_shift
+        record["intents"] = [i for i in record["intents"] if i["kind"] != "max_pump_duty"]
+
+    check = feed(checker(short_run), [first, mutate(second, reset_in_defrost)])
+    assert check.counts["freeze"] == violations
+
+
+@pytest.mark.parametrize("gap", ["foreign_writer", "hold", "budget", "no_adapter"])
+def test_an_auto_decision_with_a_gap_holds_the_integral(short_run: RecordedRun, gap: str) -> None:
+    """An auto decision the adapter kept from the pump (``control_gap``) may not integrate."""
+    first, second = _change_pair(short_run)
+    before = json.loads(first.record)["controller_state"]["integral_k"]
+
+    def held(record: dict[str, Any]) -> None:
+        """Mark the decision with ``gap`` and move its integrator."""
+        record["controller_state"]["control_gap"] = gap
+        record["controller_state"]["integral_k"] = before + 0.1
+
+    check = feed(checker(short_run), [first, mutate(second, held)])
+    assert check.counts["integral_frozen_outside_control"] == 1
+
+
+@pytest.mark.parametrize(("grow", "violations"), [(False, 0), (True, 1)])
+def test_an_apply_outside_control_may_only_move_the_integral_towards_zero(
+    short_run: RecordedRun, grow: bool, violations: int
+) -> None:
+    """After a configuration apply a shadow decision's integrator may shrink, never grow."""
+    first, second = _change_pair(short_run)
+    before = json.loads(first.record)["controller_state"]["integral_k"]
+    after = before + (0.1 if before >= 0.0 else -0.1) if grow else before / 2.0
+
+    def shadow(record: dict[str, Any]) -> None:
+        """Put the decision in shadow with a changed integrator."""
+        record["mode"] = "shadow"
+        record["controller_state"]["integral_k"] = after
+
+    check = checker(short_run)
+    check.decision(first)
+    check.reconfigure(99, check.config, check.adapter)
+    check.decision(dataclasses.replace(mutate(second, shadow), mode="shadow", config_version=99))
+    assert check.counts["integral_frozen_outside_control"] == violations
+
+
+@pytest.mark.parametrize(
+    ("gap", "reset", "integral", "violations"),
+    [
+        ("shadow", True, 0.0, 0),
+        ("off", True, 0.0, 0),
+        ("shadow", False, 0.0, 1),
+        ("shadow", True, 0.5, 1),
+        ("paused", False, 0.5, 0),
+    ],
+)
+def test_the_go_live_after_configured_shadow_starts_at_zero(
+    short_run: RecordedRun, gap: str, reset: bool, integral: float, violations: int
+) -> None:
+    """The first controlled decision after configured shadow or off carries the reset at 0."""
+    first, second = _change_pair(short_run)
+
+    def outside(record: dict[str, Any]) -> None:
+        """Mark the decision as one without control."""
+        record["controller_state"]["control_gap"] = gap
+
+    def go_live(record: dict[str, Any]) -> None:
+        """Make the decision the go-live, with or without the reset."""
+        record["controller_state"]["integral_k"] = integral
+        record["controller_state"]["room_error_k"] = 0.0
+        if reset:
+            record["controller_state"]["integral_reset_k"] = 0.0
+
+    held = mutate(first, outside)
+    check = feed(checker(short_run), [held, mutate(second, go_live)])
+    assert check.counts["go_live_starts_at_zero"] == violations
+
+
+def test_a_restart_restoring_a_configured_gap_expects_the_reset(short_run: RecordedRun) -> None:
+    """A restart restoring ``uncontrolled_resets`` makes the next controlled decision a go-live."""
+    first, second = _change_pair(short_run)
+    restored = dict(json.loads(first.record)["controller_state"])
+    restored |= {"uncontrolled_since": 0.0, "uncontrolled_resets": True}
+    check = checker(short_run)
+    check.restart(restored)
+    check.decision(second)
+    assert check.counts["go_live_starts_at_zero"] == 1
+    fresh = checker(short_run)
+    fresh.restart(None)
+    fresh.decision(second)
+    assert fresh.counts["go_live_starts_at_zero"] == 0

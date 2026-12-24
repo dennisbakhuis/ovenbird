@@ -23,6 +23,7 @@ from ovenbird.config.fromcore import FeatureSettings, core_field
 from ovenbird.config.network import normalise_broker
 from ovenbird.config.sources import split_list
 from ovenbird.config.validation.curve import check_curve_pairs, check_integral_time
+from ovenbird.config.validation.housecurve import on_locked, sun_locked
 from ovenbird.config.validation.quiet import check_clock_time
 from ovenbird.config.values import (
     MAX_QUIET_WINDOWS,
@@ -30,6 +31,7 @@ from ovenbird.config.values import (
     CurvePairs,
     DefrostLowFlowMode,
     EmitterName,
+    HouseCurveModeName,
     QuietDefrostName,
     QuietWindowSetting,
     RoomProfileName,
@@ -42,6 +44,9 @@ from ovenbird.control.dayshift import DEFAULT_MIN_SUN_WM2, DEFAULT_RECOVERY_S
 from ovenbird.stove.settings import power_config
 from ovenbird_core.control import (
     CyclingConfig,
+    ForecastLeadConfig,
+    HouseCurveConfig,
+    HouseCurveMode,
     OutsideSource,
     OvenbirdConfig,
     PowerConfig,
@@ -317,6 +322,117 @@ class SummerSettings(FeatureSettings):
         )
 
 
+class ForecastLeadSettings(FeatureSettings):
+    """The forecast-effective outside temperature (``control_forecast_lead_*``).
+
+    Parameters
+    ----------
+    control_forecast_lead_enabled
+        Compute it and record it in every decision (off by default; nothing steers on it
+        yet).
+    control_forecast_lead_h, control_forecast_lead_weight_now,
+    control_forecast_lead_max_disagreement_k, control_forecast_lead_max_age_s,
+    control_forecast_lead_bias_window_h, control_forecast_lead_max_bias_k
+        :class:`~ovenbird_core.control.ForecastLeadConfig`: how far ahead the forecast is
+        averaged, the measured value's weight in the blend, when the measured value is
+        used instead (the corrected forecast for now too far from it, the forecast too
+        old), over how many hours the forecast's offset from the measured value is
+        averaged and the largest offset accepted (a larger one uses the measured value).
+    """
+
+    control_forecast_lead_enabled: bool = core_field(ForecastLeadConfig, "enabled")
+    control_forecast_lead_h: float = core_field(ForecastLeadConfig, "lead_h")
+    control_forecast_lead_weight_now: float = core_field(ForecastLeadConfig, "weight_now")
+    control_forecast_lead_max_disagreement_k: float = core_field(
+        ForecastLeadConfig, "max_disagreement_k"
+    )
+    control_forecast_lead_max_age_s: float = core_field(ForecastLeadConfig, "max_age_s")
+    control_forecast_lead_bias_window_h: float = core_field(ForecastLeadConfig, "bias_window_h")
+    control_forecast_lead_max_bias_k: float = core_field(ForecastLeadConfig, "max_bias_k")
+
+    def forecast_lead_config(self) -> ForecastLeadConfig:
+        """Return the forecast-lead configuration."""
+        return ForecastLeadConfig(
+            enabled=self.control_forecast_lead_enabled,
+            lead_h=self.control_forecast_lead_h,
+            weight_now=self.control_forecast_lead_weight_now,
+            max_disagreement_k=self.control_forecast_lead_max_disagreement_k,
+            max_age_s=self.control_forecast_lead_max_age_s,
+            bias_window_h=self.control_forecast_lead_bias_window_h,
+            max_bias_k=self.control_forecast_lead_max_bias_k,
+        )
+
+
+class HouseCurveSettings(FeatureSettings):
+    """The house curve (``control_house_curve_*``).
+
+    Parameters
+    ----------
+    control_house_curve_mode
+        ``off`` (default), ``advise`` (computed and recorded, no effect) or ``on`` (it
+        replaces the heating curve's value while its approved parameters are valid).
+    control_house_curve_h_w_per_k, control_house_curve_g_w,
+    control_house_curve_sun_w_per_wm2, control_house_curve_k_w_per_k,
+    control_house_curve_flow_lpm, control_house_curve_c_full_k,
+    control_house_curve_c_cycle_k, control_house_curve_q_full_w,
+    control_house_curve_candidate_id
+        The approved parameters (written by an approval, unset until one).
+    control_house_curve_flow_min_lpm, control_house_curve_flow_max_lpm
+        The calibrated flow range the live flow is clamped to.
+    control_house_curve_max_deviation_k, control_house_curve_integral_limit_k,
+    control_house_curve_target_rate_k_per_h
+        :class:`~ovenbird_core.control.HouseCurveConfig`: the distance from the heating
+        curve, the room integrator's clamp while it drives the water, and how fast a
+        target step reaches it.
+    control_house_curve_use_sun
+        Take the forecast sun's gain off the heat loss; locked off
+        (:mod:`ovenbird.config.validation.housecurve`).
+    """
+
+    control_house_curve_mode: HouseCurveModeName = core_field(HouseCurveConfig, "mode")
+    control_house_curve_h_w_per_k: float | None = core_field(HouseCurveConfig, "h_w_per_k")
+    control_house_curve_g_w: float | None = core_field(HouseCurveConfig, "g_w")
+    control_house_curve_sun_w_per_wm2: float | None = core_field(HouseCurveConfig, "sun_w_per_wm2")
+    control_house_curve_k_w_per_k: float | None = core_field(HouseCurveConfig, "k_w_per_k")
+    control_house_curve_flow_lpm: float | None = core_field(HouseCurveConfig, "flow_lpm")
+    control_house_curve_flow_min_lpm: float = core_field(HouseCurveConfig, "flow_min_lpm")
+    control_house_curve_flow_max_lpm: float = core_field(HouseCurveConfig, "flow_max_lpm")
+    control_house_curve_c_full_k: float | None = core_field(HouseCurveConfig, "c_full_k")
+    control_house_curve_c_cycle_k: float | None = core_field(HouseCurveConfig, "c_cycle_k")
+    control_house_curve_q_full_w: float = core_field(HouseCurveConfig, "q_full_w")
+    control_house_curve_candidate_id: str | None = core_field(HouseCurveConfig, "candidate_id")
+    control_house_curve_max_deviation_k: float = core_field(HouseCurveConfig, "max_deviation_k")
+    control_house_curve_integral_limit_k: float = core_field(HouseCurveConfig, "integral_limit_k")
+    control_house_curve_target_rate_k_per_h: float = core_field(
+        HouseCurveConfig, "target_rate_k_per_h"
+    )
+    control_house_curve_use_sun: bool = core_field(HouseCurveConfig, "use_sun")
+
+    def house_curve_config(self) -> HouseCurveConfig:
+        """Return the house-curve configuration (``advise`` for ``on`` and no sun while locked)."""
+        mode = HouseCurveMode(self.control_house_curve_mode)
+        if mode is HouseCurveMode.ON and on_locked():
+            mode = HouseCurveMode.ADVISE
+        return HouseCurveConfig(
+            mode=mode,
+            h_w_per_k=self.control_house_curve_h_w_per_k,
+            g_w=self.control_house_curve_g_w,
+            sun_w_per_wm2=self.control_house_curve_sun_w_per_wm2,
+            k_w_per_k=self.control_house_curve_k_w_per_k,
+            flow_lpm=self.control_house_curve_flow_lpm,
+            flow_min_lpm=self.control_house_curve_flow_min_lpm,
+            flow_max_lpm=self.control_house_curve_flow_max_lpm,
+            c_full_k=self.control_house_curve_c_full_k,
+            c_cycle_k=self.control_house_curve_c_cycle_k,
+            q_full_w=self.control_house_curve_q_full_w,
+            candidate_id=self.control_house_curve_candidate_id,
+            max_deviation_k=self.control_house_curve_max_deviation_k,
+            integral_limit_k=self.control_house_curve_integral_limit_k,
+            target_rate_k_per_h=self.control_house_curve_target_rate_k_per_h,
+            use_sun=self.control_house_curve_use_sun and not sun_locked(),
+        )
+
+
 class TuningSettings(FeatureSettings):
     """Curve, feedback, stages, ramp, cycling, quiet windows, envelope and expert constants.
 
@@ -335,6 +451,11 @@ class TuningSettings(FeatureSettings):
     control_feedback_upper_limit_k
         How far the room feedback may raise the water (0 to 15 K); unset takes the
         correction limit ``control_feedback_output_limit_k``, which stays the cooling limit.
+    control_feedback_go_live_reset_after_s
+        The room feedback's integrator starts at 0 when ovenbird takes control again
+        after ``shadow`` or ``off`` (always), or after a pause, a foreign-writer hold or
+        a missing adapter of at least this long (0 to 30 days, 6 h; 0: never after
+        those). It holds while ovenbird does not control; a refusal never resets it.
     control_ramp_restart, control_ramp_relaxed_hz, control_ramp_tcap, control_ramp_tcap_hz,
     control_ramp_tcap_below_c, control_ramp_max_restarts
         Frequency-based soft start (off by default, see
@@ -375,6 +496,9 @@ class TuningSettings(FeatureSettings):
         RoomFeedbackConfig, "integral_limit_k", unset=True
     )
     control_feedback_upper_limit_k: float | None = core_field(RoomFeedbackConfig, "upper_limit_k")
+    control_feedback_go_live_reset_after_s: float = core_field(
+        RoomFeedbackConfig, "go_live_reset_after_s"
+    )
     control_max_supply_c: float | None = core_field(SafetyLimits, "max_supply_c", unset=True)
     control_deadband_k: float | None = core_field(SetpointStageConfig, "deadband_k", unset=True)
     control_dwell_s: float | None = core_field(SetpointStageConfig, "dwell_s", unset=True, ge=300.0)
@@ -581,6 +705,7 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         ti_s=pick(settings.control_feedback_ti_s, fb.ti_s) if enabled else 0.0,
         output_limit_k=pick(settings.control_feedback_output_limit_k, fb.output_limit_k),
         upper_limit_k=settings.control_feedback_upper_limit_k,
+        go_live_reset_after_s=settings.control_feedback_go_live_reset_after_s,
         integral_limit_k=pick(settings.control_feedback_integral_limit_k, fb.integral_limit_k),
         max_integration_step_s=pick(
             settings.control_feedback_max_integration_step_s, fb.max_integration_step_s
@@ -664,6 +789,8 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         plan_rule_max_k=settings.control_plan_rule_max_k,
         room_fallback=room_fallback(settings),
         schedule=schedule_config(settings),
+        forecast_lead=settings.forecast_lead_config(),
+        house_curve=settings.house_curve_config(),
     )
 
 

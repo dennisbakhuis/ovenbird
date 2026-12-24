@@ -14,7 +14,15 @@ The effective mode is the configured one, except that an ``auto`` installation r
 as ``shadow`` while the publish guard's :class:`~ovenbird.control.guard.ModeHold`
 holds (operator pause, configuration reset) or a release of control restores the
 go-live snapshot (``ModeHold.releasing``: the controller is stopped but the adapter
-still sends the restore commands). A new configuration
+still sends the restore commands). Such a tick reaches the controller as ``shadow``
+with ``ControlInputs.uncontrolled_reason`` ``paused``. In ``auto`` the loop also tells the
+controller when the command adapter keeps its setpoint from the pump: a hold after a
+foreign writer (``foreign_writer``), any other hold (``hold``: a failed verification, a
+mode or board problem, a latch), a spent daily write budget (``budget``) or no adapter
+at all (``no_adapter``). The room PI's integrator holds while ovenbird does not
+control; the go-live after a pause, a foreign-writer hold or a missing adapter resets
+it once the gap lasted ``go_live_reset_after_s`` (a configured ``shadow`` or ``off``
+always resets it, the other reasons never do). A new configuration
 (:meth:`ControlLoop.reconfigure`) is swapped in between ticks: the controller state
 is carried over (:func:`~ovenbird_core.control.carry_state`), and the store's
 staleness policy, the adapter's setpoint clamp, the safety monitor's limits and the
@@ -91,7 +99,12 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from ovenbird.clock import Sleep, iso_z
-from ovenbird.control.adapter import CommandAdapter, CommandEvent, CommandStatus
+from ovenbird.control.adapter import (
+    FOREIGN_WRITER_HOLD,
+    CommandAdapter,
+    CommandEvent,
+    CommandStatus,
+)
 from ovenbird.control.alarms import (
     POWER_JOURNAL_CODE,
     AlarmBoard,
@@ -101,7 +114,7 @@ from ovenbird.control.alarms import (
     Severity,
 )
 from ovenbird.control.arbiter import Action, arbitrate
-from ovenbird.control.forecastread import PlanContext
+from ovenbird.control.forecastread import ForecastFeed, PlanContext
 from ovenbird.control.guard import PublishGuard
 from ovenbird.control.monitors import SafetyMonitor, monitor_config
 from ovenbird.control.persist import STATE_KEY, encode_state
@@ -121,6 +134,7 @@ from ovenbird.system.privacy import public_name
 from ovenbird_core import Instant, PumpAction, Snapshot
 from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.control import (
+    ControlGap,
     ControlInputs,
     DecisionRecord,
     IntentKind,
@@ -138,6 +152,7 @@ from ovenbird_core.control import (
     control_inputs,
 )
 from ovenbird_core.control import power as power_mode
+from ovenbird_core.control.forecast import StoredForecast
 from ovenbird_core.control.observe import as_number
 from ovenbird_core.control.record import InputValue
 
@@ -392,6 +407,7 @@ class ControlLoop:
         self.envelope: EnvelopeWatch | None = None
         self.plan_rule: PlanRule | None = None
         self.dayshift: DayShiftRunner | None = None
+        self.forecast_feed: ForecastFeed | None = None
         self.power_command = PowerCommand.NONE
         if adapter is not None:
             adapter.listeners.append(self._power_feedback)
@@ -501,7 +517,12 @@ class ControlLoop:
         plan = self._plan(moment, inputs)
         if plan is not None:
             inputs = replace(inputs, plan=plan)
-        inputs = replace(inputs, power_command=self.power_command)
+        inputs = replace(
+            inputs,
+            power_command=self.power_command,
+            forecast=self._forecast(moment),
+            uncontrolled_reason=self._uncontrolled(mode, moment),
+        )
         summer_before = self.state.summer_active
         power_before = self.state
         result = self.controller.step(self.state, inputs)
@@ -616,6 +637,49 @@ class ControlLoop:
         if target is None:
             return None
         return target - self.controller.config.comfort_room_c
+
+    def _uncontrolled(self, mode: Mode, moment: Instant) -> ControlGap | None:
+        """Return why ovenbird's setpoint does not reach the pump this tick, as the loop knows it.
+
+        Parameters
+        ----------
+        mode
+            The tick's effective mode.
+        moment
+            Time of the tick.
+
+        Returns
+        -------
+        ControlGap or None
+            ``paused`` for a held ``auto`` installation; in ``auto`` the adapter's hold
+            (``foreign_writer`` or ``hold``), ``budget`` or ``no_adapter``; ``None``
+            otherwise. The state is the adapter's before this tick's commands.
+        """
+        if self.mode is Mode.AUTO and mode is Mode.SHADOW:
+            return ControlGap.PAUSED
+        if mode is not Mode.AUTO:
+            return None
+        adapter = self.adapter
+        if adapter is None:
+            return ControlGap.NO_ADAPTER
+        hold = adapter.hold
+        if hold is not None and hold.reason == FOREIGN_WRITER_HOLD:
+            return ControlGap.FOREIGN_WRITER
+        if adapter.hold_reason is not None:
+            return ControlGap.HOLD
+        if adapter.budget_spent(moment):
+            return ControlGap.BUDGET
+        return None
+
+    def _forecast(self, moment: Instant) -> StoredForecast | None:
+        """Return the stored forecast for the tick (``None`` while the forecast lead is off)."""
+        feed = self.forecast_feed
+        lead = self.controller.config.forecast_lead
+        if feed is None or not lead.enabled:
+            return None
+        outside = self.controller.config.outside
+        signal = HeishaSignal.OUTSIDE_TEMP if outside is None else outside.signal
+        return feed.read(moment.wall.timestamp(), lead.lead_h, str(signal), lead.bias_window_h)
 
     def _plan(self, moment: Instant, inputs: ControlInputs) -> PlanSlice | None:
         """Return the slice of the plan rule for this tick (``None``: none, or it failed)."""

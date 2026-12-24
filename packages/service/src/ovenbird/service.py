@@ -49,6 +49,7 @@ from ovenbird.control import (
 from ovenbird.control.adapter import CommandSender
 from ovenbird.control.dayshiftrun import DayShiftRunner
 from ovenbird.control.envelope import EnvelopeWatch
+from ovenbird.control.forecastread import ForecastFeed
 from ovenbird.control.guard import ModeHold
 from ovenbird.control.loop import alarm_row
 from ovenbird.control.monitors import SafetyMonitor, monitor_config
@@ -62,6 +63,7 @@ from ovenbird.history.archive import AlarmHook, ConfigSource, MonthArchiver, cle
 from ovenbird.history.days import DailyBook
 from ovenbird.history.journal import latest_decision
 from ovenbird.hotwater import dhw_installed
+from ovenbird.housecurve.service import HouseCurve
 from ovenbird.instance import Endpoint, InstanceLock, probe_host
 from ovenbird.mqtt import MqttIngest, SubscribeOnlyClient
 from ovenbird.mqttsetup import MqttSetup
@@ -461,7 +463,8 @@ def build_control(
     tuple
         The control loop (its safety monitor in ``loop.safety``, the release
         manager in ``loop.release``, the envelope watch in ``loop.envelope``, the sun day
-        shift in its plan slot ``loop.plan_rule`` and in ``loop.dayshift``) and
+        shift in its plan slot ``loop.plan_rule`` and in ``loop.dayshift``, the stored
+        forecast for the tick inputs in ``loop.forecast_feed``) and
         the command worker (``None`` when publishing is refused).
     """
     config = controller_config(settings)
@@ -535,6 +538,7 @@ def build_control(
     loop.plan_rule = dayshift
     loop.dayshift = dayshift
     loop.reconfigure_hooks.append(dayshift.reconfigure)
+    loop.forecast_feed = ForecastFeed(settings.history_path)
     runtime.defrost = loop.safety.defrost_state
     latest = latest_decision(settings.history_path)
     loop.release = ReleaseManager(
@@ -724,6 +728,9 @@ def build_service(
     if notifier.deadman_configured:
         components.append(Component("deadman", notifier.run_deadman))
     pumps = PumpSettings(runtime, control.guard, control.adapter, manager, settings.history_path)
+    house_curve = HouseCurve(manager, clock, sleep=sleeper(clock))
+    house_curve.proposal_listeners.append(notifier.on_house_curve_proposal)
+    components.append(Component("house-curve", house_curve.run))
     app = create_app(
         runtime,
         settings,
@@ -736,6 +743,7 @@ def build_service(
         supervision=supervision,
         writer=writer,
         mqtt=mqtt_setup,
+        house_curve=house_curve,
     )
     config = uvicorn.Config(
         app,

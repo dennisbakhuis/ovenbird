@@ -264,3 +264,49 @@ FEATURES: dict[str, Any] = {
 }
 
 ME: dict[str, Any] = {"role": "read", "via": "token", "admin_configured": True, "auth": "on"}
+
+
+HOUSE_CURVE: dict[str, Any] = {
+    "mode": "advise",
+    "status": "candidate",
+    "why_not": [],
+    "computed_at": "2026-01-14T02:30:00Z",
+    "active": None,
+    "candidate": {
+        "h_w_per_k": 350.0,
+        "g_w": 600.0,
+        "sun_w_per_wm2": 10.0,
+        "k_w_per_k": 700.0,
+        "c_full_k": 0.5,
+        "c_cycle_k": 2.5,
+        "q_full_w": 4000.0,
+        "priors": ["c_cycle", "q_full"],
+        "sources": {"h": "fit_other_controller", "c_cycle": "prior"},
+        "bands": {"h": [300.0, 400.0], "g": None, "sun": None, "c_cycle": None},
+        "candidate_id": "hc-1",
+        "approved_at": None,
+        "approved_by": None,
+        "id": "hc-1",
+        "created_at": "2026-01-14T02:30:00Z",
+        "status": "pending",
+        "days_used": 40,
+        "span_k": 9.1,
+        "band_at_minus10_k": 1.2,
+        "credible": True,
+        "reasons": [],
+    },
+    "previous": None,
+    "curves": {
+        "outside_c": [float(t) for t in range(-10, 21)],
+        "configured": [40.0 - 0.6 * (t + 10) for t in range(-10, 21)],
+        "active": None,
+        "candidate": [40.5 - 0.5 * (t + 10) for t in range(-10, 21)],
+        "candidate_low": None,
+        "candidate_high": None,
+        "measured_range": [1.0, 16.0],
+    },
+    "loss": {"points": [{"date": "2026-01-13"}] * 60, "line": None, "today": None},
+    "floor": {"table": [{"heat_w": 0}] * 17},
+    "now": {"target_c": 21.5, "house_curve_c": 30.0},
+    "backtest": [{"date": "2026-01-13", "asked_c": 30.1, "held_c": 30.0, "error_k": 0.1}],
+}

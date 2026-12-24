@@ -37,6 +37,32 @@ class StoveTrigger(StrEnum):
     HANDOVER = "handover"
 
 
+class ControlGap(StrEnum):
+    """Why ovenbird does not control this tick (its integrator holds).
+
+    ``shadow`` and ``off``: the configured mode; ``paused``: an ``auto`` installation
+    runs as ``shadow`` for a runtime reason (an operator pause, a configuration reset,
+    a release of control); ``refused``: a gate refused control in ``auto`` or ``manual``
+    (a dead HeishaMon, the pump off at the panel, a heating or operating mode that is
+    not ovenbird's; in ``shadow`` or a pause the tick keeps that gap's name).
+
+    In ``auto`` the command adapter may not deliver the setpoint either:
+    ``foreign_writer``: a hold (timed or latched) after another writer changed a value
+    ovenbird had verified; ``hold``: any other adapter hold (a failed verification, a
+    mode or board problem); ``budget``: the daily write budget is used up;
+    ``no_adapter``: nothing publishes (commands not permitted).
+    """
+
+    SHADOW = "shadow"
+    OFF = "off"
+    PAUSED = "paused"
+    REFUSED = "refused"
+    FOREIGN_WRITER = "foreign_writer"
+    HOLD = "hold"
+    BUDGET = "budget"
+    NO_ADAPTER = "no_adapter"
+
+
 class PowerCause(StrEnum):
     """Why ovenbird has the pump switched off (its own power-off episode).
 
@@ -174,6 +200,26 @@ class OvenbirdState:
         schedule has no conditions).
     schedule_sig
         Signature of the schedule the verdicts belong to (``None`` without a schedule).
+    uncontrolled_since
+        Since when another controller may have acted on the pump: the first tick of
+        this gap in control that was ``shadow``, ``off``, ``paused``, ``foreign_writer``
+        or ``no_adapter`` (``None`` while ovenbird controls, and through a gap of only
+        refusals, adapter holds or a spent budget: those freeze the integrator but
+        never reset it).
+    uncontrolled_resets
+        The configured mode was ``shadow`` or ``off`` during that gap: the go-live resets
+        the integrator whatever the gap's length.
+    house_flow_lpm, house_flow_at
+        The house curve's live flow (``Pump_Flow`` filtered over compressor runs) and when
+        it last took a sample (``None`` while the house curve is ``off`` or none was seen).
+    house_target_c, house_target_at
+        The rate-limited room target the house curve follows and the controlled tick it
+        was set at (``None`` while the house curve is ``off``).
+    house_target_pi
+        Whether the room PI worked on a room value at that tick (``None`` while the house
+        curve is ``off``): when it flips, the house curve's target is taken as it is, not
+        ramped, because the room-target offsets then move between the target and the
+        curve's slope.
     """
 
     setpoint: int | None = None
@@ -230,6 +276,13 @@ class OvenbirdState:
     schedule_met: int = 0
     schedule_checked_at: float | None = None
     schedule_sig: int | None = None
+    uncontrolled_since: float | None = None
+    uncontrolled_resets: bool = False
+    house_flow_lpm: float | None = None
+    house_flow_at: float | None = None
+    house_target_c: float | None = None
+    house_target_at: float | None = None
+    house_target_pi: bool | None = None
 
     @property
     def stove_active(self) -> bool:
@@ -264,8 +317,9 @@ class OvenbirdState:
         entries only once its slow mean has a value,
         and the pump power entries only once one of them left its default
         (``power_verified`` only during an episode of ovenbird's), the time schedule's
-        only with a schedule, so a configuration without these features records exactly
-        what it did before.
+        only with a schedule, the gap in control only while ovenbird does not control, and
+        the house curve's live flow and target only while it tracks them,
+        so a configuration without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
             "setpoint": self.setpoint,
@@ -334,5 +388,18 @@ class OvenbirdState:
                 "schedule_met": self.schedule_met,
                 "schedule_checked_at": self.schedule_checked_at,
                 "schedule_sig": self.schedule_sig,
+            }
+        if self.uncontrolled_since is not None:
+            flat |= {
+                "uncontrolled_since": self.uncontrolled_since,
+                "uncontrolled_resets": self.uncontrolled_resets,
+            }
+        if self.house_flow_lpm is not None or self.house_target_c is not None:
+            flat |= {
+                "house_flow_lpm": self.house_flow_lpm,
+                "house_flow_at": self.house_flow_at,
+                "house_target_c": self.house_target_c,
+                "house_target_at": self.house_target_at,
+                "house_target_pi": self.house_target_pi,
             }
         return flat

@@ -292,6 +292,12 @@ export type FactKind =
   | 'stove_exited'
   | 'outside_source'
   | 'outside_fallback'
+  | 'house_curve'
+  | 'house_curve_advise'
+  | 'house_curve_fallback'
+  | 'house_curve_clamped'
+  | 'integral_reset'
+  | 'control_gap'
   | 'schedule';
 
 export interface Fact {
@@ -348,11 +354,88 @@ export function decisionFacts(record: DecisionRecord, fmt: NumberFormats): Fact[
   const outside = outsideFact(record, fmt);
   if (outside) out.push(outside);
   out.push(...scheduleFacts(record, fmt));
+  out.push(...houseCurveFacts(record, fmt));
+  out.push(...controlGapFacts(record, fmt));
   const other = frozen.filter(
     (name) => name !== 'defrost' && name !== 'dhw' && !(name === 'stove' && stove),
   );
   if (other.length > 0 && record.ladder !== 'hold' && record.ladder !== 'refuse')
     out.push({ kind: 'integrator_frozen', params: { by: other.join(',') } });
+  return out;
+}
+
+/**
+ * The house curve in the decision, read from the `house_curve_*` keys of the controller state:
+ * the water temperature it gives and the inputs behind it (target, outside temperature and its
+ * source, sun, heat loss), as the curve term in mode `on`, as "would ask" in mode `advise`, or
+ * the reason it fell back. Nothing in mode `off` or without those keys.
+ */
+export function houseCurveFacts(record: DecisionRecord, fmt: NumberFormats): Fact[] {
+  const mode = stringState(record, 'house_curve_mode');
+  if (mode === null || mode === 'off') return [];
+  const fallback = stringState(record, 'house_curve_fallback');
+  if (fallback !== null) return [{ kind: 'house_curve_fallback', params: { reason: fallback } }];
+  const water = state(record, 'house_curve_c');
+  if (water === null) return [];
+  const sun = state(record, 'house_curve_sun_wm2');
+  const loss = state(record, 'house_curve_q_w');
+  const target = state(record, 'house_curve_target_c');
+  const outside = state(record, 'house_curve_outside_c');
+  const params = {
+    water: fmt.plain(water, 1),
+    target: target === null ? '–' : fmt.plain(target, 1),
+    outside: outside === null ? '–' : fmt.plain(outside, 1),
+    source: stringState(record, 'house_curve_outside_source') ?? '',
+    sun: sun === null ? '–' : fmt.plain(sun, 0),
+    loss: loss === null ? '–' : fmt.plain(loss, 0),
+    setpoint: record.setpoint ?? '–',
+  };
+  const facts: Fact[] = [
+    { kind: mode === 'advise' ? 'house_curve_advise' : 'house_curve', params },
+  ];
+  const clamped = mode === 'on' ? houseCurveClamp(record, fmt) : null;
+  if (clamped) facts.push(clamped);
+  return facts;
+}
+
+/**
+ * In mode `on`, when the deviation clamp held the house curve: what it asked, the side and the
+ * distance from the heating curve it was held at (the configured curve at the measured outside
+ * temperature when that bound limited it). Null without a deviation clamp.
+ */
+function houseCurveClamp(record: DecisionRecord, fmt: NumberFormats): Fact | null {
+  const clamp = stringState(record, 'house_curve_clamp');
+  if (clamp !== 'deviation_low' && clamp !== 'deviation_high') return null;
+  const water = state(record, 'house_curve_c');
+  const asked = state(record, 'house_curve_water_c');
+  const measured = stringState(record, 'house_curve_clamp_basis') === 'measured';
+  const centre = state(
+    record,
+    measured ? 'house_curve_configured_measured_c' : 'house_curve_configured_c',
+  );
+  if (water === null || asked === null) return null;
+  return {
+    kind: 'house_curve_clamped',
+    params: {
+      side: clamp === 'deviation_low' ? 'low' : 'high',
+      asked: fmt.plain(asked, 1),
+      water: fmt.plain(water, 1),
+      limit: centre === null ? '–' : fmt.plain(Math.abs(water - centre), 1),
+      configured: centre === null ? '–' : fmt.plain(centre, 1),
+    },
+  };
+}
+
+/**
+ * Whether ovenbird controlled this tick (`control_gap` names why not) and what the go-live reset
+ * did to the room integral (`integral_reset_k` is what it was).
+ */
+export function controlGapFacts(record: DecisionRecord, fmt: NumberFormats): Fact[] {
+  const out: Fact[] = [];
+  const gap = stringState(record, 'control_gap');
+  if (gap !== null) out.push({ kind: 'control_gap', params: { gap } });
+  const reset = state(record, 'integral_reset_k');
+  if (reset !== null) out.push({ kind: 'integral_reset', params: { was: fmt.plain(reset, 1) } });
   return out;
 }
 

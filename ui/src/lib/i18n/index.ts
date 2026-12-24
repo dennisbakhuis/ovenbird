@@ -25,6 +25,7 @@ import { weather as enWeather } from './en/weather';
 import { board as enBoard } from './en/board';
 import { schedule as enSchedule } from './en/schedule';
 import { access as enAccess } from './en/access';
+import { housecurve as enHousecurve } from './en/housecurve';
 
 export const en = {
   ...enShell,
@@ -54,6 +55,7 @@ export const en = {
   ...enBoard,
   ...enSchedule,
   ...enAccess,
+  ...enHousecurve,
 };
 
 export type MessageKey = keyof typeof en;

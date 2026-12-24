@@ -58,6 +58,8 @@ from ovenbird.control.settings import (
     CommandSettings,
     ControlSettings,
     DayShiftSettings,
+    ForecastLeadSettings,
+    HouseCurveSettings,
     ManualTargetSettings,
     SafetySettings,
     ScheduleSettings,
@@ -92,6 +94,8 @@ class Settings(
     NotifySettings,
     AccessSettings,
     HouseSettings,
+    ForecastLeadSettings,
+    HouseCurveSettings,
     WeatherSettings,
     TuningSettings,
     SummerSettings,
@@ -272,6 +276,11 @@ class Settings(
     control_feedback_upper_limit_k
         How far the feedback may raise the water (0 to 15 K); unset takes the output
         limit, which stays the limit downwards.
+    control_feedback_go_live_reset_after_s
+        The feedback's integrator holds while ovenbird does not control and starts at 0
+        when it takes control again after ``shadow`` or ``off`` (always), or after a
+        pause, a foreign-writer hold or a missing adapter of at least this long (6 h;
+        0: never after those). A refusal never resets it.
     control_max_supply_c
         Hard maximum water setpoint; unset takes the emitter's (40 °C screed and
         mixed, 55 °C radiators). The configuration API only lowers it.
@@ -378,6 +387,9 @@ class Settings(
         Lowest alarm severity sent (``info``, ``warning``, ``critical``).
     notify_events
         Also send hold, wood-stove, pause/resume and release events.
+    notify_house_curve_proposal
+        Send "new house curve proposed" when the learner stores a credible candidate
+        (:mod:`ovenbird.housecurve.service`); off by default.
     notify_deadman_url
         External dead-man check (e.g. healthchecks.io) pinged with a ``GET`` while
         the control loop is healthy (a secret: the URL identifies the check).

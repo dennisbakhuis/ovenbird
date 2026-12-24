@@ -177,6 +177,18 @@ CASES = (
     Case("away_delete", "DELETE", "/control/away", body={}),
     Case("boost_delete", "DELETE", "/control/boost", body={}),
     Case("envelope_proof_refused", "POST", "/trial/envelope-proof", body={"action": "confirm"}),
+    Case("house_curve", "GET", "/insight/house-curve"),
+    Case("house_curve_forecast", "GET", "/insight/house-curve/forecast", {"hours": 3}),
+    Case(
+        "house_curve_approve_stale",
+        "POST",
+        "/control/house-curve/approve",
+        body={"candidate_id": "hc-unknown"},
+    ),
+    Case("house_curve_approve_bad", "POST", "/control/house-curve/approve", body={}),
+    Case("house_curve_rollback_none", "POST", "/control/house-curve/rollback", body={}),
+    Case("house_curve_refit", "POST", "/control/house-curve/refit", body={}),
+    Case("house_curve_refit_again", "POST", "/control/house-curve/refit", body={}),
 )
 
 

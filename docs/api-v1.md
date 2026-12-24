@@ -263,7 +263,7 @@ Body `{}` (the request rules apply). Revokes the key at once (see above) and ans
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.10.1", "api_version": 1,
+{"live": true, "ready": true, "version": "0.11.0", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1192,6 +1192,20 @@ dynamic bounds follow the current emitter and limits).
   slice, which also limits how far a set-back lowers the `room_below_floor` alarm). The
   times are strings of type `string`, refused with `clock_time` when not `HH:MM`. A changed retention reaches the history writer with the
   configuration (at the next controller tick) and is applied at once, no restart.
+  `house_curve` holds the house curve (see `GET api/v1/insight/house-curve`):
+  `control_house_curve_mode` (`off`, default, `advise` or `on`, basic), the approved
+  parameters `control_house_curve_h_w_per_k` (20 to 2000), `_g_w` (-2000 to 5000),
+  `_k_w_per_k` (50 to 5000), `_flow_lpm` (3 to 60), `_c_full_k`, `_c_cycle_k` (-5 to 10),
+  `_q_full_w` (500 to 20000, default 4000), `_sun_w_per_wm2` (0 to 100) and
+  `_candidate_id`, the limits `_max_deviation_k` (0 to 10 K, 3 K), `_integral_limit_k`
+  (0 to 5 K, 1.5 K), `_target_rate_k_per_h` (1 K/h), `_flow_min_lpm` and `_flow_max_lpm`
+  (10 and 40), and `control_house_curve_use_sun` (`house_curve_sun_locked` while on).
+  All except the mode are advanced: the parameters are written by approve and rollback
+  through the normal configuration apply, and an admin may edit them by hand. The
+  forecast lead's `control_forecast_lead_*` settings (`enabled`, `lead_h`, `weight_now`,
+  `max_disagreement_k`, `max_age_s`, `bias_window_h`, `max_bias_k`) sit in the `weather`
+  group and the integrator's `control_feedback_go_live_reset_after_s` (6 h, 0 to 30 days;
+  0 turns off the length-based reset only) in `feedback`.
   `summer` (after `dayshift`) holds the summer switch: `control_summer_enabled` (off by
   default), `control_summer_off_c` (10 to 25 °C, 18 °C: no space heating while the slow
   outside mean is above it), `control_summer_hysteresis_k` (0.5 to 5 K, 2 K: heating
@@ -1388,6 +1402,8 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `max_supply_raise` | error | `max` | the maximum supply raised above the emitter's default |
 | `dayshift_windows` | error | - | the day shift windows out of order: the day window wraps midnight or is empty, or, going forward from its end, the night does not start, end and reach `control_dayshift_comfort_at` before the next day window |
 | `dayshift_on_needs_ack` | error | - | `control_dayshift_use` = `on` without `control_dayshift_experimental_ok`: switching on, or taking the acknowledgement back while `on` is set |
+| `house_curve_on_locked` | error | - | `control_house_curve_mode` set to `on` while the house curve has not passed its evaluation (locked in the code; `advise` works). Only a change is refused: a stored or environment `on` loads with a warning and runs as `advise` |
+| `house_curve_sun_locked` | error | - | `control_house_curve_use_sun` switched on while the house curve's sun gain is not evaluated yet (locked in the code; a stored one runs without the sun) |
 | `schedule_value` | error | `path` | a time-schedule entry whose value does not fit its action (none for `room_comfort`/`room_setback`, 10 to 25 °C for `room_target`, 0 to 3 for `quiet`, 0 or 1 for a switch) |
 | `schedule_condition` | error | `path` | a time-schedule entry whose conditions on one value leave no band (`*_above_c` not below `*_below_c`) or lie outside −30…40 °C (outside) or 5…35 °C (room) |
 | `schedule_id_repeated` | error | `id`, `path` | two time-schedule entries with the same id |
@@ -1755,7 +1771,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.10.1", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.11.0", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -2195,6 +2211,147 @@ coldest first, over complete days with at least 80 % loop-heat data and no wood 
 without data) and `cop` = heat / electricity on the days with both. Unlike
 `insight/daily`, which uses the pump's own heat estimate, the heat here is the measured
 loop heat, so the COP can differ. `few_days`: fewer than 3 days in the bin.
+
+## `GET api/v1/insight/house-curve` (read)
+
+The house curve the learner proposes and the one that is approved, with every part of it
+(`ovenbird.housecurve`, [design](design.md#house-curve)). Learned nightly at 03:30 local time
+from the last 60 days (Shadow days count): the heat loss with the sun (`H`, `G`, `a`), the
+floor figure `K` and the cycling calibration `c_full`, `c_cycle`. All roles may read it; the
+MCP tool `get_house_curve` returns it. The read never runs the learner: before the first run
+A GET never runs the learner. Before the first run `status` is `collecting` with `why_not`
+`learner_not_run` (`learner_timeout` or `learner_failed` after a failed run); `attempted_at` gives
+the last attempt and `learner_error` its error code (both `null` otherwise). Parameters the
+controller would refuse give `null` curves and `why_not` `candidate_params_invalid`.
+The house-curve routes answer `503` `{"code": "house_curve_unavailable", "reason": ...}` with
+`Retry-After` while the candidate store is unavailable; the service retries opening it every
+600 s. `active.edited` is `true` when the active parameters were edited by hand after the
+approval (bands, priors and sources are then empty); `candidate` and `previous` carry `edited`
+`false`. A `409` on approve or rollback carries a `code`: `candidate_not_pending`, `candidate_not_credible`, `no_calibration_flow`, `nothing_to_roll_back` or
+`config_changed` (another configuration version was written first; the body gives the current
+`version`).
+
+- `mode`: `control_house_curve_mode`.
+- `status`: `collecting` (no approved curve, no credible candidate), `candidate` (a credible
+  candidate waits for approval), `approved`, or `fallback` (mode `on` without usable
+  parameters or with a tick-level fallback). `why_not` lists the reasons: the candidate's
+  failed rules (`few_days`, `narrow_span`, `emitter_not_credible`, `few_calibration_days`,
+  `emitter_no_flow`, `params_out_of_range`), the learner's refusals (`learner_<error>`) and the
+  controller's fallback code (`no_params`, `invalid_params`, `fixed_water`, `no_target`,
+  `no_outside`; `no_approved_parameters` when nothing is approved).
+- `active`, `candidate` and `previous`: `Params` objects `{h_w_per_k, g_w, sun_w_per_wm2,
+  k_w_per_k, c_full_k, c_cycle_k, q_full_w, flow_lpm, priors, sources, bands, candidate_id,
+  approved_at, approved_by}`. `priors` names the parameters that are starting values from the
+  analysis, `sources` says per parameter `prior`, `fit_other_controller` or `fit_ovenbird`,
+  `bands` are 95 % `[low, high]` pairs for `h`, `g`, `sun`, `c_cycle`. A `candidate` adds
+  `{id, created_at, status, days_used, span_k, band_at_minus10_k, credible, reasons}`.
+  `status` is `pending`, `approved`, `superseded` or `rejected`.
+- `curves`: water temperature over `outside_c` (-10 to 20 °C in 1 K steps) for the room target:
+  `configured`, `active`, `candidate` with `candidate_low` and `candidate_high`, and
+  `measured_range` (the outside temperatures the daily points cover; beyond it a curve is an
+  extrapolation).
+- `loss`: `points` (one per local day: `date`, `outside_c`, `room_c`, `heat_w`, `sun_wm2`,
+  `source` `shadow|ovenbird|other`, `excluded`: `low_coverage`, `stove`, `away`, `no_heating`,
+  `hot_water`, `no_data`, `today` or `null`), the fitted `line` with its band and `today`.
+- `floor`: `{k_w_per_k, k_s_w_per_k (at the current flow), c_full_k, c_cycle_k, q_full_w, priors,
+  table: [{heat_w, water_minus_room_k, cycling_k}]}`.
+- `now`: the parts of the latest decision: `target_c`, `outside_measured_c`,
+  `outside_effective_c`, `outside_source`, `sun_wm2`, `q_w`, `floor_k`, `cycling_k`,
+  `house_curve_c`, `configured_curve_c`, `clamp` (`deviation_low|high`, `safety_low|high`),
+  `room_pi_k`, `setpoint_c`.
+- `backtest`: the last 7 days, `{date, asked_c, held_c, error_k}`: what the curve would have asked
+  against the mean setpoint that held the room.
+
+```json
+{"mode": "advise", "status": "candidate", "why_not": [],
+ "computed_at": "2026-12-24T03:30:11+01:00",
+ "active": null,
+ "candidate": {"id": "hc-20261224T023011Z-1a2b3c", "created_at": "2026-12-24T03:30:11+01:00",
+               "status": "pending", "credible": true, "reasons": [],
+               "days_used": 34, "span_k": 12.4, "band_at_minus10_k": 1.4,
+               "h_w_per_k": 350.0, "g_w": 500.0, "sun_w_per_wm2": 10.0,
+               "k_w_per_k": 700.0, "c_full_k": 0.5, "c_cycle_k": 2.5, "q_full_w": 4000.0,
+               "flow_lpm": 24.0, "priors": ["c_cycle_k", "c_full_k", "sun_w_per_wm2"],
+               "sources": {"h_w_per_k": "fit_other_controller", "c_cycle_k": "prior"},
+               "bands": {"h": [300.0, 390.0], "g": null, "sun": null, "c_cycle": null},
+               "candidate_id": "hc-20261224T023011Z-1a2b3c", "approved_at": null, "approved_by": null},
+ "previous": null,
+ "curves": {"outside_c": [-10, -9, "..."], "configured": [40.0, 39.4, "..."],
+            "active": null, "candidate": [40.5, 39.8, "..."],
+            "candidate_low": ["..."], "candidate_high": ["..."], "measured_range": [1.0, 16.0]},
+ "loss": {"points": [{"date": "2026-12-23", "outside_c": 5.1, "room_c": 21.4,
+                      "heat_w": 5400.0, "sun_wm2": 38.0, "source": "other", "excluded": null}],
+          "line": {"outside_c": ["..."], "loss_w": ["..."], "low_w": ["..."], "high_w": ["..."]},
+          "today": {"outside_c": 4.0, "loss_w": 5900.0}},
+ "floor": {"k_w_per_k": 700.0, "k_s_w_per_k": 579.0, "c_full_k": 0.5, "c_cycle_k": 2.5,
+           "q_full_w": 4000.0, "priors": ["c_cycle_k"],
+           "table": [{"heat_w": 2000.0, "water_minus_room_k": 4.8, "cycling_k": 1.8}]},
+ "now": {"target_c": 21.0, "outside_measured_c": 4.0, "outside_effective_c": 3.2,
+         "outside_source": "forecast", "sun_wm2": 20.0, "q_w": 5200.0, "floor_k": 8.8,
+         "cycling_k": 0.0, "house_curve_c": 30.4, "configured_curve_c": 30.0, "clamp": null,
+         "room_pi_k": 0.2, "setpoint_c": 30.0},
+ "backtest": [{"date": "2026-12-23", "asked_c": 30.1, "held_c": 29.8, "error_k": 0.3}]}
+```
+
+## `GET api/v1/insight/house-curve/forecast` (read)
+
+`?hours=48` (1 to 72; another value is `422`): per whole hour from 24 h back to `hours` ahead
+the forecast, measured and effective outside temperature, the sun, the heat need `q_w`, the
+house curve, the configured curve, `correction_k` (house curve minus configured curve) and
+the expected setpoint (the setpoint that was sent for past hours: `actual_setpoint_c`).
+It is computed with the controller's own functions (no second formula) and the approved
+parameters, else the candidate's (`parameters` is `active`, `candidate` or `null`).
+`source` is `forecast`, `stale` (the newest forecast is older than `control_forecast_lead_max_age_s`:
+the effective value is then the measured one) or `missing`; `bias_k` is the correction added to the
+forecast.
+
+```json
+{"source": "forecast", "bias_k": -1.0, "parameters": "candidate",
+ "hours": [{"at": "2026-12-24T14:00:00+01:00", "outside_forecast_c": 5.0,
+            "outside_measured_c": 3.7, "outside_effective_c": 3.5, "sun_wm2": 60.0,
+            "q_w": 5100.0, "house_curve_c": 30.2, "configured_curve_c": 29.9,
+            "correction_k": 0.3, "expected_setpoint_c": 30.0, "actual_setpoint_c": 30.0}]}
+```
+
+## `POST api/v1/control/house-curve/approve` (admin)
+
+`{"candidate_id": "hc-..."}` (a string of 1 to 64 characters): writes the pending candidate's
+parameters as the `control_house_curve_*` settings through the configuration apply (a new
+version, audited as `house_curve_approve`, with the candidate id in the audit detail). The free
+heat written is the one that matches `control_house_curve_use_sun`, so the sun is never counted
+twice. It does not change the mode: approving in mode `off` or `advise` changes no decision.
+
+- `200 {"active": Params}`;
+- `409 {"detail": "the candidate is not the pending one", "candidate_id": "<the pending one or null>"}`
+  when a newer run superseded it or it was approved already;
+- `409 {"detail": "the candidate is not credible", "reasons": [...]}`;
+- a `409` of its own (a different `detail` from the candidate conflicts above, with the current
+  `version`) when the configuration changed between reading and applying: read again and retry;
+- `422 {"detail": ...}` for a bad body (`candidate_id` missing or not a string of 1 to 64
+  characters), or `{"errors": [...], "warnings": [...]}` when the apply refuses the settings;
+- `429 {"detail": "at most one apply per 60 s", "retry_after": s}` (with `Retry-After`) from the
+  apply rate, which also limits it to 30 applies per day;
+- `403` for a role below admin.
+
+```fish
+curl -sS -X POST $URL/api/v1/control/house-curve/approve \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"candidate_id": "hc-20261224T023011Z-1a2b3c"}'
+```
+
+## `POST api/v1/control/house-curve/rollback` (admin)
+
+`{}`: writes the previously approved parameters back the same way (`house_curve_rollback`).
+`200 {"active": Params}`; `409 {"detail": "there is no earlier approved house curve to go back
+to"}` when nothing was approved before; `403`, `422`, `429` and `503` as for approve. To stop using the
+house curve at once, set `control_house_curve_mode` to `off`.
+
+## `POST api/v1/control/house-curve/refit` (admin)
+
+`{}`: starts a learner run that stores a new pending candidate (it supersedes the pending one).
+`202 {"accepted": true, "next_allowed_at": "<iso>"}`; `429 {"detail": "at most one refit per
+600 s", "retry_after": s}` with `Retry-After` within 10 min of the last refit; `403` for a role
+below admin. Audited as `house_curve_refit`.
 
 ## Shadow mode and the supervised trial
 
@@ -3062,7 +3219,7 @@ service.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.10.1", "api_version": 1, "service_time": "...",
+{"version": "0.11.0", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",

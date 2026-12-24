@@ -1,8 +1,8 @@
 name: CI
 
 # Two tiers (docs/releasing.md). The fast tier runs on every pull request and push to main.
-# The full tier (the day shift gate and the real-service comparison) runs when control-relevant
-# paths changed, nightly on main, on workflow_dispatch and on pull requests with the full-ci
+# The full tier (the day shift gate, the real-service comparison and the golden check with the
+# house curve in advise) runs when control-relevant paths changed, nightly on main, on workflow_dispatch and on pull requests with the full-ci
 # label. Branch protection requires the one aggregate check, ci-ok.
 
 on:
@@ -219,6 +219,9 @@ jobs:
           python-version-file: .python-version
       - run: uv sync --all-packages --frozen
       - run: uv run pytest -m "gate or full" --num-shards 4 --shard-id ${{ matrix.shard }}
+      - name: Decisions are byte-identical with the house curve in advise
+        if: matrix.shard == 0
+        run: make golden-advise-check
 
   ci-ok:
     if: always()

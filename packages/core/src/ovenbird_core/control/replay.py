@@ -27,9 +27,16 @@ from types import MappingProxyType
 from typing import Final
 
 from ovenbird_core.control.config import RoomSensorProfile
+from ovenbird_core.control.forecast import (
+    EffectiveOutside,
+    LeadFallback,
+    OutsideBasis,
+    StoredForecast,
+)
 from ovenbird_core.control.ovenbird import STATS_SIGNAL
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue
 from ovenbird_core.control.state import (
+    ControlGap,
     OvenbirdState,
     PowerCause,
     RampPhase,
@@ -70,7 +77,20 @@ STATE_TIME_FIELDS: Final = frozenset(
         "power_off_at",
         "power_on_at",
         "schedule_checked_at",
+        "uncontrolled_since",
+        "house_flow_at",
+        "house_target_at",
     }
+)
+SERVICE_GAPS: Final = frozenset(
+    gap.value
+    for gap in (
+        ControlGap.PAUSED,
+        ControlGap.FOREIGN_WRITER,
+        ControlGap.HOLD,
+        ControlGap.BUDGET,
+        ControlGap.NO_ADAPTER,
+    )
 )
 FLAT_NAMES: Final = MappingProxyType(
     {
@@ -134,7 +154,7 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             values[item.name] = None if raw is None else StoveTrigger(str(raw))
         elif item.name == "power_owner":
             values[item.name] = None if raw is None else PowerCause(str(raw))
-        elif item.name == "running":
+        elif item.name in ("running", "house_target_pi"):
             values[item.name] = None if raw is None else bool(raw)
         elif item.name in (
             "stove_blocked",
@@ -148,6 +168,7 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             "power_wall_override",
             "power_on_wanted",
             "power_panel_off",
+            "uncontrolled_resets",
         ):
             values[item.name] = bool(raw)
         elif item.name in ("ramp_restarts", "schedule_met"):
@@ -287,6 +308,9 @@ def replay_inputs(
         configuration (the curve's outside temperature, flags, the pump's reported
         settings, a cross-check signal) are exactly as recorded; the room
         freshness is the recorded one, decided under the recorded staleness policy.
+        A recorded gap the service decided (``control_gap`` ``paused``,
+        ``foreign_writer``, ``hold``, ``budget`` or ``no_adapter``) is replayed as the
+        same ``uncontrolled_reason``.
     """
     now = record.at
     signals: dict[SignalId, SignalView] = {}
@@ -326,7 +350,59 @@ def replay_inputs(
             heatpump_state=actual.get("heatpump_state"),
         ),
         power_command=_power_command(record.controller_state.get("power_command")),
+        uncontrolled_reason=_service_gap(record.controller_state.get("control_gap")),
+        forecast=_recorded_forecast(record.controller_state),
+        outside_effective=recorded_effective(record.controller_state),
     )
+
+
+def _recorded_forecast(state: Mapping[str, StateValue]) -> StoredForecast | None:
+    """Return a forecast carrying only the recorded issue time (``None`` without one)."""
+    issued = _float(state.get("house_curve_forecast_issued_ts"))
+    return None if issued is None else StoredForecast(issued_ts=issued)
+
+
+def recorded_effective(state: Mapping[str, StateValue]) -> EffectiveOutside | None:
+    """Return the forecast-effective outside temperature a record kept (``None``: none).
+
+    Built from the ``outside_effective_*`` entries; the house curve's full-precision
+    ``house_curve_outside_c`` and ``house_curve_sun_wm2`` replace the rounded value and
+    sun when present, so a replay reproduces the house curve exactly without the
+    forecast feed.
+
+    Parameters
+    ----------
+    state
+        A record's ``controller_state``.
+    """
+    source = state.get("outside_effective_source")
+    try:
+        basis = OutsideBasis(str(source))
+        raw_reason = state.get("outside_effective_reason")
+        reason = None if raw_reason is None else LeadFallback(str(raw_reason))
+    except ValueError:
+        return None
+    value = _float(state.get("outside_effective_c"))
+    sun = _float(state.get("outside_effective_sun_wm2"))
+    if state.get("house_curve_outside_source") == basis.value:
+        value = _float(state.get("house_curve_outside_c"))
+        sun = _float(state.get("house_curve_sun_wm2"))
+    return EffectiveOutside(
+        value,
+        basis,
+        reason,
+        forecast_mean_c=_float(state.get("outside_effective_forecast_c")),
+        hours_used=_int(state.get("outside_effective_hours")) or 0,
+        sun_wm2=sun,
+        bias_k=_float(state.get("outside_effective_bias_k")),
+    )
+
+
+def _service_gap(raw: StateValue) -> ControlGap | None:
+    """Return the recorded gap the service decided (``None``: none, or the controller's own)."""
+    if not isinstance(raw, str) or raw not in SERVICE_GAPS:
+        return None
+    return ControlGap(raw)
 
 
 def _restore_fallback_held(

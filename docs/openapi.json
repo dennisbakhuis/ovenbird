@@ -6100,6 +6100,1417 @@
         ],
         "type": "object"
       },
+      "HouseCurve": {
+        "description": "``GET insight/house-curve``: the learned house curve and its parts.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseCurveParams"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attempted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "backtest": {
+            "items": {
+              "$ref": "#/components/schemas/HouseCurveBacktestDay"
+            },
+            "type": "array"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseCurveCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "curves": {
+            "$ref": "#/components/schemas/HouseCurveCurves"
+          },
+          "floor": {
+            "$ref": "#/components/schemas/HouseCurveFloor"
+          },
+          "learner_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "loss": {
+            "$ref": "#/components/schemas/HouseCurveLoss"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "advise",
+              "on"
+            ],
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/HouseCurveNow"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseCurveParams"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "collecting",
+              "candidate",
+              "approved",
+              "fallback"
+            ],
+            "type": "string"
+          },
+          "why_not": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "status",
+          "why_not",
+          "computed_at",
+          "attempted_at",
+          "learner_error",
+          "active",
+          "candidate",
+          "previous",
+          "curves",
+          "loss",
+          "floor",
+          "now",
+          "backtest"
+        ],
+        "type": "object"
+      },
+      "HouseCurveActive": {
+        "description": "``POST control/house-curve/approve`` and ``rollback``: the parameters now approved.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseCurveParams"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "type": "object"
+      },
+      "HouseCurveBacktestDay": {
+        "description": "What the curve would have asked on one day against the mean setpoint that held.",
+        "properties": {
+          "asked_c": {
+            "type": "number"
+          },
+          "date": {
+            "type": "string"
+          },
+          "error_k": {
+            "type": "number"
+          },
+          "held_c": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "asked_c",
+          "held_c",
+          "error_k"
+        ],
+        "type": "object"
+      },
+      "HouseCurveBands": {
+        "description": "95 % bands ``[low, high]`` of the uncertain parameters (``null``: unknown).",
+        "properties": {
+          "c_cycle": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "g": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "h": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sun": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "h",
+          "g",
+          "sun",
+          "c_cycle"
+        ],
+        "type": "object"
+      },
+      "HouseCurveCandidate": {
+        "description": "A learned candidate: its parameters plus the learner's summary.",
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "band_at_minus10_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bands": {
+            "$ref": "#/components/schemas/HouseCurveBands"
+          },
+          "c_cycle_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "c_full_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "credible": {
+            "type": "boolean"
+          },
+          "days_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "flow_lpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "g_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "h_w_per_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "k_w_per_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "q_full_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "additionalProperties": {
+              "enum": [
+                "prior",
+                "fit_other_controller",
+                "fit_ovenbird"
+              ],
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "span_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "superseded",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "sun_w_per_wm2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "h_w_per_k",
+          "g_w",
+          "sun_w_per_wm2",
+          "k_w_per_k",
+          "c_full_k",
+          "c_cycle_k",
+          "q_full_w",
+          "flow_lpm",
+          "priors",
+          "sources",
+          "bands",
+          "candidate_id",
+          "approved_at",
+          "approved_by",
+          "edited",
+          "id",
+          "created_at",
+          "status",
+          "days_used",
+          "span_k",
+          "band_at_minus10_k",
+          "credible",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "HouseCurveCurves": {
+        "description": "Water temperature over outside temperature: configured, active and candidate.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_high": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_low": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configured": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "measured_range": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_c": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outside_c",
+          "configured",
+          "active",
+          "candidate",
+          "candidate_low",
+          "candidate_high",
+          "measured_range"
+        ],
+        "type": "object"
+      },
+      "HouseCurveFloor": {
+        "description": "The floor figure and the cycling calibration.",
+        "properties": {
+          "c_cycle_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "c_full_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "k_s_w_per_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "k_w_per_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "q_full_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "table": {
+            "items": {
+              "$ref": "#/components/schemas/HouseCurveFloorRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "k_w_per_k",
+          "k_s_w_per_k",
+          "c_full_k",
+          "c_cycle_k",
+          "q_full_w",
+          "priors",
+          "table"
+        ],
+        "type": "object"
+      },
+      "HouseCurveFloorRow": {
+        "description": "Supply over room at one heat, with the cycling lift in it.",
+        "properties": {
+          "cycling_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heat_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "water_minus_room_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "heat_w",
+          "water_minus_room_k",
+          "cycling_k"
+        ],
+        "type": "object"
+      },
+      "HouseCurveForecast": {
+        "description": "``GET insight/house-curve/forecast``: the house curve hour by hour.",
+        "properties": {
+          "bias_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/HouseCurveForecastHour"
+            },
+            "type": "array"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "candidate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "enum": [
+              "forecast",
+              "stale",
+              "missing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "bias_k",
+          "parameters",
+          "hours"
+        ],
+        "type": "object"
+      },
+      "HouseCurveForecastHour": {
+        "description": "One hour of the forecast house curve.",
+        "properties": {
+          "actual_setpoint_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "configured_curve_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correction_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_setpoint_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "house_curve_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_effective_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_forecast_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_measured_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "q_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sun_wm2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "outside_forecast_c",
+          "outside_measured_c",
+          "outside_effective_c",
+          "sun_wm2",
+          "q_w",
+          "house_curve_c",
+          "configured_curve_c",
+          "correction_k",
+          "expected_setpoint_c",
+          "actual_setpoint_c"
+        ],
+        "type": "object"
+      },
+      "HouseCurveLoss": {
+        "description": "The heat loss: the daily points, the line and today.",
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseCurveLossLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/HouseCurveLossPoint"
+            },
+            "type": "array"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseCurveLossToday"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "points",
+          "line",
+          "today"
+        ],
+        "type": "object"
+      },
+      "HouseCurveLossLine": {
+        "description": "The fitted heat loss over outside temperature with its band.",
+        "properties": {
+          "high_w": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "loss_w": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "low_w": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "outside_c": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outside_c",
+          "loss_w",
+          "low_w",
+          "high_w"
+        ],
+        "type": "object"
+      },
+      "HouseCurveLossPoint": {
+        "description": "One local day of the heat-loss fit.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "excluded": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low_coverage",
+                  "stove",
+                  "away",
+                  "no_heating",
+                  "hot_water",
+                  "no_data",
+                  "today"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heat_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "room_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "enum": [
+              "shadow",
+              "ovenbird",
+              "other"
+            ],
+            "type": "string"
+          },
+          "sun_wm2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "outside_c",
+          "room_c",
+          "heat_w",
+          "sun_wm2",
+          "source",
+          "excluded"
+        ],
+        "type": "object"
+      },
+      "HouseCurveLossToday": {
+        "description": "The loss at today's outside temperature.",
+        "properties": {
+          "loss_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outside_c",
+          "loss_w"
+        ],
+        "type": "object"
+      },
+      "HouseCurveNow": {
+        "description": "The house curve's parts at the latest decision.",
+        "properties": {
+          "clamp": {
+            "anyOf": [
+              {
+                "enum": [
+                  "deviation_low",
+                  "deviation_high",
+                  "safety_low",
+                  "safety_high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clamp_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "effective",
+                  "measured"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configured_curve_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cycling_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floor_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "house_curve_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_effective_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_measured_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_source": {
+            "type": "string"
+          },
+          "q_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "room_pi_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setpoint_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sun_wm2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "target_c",
+          "outside_measured_c",
+          "outside_effective_c",
+          "outside_source",
+          "sun_wm2",
+          "q_w",
+          "floor_k",
+          "cycling_k",
+          "house_curve_c",
+          "configured_curve_c",
+          "clamp",
+          "clamp_basis",
+          "room_pi_k",
+          "setpoint_c"
+        ],
+        "type": "object"
+      },
+      "HouseCurveParams": {
+        "description": "The parameters of a house curve, where each comes from and their bands.",
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bands": {
+            "$ref": "#/components/schemas/HouseCurveBands"
+          },
+          "c_cycle_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "c_full_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "flow_lpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "g_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "h_w_per_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "k_w_per_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "q_full_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "additionalProperties": {
+              "enum": [
+                "prior",
+                "fit_other_controller",
+                "fit_ovenbird"
+              ],
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "sun_w_per_wm2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "h_w_per_k",
+          "g_w",
+          "sun_w_per_wm2",
+          "k_w_per_k",
+          "c_full_k",
+          "c_cycle_k",
+          "q_full_w",
+          "flow_lpm",
+          "priors",
+          "sources",
+          "bands",
+          "candidate_id",
+          "approved_at",
+          "approved_by",
+          "edited"
+        ],
+        "type": "object"
+      },
+      "HouseCurveRefit": {
+        "description": "``POST control/house-curve/refit``: the run started.",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "next_allowed_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accepted",
+          "next_allowed_at"
+        ],
+        "type": "object"
+      },
       "InFlight": {
         "description": "The command published and not yet verified.",
         "properties": {
@@ -13681,6 +15092,63 @@
         "summary": "Features"
       }
     },
+    "/api/v1/control/house-curve/approve": {
+      "post": {
+        "description": "``POST control/house-curve/approve``: approve the pending candidate (compare-and-set).",
+        "operationId": "approve_api_v1_control_house_curve_approve_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseCurveActive"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Approve"
+      }
+    },
+    "/api/v1/control/house-curve/refit": {
+      "post": {
+        "description": "``POST control/house-curve/refit``: start a learner run that stores a candidate.",
+        "operationId": "refit_api_v1_control_house_curve_refit_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseCurveRefit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refit"
+      }
+    },
+    "/api/v1/control/house-curve/rollback": {
+      "post": {
+        "description": "``POST control/house-curve/rollback``: back to the previously approved parameters.",
+        "operationId": "rollback_api_v1_control_house_curve_rollback_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseCurveActive"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Rollback"
+      }
+    },
     "/api/v1/control/pause": {
       "post": {
         "description": "``POST control/pause``: pause control (nothing is sent until resumed).",
@@ -14609,6 +16077,67 @@
           }
         },
         "summary": "Daily"
+      }
+    },
+    "/api/v1/insight/house-curve": {
+      "get": {
+        "description": "``GET insight/house-curve``: the learned house curve, its parts and the candidates.\n\nNever runs the learner (the component and a refit do).",
+        "operationId": "house_curve_get_api_v1_insight_house_curve_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseCurve"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "House Curve Get"
+      }
+    },
+    "/api/v1/insight/house-curve/forecast": {
+      "get": {
+        "description": "``GET insight/house-curve/forecast``: the house curve hour by hour (24 h back, then ahead).",
+        "operationId": "forecast_get_api_v1_insight_house_curve_forecast_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "default": 48,
+              "maximum": 72,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseCurveForecast"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forecast Get"
       }
     },
     "/api/v1/insight/periods": {

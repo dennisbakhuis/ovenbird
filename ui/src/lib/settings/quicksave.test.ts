@@ -57,6 +57,7 @@ describe('quick apply queue: may the draft go now', () => {
         'control_stove_enabled',
         'control_summer_off_c',
         'notify_events',
+        'notify_house_curve_proposal',
         'notify_language',
         'notify_min_severity',
       ].sort(),

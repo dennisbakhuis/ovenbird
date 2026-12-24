@@ -283,6 +283,70 @@ def boost_away_features(
     }
 
 
+HOUSE_PARAM_KEYS: Final = (
+    "h_w_per_k",
+    "g_w",
+    "sun_w_per_wm2",
+    "k_w_per_k",
+    "c_full_k",
+    "c_cycle_k",
+    "q_full_w",
+    "priors",
+    "sources",
+    "candidate_id",
+    "approved_at",
+    "approved_by",
+)
+HOUSE_CANDIDATE_KEYS: Final = (
+    "id",
+    "created_at",
+    "credible",
+    "reasons",
+    "days_used",
+    "span_k",
+    "band_at_minus10_k",
+)
+HOUSE_CURVE_OUTSIDE: Final = (-10.0, -5.0, 0.0, 5.0, 10.0, 15.0)
+
+
+def _house_params(item: Mapping[str, Any] | None, extra: Iterable[str] = ()) -> Any:
+    """Return the numbers, priors and approval of a house-curve parameter set."""
+    if not item:
+        return None
+    return pick(item, (*HOUSE_PARAM_KEYS, *extra))
+
+
+def house_curve(reply: Mapping[str, Any]) -> dict[str, Any]:
+    """Build the house-curve answer: status, parameters, a few curve points, now, backtest.
+
+    The daily loss points, the full curves and the floor table are left out.
+    """
+    curves = reply.get("curves") or {}
+    grid = list(curves.get("outside_c") or [])
+    points = []
+    for outside in HOUSE_CURVE_OUTSIDE:
+        if outside not in grid:
+            continue
+        index = grid.index(outside)
+        row: dict[str, Any] = {"outside_c": outside}
+        for key in ("configured", "active", "candidate"):
+            values = curves.get(key)
+            row[key] = values[index] if isinstance(values, list) else None
+        points.append(row)
+    return {
+        "mode": reply.get("mode"),
+        "status": reply.get("status"),
+        "why_not": reply.get("why_not") or [],
+        "computed_at": reply.get("computed_at"),
+        "active": _house_params(reply.get("active")),
+        "candidate": _house_params(reply.get("candidate"), HOUSE_CANDIDATE_KEYS),
+        "measured_outside_range_c": curves.get("measured_range"),
+        "curve_c": points,
+        "now": reply.get("now"),
+        "backtest": reply.get("backtest") or [],
+    }
+
+
 def action_result(reply: Mapping[str, Any], state: Mapping[str, Any] | None) -> dict[str, Any]:
     """Build the answer of an action: the stored request and the resulting state."""
     return {"ok": True, "request": reply.get("request"), "state": state}

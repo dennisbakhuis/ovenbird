@@ -46,6 +46,8 @@ const TOPIC_HASH: Record<string, string> = {
   weather: '#/insights/weather',
   pump: '#/insights/pump',
   house: '#/insights/house',
+  'insights/house-curve': '#/insights/house-curve',
+  'settings/house-curve': '#/settings/heating',
   activity: '#/status',
   'status/holds': '#/status/holds',
   'status/commands': '#/status/commands',
@@ -102,6 +104,7 @@ const SECONDARY = new Set([
   'settings/installation',
   'settings/watchdog',
   'pump-power',
+  'settings/house-curve',
 ]);
 
 /** Targets that exist only in a scenario of their own (pro mode with expert view, see pro.spec). */

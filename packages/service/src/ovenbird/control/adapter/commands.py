@@ -23,6 +23,7 @@ from ovenbird.control.adapter.base import (
 )
 from ovenbird.control.adapter.model import (
     CONTROLLER_KINDS,
+    FOREIGN_WRITER_HOLD,
     LOGGER,
     POWER_SIGNAL,
     SAFETY_REASON,
@@ -129,6 +130,10 @@ class CommandAdapter(SettingsMixin):
             if isinstance(kind, IntentKind)
         }
         return AdapterView(in_flight, queued, self.hold_reason)
+
+    def budget_spent(self, now: Instant) -> bool:
+        """Whether today's write budget is used up (only safety corrections go out)."""
+        return self._day == now.wall.date() and self._sent_today >= self.config.daily_budget
 
     def submit(self, intents: Sequence[CommandIntent], now: Instant) -> tuple[CommandEvent, ...]:
         """Queue the arbiter's requests.
@@ -416,7 +421,7 @@ class CommandAdapter(SettingsMixin):
                 forensics,
             )
             self._verified.clear()
-            self._start_hold(now, "foreign writer")
+            self._start_hold(now, FOREIGN_WRITER_HOLD)
         flying = self._in_flight
         if flying is not None and flying.command.corrective:
             return None

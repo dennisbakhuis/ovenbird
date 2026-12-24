@@ -43,7 +43,12 @@
 
   let { ctl, schema, config }: Props = $props();
 
-  const SETTINGS = ['notify_min_severity', 'notify_events', 'notify_language'] as const;
+  const SETTINGS = [
+    'notify_min_severity',
+    'notify_events',
+    'notify_house_curve_proposal',
+    'notify_language',
+  ] as const;
   const COLD = ['safety_room_floor_k', 'safety_room_floor_sustain_s'];
   const board = $derived(
     schema.groups

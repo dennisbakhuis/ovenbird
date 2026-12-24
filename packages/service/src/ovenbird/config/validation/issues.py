@@ -38,7 +38,8 @@ def control_issues(settings: Settings) -> list[Issue]:
     limit, the start ramp inside the envelope, a complete weather location, the order of
     the day shift windows, the acknowledgement ``control_dayshift_use`` = ``on`` needs, the
     time schedule's entries (:mod:`ovenbird.config.validation.schedule`) and finally the
-    controller's own checks on the merged configuration.
+    controller's own checks on the merged configuration. The house curve's locks refuse a
+    change only (:mod:`ovenbird.config.validation.housecurve`), not a loaded value.
 
     Parameters
     ----------

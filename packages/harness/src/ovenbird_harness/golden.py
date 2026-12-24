@@ -36,6 +36,10 @@ Streams on recorded data are never committed. They live next to the local captur
     :mod:`ovenbird_sim.local`, else the first full day) with the install profile of the
     local settings.
 
+The house curve in ``advise`` must not change any decision: ``check-advise`` runs every
+synthetic stream with it (:data:`ADVISE_SETTINGS`) and compares them with the committed
+ones after removing what ``advise`` adds (:func:`without_house_curve`).
+
 They are written and checked only when the recorded capture is present; without it
 (CI, a fresh clone) they are skipped and the run says so. With the capture present a
 open-loop run without decisions, or a missing ``golden-real`` stream on ``check``, is an
@@ -47,6 +51,7 @@ Regenerate the streams, or check that nothing changed::
 
     uv run python -m ovenbird_harness.golden write
     uv run python -m ovenbird_harness.golden check
+    uv run python -m ovenbird_harness.golden check-advise
 """
 
 from __future__ import annotations
@@ -97,6 +102,42 @@ OPENLOOP_ARGUMENTS: Final = (
 SHOWN_DIFFERENCES: Final = 5
 DIGITS: Final = 6
 CONTEXT: Final = 80
+ADVISE_SETTINGS: Final[tuple[tuple[str, Any], ...]] = (
+    ("control_house_curve_mode", "advise"),
+    ("control_house_curve_h_w_per_k", 350.0),
+    ("control_house_curve_g_w", 500.0),
+    ("control_house_curve_k_w_per_k", 700.0),
+    ("control_house_curve_flow_lpm", 24.0),
+    ("control_house_curve_c_full_k", 0.5),
+    ("control_house_curve_c_cycle_k", 2.5),
+)
+"""The house curve in ``advise`` with generic parameters (``check-advise``)."""
+HOUSE_PREFIXES: Final = ("house_curve_", "house_flow_", "house_target_")
+HOUSE_NOTE: Final = "; house curve"
+FLOW_SIGNAL: Final = "main/Pump_Flow"
+
+
+def without_house_curve(value: Any) -> Any:
+    """Return a golden line's value without what the house curve adds, recursively.
+
+    Drops ``house_curve_*``, ``house_flow_*`` and ``house_target_*`` keys, the
+    ``Pump_Flow`` input reference and the curve note's house-curve clause.
+    """
+    if isinstance(value, dict):
+        if value.get("name") == "curve" and isinstance(value.get("note"), str):
+            value = {**value, "note": value["note"].split(HOUSE_NOTE, 1)[0]}
+        return {
+            key: without_house_curve(item)
+            for key, item in value.items()
+            if not key.startswith(HOUSE_PREFIXES)
+        }
+    if isinstance(value, list):
+        return [
+            without_house_curve(item)
+            for item in value
+            if not (isinstance(item, dict) and item.get("signal") == FLOW_SIGNAL)
+        ]
+    return value
 
 
 def stable(value: Any) -> Any:
@@ -227,9 +268,9 @@ def drill_config(work: Path, name: str) -> RunConfig:
     return reference_config(work / DRILL_DIR / name, 0.0, start=start, end=end)
 
 
-def _drill_stream(name: str, work: Path) -> list[str]:
-    """Return the stream of the single-drill run ``name``."""
-    return stream_of(drill_config(work, name), name)
+def _drill_stream(name: str, work: Path, settings: tuple[tuple[str, Any], ...] = ()) -> list[str]:
+    """Return the stream of the single-drill run ``name`` (with further ``settings``)."""
+    return stream_of(replace(drill_config(work, name), settings=settings), name)
 
 
 def _quiet() -> None:
@@ -237,23 +278,25 @@ def _quiet() -> None:
     logging.basicConfig(level="CRITICAL")
 
 
-def fullrun_lines(work: Path) -> list[str]:
-    """Return the full-run stream."""
-    return stream_of(reference_config(work / "fullrun", FULLRUN_HOURS))
+def fullrun_lines(work: Path, settings: tuple[tuple[str, Any], ...] = ()) -> list[str]:
+    """Return the full-run stream (with further ``settings``)."""
+    return stream_of(replace(reference_config(work / "fullrun", FULLRUN_HOURS), settings=settings))
 
 
-def sweep_streams(work: Path, jobs: int) -> dict[str, list[str]]:
+def sweep_streams(
+    work: Path, jobs: int, settings: tuple[tuple[str, Any], ...] = ()
+) -> dict[str, list[str]]:
     """Return the stream of every fault scenario and every drill alone, by file name."""
-    base = reference_config(work / "sweep", 48.0)
+    base = replace(reference_config(work / "sweep", 48.0), settings=settings)
     runs = plan(
         base, tuple(SCENARIOS), 0, work / "sweep", dates=[SWEEP_AT], warmup_s=SWEEP_WARMUP_S
     )
-    configs = [replace(config, progress=False) for _, _, config in runs]
+    configs = [replace(config, progress=False, settings=settings) for _, _, config in runs]
     names = [f"{SWEEP_DIR}/{name}.jsonl.gz" for name, _, _ in runs]
     drills = list(DRILLS)
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(max_workers=jobs, mp_context=context, initializer=_quiet) as pool:
-        drilled = pool.map(_drill_stream, drills, [work] * len(drills))
+        drilled = pool.map(_drill_stream, drills, [work] * len(drills), [settings] * len(drills))
         streams = list(pool.map(stream_of, configs))
         streams += list(drilled)
     names += [f"{DRILL_DIR}/{name}.jsonl.gz" for name in drills]
@@ -535,10 +578,61 @@ def check(golden: Path, captures: Path, jobs: int) -> int:
     return 0
 
 
+def advise_differences(golden: Path, jobs: int) -> list[str]:
+    """Return how the streams with the house curve in ``advise`` differ from ``golden``.
+
+    Both sides go through :func:`without_house_curve`, so only a changed decision,
+    command, alarm or state counts.
+
+    Parameters
+    ----------
+    golden
+        Directory of the committed streams.
+    jobs
+        Worker processes for the sweep and drill streams.
+    """
+    with tempfile.TemporaryDirectory(prefix="golden-advise-") as scratch:
+        work = Path(scratch)
+        streams = {FULLRUN_FILE: fullrun_lines(work, ADVISE_SETTINGS)}
+        streams |= sweep_streams(work, jobs, ADVISE_SETTINGS)
+    found: list[str] = []
+    for name, lines in sorted(streams.items()):
+        path = golden / name
+        if not path.is_file():
+            found.append(f"{name}: produced but not committed")
+            continue
+        old = [dump(without_house_curve(json.loads(line))) for line in read_lines(path)]
+        new = [dump(without_house_curve(json.loads(line))) for line in lines]
+        if not any('"house_curve_mode"' in line for line in lines):
+            found.append(f"{name}: no decision recorded the house curve")
+        if old == new:
+            continue
+        changed = [i for i in range(min(len(old), len(new))) if old[i] != new[i]]
+        found.append(
+            f"{name}: {len(changed)} lines differ, {len(old)} committed vs {len(new)} produced"
+        )
+        for index in changed[:SHOWN_DIFFERENCES]:
+            found.append(f"  line {index + 1}:\n    - {excerpt(old[index], new[index])}")
+            found.append(f"    + {excerpt(new[index], old[index])}")
+    return found
+
+
+def check_advise(golden: Path, captures: Path, jobs: int) -> int:
+    """Check that the house curve in ``advise`` leaves every synthetic stream unchanged."""
+    del captures
+    found = advise_differences(golden, jobs)
+    if found:
+        print("the house curve in advise changes the golden decision log:")
+        print("\n".join(found))
+        return 1
+    print("golden decision log is identical with the house curve in advise")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command line parser."""
     parser = argparse.ArgumentParser(prog="python -m ovenbird_harness.golden", description=__doc__)
-    parser.add_argument("action", choices=("write", "check"))
+    parser.add_argument("action", choices=("write", "check", "check-advise"))
     parser.add_argument("--golden", type=Path, default=GOLDEN_DIR)
     parser.add_argument(
         "--captures",
@@ -555,7 +649,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(level="CRITICAL")
     jobs = args.jobs or default_jobs()
-    action = write if args.action == "write" else check
+    action = {"write": write, "check": check, "check-advise": check_advise}[args.action]
     try:
         return action(args.golden, args.captures or default_captures(), jobs)
     except GoldenError as exc:

@@ -4,6 +4,56 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-24
+
+### Added
+
+- **House curve** (off by default). ovenbird learns, nightly from the last 60 days, how much
+  heat the house loses per degree, the free heat (with the sun as a regressor) and how much
+  the floor gives per degree, plus a cycling calibration for low load. From that it computes
+  the water temperature the house asks for at the room target and the expected outside
+  temperature. Days in Shadow count.
+  - **Modes:** `off`, `advise` (shown next to every decision, no effect) and `on` (the approved
+    curve replaces the heating curve's value, within 3 K of it and inside the safety limits).
+  - **Learning proposes, you approve:** a candidate is approved, rolled back or refitted
+    from Settings → Heating or `POST control/house-curve/approve|rollback|refit`; the approved
+    figures are ordinary advanced settings (`control_house_curve_*`, audited, versioned).
+  - **Forecast lead** (`control_forecast_lead_*`, off): the outside temperature the curve
+    uses blends the measurement with the forecast of the next 6 h, corrected for the
+    thermometer's offset, with fallbacks to the measurement.
+  - **Insights → House curve:** heat loss over outside temperature, the floor, the water
+    needed and the next 48 hours; `GET insight/house-curve` and `/forecast`, the MCP tool
+    `get_house_curve`.
+  - **Mode `on` is locked** (`house_curve_on_locked`): the simulator evaluation did not
+    pass it ([docs/evaluation/house-curve.md](docs/evaluation/house-curve.md)), so a change
+    to `on` is refused; an `on` already stored or set in the environment still loads, with a
+    warning, and runs as `advise`, so the rest of the configuration stays in force. This
+    release ships the house curve as advice only.
+  - The sun's gain is learned but its use in control stays locked
+    (`house_curve_sun_locked`): its evaluation did not pass either. Switching it on is
+    refused; a stored one runs without the sun.
+  - Decision records carry `house_curve_*`, `outside_effective_*`, `control_gap` and
+    `integral_reset_k`; help in English and Dutch; a decision record in `docs/decisions`.
+
+### Changed
+
+- With the house curve on, the room correction's integral is limited to 1.5 K.
+- The table `house_curve_candidate` is added to `config.db` without a schema bump, so an older
+  image still starts.
+
+### Fixed
+
+- **The room correction's integral no longer winds up while ovenbird does not control the pump.**
+  In Shadow beside a warmer controller the integral kept integrating, concluded that the curve
+  was too warm and reached its negative limit; after go-live it unwound slowly and the first
+  night was too cold. The integral now holds while ovenbird's setpoint does not reach the pump
+  (Shadow, off, paused, released, refused, a command hold, a spent write budget). It starts at
+  zero when ovenbird takes control again after a configured Shadow or off, always, or after a
+  pause, a foreign-writer hold or a missing publishing adapter that lasted at least 6 hours
+  (`control_feedback_go_live_reset_after_s`). A refusal, a failed verification or a spent
+  write budget freezes it but never resets it. The record shows `control_gap` and
+  `integral_reset_k`.
+
 ## [0.10.1] - 2026-12-23
 
 ### Fixed

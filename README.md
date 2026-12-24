@@ -88,6 +88,7 @@ acts only on request (see the [changelog](CHANGELOG.md)).
 | Sun day shift | Experimental: a little warmer on sunny days, a little cooler the night after; records only unless you accept that it has not passed its simulator evaluation |
 | Starts alarm | An alarm when the compressor starts too often; it only watches |
 | House basics | Heat loss of the house and heat from the heat pump, estimated from the daily figures; it only watches |
+| House curve | The water temperature the house asks for, learned nightly from its own days (heat loss, floor, cycling) and the forecast; it proposes, you approve, and it is off until you choose Advise. Advice only in 0.11.0: On stays locked until a later evaluation passes |
 
 ![Settings, what’s switched on, with a switch per feature](docs/images/features.png)
 
@@ -175,6 +176,7 @@ page that explains the terms it uses.
   water temperature, and how good the forecast was per lead time.
 - **House:** heat loss of the house and heat from the heat pump, estimated from the daily
   figures, and heat production by outside temperature.
+- **House curve:** the learned house curve part by part: heat loss over outside temperature, the floor, the water needed, and the next 48 hours with the expected setpoint.
 - **Why:** the current setpoint built step by step, the inputs and controller state, what
   went to the pump, what would change it, the history of each term, recent decisions and
   what happened in a period; each period opens in Replay.

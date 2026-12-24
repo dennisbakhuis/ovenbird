@@ -428,6 +428,13 @@ class NoteInputs:
     quiet_defrost
         Quiet level asked during a defrost by the ``default_level`` choice, ``None``
         otherwise.
+    not_in_control
+        ovenbird does not control and the room PI is active: its integral holds.
+    reset_from_k
+        The integral the go-live reset to 0, in K (``None``: no reset this tick).
+    house_outside_c
+        The outside temperature the house curve used while it gives ``curve_sp``, in °C
+        (``None``: the configured curve).
     """
 
     curve_sp: float
@@ -461,6 +468,9 @@ class NoteInputs:
     dwell_left_s: float = 0.0
     fallback: str | None = None
     quiet_defrost: int | None = None
+    not_in_control: bool = False
+    reset_from_k: float | None = None
+    house_outside_c: float | None = None
 
 
 def decision_note(note: NoteInputs) -> str:
@@ -485,6 +495,8 @@ def _curve_text(note: NoteInputs) -> str:
     """Return the curve as the lead sentence names it (or the fixed setpoint)."""
     if note.fixed:
         return f"the fixed {note.curve_sp:.1f} °C (weather-dependent control off)"
+    if note.house_outside_c is not None:
+        return f"the house curve's {note.curve_sp:.1f} °C at {note.house_outside_c:.1f} °C outside"
     return f"the curve's {note.curve_sp:.1f} °C at {note.outside_f:.1f} °C outside"
 
 
@@ -526,8 +538,12 @@ def _without_feedback(note: NoteInputs) -> str:
 
 
 def _freeze_parts(note: NoteInputs) -> list[str]:
-    """Return the defrost, DHW and skipped-duty clauses."""
+    """Return the go-live reset, not-in-control, defrost, DHW and skipped-duty clauses."""
     parts = []
+    if note.reset_from_k is not None:
+        parts.append(f"integral reset at go-live, was {signed(note.reset_from_k)} K")
+    if note.not_in_control:
+        parts.append("integral held: ovenbird not in control")
     if note.defrost:
         parts.append("defrost in progress: integrator frozen, no decrease")
     if note.dhw:

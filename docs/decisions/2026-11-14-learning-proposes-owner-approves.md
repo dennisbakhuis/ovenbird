@@ -7,6 +7,7 @@ of that record, when `control_model_use` is `on`. Everything else here stays in 
 Updated by: [The house model is removed](2026-11-28-house-model-removed.md)
 (2026-11-28). The house model is removed in 0.6.0; the rule that a suggestion is a draft
 the owner applies stays in force for every suggestion ovenbird makes.
+Applied again by: [The house curve](2026-12-24-house-curve.md) (2026-12-24): a candidate the owner approves.
 
 ## Decision
 

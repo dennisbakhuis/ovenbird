@@ -35,6 +35,8 @@ export OVENBIRD_TEST_MQTT=127.0.0.1:1883
 step test uv run pytest -n auto -m "not gate and not full" -p no:cacheprovider
 settle
 if [ "${FULL:-0}" = 1 ]; then
+    background golden-advise step golden-advise make golden-advise-check
     step full uv run pytest -m "gate or full" -p no:cacheprovider
+    settle
 fi
 finish

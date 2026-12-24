@@ -20,11 +20,18 @@ after a restart from the journalled ``stove_mode`` events; an episode whose end 
 lost with the restart is closed at the first tick
 (:func:`ovenbird.stove.session.close_orphan_episode`) and the tail starts then.
 Everything here reads; nothing writes history except that closing row.
+
+:class:`ForecastFeed` hands the same stored forecast to the controller at every tick
+while the forecast-effective outside temperature is on (``control_forecast_lead_*``),
+read again at most every :data:`FEED_REFRESH_S`, with the measured outside temperature
+of the past hours (:func:`load_measured_hours`) for the forecast's bias correction.
 """
 
 from __future__ import annotations
 
 import logging
+import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -33,17 +40,21 @@ from typing import Final
 from ovenbird.control.alarms import AlarmBoard, AlarmEventKind
 from ovenbird.history.forecast import latest_issue, newest_rows
 from ovenbird.history.journal import alarms_since
+from ovenbird.history.query import query_series
 from ovenbird.stove.request import STOVE_JOURNAL_CODE
 from ovenbird.stove.session import close_orphan_episode
 from ovenbird.weather.service import STALE_AFTER_S
 from ovenbird_core import Instant
 from ovenbird_core.control import OvenbirdConfig
-from ovenbird_core.control.forecast import HISTORY_S, HOUR_S, ForecastHour
+from ovenbird_core.control.forecast import HISTORY_S, HOUR_S, ForecastHour, StoredForecast
 
 LOGGER = logging.getLogger("ovenbird.control.forecastread")
 FORECAST_STALE_S: Final = STALE_AFTER_S
 FORECAST_MARGIN_S: Final = 2 * HOUR_S
 STOVE_TAIL_S: Final = 12 * HOUR_S
+FEED_REFRESH_S: Final = 300.0
+MEASURED_STEP_S: Final = 900
+MEASURED_MIN_BUCKETS: Final = 2
 STOVE_END_EVENTS: Final = frozenset({AlarmEventKind.EXPIRED.value, AlarmEventKind.RELEASED.value})
 
 
@@ -259,3 +270,120 @@ class StoveTail:
             self.end = ctx.now.wall.timestamp()
         self._was_active = ctx.stove_active
         return self.end
+
+
+def load_measured_hours(
+    path: Path, signal: str, now_ts: float, window_h: float
+) -> tuple[tuple[float, float], ...]:
+    """Read the measured outside temperature at each whole hour of the last ``window_h`` hours.
+
+    Parameters
+    ----------
+    path
+        History database.
+    signal
+        The outside thermometer the heating curve uses.
+    now_ts
+        Wall time, unix seconds.
+    window_h
+        Hours back.
+
+    Returns
+    -------
+    tuple of (float, float)
+        ``(ts, value_c)`` per whole hour ``ts`` whose hour around it (``ts`` +- 30 min)
+        has passed: the mean of its 15 min rollups, with at least
+        :data:`MEASURED_MIN_BUCKETS` of the four present.
+    """
+    if window_h <= 0.0:
+        return ()
+    first = (math.floor((now_ts - window_h * HOUR_S) / HOUR_S) + 1) * HOUR_S
+    start = first - HOUR_S / 2
+    series = query_series(path, [signal], start, now_ts, MEASURED_STEP_S)[signal]
+    buckets = {ts: value for ts, value in series.points if value is not None}
+    found: list[tuple[float, float]] = []
+    ts = first
+    while ts + HOUR_S / 2 <= now_ts:
+        values = [
+            buckets[edge]
+            for edge in (ts - 2 * MEASURED_STEP_S, ts - MEASURED_STEP_S, ts, ts + MEASURED_STEP_S)
+            if edge in buckets
+        ]
+        if len(values) >= MEASURED_MIN_BUCKETS:
+            found.append((ts, sum(values) / len(values)))
+        ts += HOUR_S
+    return tuple(found)
+
+
+@dataclass
+class ForecastFeed:
+    """The stored forecast for the controller's tick inputs, cached between reads.
+
+    Parameters
+    ----------
+    path
+        History database.
+    load
+        Reader of the stored forecast (tests replace it).
+    load_measured
+        Reader of the measured hourly outside temperatures (tests replace it).
+    refresh_s
+        Longest time a read is reused.
+    """
+
+    path: Path
+    load: Callable[[Path, float, float], ForecastWindow] = load_forecast
+    load_measured: Callable[[Path, str, float, float], tuple[tuple[float, float], ...]] = (
+        load_measured_hours
+    )
+    refresh_s: float = FEED_REFRESH_S
+    reads: int = field(default=0, init=False)
+    _cached: StoredForecast | None = field(default=None, init=False, repr=False)
+    _key: tuple[float, float, str, float] | None = field(default=None, init=False, repr=False)
+
+    def read(
+        self, now_ts: float, lead_h: float, signal: str, bias_window_h: float
+    ) -> StoredForecast:
+        """Return the stored forecast for a tick at ``now_ts`` looking ``lead_h`` hours ahead.
+
+        Never raises: a failed read is logged and gives the previous read (an empty
+        forecast before the first), so the controller falls back to the measured value
+        once that is too old.
+
+        Parameters
+        ----------
+        now_ts
+            Wall time of the tick, unix seconds.
+        lead_h
+            Hours ahead the controller averages.
+        signal
+            The outside thermometer the bias is computed against.
+        bias_window_h
+            Hours of measured values for the bias (0: none read).
+
+        Returns
+        -------
+        StoredForecast
+            The hours from 24 h back to ``lead_h`` ahead, the newest issue time and the
+            measured hourly values of the bias window.
+        """
+        key = self._key
+        due = (
+            self._cached is None
+            or key is None
+            or key[1:] != (lead_h, signal, bias_window_h)
+            or not 0.0 <= now_ts - key[0] < self.refresh_s
+        )
+        if not due and self._cached is not None:
+            return self._cached
+        self._key = (now_ts, lead_h, signal, bias_window_h)
+        try:
+            window = self.load(self.path, now_ts, lead_h)
+            measured = self.load_measured(self.path, signal, now_ts, bias_window_h)
+            self._cached = StoredForecast(window.hours, window.newest_issue, measured)
+            self.reads += 1
+        except Exception:
+            LOGGER.exception("could not read the stored forecast for the tick")
+            if self._cached is None:
+                self._cached = StoredForecast()
+        return self._cached

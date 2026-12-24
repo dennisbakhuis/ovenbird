@@ -543,6 +543,12 @@ WORDS: Final[dict[Language, dict[str, str]]] = {
         "cleared": "cleared",
         "outcome_ok": "everything restored",
         "outcome_incomplete": "not everything restored",
+        "house_curve_proposed": "New house curve proposed",
+        "house_curve_proposed_body": (
+            "Learned from {days} days: the house loses {h} W per degree; "
+            "uncertainty at -10 °C ±{band} K. Review and approve it in "
+            "Settings → Heating → House curve."
+        ),
     },
     "nl": {
         "critical": "Kritiek",
@@ -577,6 +583,12 @@ WORDS: Final[dict[Language, dict[str, str]]] = {
         "cleared": "opgeheven",
         "outcome_ok": "alles teruggezet",
         "outcome_incomplete": "niet alles teruggezet",
+        "house_curve_proposed": "Nieuwe stooklijn van het huis voorgesteld",
+        "house_curve_proposed_body": (
+            "Geleerd uit {days} dagen: het huis verliest {h} W per graad; "
+            "onzekerheid bij -10 °C ±{band} K. Bekijk en keur hem goed in "
+            "Instellingen → Verwarming → Stooklijn van het huis."
+        ),
     },
 }
 

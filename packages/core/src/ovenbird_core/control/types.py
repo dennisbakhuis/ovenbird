@@ -8,18 +8,24 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
+from ovenbird_core.control.forecast import EffectiveOutside, StoredForecast
 from ovenbird_core.instant import Instant
 from ovenbird_core.readings import SignalId
 from ovenbird_core.store import Snapshot
+
+if TYPE_CHECKING:
+    from ovenbird_core.control.state import ControlGap
 
 
 class Mode(StrEnum):
     """Operating mode chosen by the owner.
 
-    ``shadow`` and ``auto`` decide identically; whether intents are sent is the
-    arbiter's concern. ``manual`` follows a setpoint override only. ``off``
-    disables the controller (no intents).
+    ``shadow`` and ``auto`` decide alike; whether intents are sent is the arbiter's
+    concern. In ``shadow`` the room PI's integrator holds (ovenbird's setpoint does not
+    reach the pump, so the room says nothing about it). ``manual`` follows a setpoint
+    override only. ``off`` disables the controller (no intents).
     """
 
     OFF = "off"
@@ -334,6 +340,20 @@ class ControlInputs:
     power_command
         What became of ovenbird's switch-off command of its current power-off episode
         (from the command adapter; ``none`` without one).
+    forecast
+        The stored weather forecast (``None``: none given; only the forecast-effective
+        outside temperature reads it).
+    uncontrolled_reason
+        Why ovenbird's setpoint does not reach the pump for a reason the service knows
+        (``None``: nothing stops it): ``paused`` with mode ``shadow`` (an ``auto``
+        installation paused, reset or releasing control), or in ``auto`` an adapter
+        hold (``foreign_writer``, ``hold``), a spent write budget (``budget``) or no
+        publishing adapter (``no_adapter``). The integrator holds; see
+        :mod:`ovenbird_core.control.integrator` for which of them reset it at go-live.
+    outside_effective
+        A recorded forecast-effective outside temperature (replay rebuilds it from the
+        record): used instead of computing it from ``forecast`` (``None``: computed; a
+        recorded ``measured`` fallback takes this tick's filtered value).
     """
 
     now: Instant
@@ -345,6 +365,9 @@ class ControlInputs:
     actual: PumpActual
     room_override: Override | None = None
     power_command: PowerCommand = PowerCommand.NONE
+    forecast: StoredForecast | None = None
+    uncontrolled_reason: ControlGap | None = None
+    outside_effective: EffectiveOutside | None = None
 
 
 @dataclass(frozen=True, slots=True)
