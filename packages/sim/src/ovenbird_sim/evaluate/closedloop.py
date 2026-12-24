@@ -27,6 +27,11 @@ Per 60 s tick ``k`` at ``t_k``:
 model's loop flow follows the compressor state, as the duty switching did in the
 recording.
 
+A :class:`ForecastFeed` in the options hands the controller the stored weather forecast
+on every tick (``ControlInputs.forecast``, the path the service's feed takes); it sees
+the pump's published outside reading of the tick for its measured hours. Without one
+the inputs carry no forecast, as before.
+
 :class:`RecordedSetpoints` is the controller-agnostic baseline: it writes the
 recorded applied water setpoint of every tick, whatever wrote it, so the plant
 driven by it can be compared with the measured room, heat and starts.
@@ -44,7 +49,7 @@ from typing import Any, Final, Protocol
 import numpy as np
 
 from ovenbird_core.catalogue import HeishaSignal
-from ovenbird_core.control.forecast import ForecastHour
+from ovenbird_core.control.forecast import ForecastHour, StoredForecast
 from ovenbird_core.control.observe import pump_actual, room_input
 from ovenbird_core.control.protocol import Controller, StepResult
 from ovenbird_core.control.record import DecisionRecord
@@ -185,6 +190,28 @@ class PlanRequest:
 type PlanProvider = Callable[[PlanRequest], PlanSlice | None]
 
 
+class ForecastFeed(Protocol):
+    """The stored forecast a tick's inputs carry, as the service's feed reads it."""
+
+    def stored(self, now: Instant, outside_reading: float | None) -> StoredForecast | None:
+        """Return the stored forecast at ``now``.
+
+        Parameters
+        ----------
+        now
+            The tick's instant.
+        outside_reading
+            The pump's outside reading published at this tick (``None``: none), for the
+            measured hours of the forecast's bias correction.
+
+        Returns
+        -------
+        StoredForecast or None
+            What the controller's inputs carry (``None``: no forecast).
+        """
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class LoopOptions:
     """Options of a closed-loop run.
@@ -213,6 +240,8 @@ class LoopOptions:
         The forecast view handed to the provider.
     plan_every_s
         Period of the provider calls.
+    forecast_feed
+        The stored forecast handed to the controller every tick (``None``: none).
     """
 
     initial_setpoint: int
@@ -225,6 +254,7 @@ class LoopOptions:
     plan_provider: PlanProvider | None = None
     plan_forecast: ForecastView | None = None
     plan_every_s: float = PLAN_EVERY_S
+    forecast_feed: ForecastFeed | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -641,6 +671,13 @@ class RecordedSetpoints:
         return StepResult(state, intents, record)
 
 
+def _reading(value: Value | None) -> float | None:
+    """Return a published reading as a float (``None``: missing or not a number)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
+
+
 def _outside_filtered(state: object) -> float | None:
     """Return the controller state's filtered outside temperature, if it has one."""
     value = getattr(state, "outside_filtered", None)
@@ -740,6 +777,13 @@ def simulate[S](
                         room_in.value if room_in is not None else None,
                     )
                 )
+        forecast = (
+            None
+            if options.forecast_feed is None
+            else options.forecast_feed.stored(
+                snapshot.now, _reading(values.get(HeishaSignal.OUTSIDE_TEMP.value))
+            )
+        )
         inputs = ControlInputs(
             now=snapshot.now,
             snapshot=snapshot,
@@ -748,6 +792,7 @@ def simulate[S](
             mode=options.mode,
             override=None,
             actual=pump_actual(snapshot),
+            forecast=forecast,
         )
         result = controller.step(cstate, inputs)
         cstate = result.state
