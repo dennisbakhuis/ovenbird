@@ -21,7 +21,7 @@ export const topic: HelpTopic = {
       steps: [
         '**Uit**: de huiscurve wordt niet gebruikt. De stookcurve beslist, zoals eerder.',
         '**Alleen adviseren**: de huiscurve wordt berekend en bij elke beslissing getoond ("de huiscurve zou 30,2 °C vragen"), maar de stookcurve beslist nog. Gebruik dit een paar dagen om te vergelijken.',
-        '**Aan**: de goedgekeurde huiscurve bepaalt de watertemperatuur, binnen de grenzen. Voorlopig vergrendeld: de huiscurve is nog niet door de evaluatie gekomen, dus ovenbird weigert Aan en gebruikt de adviesstand.',
+        '**Aan**: de goedgekeurde huiscurve bepaalt de watertemperatuur, binnen de grenzen. Voorlopig vergrendeld: de huiscurve is nog niet door de evaluatie gekomen, dus Aan staat grijs en is niet te kiezen. Een configuratie waarin Aan al staat (opgeslagen of in de omgeving) blijft werken, als advies.',
       ],
       target: 'settings/house-curve.mode',
     },
@@ -29,7 +29,7 @@ export const topic: HelpTopic = {
       id: 'candidate',
       kind: 'see',
       title: 'De curve in gebruik en de kandidaat',
-      body: 'Elke nacht berekent ovenbird een **kandidaat** uit de laatste 60 dagen. De kaart toont die in gewone woorden ("je huis verliest 320 W per graad"), uit hoeveel dagen en welk temperatuurbereik ze is geleerd, hoe onzeker ze is bij −10 °C, hoe de watertemperaturen over de laatste 7 dagen zouden zijn uitgekomen ten opzichte van wat de kamer op temperatuur hield, en het effect bij −10, 0 en 10 °C buiten.\n\nBadges zeggen waar elke waarde vandaan komt: een **beginwaarde uit de analyse**, **geleerd terwijl een andere regelaar regelde** of **geleerd uit het eigen regelen van ovenbird**. Een kandidaat is pas **klaar om goed te keuren** met genoeg dagen over een breed genoeg bereik en een geloofwaardige vloerwaarde.',
+      body: 'Elke nacht berekent ovenbird een **kandidaat** uit de laatste 60 dagen. De kaart toont die in gewone woorden ("je huis verliest 320 W per graad"), uit hoeveel dagen en welk temperatuurbereik ze is geleerd, hoe onzeker ze is bij −10 °C, hoe de watertemperaturen over de laatste 7 dagen zouden zijn uitgekomen ten opzichte van wat de kamer op temperatuur hield, en het effect bij −10, 0 en 10 °C buiten.\n\nBadges zeggen waar elke waarde vandaan komt: een **algemene beginwaarde**, **geleerd terwijl een andere regelaar regelde** of **geleerd uit het eigen regelen van ovenbird**. Een kandidaat is pas **klaar om goed te keuren** met genoeg dagen over een breed genoeg bereik en een geloofwaardige vloerwaarde.',
       target: 'settings/house-curve.candidate',
     },
     {

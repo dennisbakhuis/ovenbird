@@ -60,10 +60,10 @@ def at(
 
 
 def test_effective_emitter_takes_off_the_flow_drop() -> None:
-    """K_s = K / (1 + K / 2W): the analysis' 735 W/K at 24.3 l/min is 604 W/K, 566 at 17.6."""
+    """K_s = K / (1 + K / 2W): 700 W/K at 24 l/min is 579 W/K, 547 at 18 l/min."""
     assert flow_capacity(60.0) == pytest.approx(4186.0)
-    assert effective_emitter(735.0, 24.3) == pytest.approx(604.06, abs=0.01)
-    assert effective_emitter(735.0, 17.6) == pytest.approx(565.7, abs=0.1)
+    assert effective_emitter(700.0, 24.0) == pytest.approx(578.98, abs=0.01)
+    assert effective_emitter(700.0, 18.0) == pytest.approx(547.4, abs=0.1)
     assert PARAMS.k_s_w_per_k == pytest.approx(480.0)
 
 
@@ -270,7 +270,7 @@ def test_config_defaults_match_the_contract() -> None:
 def test_flow_in_use_live_clamped_else_reference() -> None:
     """The live flow is clamped to the calibrated range; before one, the reference flow."""
     hc = replace(APPROVED, flow_min_lpm=12.0, flow_max_lpm=30.0)
-    assert hc.flow_in_use(17.6) == (17.6, FlowSource.LIVE)
+    assert hc.flow_in_use(18.0) == (18.0, FlowSource.LIVE)
     assert hc.flow_in_use(5.0) == (12.0, FlowSource.LIVE)
     assert hc.flow_in_use(50.0) == (30.0, FlowSource.LIVE)
     assert hc.flow_in_use(None) == (FLOW_480, FlowSource.REFERENCE)
@@ -329,10 +329,10 @@ def test_step_applies_in_on_and_records_in_advise() -> None:
     assert on.result.value_c == advise.result.value_c
     assert on.result.configured_c == pytest.approx(MIXED.base_water(6.0))
     assert on.flow_source is FlowSource.REFERENCE
-    live = house_curve_step(config(), 21.0, 6.0, outside_source="measured", live_flow_lpm=17.6)
+    live = house_curve_step(config(), 21.0, 6.0, outside_source="measured", live_flow_lpm=18.0)
     assert live is not None
     assert live.result is not None
-    assert live.result.k_s_w_per_k == pytest.approx(effective_emitter(600.0, 17.6))
+    assert live.result.k_s_w_per_k == pytest.approx(effective_emitter(600.0, 18.0))
 
 
 def test_room_pi_uses_the_house_limit_only_while_active() -> None:

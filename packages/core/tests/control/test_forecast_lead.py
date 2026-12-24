@@ -293,19 +293,19 @@ def test_bias_min_hours() -> None:
 
 
 def test_constant_offset_is_removed() -> None:
-    """A thermometer 1.4 K below the forecast shifts the forecast by -1.4 K before the blend."""
-    measured = past(lambda h: -1.4)
-    result = run(FLAT, measured=2.6, measured_hours=measured, bias_window_h=24.0)
-    assert result.bias_k == pytest.approx(-1.4)
+    """A thermometer 1 K below the forecast shifts the forecast by -1 K before the blend."""
+    measured = past(lambda h: -1.0)
+    result = run(FLAT, measured=3.0, measured_hours=measured, bias_window_h=24.0)
+    assert result.bias_k == pytest.approx(-1.0)
     assert result.bias_hours == 24
-    assert result.forecast_now_c == pytest.approx(2.6)
-    assert result.forecast_mean_c == pytest.approx(2.6)
-    assert result.value_c == pytest.approx(2.6)
+    assert result.forecast_now_c == pytest.approx(3.0)
+    assert result.forecast_mean_c == pytest.approx(3.0)
+    assert result.value_c == pytest.approx(3.0)
 
 
 def test_too_few_matched_hours_make_no_correction() -> None:
     """With 11 of 24 hours matched the forecast is used as it is."""
-    measured = past(lambda h: -1.4, hours_back=11)
+    measured = past(lambda h: -1.0, hours_back=11)
     result = run(FLAT, measured=3.0, measured_hours=measured, bias_window_h=24.0)
     assert result.bias_k is None
     assert result.bias_hours == 11

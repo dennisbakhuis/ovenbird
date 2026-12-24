@@ -225,12 +225,12 @@ def test_measured_hours_skip_hours_with_too_little_data(tmp_path: Path) -> None:
 
 
 def test_the_bias_correction_reaches_the_tick(make_settings: Callable[..., Settings]) -> None:
-    """A thermometer 1.4 K below the stored forecast corrects the forecast by -1.4 K."""
+    """A thermometer 1 K below the stored forecast corrects the forecast by -1 K."""
     settings = make_settings(control_forecast_lead_enabled=True)
-    write_issue(settings.history_path, T0 - HOUR_S, temp_c=4.4)
+    write_issue(settings.history_path, T0 - HOUR_S, temp_c=4.0)
     write_outside(settings.history_path, lambda ts: 3.0)
     state = state_of(control(settings, FakeClock(T0)))
     assert state["outside_effective_source"] == "forecast"
-    assert state["outside_effective_bias_k"] == pytest.approx(-1.4)
+    assert state["outside_effective_bias_k"] == pytest.approx(-1.0)
     assert state["outside_effective_forecast_c"] == pytest.approx(3.0)
     assert state["outside_effective_c"] == pytest.approx(3.0)

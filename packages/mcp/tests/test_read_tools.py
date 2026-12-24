@@ -442,7 +442,7 @@ async def test_house_curve_keeps_parameters_and_drops_the_daily_points() -> None
     assert api.last().url.path.endswith("/insight/house-curve")
     assert data["status"] == "candidate"
     assert data["active"] is None
-    assert data["candidate"]["h_w_per_k"] == 362.0
+    assert data["candidate"]["h_w_per_k"] == 350.0
     assert data["candidate"]["priors"] == ["c_cycle", "q_full"]
     assert data["candidate"]["credible"] is True
     assert "bands" not in data["candidate"]
@@ -451,7 +451,7 @@ async def test_house_curve_keeps_parameters_and_drops_the_daily_points() -> None
         "outside_c": -10.0,
         "configured": 40.0,
         "active": None,
-        "candidate": 40.4,
+        "candidate": 40.5,
     }
     assert data["measured_outside_range_c"] == [1.0, 16.0]
     assert "loss" not in data

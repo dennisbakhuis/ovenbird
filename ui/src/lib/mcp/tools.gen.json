@@ -236,7 +236,7 @@
       "kind": "read",
       "read_only": true,
       "role": "read",
-      "description": "Return the learned house curve: status, approved and candidate parameters, now.\n\nThe heat loss (W per K), free heat, sun and floor figures, the cycling lift, which are starting values from the analysis (priors), the water temperature at a few outside temperatures, the parts of the curve now and the last 7 days' backtest.",
+      "description": "Return the learned house curve: status, approved and candidate parameters, now.\n\nThe heat loss (W per K), free heat, sun and floor figures, the cycling lift, which figures are still generic starting values (priors), the water temperature at a few outside temperatures, the parts of the curve now and the last 7 days' backtest.",
       "parameters": []
     },
     {

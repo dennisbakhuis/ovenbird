@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { initialConfigState, validate } from '$mock/config';
 import { makeDecision } from '$mock/decisions';
 import {
+  HOUSE_CURVE_ON_LOCKED as MOCK_ON_LOCKED,
   houseCurveWater,
   makeHouseCurve,
   makeHouseCurveForecast,
@@ -10,6 +11,7 @@ import {
 } from '$mock/housecurve';
 import { ApiError } from '$lib/core/api';
 import {
+  HOUSE_CURVE_ON_LOCKED,
   actionFailureKey,
   approvalShiftAt,
   backtestSummary,
@@ -209,6 +211,11 @@ describe('the mock mirrors the service', () => {
     expect(result.errors.map((e) => e.code)).toContain('house_curve_on_locked');
     const advise = validate(initialConfigState(), { control_house_curve_mode: 'advise' });
     expect(advise.errors.map((e) => e.code)).not.toContain('house_curve_on_locked');
+  });
+
+  it('locks mode on in the page as in the mock service', () => {
+    expect(HOUSE_CURVE_ON_LOCKED).toBe(true);
+    expect(HOUSE_CURVE_ON_LOCKED).toBe(MOCK_ON_LOCKED);
   });
 
   it('refuses the sun feed-forward while it is locked', () => {

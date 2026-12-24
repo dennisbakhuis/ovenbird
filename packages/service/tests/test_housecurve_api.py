@@ -8,6 +8,7 @@ import json
 import math
 import random
 import sqlite3
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -38,7 +39,7 @@ PASSWORD = "pw-123"
 READ = "r" * 40
 WRITE = {"Content-Type": "application/json", "X-Ovenbird-Request": "1"}
 BASE = "/api/v1"
-H, G0, SUN, K = 360.0, 500.0, 9.0, 730.0
+H, G0, SUN, K = 350.0, 500.0, 8.0, 700.0
 FLOW_LPM = 24.0
 K_S = effective_emitter(K, FLOW_LPM)
 COMFORT = 21.0
@@ -48,8 +49,8 @@ PARAMS = HouseCurveParams(
     g_w=G0,
     k_w_per_k=K,
     flow_lpm=FLOW_LPM,
-    c_full_k=0.55,
-    c_cycle_k=2.6,
+    c_full_k=0.7,
+    c_cycle_k=2.0,
     q_full_w=4000.0,
     sun_w_per_wm2=SUN,
 )
@@ -67,7 +68,7 @@ def learned_at(now: float, *, credible: bool = True, seed: int = 3) -> Learned:
         ghi = max(0.0, 60 + 50 * math.sin(i / 3.3) + rng.gauss(0, 10))
         room = COMFORT + rng.gauss(0, 0.1)
         need = max(0.0, H * (room - outside) - G0 - SUN * ghi)
-        setpoint = room + need / K_S + 0.55 + 2.6 * max(0.0, 1 - need / 4000) + rng.gauss(0, 0.2)
+        setpoint = room + need / K_S + 0.7 + 2.0 * max(0.0, 1 - need / 4000) + rng.gauss(0, 0.2)
         local = LocalDay(datetime.fromtimestamp(start, UTC).date(), start, start + 86400)
         figures = DayFigures(local, 1.0, 1.0, need + rng.gauss(0, 80), 1000.0, outside, room)
         excluded: Exclusion | None = None if i < 60 else "today"
@@ -386,6 +387,24 @@ def test_the_sun_stays_locked_through_the_apply(rig: Rig) -> None:
         )
     assert "house_curve_sun_locked" in str(refused.value.body)
     assert not rig.manager.settings.control_house_curve_use_sun
+
+
+def test_put_and_validate_refuse_mode_on(rig: Rig, client: TestClient) -> None:
+    """``PUT config`` and ``POST config/validate`` answer mode on with house_curve_on_locked."""
+    changes = {"control_house_curve_mode": "on"}
+    put = client.put(
+        f"{BASE}/config",
+        json={"base_version": 0, "changes": changes},
+        headers={**WRITE, **basic()},
+    )
+    assert put.status_code == 422
+    assert [e["code"] for e in put.json()["errors"]] == ["house_curve_on_locked"]
+    checked = client.post(
+        f"{BASE}/config/validate", json={"changes": changes}, headers={**WRITE, **basic()}
+    )
+    assert checked.status_code == 200
+    assert [e["code"] for e in checked.json()["errors"]] == ["house_curve_on_locked"]
+    assert rig.manager.store.latest() is None
 
 
 @dataclass
@@ -791,6 +810,67 @@ def test_the_component_reopens_the_store(rig: Rig, monkeypatch: pytest.MonkeyPat
     assert house_curve.unavailable is None
     assert house_curve.latest is not None
     assert house_curve.store.pending() is not None
+
+
+def test_a_failing_missed_run_check_is_logged_and_the_component_carries_on(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A store error while checking for a missed run is logged; the learner still runs."""
+
+    def broken(self: Any) -> bool:
+        """Fail as a broken candidate table does."""
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(HouseCurve, "missed_nightly", broken)
+    house_curve = rig.house_curve
+
+    async def sleep(seconds: float) -> None:
+        """Stop at the first nightly wait."""
+        if house_curve.latest is not None:
+            raise asyncio.CancelledError
+
+    house_curve.sleep = sleep
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(house_curve.run())
+    assert house_curve.latest is not None
+    assert "cannot tell whether a nightly run was missed" in caplog.text
+    assert house_curve.store.pending() is None
+
+
+def test_a_run_is_skipped_while_a_timed_out_worker_is_alive(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After the timeout the old worker keeps running; a new run is skipped until it ends."""
+    monkeypatch.setattr("ovenbird.housecurve.service.LEARN_TIMEOUT_S", 0.05)
+    release = threading.Event()
+    started: list[float] = []
+    learned = rig.learner.runs[0]
+
+    def slow(path: Path, **_: Any) -> Learned:
+        """Block until released."""
+        started.append(1.0)
+        release.wait(5.0)
+        return learned
+
+    house_curve = HouseCurve(rig.manager, rig.clock, learn=slow)
+
+    async def scenario() -> tuple[Learned | None, Learned | None, bool, Learned | None]:
+        """Time out, try again while the worker lives, release it, try once more."""
+        first = await house_curve.refresh(propose=False)
+        second = await house_curve.refresh(propose=False)
+        alive = house_curve.running
+        release.set()
+        assert house_curve._worker is not None
+        await house_curve._worker
+        third = await house_curve.refresh(propose=False)
+        return first, second, alive, third
+
+    first, second, alive, third = asyncio.run(scenario())
+    assert first is None
+    assert second is None
+    assert alive
+    assert third is learned
+    assert len(started) == 2
 
 
 RECORD = {"controller_state": {"outside_filtered_c": 5.0, "room_target_c": 21.0}, "terms": []}

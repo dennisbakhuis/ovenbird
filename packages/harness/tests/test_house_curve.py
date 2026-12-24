@@ -26,11 +26,11 @@ def on_unlocked(monkeypatch: pytest.MonkeyPatch) -> None:
 APPROVED: dict[str, Any] = dict(ADVISE_SETTINGS) | {"control_house_curve_mode": "on"}
 DRILLS: dict[str, dict[str, Any]] = {
     "approved": {},
-    "loss_high": {"control_house_curve_h_w_per_k": 362.0 * 1.3},
-    "loss_low": {"control_house_curve_h_w_per_k": 362.0 * 0.7},
-    "floor_high": {"control_house_curve_k_w_per_k": 735.0 * 1.3},
-    "floor_low": {"control_house_curve_k_w_per_k": 735.0 * 0.7},
-    "flow_low": {"control_house_curve_flow_lpm": 24.3 * 0.7},
+    "loss_high": {"control_house_curve_h_w_per_k": 350.0 * 1.3},
+    "loss_low": {"control_house_curve_h_w_per_k": 350.0 * 0.7},
+    "floor_high": {"control_house_curve_k_w_per_k": 700.0 * 1.3},
+    "floor_low": {"control_house_curve_k_w_per_k": 700.0 * 0.7},
+    "flow_low": {"control_house_curve_flow_lpm": 24.0 * 0.7},
 }
 
 

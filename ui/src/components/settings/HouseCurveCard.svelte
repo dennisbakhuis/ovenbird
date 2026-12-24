@@ -8,6 +8,9 @@
   on the first approval, and says when the figures take effect in mode on. Figures edited by hand
   after an approval carry an "edited by hand" badge.
 
+  While mode on is locked (HOUSE_CURVE_ON_LOCKED), the On option is disabled with the
+  reason below the switch.
+
   Props: ctl, schema, config.
 -->
 <script lang="ts">
@@ -29,6 +32,7 @@
   import { settings, t, tc, tOpt } from '$lib/core/settings.svelte';
   import type { ConfigDoc, ConfigSchema } from '$lib/core/types';
   import {
+    HOUSE_CURVE_ON_LOCKED,
     actionFailureKey,
     approvalShiftAt,
     approveHouseCurve,
@@ -121,8 +125,10 @@
       value,
       label: tOpt(`cfg.${MODE}.opt.${value}`) ?? value,
       testid: `hc-mode-${value}`,
+      disabled: value === 'on' && HOUSE_CURVE_ON_LOCKED,
     })),
   );
+  const onLocked = $derived(modeOptions.some((option) => option.disabled));
 
   let confirm = $state<'approve' | 'rollback' | null>(null);
   let busy = $state(false);
@@ -213,6 +219,11 @@
         {/snippet}
       </Field>
       <p class="muted hint" data-testid="hc-mode-hint">{tc('hcModeHint_', mode)}</p>
+      {#if onLocked}
+        <p class="muted hint" data-testid="hc-mode-on-locked">
+          {t('check_house_curve_on_locked')}
+        </p>
+      {/if}
     </div>
   {/if}
 

@@ -25,10 +25,13 @@ All notable changes to this project are documented here. The format follows
     needed and the next 48 hours; `GET insight/house-curve` and `/forecast`, the MCP tool
     `get_house_curve`.
   - **Mode `on` is locked** (`house_curve_on_locked`): the simulator evaluation did not
-    pass it ([docs/evaluation/house-curve.md](docs/evaluation/house-curve.md)), so `on` is
-    refused and runs as `advise`. This release ships the house curve as advice only.
+    pass it ([docs/evaluation/house-curve.md](docs/evaluation/house-curve.md)), so a change
+    to `on` is refused; an `on` already stored or set in the environment still loads, with a
+    warning, and runs as `advise`, so the rest of the configuration stays in force. This
+    release ships the house curve as advice only.
   - The sun's gain is learned but its use in control stays locked
-    (`house_curve_sun_locked`): its evaluation did not pass either.
+    (`house_curve_sun_locked`): its evaluation did not pass either. Switching it on is
+    refused; a stored one runs without the sun.
   - Decision records carry `house_curve_*`, `outside_effective_*`, `control_gap` and
     `integral_reset_k`; help in English and Dutch; a decision record in `docs/decisions`.
 
@@ -44,9 +47,11 @@ All notable changes to this project are documented here. The format follows
   In Shadow beside a warmer controller the integral kept integrating, concluded that the curve
   was too warm and reached its negative limit; after go-live it unwound slowly and the first
   night was too cold. The integral now holds while ovenbird's setpoint does not reach the pump
-  (Shadow, off, paused, released, refused, a command hold, a spent write budget) and starts at
-  zero when ovenbird takes control after Shadow or off, or after a pause or hold of at least
-  6 hours (`control_feedback_go_live_reset_after_s`). The record shows `control_gap` and
+  (Shadow, off, paused, released, refused, a command hold, a spent write budget). It starts at
+  zero when ovenbird takes control again after a configured Shadow or off, always, or after a
+  pause, a foreign-writer hold or a missing publishing adapter that lasted at least 6 hours
+  (`control_feedback_go_live_reset_after_s`). A refusal, a failed verification or a spent
+  write budget freezes it but never resets it. The record shows `control_gap` and
   `integral_reset_k`.
 
 ## [0.10.1] - 2026-12-23

@@ -28,12 +28,14 @@ Nothing is superseded or removed.
 4. **Locks.** `on` is meant to be used only after the paired evaluation permits it
    ([house-curve.md](../evaluation/house-curve.md) records the verdict and what it unlocks); the
    release ships `off`. The evaluation did not pass `on` (B, C and D FAIL), so `on` is
-   **locked in the code** (`house_curve_on_locked`; a stored `on` runs as `advise`) and the
+   **locked in the code** (`house_curve_on_locked`: a change to `on` is refused; a stored or
+   environment `on` loads with a warning and runs as `advise`, keeping the rest of the
+   configuration) and the
    release ships advice only. The forecast lead is its own switch with its own evaluation arm. The
    **sun's feed-forward** (`control_house_curve_use_sun`) is **locked in the code**
    (`house_curve_sun_locked`) until the forecast irradiance is evaluated against the room;
    unlocking is a code change in a release. The sun is learned always, because without it the
-   heat-loss figure is wrong (about 13 % high, the free heat about three times high).
+   heat-loss figure is wrong (too high, and the free heat far too high).
 5. **The integrator fix applies always.** The room PI's integrator freezes while ovenbird's
    setpoint does not reach the pump, and starts at 0 at go-live after a gap in which
    another controller may have steered the room. It is a bug fix independent of the house

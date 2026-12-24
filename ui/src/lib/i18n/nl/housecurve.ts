@@ -194,7 +194,7 @@ export const housecurve: Record<keyof typeof en, string> = {
   controlGap_off: 'regelen staat uit',
   controlGap_paused: 'gepauzeerd',
   controlGap_refused: 'een veiligheidscontrole weigerde het regelen',
-  hcSourceBadge_prior: 'beginwaarde uit de analyse',
+  hcSourceBadge_prior: 'algemene beginwaarde',
   hcSourceBadge_fit_other_controller: 'geleerd terwijl een andere regelaar regelde',
   hcSourceBadge_fit_ovenbird: 'geleerd uit het eigen regelen van ovenbird',
   hcSourcesNone: 'Geen informatie over de herkomst.',

@@ -110,12 +110,12 @@ ROOM_TREND_K: Final = 0.5
 C_CYCLE_RANGE: Final = (0.0, 6.0)
 BACKTEST_DAYS: Final = 7
 DESIGN_OUTSIDE_C: Final = -10.0
-PRIOR_C_CYCLE_K: Final = 2.6
-PRIOR_C_FULL_K: Final = 0.55
-PRIOR_SUN_W_PER_WM2: Final = 9.4
-PRIOR_SUN_BAND: Final = (4.5, 12.8)
-PRIOR_C_CYCLE_BAND: Final = (2.23, 2.94)
-PRIOR_C_FULL_HALF_K: Final = 0.24
+PRIOR_C_CYCLE_K: Final = 2.5
+PRIOR_C_FULL_K: Final = 0.5
+PRIOR_SUN_W_PER_WM2: Final = 10.0
+PRIOR_SUN_BAND: Final = (0.0, 20.0)
+PRIOR_C_CYCLE_BAND: Final = (1.0, 4.0)
+PRIOR_C_FULL_HALF_K: Final = 0.5
 PARAMETERS: Final = ("h", "g", "sun", "k", "c_full", "c_cycle", "q_full")
 
 
@@ -325,7 +325,7 @@ class Learned:
         The free heat without sun and with the mean sun of the last :data:`SUN_MEAN_DAYS`
         days (the two choices of ``g_w``).
     priors
-        Parameters that are priors from the analysis.
+        Parameters that are priors (generic starting values, not fitted on this house).
     sources
         Per parameter ``prior``, ``fit_other_controller`` or ``fit_ovenbird``.
     bands

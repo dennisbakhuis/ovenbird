@@ -192,7 +192,7 @@ export const housecurve = {
   controlGap_off: 'control is off',
   controlGap_paused: 'paused',
   controlGap_refused: 'a safety check refused control',
-  hcSourceBadge_prior: 'starting value from the analysis',
+  hcSourceBadge_prior: 'generic starting value',
   hcSourceBadge_fit_other_controller: 'learned while another controller was in charge',
   hcSourceBadge_fit_ovenbird: 'learned from ovenbird’s own control',
   hcSourcesNone: 'No source information.',

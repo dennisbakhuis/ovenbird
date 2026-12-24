@@ -1,7 +1,9 @@
 """The house curve in the running service: the nightly learner, approval and rollback.
 
 :class:`HouseCurve` runs the learner (:func:`ovenbird.housecurve.learner.compute`) in a
-worker thread, at most :data:`LEARN_TIMEOUT_S` waited for, never raising into the service:
+worker thread, at most :data:`LEARN_TIMEOUT_S` waited for, never raising into the service.
+A worker that outlives the timeout keeps running; until it ends a new run is skipped, so
+runs never overlap:
 
 - nightly at 03:30 local time (``control_timezone``, service clock), and at start when
   the newest candidate is older than the last nightly slot (a missed run is made up);
@@ -34,6 +36,7 @@ A read never runs the learner: only the component does (at start, nightly) and a
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import math
 import sqlite3
@@ -215,6 +218,7 @@ class HouseCurve:
     )
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _busy: asyncio.Lock | None = field(default=None, init=False, repr=False)
+    _worker: asyncio.Future[Learned | None] | None = field(default=None, init=False, repr=False)
     _last_refit: float | None = field(default=None, init=False, repr=False)
     _tasks: set[asyncio.Task[Learned | None]] = field(default_factory=set, init=False, repr=False)
     _store: CandidateStore | None = field(default=None, init=False, repr=False)
@@ -331,8 +335,16 @@ class HouseCurve:
                     LOGGER.exception("house-curve proposal listener failed")
         return stored
 
+    @property
+    def running(self) -> bool:
+        """Whether a learner worker thread is still running (also one past its timeout)."""
+        return self._worker is not None and not self._worker.done()
+
     async def refresh(self, *, propose: bool) -> Learned | None:
         """Run the learner in a worker thread, one run at a time, waiting at most the timeout.
+
+        A run is skipped (``None``) while the worker of an earlier run is still alive,
+        because a timed-out thread cannot be stopped.
 
         Parameters
         ----------
@@ -342,14 +354,27 @@ class HouseCurve:
         if self._busy is None:
             self._busy = asyncio.Lock()
         async with self._busy:
+            if self.running:
+                LOGGER.warning("the house-curve learner is still running; this run is skipped")
+                return None
+            worker = asyncio.get_running_loop().run_in_executor(
+                None, functools.partial(self.run_once, propose=propose)
+            )
+            self._worker = worker
             try:
-                return await asyncio.wait_for(
-                    asyncio.to_thread(self.run_once, propose=propose), LEARN_TIMEOUT_S
-                )
+                return await asyncio.wait_for(asyncio.shield(worker), LEARN_TIMEOUT_S)
             except TimeoutError:
                 LOGGER.error("the house-curve learner took over %.0f s", LEARN_TIMEOUT_S)
                 self.last_error = "timeout"
                 return None
+
+    def missed_run(self) -> bool:
+        """Whether a nightly run was missed; ``False`` (logged) when the store cannot tell."""
+        try:
+            return self.missed_nightly()
+        except Exception:
+            LOGGER.exception("the house curve cannot tell whether a nightly run was missed")
+            return False
 
     def missed_nightly(self) -> bool:
         """Whether the newest candidate is older than the last nightly slot (or none exists)."""
@@ -375,7 +400,7 @@ class HouseCurve:
         await sleep(START_DELAY_S)
         while not self.open_store():
             await sleep(SLEEP_CHUNK_S)
-        await self.refresh(propose=self.missed_nightly())
+        await self.refresh(propose=self.missed_run())
         while True:
             await self._sleep_until(next_slot(self.clock().wall, self.settings.control_timezone))
             await self.refresh(propose=True)

@@ -387,7 +387,7 @@ def test_a_house_curve_proposal_is_sent_only_when_enabled(
     candidate = CandidateRow(
         id="hc-1",
         created_at=0.0,
-        params={"h_w_per_k": 362.0},
+        params={"h_w_per_k": 350.0},
         bands={},
         backtest=[],
         summary={"days_used": 40, "band_at_minus10_k": 1.2},
@@ -408,7 +408,7 @@ def test_a_house_curve_proposal_is_sent_only_when_enabled(
     flush(loud)
     (sent,) = transport.bodies()
     assert sent["title"] == "ovenbird · Nieuwe stooklijn van het huis voorgesteld"
-    assert sent["message"].startswith("Geleerd uit 40 dagen: het huis verliest 362.0 W per graad")
+    assert sent["message"].startswith("Geleerd uit 40 dagen: het huis verliest 350.0 W per graad")
 
 
 def test_the_state_survives_a_restart_and_is_replayed(

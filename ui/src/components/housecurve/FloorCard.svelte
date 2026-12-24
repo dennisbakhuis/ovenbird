@@ -1,8 +1,8 @@
 <!--
   FloorCard: how much warmer than the room the water must be for a heat output, in two parts:
   the steady part (heat divided by the floor's figure K_s) and the correction for a pump that
-  cycles at low load, which fades out towards the full-load heat. Starting values that came from
-  the analysis and not from this house are marked.
+  cycles at low load, which fades out towards the full-load heat. Generic starting values, not yet
+  fitted on this house, are marked.
 
   Props: data (HouseCurveInsight).
 -->

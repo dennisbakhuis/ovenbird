@@ -104,14 +104,14 @@ DIGITS: Final = 6
 CONTEXT: Final = 80
 ADVISE_SETTINGS: Final[tuple[tuple[str, Any], ...]] = (
     ("control_house_curve_mode", "advise"),
-    ("control_house_curve_h_w_per_k", 362.0),
-    ("control_house_curve_g_w", 496.0),
-    ("control_house_curve_k_w_per_k", 735.0),
-    ("control_house_curve_flow_lpm", 24.3),
-    ("control_house_curve_c_full_k", 0.55),
-    ("control_house_curve_c_cycle_k", 2.6),
+    ("control_house_curve_h_w_per_k", 350.0),
+    ("control_house_curve_g_w", 500.0),
+    ("control_house_curve_k_w_per_k", 700.0),
+    ("control_house_curve_flow_lpm", 24.0),
+    ("control_house_curve_c_full_k", 0.5),
+    ("control_house_curve_c_cycle_k", 2.5),
 )
-"""The house curve in ``advise`` with the analysis' parameters (``check-advise``)."""
+"""The house curve in ``advise`` with generic parameters (``check-advise``)."""
 HOUSE_PREFIXES: Final = ("house_curve_", "house_flow_", "house_target_")
 HOUSE_NOTE: Final = "; house curve"
 FLOW_SIGNAL: Final = "main/Pump_Flow"

@@ -45,6 +45,7 @@ from pydantic import ValidationError
 from ovenbird import __version__
 from ovenbird.clock import Clock, iso_from_unix
 from ovenbird.config import SECRET_FIELDS, ConfigError, Issue, Settings
+from ovenbird.config.validation.housecurve import house_curve_load_warnings
 from ovenbird.config.validation.notify import chat_hint
 from ovenbird.configstore.effective import (
     Source,
@@ -304,6 +305,8 @@ class ConfigManager:
             store.snapshot()
         if not base.simulation:
             _start_off(store, Mode(base.control_mode), now)
+        for warning in house_curve_load_warnings(settings):
+            LOGGER.warning("%s", warning)
         hold = ModeHold(paused=store.runtime_get(PAUSED_KEY) is not None, reset_pending=reset)
         if hold.reset_pending:
             LOGGER.warning("configuration reset pending: shadow until an admin acknowledges it")
