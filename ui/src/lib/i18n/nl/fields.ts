@@ -227,7 +227,7 @@ export const fields: Record<keyof typeof en, string> = {
     'Trek de verwachte zonneschijn af van het warmteverlies. Vergrendeld tot dit is geëvalueerd.',
   'cfg.control_forecast_lead_enabled.label': 'Verwachte buitentemperatuur',
   'cfg.control_forecast_lead_enabled.help':
-    'Bereken de buitentemperatuur die de komende uren te verwachten is: de gemeten waarde gemengd met de weersverwachting. Aan legt elke beslissing haar vast met de bron; er wordt nog niet op gestuurd. Standaard uit.',
+    'Bereken de buitentemperatuur die de komende uren te verwachten is: de gemeten waarde gemengd met de weersverwachting. Aan legt elke beslissing haar vast met de bron, en de huiscurve (als die aan staat of adviseert) gebruikt haar in plaats van de gemeten waarde. Standaard uit.',
   'cfg.control_forecast_lead_h.label': 'Vooruitkijken',
   'cfg.control_forecast_lead_h.help':
     'Hoeveel uur verwachting wordt gemiddeld, ongeveer de tijd die de vloer nodig heeft om te reageren (1 tot 24 uur, 6 uur).',

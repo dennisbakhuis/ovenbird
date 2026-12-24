@@ -222,7 +222,7 @@ export const fields = {
     'Take the forecast sunshine off the heat loss. Locked until it has been evaluated.',
   'cfg.control_forecast_lead_enabled.label': 'Expected outside temperature',
   'cfg.control_forecast_lead_enabled.help':
-    'Work out the outside temperature to expect over the next hours: the measured value blended with the forecast. While on, every decision records it with its source; nothing steers on it yet. Off by default.',
+    'Work out the outside temperature to expect over the next hours: the measured value blended with the forecast. While on, every decision records it with its source, and the house curve (when it is on or advising) uses it instead of the measured value. Off by default.',
   'cfg.control_forecast_lead_h.label': 'Look ahead',
   'cfg.control_forecast_lead_h.help':
     'How many hours of forecast are averaged, about the time the floor needs to answer (1 to 24 h, 6 h).',

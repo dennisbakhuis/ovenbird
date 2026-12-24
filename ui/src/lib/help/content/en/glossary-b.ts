@@ -6,7 +6,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Room correction',
     short:
       'How ovenbird adjusts the water temperature when the room is warmer or colder than your comfort target.',
-    body: 'Too cold: it adds a little to the heating curve; too warm: it takes a little off, within a limit (3 K by default). One part reacts at once; another part, the integrator, builds up slowly over hours to remove a lasting difference. Without a trusted room value it pauses, and a warming correction fades out over 24 hours. Its settings are part of [Heating](#/settings/heating?field=control_feedback_enabled). Node-RED calls it RTC.',
+    body: 'Too cold: it adds a little to the heating curve; too warm: it takes a little off, within a limit (3 K by default). One part reacts at once; another part, the integrator, builds up slowly over hours to remove a lasting difference. Without a trusted room value it pauses, and a warming correction fades out over 24 hours. While ovenbird is not in control (Shadow, paused, released, off, a command hold) the integrator is frozen, because the room then says nothing about ovenbird’s setpoint; when ovenbird takes control again after Shadow it starts at zero. Its settings are part of [Heating](#/settings/heating?field=control_feedback_enabled). Node-RED calls it RTC.',
     related: ['comfort-band', 'room-sensor', 'heating-curve'],
     aliases: ['RTC', 'room temperature correction', 'room feedback', 'kamercorrectie'],
   },
@@ -212,7 +212,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Release control',
     short:
       'Handing the pump back: ovenbird stops, restores the pump settings it found at go-live and stays switched off.',
-    body: "At go-live ovenbird records the pump's water temperature, pump duty and quiet level. Release control writes back every value that differs, checks each one and then stays switched off, so another controller can take over. A **rehearsal** does the same as a drill. The target is under 5 minutes. See [Go-live](#/advanced/golive).",
+    body: "At go-live ovenbird records the pump's water temperature, pump duty and quiet level. Release control writes back every value that differs, checks each one and then stays switched off, so the pump runs on its own settings again or another controller can take over. A **rehearsal** does the same as a drill. The target is under 5 minutes. See [Go-live](#/advanced/golive).",
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['hand back', 'rollback', 'release', 'teruggeven', 'fallback'],
   },

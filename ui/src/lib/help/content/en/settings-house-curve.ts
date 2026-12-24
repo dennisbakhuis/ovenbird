@@ -55,7 +55,19 @@ export const topic: HelpTopic = {
       id: 'limits',
       kind: 'know',
       title: 'Limits',
-      body: 'Under **Limits**: how far the house curve may differ from the heating curve (3 K by default) and how large the room correction may grow while the house curve is in use (1.5 K). Using the sun forecast is locked until it has passed its evaluation.',
+      body: 'Under **Limits**: how far the house curve may differ from the heating curve (3 K by default), how large the room correction may grow while the house curve is in use (1.5 K), and how fast the target the house curve follows may move (1 K per hour: a new target reaches the water over hours, as a floor needs anyway; the room correction answers at once). Using the sun forecast is locked until it has passed its evaluation: the sun is always learned, but it does not steer yet.',
+    },
+    {
+      id: 'lead',
+      kind: 'know',
+      title: 'Looking ahead with the forecast',
+      body: 'A floor reacts slowly, so the water it needs follows the weather of the next hours more than the weather now. Under **Expected outside temperature** (Settings → My house, expert view) you can switch on a blend of your outside thermometer and the forecast average over the next hours (6 h by default, 30 % measured). It is off by default; the house curve uses the measured outside temperature until you switch it on.\n\nYour thermometer and the forecast rarely agree exactly, so the forecast is first shifted by their average difference over the last 24 hours (the forecast bias). The measured value is used instead, and the reason is shown, when:\n\n- the forecast is older than 6 hours (**stale**), or missing;\n- the bias is larger than 3 K (a faulty thermometer or forecast, not an offset);\n- the forecast for this hour still differs more than 3 K from the measurement;\n- less than three quarters of the look-ahead hours are known.\n\nSo an old forecast is not a problem: the house curve keeps working on the measured outside temperature.',
+    },
+    {
+      id: 'edit',
+      kind: 'know',
+      title: 'Editing the figures yourself',
+      body: 'Approving is the guided way, but the approved figures (heat loss, free heat, floor output, the cycling corrections and the flow) are ordinary advanced settings; in expert view an administrator can edit them. A value outside its range makes the house curve fall back to the heating curve, and the reason says so. Every change, by approval or by hand, is a [[config-version|version]] you can go back to.',
     },
   ],
   questions: [
@@ -68,6 +80,16 @@ export const topic: HelpTopic = {
       id: 'stuck',
       q: 'The candidate is not ready for days. Why?',
       a: 'It needs 20 usable days spanning at least 6 K of outside temperature. A mild spell gives days that are all about equally warm; the colder days will come. The reasons part says what is missing.',
+    },
+    {
+      id: 'stale',
+      q: 'What if the forecast is old or missing?',
+      a: 'Nothing breaks. The house curve then uses the measured outside temperature, like before, and the Insights page shows that the forecast is **stale**. It switches back by itself when a fresh forecast arrives.',
+    },
+    {
+      id: 'sun',
+      q: 'The sun is learned, but why can I not switch it on?',
+      a: 'Without the sun the heat-loss figure would read too high, so ovenbird always learns it. Letting the forecast sun lower the water temperature is a separate step that has to pass its own evaluation first; until then the switch is locked.',
     },
   ],
   related: ['settings/curve', 'insights/house-curve', 'settings/room'],
