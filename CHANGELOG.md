@@ -4,6 +4,48 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **House curve** (off by default). ovenbird learns, nightly from the last 60 days, how much
+  heat the house loses per degree, the free heat (with the sun as a regressor) and how much
+  the floor gives per degree, plus a cycling calibration for low load. From that it computes
+  the water temperature the house asks for at the room target and the expected outside
+  temperature. Days in Shadow count.
+  - **Modes:** `off`, `advise` (shown next to every decision, no effect) and `on` (the approved
+    curve replaces the heating curve's value, within 3 K of it and inside the safety limits).
+  - **Learning proposes, you approve:** a candidate is approved, rolled back or refitted
+    from Settings → Heating or `POST control/house-curve/approve|rollback|refit`; the approved
+    figures are ordinary advanced settings (`control_house_curve_*`, audited, versioned).
+  - **Forecast lead** (`control_forecast_lead_*`, off): the outside temperature the curve
+    uses blends the measurement with the forecast of the next 6 h, corrected for the
+    thermometer's offset, with fallbacks to the measurement.
+  - **Insights → House curve:** heat loss over outside temperature, the floor, the water
+    needed and the next 48 hours; `GET insight/house-curve` and `/forecast`, the MCP tool
+    `get_house_curve`.
+  - The sun's gain is learned but its use in control stays locked
+    (`house_curve_sun_locked`) until it has been evaluated.
+  - Decision records carry `house_curve_*`, `outside_effective_*`, `control_gap` and
+    `integral_reset_k`; help in English and Dutch; a decision record in `docs/decisions`.
+
+### Changed
+
+- With the house curve on, the room correction's integral is limited to 1.5 K.
+- The table `house_curve_candidate` is added to `config.db` without a schema bump, so an older
+  image still starts.
+
+### Fixed
+
+- **The room correction's integral no longer winds up while ovenbird does not control the pump.**
+  In Shadow beside a warmer controller the integral kept integrating, concluded that the curve
+  was too warm and reached its negative limit; after go-live it unwound slowly and the first
+  night was too cold. The integral now holds while ovenbird's setpoint does not reach the pump
+  (Shadow, off, paused, released, refused, a command hold, a spent write budget) and starts at
+  zero when ovenbird takes control after Shadow or off, or after a pause or hold of at least
+  6 hours (`control_feedback_go_live_reset_after_s`). The record shows `control_gap` and
+  `integral_reset_k`.
+
 ## [0.10.1] - 2026-12-23
 
 ### Fixed

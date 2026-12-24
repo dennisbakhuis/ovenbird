@@ -631,6 +631,33 @@ describe('houseCurveFacts and controlGapFacts', () => {
     );
   });
 
+  it('says in mode on when the deviation clamp held the value', () => {
+    const state = {
+      house_curve_c: 31,
+      house_curve_water_c: 33.4,
+      house_curve_clamp: 'deviation_high',
+      house_curve_clamp_basis: 'measured',
+      house_curve_configured_c: 28.5,
+      house_curve_configured_measured_c: 28,
+    };
+    const on = houseCurveFacts(record({ ...state, house_curve_mode: 'on' }), fmt);
+    expect(on.map((f) => f.kind)).toEqual(['house_curve', 'house_curve_clamped']);
+    expect(on[1]?.params).toEqual({
+      side: 'high',
+      asked: '33.4',
+      water: '31',
+      limit: '3',
+      configured: '28',
+    });
+    const advise = houseCurveFacts(record({ ...state, house_curve_mode: 'advise' }), fmt);
+    expect(advise.map((f) => f.kind)).toEqual(['house_curve_advise']);
+    const free = houseCurveFacts(
+      record({ ...state, house_curve_mode: 'on', house_curve_clamp: null }),
+      fmt,
+    );
+    expect(free.map((f) => f.kind)).toEqual(['house_curve']);
+  });
+
   it('gives the fallback reason', () => {
     const [fact] = houseCurveFacts(
       record({ house_curve_mode: 'on', house_curve_fallback: 'forecast_stale' }),

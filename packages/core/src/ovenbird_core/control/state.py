@@ -215,6 +215,11 @@ class OvenbirdState:
     house_target_c, house_target_at
         The rate-limited room target the house curve follows and the controlled tick it
         was set at (``None`` while the house curve is ``off``).
+    house_target_pi
+        Whether the room PI worked on a room value at that tick (``None`` while the house
+        curve is ``off``): when it flips, the house curve's target is taken as it is, not
+        ramped, because the room-target offsets then move between the target and the
+        curve's slope.
     """
 
     setpoint: int | None = None
@@ -277,6 +282,7 @@ class OvenbirdState:
     house_flow_at: float | None = None
     house_target_c: float | None = None
     house_target_at: float | None = None
+    house_target_pi: bool | None = None
 
     @property
     def stove_active(self) -> bool:
@@ -394,5 +400,6 @@ class OvenbirdState:
                 "house_flow_at": self.house_flow_at,
                 "house_target_c": self.house_target_c,
                 "house_target_at": self.house_target_at,
+                "house_target_pi": self.house_target_pi,
             }
         return flat

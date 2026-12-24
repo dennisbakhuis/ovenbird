@@ -103,6 +103,7 @@ OPTIONAL_FIELDS: Final = (
             "house_flow_at",
             "house_target_c",
             "house_target_at",
+            "house_target_pi",
         }
     )
     | POWER_FIELDS

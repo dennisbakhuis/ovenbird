@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import math
 import random
+import sqlite3
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -170,14 +172,44 @@ def test_the_get_shows_a_credible_candidate(rig: Rig, client: TestClient) -> Non
     assert len(body["loss"]["points"]) == 60
 
 
-def test_the_get_runs_the_learner_once_without_storing(rig: Rig, client: TestClient) -> None:
-    """Before the first run the GET computes without storing a candidate."""
+def test_the_get_never_runs_the_learner(rig: Rig, client: TestClient) -> None:
+    """Before the first run the GET answers collecting, learner_not_run, without a run."""
     body = client.get(f"{BASE}/insight/house-curve", headers=read()).json()
     assert body["status"] == "collecting"
     assert body["candidate"] is None
-    assert body["computed_at"] is not None
-    assert rig.house_curve.store.latest() is None
+    assert body["computed_at"] is None
+    assert body["attempted_at"] is None
+    assert body["learner_error"] is None
+    assert "learner_not_run" in body["why_not"]
     client.get(f"{BASE}/insight/house-curve", headers=read())
+    assert rig.learner.calls == 0
+    assert rig.house_curve.store.latest() is None
+
+
+def test_the_get_reports_a_failed_learner(rig: Rig, client: TestClient) -> None:
+    """After a failed attempt the GET says learner_failed, the error code and when it ran."""
+
+    def broken(path: Path, **_: Any) -> Learned:
+        """Fail."""
+        raise ValueError("boom")
+
+    rig.house_curve.learn = broken
+    rig.house_curve.run_once(propose=True)
+    body = client.get(f"{BASE}/insight/house-curve", headers=read()).json()
+    assert body["status"] == "collecting"
+    assert "learner_failed" in body["why_not"]
+    assert body["learner_error"] == "ValueError"
+    assert body["attempted_at"] is not None
+    assert body["computed_at"] is None
+
+
+def test_the_get_shows_when_the_learner_last_ran(rig: Rig, client: TestClient) -> None:
+    """A run sets computed_at and attempted_at; the GET adds no run of its own."""
+    rig.house_curve.run_once(propose=False)
+    body = client.get(f"{BASE}/insight/house-curve", headers=read()).json()
+    assert body["computed_at"] is not None
+    assert body["attempted_at"] == body["computed_at"]
+    assert not any(reason.startswith("learner_") for reason in body["why_not"])
     assert rig.learner.calls == 1
 
 
@@ -593,3 +625,268 @@ def test_the_forecast_route_answers_the_read_role(client: TestClient) -> None:
     )
     assert response.status_code == 200
     assert response.json()["source"] == "missing"
+
+
+OPERATE = "o" * 40
+POSTS = ["approve", "rollback", "refit"]
+LAN = "192.168.1.20"
+
+
+def post(client: TestClient, path: str, headers: dict[str, str], **kw: Any) -> Any:
+    """POST to one of the house-curve control routes."""
+    kw.setdefault("json", {"candidate_id": "x"})
+    return client.post(f"{BASE}/control/house-curve/{path}", headers=headers, **kw)
+
+
+@pytest.fixture
+def guarded(make_settings: Callable[..., Settings]) -> Iterator[tuple[Rig, TestClient]]:
+    """Provide the app with login on, a read and an operate token."""
+    settings = make_settings(
+        http_host="0.0.0.0",
+        admin_password=PASSWORD,
+        read_token=READ,
+        operate_token=OPERATE,
+        control_mode="shadow",
+    )
+    clock = FakeClock()
+    manager = ConfigManager.open(settings, clock, locked={})
+    runtime = Runtime(clock=clock)
+    now = clock().wall.timestamp()
+    learner = Learner(learned_at(now))
+    house_curve = HouseCurve(manager, clock, learn=learner)
+    app = create_app(runtime, manager.settings, config=manager, house_curve=house_curve)
+    with TestClient(app) as client:
+        yield Rig(app, manager, clock, house_curve, learner), client
+    manager.close()
+
+
+@pytest.mark.parametrize("path", POSTS)
+def test_an_operate_token_cannot_post(guarded: tuple[Rig, TestClient], path: str) -> None:
+    """The operate token is not admin: 403, nothing runs."""
+    rig, client = guarded
+    response = post(client, path, {**WRITE, "Authorization": f"Bearer {OPERATE}"})
+    assert response.status_code == 403
+    assert rig.learner.calls == 0
+
+
+@pytest.mark.parametrize("path", POSTS)
+def test_an_operate_api_key_cannot_post(guarded: tuple[Rig, TestClient], path: str) -> None:
+    """An API key of the operate role is not admin: 403."""
+    rig, client = guarded
+    created = client.post(
+        f"{BASE}/auth/keys",
+        json={"name": "laptop", "role": "operate"},
+        headers={**WRITE, **basic()},
+    )
+    assert created.status_code == 201, created.text
+    secret = created.json()["secret"]
+    response = post(client, path, {**WRITE, "Authorization": f"Bearer {secret}"})
+    assert response.status_code == 403
+    assert rig.learner.calls == 0
+
+
+@pytest.mark.parametrize("path", POSTS)
+def test_a_read_token_cannot_post(guarded: tuple[Rig, TestClient], path: str) -> None:
+    """The read token: 403."""
+    _, client = guarded
+    assert post(client, path, {**WRITE, **read()}).status_code == 403
+
+
+@pytest.mark.parametrize("path", POSTS)
+def test_a_foreign_origin_cannot_post(guarded: tuple[Rig, TestClient], path: str) -> None:
+    """An admin request from another origin: 403."""
+    rig, client = guarded
+    headers = {**WRITE, **basic(), "Origin": "https://evil.example"}
+    assert post(client, path, headers).status_code == 403
+    assert rig.learner.calls == 0
+
+
+@pytest.mark.parametrize("path", POSTS)
+def test_a_text_body_is_unsupported(guarded: tuple[Rig, TestClient], path: str) -> None:
+    """An admin request with a text/plain body: 415."""
+    _, client = guarded
+    headers = {**basic(), "X-Ovenbird-Request": "1", "Content-Type": "text/plain"}
+    response = post(client, path, headers, json=None, content="candidate_id=x")
+    assert response.status_code == 415
+
+
+@pytest.mark.parametrize("path", POSTS)
+def test_an_unmarked_post_is_refused(guarded: tuple[Rig, TestClient], path: str) -> None:
+    """An admin request without ``X-Ovenbird-Request``: refused."""
+    rig, client = guarded
+    response = post(client, path, {"Content-Type": "application/json", **basic()})
+    assert response.status_code == 403
+    assert rig.learner.calls == 0
+
+
+@pytest.mark.parametrize(("path", "status"), [("approve", 409), ("rollback", 409), ("refit", 202)])
+def test_login_off_the_lan_is_admin(
+    make_settings: Callable[..., Settings], path: str, status: int
+) -> None:
+    """With login off a LAN caller is admin: the request reaches the house curve."""
+    settings = make_settings(http_host="0.0.0.0", auth="off", control_mode="shadow")
+    clock = FakeClock()
+    manager = ConfigManager.open(settings, clock, locked={})
+    learner = Learner(learned_at(clock().wall.timestamp()))
+    house_curve = HouseCurve(manager, clock, learn=learner)
+    app = create_app(
+        Runtime(clock=clock), manager.settings, config=manager, house_curve=house_curve
+    )
+    try:
+        with TestClient(app, base_url="http://192.168.1.10:8099", client=(LAN, 50000)) as lan:
+            response = post(lan, path, WRITE)
+            assert response.status_code == status, response.text
+    finally:
+        manager.close()
+
+
+def broken_store(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> HouseCurve:
+    """Return a house curve whose candidate table cannot be opened (config.db locked)."""
+
+    def locked(self: Any, store: Any) -> None:
+        """Fail as a locked database does."""
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr("ovenbird.housecurve.service.CandidateStore.__init__", locked)
+    return HouseCurve(rig.manager, rig.clock, learn=rig.learner)
+
+
+def test_a_locked_store_marks_the_house_curve_unavailable(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A locked config.db does not raise: the house curve is unavailable, the routes say 503."""
+    house_curve = broken_store(rig, monkeypatch)
+    assert house_curve.unavailable == "store_OperationalError"
+    assert house_curve.run_once(propose=True) is not None
+    assert house_curve.last_error == "HouseCurveUnavailableError"
+    app = create_app(
+        Runtime(clock=rig.clock), rig.manager.settings, config=rig.manager, house_curve=house_curve
+    )
+    with TestClient(app) as client:
+        for url in ("insight/house-curve", "insight/house-curve/forecast"):
+            response = client.get(f"{BASE}/{url}", headers=read())
+            assert response.status_code == 503
+            assert response.json()["reason"] == "store_OperationalError"
+        for path in POSTS:
+            response = post(client, path, {**WRITE, **basic()})
+            assert response.status_code == 503
+            assert response.json()["code"] == "house_curve_unavailable"
+
+
+def test_the_component_reopens_the_store(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The component retries opening the table and runs once it opens."""
+    house_curve = broken_store(rig, monkeypatch)
+    monkeypatch.undo()
+    slept: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        """Record the sleeps; stop at the first nightly wait."""
+        slept.append(seconds)
+        if house_curve.latest is not None:
+            raise asyncio.CancelledError
+
+    house_curve.sleep = sleep
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(house_curve.run())
+    assert house_curve.unavailable is None
+    assert house_curve.latest is not None
+    assert house_curve.store.pending() is not None
+
+
+RECORD = {"controller_state": {"outside_filtered_c": 5.0, "room_target_c": 21.0}, "terms": []}
+
+
+@pytest.mark.parametrize("flow", [1.0, 75.0])
+def test_a_learner_flow_outside_the_range_never_fails(
+    rig: Rig, client: TestClient, monkeypatch: pytest.MonkeyPatch, flow: float
+) -> None:
+    """A learner mean flow outside 3 to 60 l/min is clamped: the GET and the forecast answer."""
+    monkeypatch.setattr("ovenbird.api.housecurve_api._record", lambda _deps: RECORD)
+    learned = rig.learner.runs[0]
+    rig.house_curve.run_once(propose=True)
+    rig.house_curve.latest = replace(learned, flow_lpm=flow)
+    response = client.get(f"{BASE}/insight/house-curve", headers=read())
+    assert response.status_code == 200
+    body = response.json()
+    assert body["curves"]["candidate"] is not None
+    assert body["now"]["house_curve_c"] is not None
+    assert body["floor"]["k_s_w_per_k"] is not None
+    forecast = client.get(
+        f"{BASE}/insight/house-curve/forecast", params={"hours": 2}, headers=read()
+    )
+    assert forecast.status_code == 200
+
+
+def test_invalid_candidate_parameters_give_null_curves_and_a_reason(
+    rig: Rig, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stored candidate the controller would refuse: null curves, a why_not, no 500."""
+    monkeypatch.setattr("ovenbird.api.housecurve_api._record", lambda _deps: RECORD)
+    stored = rig.house_curve.propose(rig.learner.runs[0])
+    assert stored is not None
+    with rig.manager.store.locked() as conn:
+        conn.execute("DROP TRIGGER IF EXISTS house_curve_candidate_fixed")
+        params = {**stored.params, "h_w_per_k": 5000.0}
+        conn.execute(
+            "UPDATE house_curve_candidate SET params = ? WHERE id = ?",
+            (json.dumps(params), stored.id),
+        )
+    response = client.get(f"{BASE}/insight/house-curve", headers=read())
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["curves"]["candidate"] is None
+    assert "candidate_params_invalid" in body["why_not"]
+    assert body["now"]["house_curve_c"] is None
+
+
+def test_a_config_race_has_its_own_code(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A base_version race during the approval answers 409 with code config_changed."""
+    stored = rig.house_curve.propose(rig.learner.runs[0])
+    assert stored is not None
+
+    def raced(*_: Any, **__: Any) -> None:
+        """Refuse as a stale base_version does."""
+        raise ConfigRefusedError(
+            409, {"detail": "the configuration changed meanwhile", "version": 7}
+        )
+
+    monkeypatch.setattr(rig.manager, "apply", raced)
+    with pytest.raises(HouseCurveRefusedError) as refused:
+        rig.house_curve.approve(stored.id, Actor("admin"))
+    assert refused.value.status == 409
+    assert refused.value.body["code"] == "config_changed"
+    assert refused.value.body["version"] == 7
+    pending = rig.house_curve.store.pending()
+    assert pending is not None
+    assert pending.id == stored.id
+
+
+def test_a_superseded_candidate_has_its_own_code(rig: Rig) -> None:
+    """Approving a candidate that is not the pending one says candidate_not_pending."""
+    first = rig.house_curve.propose(rig.learner.runs[0])
+    rig.house_curve.propose(rig.learner.runs[1])
+    assert first is not None
+    with pytest.raises(HouseCurveRefusedError) as refused:
+        rig.house_curve.approve(first.id, Actor("admin"))
+    assert refused.value.body["code"] == "candidate_not_pending"
+
+
+def test_a_hand_edit_under_the_candidate_id_is_reported(rig: Rig, client: TestClient) -> None:
+    """Parameters edited after the approval: edited true, without the candidate's bands."""
+    stored = rig.house_curve.propose(rig.learner.runs[0])
+    assert stored is not None
+    rig.house_curve.approve(stored.id, Actor("admin"))
+    _, body = rig.house_curve.active()
+    assert body is not None
+    assert body["edited"] is False
+    assert body["bands"]["h"] is not None
+    latest = rig.manager.store.latest()
+    assert latest is not None
+    rig.clock.advance(120.0)
+    rig.manager.apply(latest.version, {"control_house_curve_h_w_per_k": 300.0}, Actor("admin"))
+    active = client.get(f"{BASE}/insight/house-curve", headers=read()).json()["active"]
+    assert active["edited"] is True
+    assert active["h_w_per_k"] == 300.0
+    assert active["candidate_id"] == stored.id
+    assert active["bands"] == {"h": None, "g": None, "sun": None, "c_cycle": None}
+    assert active["approved_by"] == "admin"

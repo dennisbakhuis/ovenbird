@@ -146,6 +146,7 @@ class CurveContext:
         target_c: float,
         outside_c: float,
         sun_wm2: float | None,
+        measured_c: float | None = None,
     ) -> CurveValue:
         """Return the controller's house curve at one point, within the safety bounds.
 
@@ -157,6 +158,9 @@ class CurveContext:
             The room target and the effective outside temperature.
         sun_wm2
             Irradiance over the lead window (``None``: none).
+        measured_c
+            The filtered measured outside temperature (``None``: ``outside_c``): the
+            deviation band is the intersection of the configured curve at both.
 
         Returns
         -------
@@ -171,6 +175,7 @@ class CurveContext:
             sun_wm2,
             self.configured(outside_c),
             max_deviation_k=self.max_deviation_k,
+            measured_configured_c=None if measured_c is None else self.configured(measured_c),
         )
         low, high = self.safety(outside_c)
         water = result.value_c

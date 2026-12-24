@@ -14,3 +14,4 @@ changelog and the design document.
 | 2026-11-28 | [The model plan after the evaluation](2026-11-28-model-plan-after-evaluation.md) (superseded, 2026-11-28) |
 | 2026-11-28 | [The house model is removed](2026-11-28-house-model-removed.md) |
 | 2026-11-28 | [The sun day shift after the evaluation](2026-11-28-sun-day-shift-after-evaluation.md) |
+| 2026-12-24 | [The house curve: learned from the house, approved by the owner](2026-12-24-house-curve.md) |

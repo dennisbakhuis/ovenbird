@@ -295,6 +295,7 @@ export type FactKind =
   | 'house_curve'
   | 'house_curve_advise'
   | 'house_curve_fallback'
+  | 'house_curve_clamped'
   | 'integral_reset'
   | 'control_gap'
   | 'schedule';
@@ -389,7 +390,40 @@ export function houseCurveFacts(record: DecisionRecord, fmt: NumberFormats): Fac
     loss: loss === null ? '–' : fmt.plain(loss, 0),
     setpoint: record.setpoint ?? '–',
   };
-  return [{ kind: mode === 'advise' ? 'house_curve_advise' : 'house_curve', params }];
+  const facts: Fact[] = [
+    { kind: mode === 'advise' ? 'house_curve_advise' : 'house_curve', params },
+  ];
+  const clamped = mode === 'on' ? houseCurveClamp(record, fmt) : null;
+  if (clamped) facts.push(clamped);
+  return facts;
+}
+
+/**
+ * In mode `on`, when the deviation clamp held the house curve: what it asked, the side and the
+ * distance from the heating curve it was held at (the configured curve at the measured outside
+ * temperature when that bound limited it). Null without a deviation clamp.
+ */
+function houseCurveClamp(record: DecisionRecord, fmt: NumberFormats): Fact | null {
+  const clamp = stringState(record, 'house_curve_clamp');
+  if (clamp !== 'deviation_low' && clamp !== 'deviation_high') return null;
+  const water = state(record, 'house_curve_c');
+  const asked = state(record, 'house_curve_water_c');
+  const measured = stringState(record, 'house_curve_clamp_basis') === 'measured';
+  const centre = state(
+    record,
+    measured ? 'house_curve_configured_measured_c' : 'house_curve_configured_c',
+  );
+  if (water === null || asked === null) return null;
+  return {
+    kind: 'house_curve_clamped',
+    params: {
+      side: clamp === 'deviation_low' ? 'low' : 'high',
+      asked: fmt.plain(asked, 1),
+      water: fmt.plain(water, 1),
+      limit: centre === null ? '–' : fmt.plain(Math.abs(water - centre), 1),
+      configured: centre === null ? '–' : fmt.plain(centre, 1),
+    },
+  };
 }
 
 /**

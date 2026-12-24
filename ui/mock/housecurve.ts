@@ -13,7 +13,13 @@ import type {
 import type { ConfigDoc, Decision } from '../src/lib/core/types';
 
 export type HouseCurveScenario =
-  'off' | 'advise' | 'on' | 'candidate-pending' | 'collecting' | 'fallback-stale-forecast';
+  | 'off'
+  | 'advise'
+  | 'on'
+  | 'candidate-pending'
+  | 'collecting'
+  | 'fallback-stale-forecast'
+  | 'edited';
 
 export const HOUSE_CURVE_SCENARIOS: readonly HouseCurveScenario[] = [
   'off',
@@ -22,6 +28,7 @@ export const HOUSE_CURVE_SCENARIOS: readonly HouseCurveScenario[] = [
   'candidate-pending',
   'collecting',
   'fallback-stale-forecast',
+  'edited',
 ];
 
 const HOUR = 3_600_000;
@@ -63,6 +70,16 @@ const APPROVED: HouseCurveParams = {
   candidate_id: 'cand-0',
   approved_at: '2026-12-20T08:00:00Z',
   approved_by: 'admin',
+  edited: false,
+};
+
+const EDITED: HouseCurveParams = {
+  ...APPROVED,
+  h_w_per_k: 280,
+  priors: [],
+  sources: {},
+  bands: { h: null, g: null, sun: null, c_cycle: null },
+  edited: true,
 };
 
 const CANDIDATE: HouseCurveCandidate = {
@@ -124,12 +141,14 @@ export function houseCurveWater(
   target: number,
   outside: number,
   sun = 0,
+  measured = outside,
 ): {
   q: number;
   floor: number;
   cycling: number;
   water: number;
   clamp: HouseCurveNow['clamp'];
+  basis: HouseCurveNow['clamp_basis'];
 } {
   const sunW = HOUSE_CURVE_SUN_LOCKED ? 0 : num(params.sun_w_per_wm2) * sun;
   const q = Math.max(0, num(params.h_w_per_k) * (target - outside) - num(params.g_w) - sunW);
@@ -137,16 +156,24 @@ export function houseCurveWater(
   const cycling =
     num(params.c_full_k) + num(params.c_cycle_k) * Math.max(0, 1 - q / num(params.q_full_w, 4000));
   const raw = target + floor + cycling;
-  const configured = configuredCurve(outside);
+  const effective = configuredCurve(outside);
+  const seen = configuredCurve(measured);
+  let low = Math.max(effective, seen) - MAX_DEVIATION_K;
+  let high = Math.min(effective, seen) + MAX_DEVIATION_K;
+  let lowBasis: HouseCurveNow['clamp_basis'] = effective > seen ? 'effective' : 'measured';
+  let highBasis: HouseCurveNow['clamp_basis'] = effective < seen ? 'effective' : 'measured';
+  if (low > high) {
+    [low, high] = [seen - MAX_DEVIATION_K, seen + MAX_DEVIATION_K];
+    lowBasis = highBasis = 'measured';
+  }
   let water = raw;
   let clamp: HouseCurveNow['clamp'] = null;
-  if (water < configured - MAX_DEVIATION_K)
-    [water, clamp] = [configured - MAX_DEVIATION_K, 'deviation_low'];
-  else if (water > configured + MAX_DEVIATION_K)
-    [water, clamp] = [configured + MAX_DEVIATION_K, 'deviation_high'];
-  if (water < SAFETY[0]) [water, clamp] = [SAFETY[0], 'safety_low'];
-  else if (water > SAFETY[1]) [water, clamp] = [SAFETY[1], 'safety_high'];
-  return { q, floor, cycling, water, clamp };
+  let basis: HouseCurveNow['clamp_basis'] = null;
+  if (water < low) [water, clamp, basis] = [low, 'deviation_low', lowBasis];
+  else if (water > high) [water, clamp, basis] = [high, 'deviation_high', highBasis];
+  if (water < SAFETY[0]) [water, clamp, basis] = [SAFETY[0], 'safety_low', null];
+  else if (water > SAFETY[1]) [water, clamp, basis] = [SAFETY[1], 'safety_high', null];
+  return { q, floor, cycling, water, clamp, basis };
 }
 
 function curveOver(params: HouseCurveParams, widen = 0): number[] {
@@ -237,7 +264,12 @@ interface Slots {
 
 function slotsOf(key: string, scenario: HouseCurveScenario): Slots {
   const step = steps.get(key) ?? 'start';
-  const baseActive = scenario === 'off' || scenario === 'collecting' ? null : APPROVED;
+  const baseActive =
+    scenario === 'off' || scenario === 'collecting'
+      ? null
+      : scenario === 'edited'
+        ? EDITED
+        : APPROVED;
   const basePrevious = scenario === 'on' || scenario === 'candidate-pending' ? PREVIOUS : null;
   const baseCandidate = scenario === 'off' || scenario === 'candidate-pending' ? CANDIDATE : null;
   if (step === 'approved') {
@@ -331,7 +363,9 @@ export function makeHouseCurve(
   const { active, previous, candidate } = slotsOf(key, scenario);
   const shown = active ?? candidate;
   const effectiveOutside = stale ? OUTSIDE_NOW_C : OUTSIDE_NOW_C - 0.6;
-  const parts = shown ? houseCurveWater(shown, TARGET_C, effectiveOutside, SUN_NOW_WM2) : null;
+  const parts = shown
+    ? houseCurveWater(shown, TARGET_C, effectiveOutside, SUN_NOW_WM2, OUTSIDE_NOW_C)
+    : null;
   const configured = round(configuredCurve(effectiveOutside), 2);
   const fallback = mode === 'on' && active === null;
   const status = fallback
@@ -351,6 +385,8 @@ export function makeHouseCurve(
     status,
     why_not: whyNot,
     computed_at: new Date(now - 2 * HOUR).toISOString(),
+    attempted_at: new Date(now - 2 * HOUR).toISOString(),
+    learner_error: null,
     active,
     candidate,
     previous,
@@ -406,6 +442,7 @@ export function makeHouseCurve(
       house_curve_c: parts ? round(parts.water, 2) : null,
       configured_curve_c: configured,
       clamp: parts?.clamp ?? null,
+      clamp_basis: parts?.basis ?? null,
       room_pi_k: ROOM_PI_K,
       setpoint_c: applied && parts ? round(parts.water + ROOM_PI_K) : round(configured + ROOM_PI_K),
     },
@@ -527,7 +564,9 @@ export function withHouseCurveDecision(
     const active = slotsOf(key, scenario).active;
     const stale = scenario === 'fallback-stale-forecast';
     const outside = stale ? OUTSIDE_NOW_C : OUTSIDE_NOW_C - 0.6;
-    const parts = active ? houseCurveWater(active, TARGET_C, outside, SUN_NOW_WM2) : null;
+    const parts = active
+      ? houseCurveWater(active, TARGET_C, outside, SUN_NOW_WM2, OUTSIDE_NOW_C)
+      : null;
     const ks = active ? effectiveEmitter(active) : null;
     const flow = active?.flow_lpm ?? null;
     Object.assign(extra, {
@@ -541,7 +580,9 @@ export function withHouseCurveDecision(
       house_curve_c: parts ? round(parts.water, 2) : null,
       house_curve_water_c: parts ? round(TARGET_C + parts.floor + parts.cycling, 2) : null,
       house_curve_clamp: parts?.clamp ?? null,
+      house_curve_clamp_basis: parts?.basis ?? null,
       house_curve_configured_c: parts ? round(configuredCurve(outside), 2) : null,
+      house_curve_configured_measured_c: parts ? round(configuredCurve(OUTSIDE_NOW_C), 2) : null,
       house_curve_target_c: TARGET_C,
       house_curve_room_target_c: TARGET_C,
       house_curve_outside_c: outside,

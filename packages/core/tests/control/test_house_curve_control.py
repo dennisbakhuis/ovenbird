@@ -22,6 +22,8 @@ from ovenbird_core.control import (
     OvenbirdState,
     Override,
     OverrideKind,
+    StoveConfig,
+    StoveSource,
     carry_state,
     control_inputs,
     replay_inputs,
@@ -385,6 +387,74 @@ def test_a_biased_forecast_stays_within_the_deviation(offset_k: float) -> None:
         state = record.controller_state
         assert abs(num(state, "house_curve_outside_c") - num(state, "outside_filtered_c")) < 4.0
         assert abs(num(state, "house_curve_c") - num(state, "house_curve_configured_c")) <= 3.0
+    assert [r.to_json_dict() for r in replay(config, records)] == [
+        r.to_json_dict() for r in records
+    ]
+
+
+def test_the_house_target_snaps_when_the_room_value_comes_and_goes() -> None:
+    """Losing the room value drops the +2 K target offset to the slope at once, not ramped."""
+    config = with_house()
+    controller = OvenbirdController(config)
+    state = controller.initial_state()
+    until = Instant(10**9, START + timedelta(days=2))
+    seen: dict[int, tuple[float, float]] = {}
+    for index in range(130):
+        now = Instant(1000.0 + index * TICK_S, START + timedelta(seconds=index * TICK_S))
+        view = plant(index)
+        if 60 <= index < 100:
+            view = replace(view, room=None)
+        inputs = control_inputs(
+            synthetic_snapshot(now, view),
+            room_signal=ROOM_SIGNAL,
+            room_profile=config.room,
+            room_override=Override(OverrideKind.ROOM_TARGET, 2.0, until, "t"),
+        )
+        result = controller.step(state, inputs)
+        state = result.state
+        flat = result.decision.controller_state
+        if "house_curve_target_c" in flat:
+            seen[index] = (
+                num(flat, "house_curve_target_c"),
+                num(flat, "house_curve_room_target_c"),
+            )
+    lost = next(i for i in range(60, 100) if seen[i][1] == pytest.approx(21.0))
+    assert seen[lost - 1][0] == pytest.approx(23.0)
+    assert seen[lost][0] == pytest.approx(21.0)
+    back = next(i for i in range(100, 130) if seen[i][1] == pytest.approx(23.0))
+    assert seen[back][0] == pytest.approx(23.0)
+
+
+def test_a_config_change_clamps_the_stove_integral_to_the_house_limit() -> None:
+    """The integral a stove episode holds is clamped like the integral while the limit applies."""
+    plain = replace(MIXED, stove=StoveConfig())
+    house = replace(with_house(), stove=StoveConfig())
+    state = OvenbirdState(
+        integral_k=-3.0, stove_integral_k=-2.8, stove_source=StoveSource.AUTO, stove_since=1.0
+    )
+    assert carry_state(state, plain, house).stove_integral_k == pytest.approx(-1.5)
+    assert carry_state(state, plain, plain).stove_integral_k == pytest.approx(-2.8)
+    assert carry_state(OvenbirdState(), plain, house).stove_integral_k is None
+
+
+def test_with_the_lead_on_the_term_stays_near_both_configured_curves() -> None:
+    """A too-high heat loss with a forecast 4 K colder: within 3 K of both configured curves."""
+    config = replace(with_house(h_w_per_k=1500.0), forecast_lead=LEAD)
+    records = run(config, 480, forecast=True, offset_k=-4.0)
+    applied = [r for r in records if r.controller_state.get("house_curve_applied")]
+    assert applied
+    bases = set()
+    for record in applied:
+        state = record.controller_state
+        value = num(state, "house_curve_c")
+        for outside in ("house_curve_outside_c", "outside_filtered_c"):
+            assert abs(value - MIXED.base_water(num(state, outside))) <= 3.0 + 1e-9
+        assert state["house_curve_clamp"] == "deviation_high"
+        assert num(state, "house_curve_configured_measured_c") == pytest.approx(
+            MIXED.base_water(num(state, "outside_filtered_c"))
+        )
+        bases.add(state["house_curve_clamp_basis"])
+    assert bases <= {"effective", "measured"}
     assert [r.to_json_dict() for r in replay(config, records)] == [
         r.to_json_dict() for r in records
     ]

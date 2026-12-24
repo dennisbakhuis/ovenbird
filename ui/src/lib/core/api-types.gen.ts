@@ -1148,6 +1148,8 @@ export interface paths {
     /**
      * House Curve Get
      * @description ``GET insight/house-curve``: the learned house curve, its parts and the candidates.
+     *
+     *     Never runs the learner (the component and a refit do).
      */
     get: operations['house_curve_get_api_v1_insight_house_curve_get'];
     put?: never;
@@ -2946,11 +2948,13 @@ export interface components {
     /** @description ``GET insight/house-curve``: the learned house curve and its parts. */
     HouseCurve: {
       active: components['schemas']['HouseCurveParams'] | null;
+      attempted_at: string | null;
       backtest: components['schemas']['HouseCurveBacktestDay'][];
       candidate: components['schemas']['HouseCurveCandidate'] | null;
       computed_at: string | null;
       curves: components['schemas']['HouseCurveCurves'];
       floor: components['schemas']['HouseCurveFloor'];
+      learner_error: string | null;
       loss: components['schemas']['HouseCurveLoss'];
       /** @enum {string} */
       mode: 'off' | 'advise' | 'on';
@@ -2990,6 +2994,7 @@ export interface components {
       created_at: string;
       credible: boolean;
       days_used: number | null;
+      edited: boolean;
       flow_lpm: number | null;
       g_w: number | null;
       h_w_per_k: number | null;
@@ -3088,6 +3093,7 @@ export interface components {
     /** @description The house curve's parts at the latest decision. */
     HouseCurveNow: {
       clamp: ('deviation_low' | 'deviation_high' | 'safety_low' | 'safety_high') | null;
+      clamp_basis: ('effective' | 'measured') | null;
       configured_curve_c: number | null;
       cycling_k: number | null;
       floor_k: number | null;
@@ -3109,6 +3115,7 @@ export interface components {
       c_cycle_k: number | null;
       c_full_k: number | null;
       candidate_id: string | null;
+      edited: boolean;
       flow_lpm: number | null;
       g_w: number | null;
       h_w_per_k: number | null;

@@ -35,7 +35,7 @@ export const topic: HelpTopic = {
       id: 'order',
       kind: 'know',
       title: 'In welke volgorde',
-      body: 'Om van een andere regeling over te nemen: kijk minstens 14 dagen mee in [[shadow|Schaduw]], loop de checklist van de Overstap af en ga dan live in Auto. De [Installatiegids](#/setup) loopt dezelfde stappen met je door.',
+      body: 'Om van een andere regeling (of van de eigen instellingen van de pomp) over te nemen: kijk minstens 14 dagen mee in [[shadow|Schaduw]], loop de checklist van de Overstap af en ga dan live in Auto. De [Installatiegids](#/setup) loopt dezelfde stappen met je door.',
     },
   ],
   questions: [

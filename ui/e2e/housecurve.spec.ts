@@ -10,6 +10,7 @@ const STATES = [
   'candidate-pending',
   'collecting',
   'fallback-stale-forecast',
+  'edited',
 ] as const;
 const PHONE_BUDGET = 4200;
 
@@ -151,6 +152,45 @@ test('Settings → Heating: the card, approve with confirmation, then roll back'
   await page.getByTestId('hc-rollback').click();
   await page.getByTestId('hc-confirm-go').click();
   await expect(page.getByTestId('hc-candidate')).toBeVisible();
+});
+
+test('the first approval compares with the heating curve', async ({ page, context, baseURL }) => {
+  await scenario(context, `house-curve:off.${tag()}`, baseURL);
+  await language(page, 'en');
+  await page.goto('./#/settings/heating');
+  await page.getByTestId('hc-approve').click();
+  const modal = page.getByTestId('hc-confirm');
+  await expect(modal.getByTestId('hc-confirm-against-configured')).toContainText(
+    'compared with your heating curve',
+  );
+  await expect(modal.getByTestId('hc-confirm-shifts').locator('li')).toHaveCount(3);
+  await expect(modal.getByTestId('hc-confirm-next-tick')).toHaveCount(0);
+});
+
+test('approving in mode on says when it takes effect, in Dutch too', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await scenario(context, `house-curve:candidate-pending.${tag()}`, baseURL);
+  await language(page, 'nl');
+  await page.goto('./#/settings/heating');
+  await page.getByTestId('hc-approve').click();
+  const modal = page.getByTestId('hc-confirm');
+  await expect(modal.getByTestId('hc-confirm-next-tick')).toContainText('volgende regelstap');
+  await expect(modal.getByTestId('hc-confirm-against-configured')).toHaveCount(0);
+});
+
+test('figures edited by hand carry a badge and no candidate band', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await scenario(context, `house-curve:edited.${tag()}`, baseURL);
+  await language(page, 'en');
+  await page.goto('./#/settings/heating');
+  await expect(page.getByTestId('hc-active-edited')).toContainText('edited by hand');
+  await expect(page.getByTestId('hc-active')).not.toContainText('–');
 });
 
 test('the mode goes through the settings draft', async ({ page, context, baseURL }) => {

@@ -43,6 +43,7 @@
     house_curve: 'chart',
     house_curve_advise: 'chart',
     house_curve_fallback: 'warning',
+    house_curve_clamped: 'lock',
     integral_reset: 'undo',
     control_gap: 'pause',
     schedule: 'clock',
@@ -68,6 +69,7 @@
     house_curve: 'normal',
     house_curve_advise: 'normal',
     house_curve_fallback: 'limited',
+    house_curve_clamped: 'limited',
     integral_reset: 'normal',
     control_gap: 'frozen',
     schedule: 'normal',
@@ -127,6 +129,13 @@
         source:
           tOpt(`hcOutsideSource_${String(fact.params['source'])}`) ?? String(fact.params['source']),
       });
+    if (fact.kind === 'house_curve_clamped')
+      return t(
+        fact.params['side'] === 'low'
+          ? 'fact_house_curve_clamped_low'
+          : 'fact_house_curve_clamped_high',
+        fact.params,
+      );
     if (fact.kind === 'control_gap')
       return t('fact_control_gap', {
         gap: tOpt(`controlGap_${String(fact.params['gap'])}`) ?? String(fact.params['gap']),

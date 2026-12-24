@@ -42,6 +42,12 @@ export const topic: HelpTopic = {
       target: 'settings/room.correction',
     },
     {
+      id: 'integral',
+      kind: 'know',
+      title: 'When ovenbird is not in control',
+      body: 'The slow part of the room correction (the integral) only learns while ovenbird’s setpoint really reaches the pump. In [[shadow|Shadow]], while paused or released, switched off, and while commands are held (another writer, a failed check, the daily write budget used up) the room says nothing about ovenbird’s setpoint, so the integral stands still. When ovenbird takes control again it starts at zero after Shadow or off, and after a pause or hold that lasted at least **Reset the integral after** (6 hours, under **More: Room correction**). A shorter pause keeps it. A refusal never resets it; setting 0 turns off only the reset after a long pause or hold, not the one after Shadow. While the [house curve](#/settings/heating) is in use, the integral may not exceed 1.5 K.',
+    },
+    {
       id: 'monitor',
       kind: 'know',
       title: 'Monitors',
