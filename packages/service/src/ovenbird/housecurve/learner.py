@@ -12,13 +12,22 @@ Heat loss (``P = H dT - G0 - a GHI``)
     its t value is at least :data:`SUN_MIN_T`, otherwise it is the prior
     :data:`PRIOR_SUN_W_PER_WM2`. ``H`` and ``G0`` then come from the basics' robust fit
     (:func:`ovenbird.insight.basics.fit_heat_loss`) of ``P + a GHI``. Without irradiance
-    the fit is the basics' one on ``P`` and ``G`` holds the average sun. The free heat the
-    curve uses is ``G = G0 + a x`` the mean irradiance of the last
-    :data:`SUN_MEAN_DAYS` days (the sun feed-forward is off by default).
+    the fit is the basics' one on ``P`` and ``G`` holds the average sun. With the sun
+    feed-forward off (the default) the free heat the curve uses is ``G = G0 + a x`` the
+    mean irradiance of the last :data:`SUN_MEAN_DAYS` days; with it on the curve takes
+    ``G0`` and the controller subtracts ``a x`` the forecast irradiance itself, so the sun
+    is never counted twice. A candidate keeps both (``g0_w``, ``g_mean_sun_w``) and the
+    approval writes the one that matches the sun switch at that time.
 
 Floor figure ``K``
     The basics' emitter fit over the run hours of the window (wood-stove hours left out);
-    ``K_s = K / (1 + K / 2W)`` at the mean flow of those hours.
+    ``K_s = K / (1 + K / 2W)`` at the mean flow of those hours, with the controller's
+    :func:`~ovenbird_core.control.housecurve.effective_emitter` (one ``c_p`` convention).
+    Without a mean flow no candidate is made (``emitter_no_flow``).
+
+Every water temperature (backtest, curves, forecast) comes from the controller's
+:func:`~ovenbird_core.control.housecurve.house_curve` through :meth:`CurveContext.evaluate`,
+which adds the safety bounds the controller's safety stage applies after it.
 
 Cycling calibration (``c(Q) = c_full + c_cycle x max(0, 1 - Q / Q_full)``)
     Per calibration day ``delta = mean setpoint - mean room - Q / K_s`` with ``Q`` the
@@ -52,14 +61,6 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from ovenbird.housecurve.days import HouseDay, read_days
-from ovenbird.housecurve.formula import (
-    DEFAULT_MAX_DEVIATION_K,
-    DEFAULT_Q_FULL_W,
-    CurveLimits,
-    CurveParams,
-    house_curve,
-    supply_figure,
-)
 from ovenbird.insight.basics import (
     CREDIBLE_HOUR_DAYS,
     CREDIBLE_HOURS,
@@ -78,9 +79,21 @@ from ovenbird.insight.basics import (
     t_critical,
 )
 from ovenbird.insight.daily import DayFigures, HeatingHour, day_figures, heating_hours, local_days
+from ovenbird_core.control.config import HouseCurveConfig
+from ovenbird_core.control.housecurve import (
+    HouseCurveParams,
+    HouseCurveResult,
+    effective_emitter,
+    house_curve,
+    params_issue,
+)
 
 type ParamSource = Literal["prior", "fit_other_controller", "fit_ovenbird"]
 type Band = tuple[float, float]
+type Clamp = Literal["deviation_low", "deviation_high", "safety_low", "safety_high"]
+
+DEFAULT_MAX_DEVIATION_K: Final = HouseCurveConfig().max_deviation_k
+DEFAULT_Q_FULL_W: Final = HouseCurveConfig().q_full_w
 
 WINDOW_DAYS: Final = 60
 MIN_DAYS: Final = 20
@@ -127,10 +140,85 @@ class CurveContext:
     max_deviation_k: float = DEFAULT_MAX_DEVIATION_K
     use_sun: bool = False
 
-    def limits(self, outside_c: float) -> CurveLimits:
-        """Return the clamps at ``outside_c``."""
+    def evaluate(
+        self,
+        params: HouseCurveParams,
+        target_c: float,
+        outside_c: float,
+        sun_wm2: float | None,
+    ) -> CurveValue:
+        """Return the controller's house curve at one point, within the safety bounds.
+
+        Parameters
+        ----------
+        params
+            Valid parameters at the flow to use (``use_sun`` is taken from the context).
+        target_c, outside_c
+            The room target and the effective outside temperature.
+        sun_wm2
+            Irradiance over the lead window (``None``: none).
+
+        Returns
+        -------
+        CurveValue
+            The core result and the water temperature after the safety bounds.
+        """
+        given = params if params.use_sun == self.use_sun else replace(params, use_sun=self.use_sun)
+        result = house_curve(
+            given,
+            target_c,
+            outside_c,
+            sun_wm2,
+            self.configured(outside_c),
+            max_deviation_k=self.max_deviation_k,
+        )
         low, high = self.safety(outside_c)
-        return CurveLimits(self.configured(outside_c), self.max_deviation_k, low, high)
+        water = result.value_c
+        clamp: Clamp | None = None if result.clamp is None else result.clamp.value
+        if water < low:
+            water, clamp = low, "safety_low"
+        elif water > high:
+            water, clamp = high, "safety_high"
+        return CurveValue(result, water, clamp)
+
+
+@dataclass(frozen=True, slots=True)
+class CurveValue:
+    """The house curve at one point as the service shows it.
+
+    Parameters
+    ----------
+    result
+        The controller's result (the parts and the deviation clamp).
+    water_c
+        The water temperature after the deviation clamp and the safety bounds.
+    clamp
+        Which clamp set ``water_c`` (``None``: none).
+    """
+
+    result: HouseCurveResult
+    water_c: float
+    clamp: Clamp | None
+
+    @property
+    def q_w(self) -> float:
+        """Heat the house needs, W."""
+        return self.result.q_w
+
+    @property
+    def floor_k(self) -> float:
+        """``Q / K_s``, K."""
+        return self.result.floor_k
+
+    @property
+    def cycling_k(self) -> float:
+        """The cycling calibration at ``Q``, K."""
+        return self.result.cycling_k
+
+    @property
+    def k_s_w_per_k(self) -> float:
+        """The emitter seen from the supply, W/K."""
+        return self.result.k_s_w_per_k
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,12 +309,16 @@ class Learned:
         The heat-loss fit.
     emitter
         The floor-figure fit.
-    flow_w_per_k
-        The loop's heat per K of spread at the run hours' mean flow.
+    flow_lpm
+        The run hours' mean water flow, l/min (``None`` without flow data).
     calibration
         The cycling calibration (``None`` without heat loss and floor figure).
     params
-        The candidate's parameters (``None``: not enough to make one).
+        The candidate's parameters at ``flow_lpm`` (``None``: not enough to make one); its
+        ``g_w`` matches the context's sun switch.
+    g0_w, g_mean_sun_w
+        The free heat without sun and with the mean sun of the last :data:`SUN_MEAN_DAYS`
+        days (the two choices of ``g_w``).
     priors
         Parameters that are priors from the analysis.
     sources
@@ -249,9 +341,9 @@ class Learned:
     days: tuple[HouseDay, ...]
     loss: LossResult
     emitter: EmitterFit
-    flow_w_per_k: float | None
+    flow_lpm: float | None
     calibration: Calibration | None
-    params: CurveParams | None
+    params: HouseCurveParams | None
     priors: tuple[str, ...]
     sources: dict[str, ParamSource]
     bands: dict[str, Band | None]
@@ -260,6 +352,8 @@ class Learned:
     measured_range: tuple[float, float] | None
     backtest: tuple[dict[str, Any], ...] = field(default=())
     target_c: float = 21.0
+    g0_w: float | None = None
+    g_mean_sun_w: float | None = None
 
     @property
     def credible(self) -> bool:
@@ -573,9 +667,8 @@ def band_at(
 
 def backtest(
     days: Sequence[HouseDay],
-    params: CurveParams,
+    params: HouseCurveParams,
     context: CurveContext,
-    flow_w_per_k: float | None,
     now: float,
 ) -> list[dict[str, Any]]:
     """Return what the curve would have asked against the mean setpoint of the last days.
@@ -585,11 +678,9 @@ def backtest(
     days
         Consecutive local days, oldest first.
     params
-        The curve's parameters.
+        The curve's parameters (at the run hours' flow).
     context
         The clamps.
-    flow_w_per_k
-        The loop's heat per K of spread.
     now
         Unix seconds; days not yet ended are left out.
 
@@ -606,15 +697,7 @@ def backtest(
             continue
         if day.setpoint_c is None or figures.room_c is None or figures.outside_c is None:
             continue
-        asked = house_curve(
-            params,
-            figures.room_c,
-            figures.outside_c,
-            day.ghi_wm2,
-            context.limits(figures.outside_c),
-            flow_w_per_k=flow_w_per_k,
-            use_sun=context.use_sun,
-        ).water_c
+        asked = context.evaluate(params, figures.room_c, figures.outside_c, day.ghi_wm2).water_c
         rows.append(
             {
                 "date": day.date.isoformat(),
@@ -680,7 +763,7 @@ def learn(
     """
     loss = fit_loss(days, room_known=room_known)
     emitter = fit_emitter(hours, timezone, room_known=room_known)
-    flow = emitter.flow_w_per_k
+    flow = emitter.flow_l_min
     k = emitter.fit.slope if emitter.fit is not None else None
     fit = loss.fit
     qualifying = [day.figures.outside_c for day in days if day.excluded is None]
@@ -692,7 +775,9 @@ def learn(
         reasons.extend(f"heat_loss_{reason}" for reason in loss.heat_loss.reasons)
     if k is None:
         reasons.extend(f"emitter_{reason}" for reason in emitter.reasons)
-    if fit is None or loss.g_w is None or k is None:
+    elif flow is None or flow <= 0.0:
+        reasons.append("emitter_no_flow")
+    if fit is None or loss.g_w is None or k is None or flow is None or flow <= 0.0:
         return Learned(
             now,
             tuple(days),
@@ -709,17 +794,24 @@ def learn(
             measured,
             target_c=comfort_c,
         )
-    k_s = supply_figure(k, flow)
+    k_s = effective_emitter(k, flow)
     calibration = calibrate(loss, days, k_s, q_full_w, comfort_c)
-    params = CurveParams(
+    g0 = loss.g0_w if loss.g0_w is not None else loss.g_w
+    g = g0 if context.use_sun else loss.g_w
+    params = HouseCurveParams(
         h_w_per_k=fit.slope,
-        g_w=loss.g_w,
-        sun_w_per_wm2=loss.sun_w_per_wm2,
+        g_w=g,
         k_w_per_k=k,
+        flow_lpm=flow,
         c_full_k=calibration.c_full_k,
         c_cycle_k=calibration.c_cycle_k,
         q_full_w=q_full_w,
+        sun_w_per_wm2=loss.sun_w_per_wm2,
+        use_sun=context.use_sun,
     )
+    issue = params_issue(params)
+    if issue is not None:
+        reasons.append("params_out_of_range")
     controllers = {day.source for day in days if day.excluded is None}
     data: ParamSource = "fit_ovenbird" if controllers == {"ovenbird"} else "fit_other_controller"
     sources |= {
@@ -735,7 +827,7 @@ def learn(
     half_g = loss.g_half_w or 0.0
     bands: dict[str, Band | None] = {
         "h": (fit.slope - half_h, fit.slope + half_h),
-        "g": (loss.g_w - half_g, loss.g_w + half_g),
+        "g": (g - half_g, g + half_g),
         "sun": loss.sun_band,
         "c_cycle": calibration.c_cycle_band,
     }
@@ -757,8 +849,10 @@ def learn(
         tuple(reasons),
         band_at(fit, comfort_c, DESIGN_OUTSIDE_C, k_s, calibration.c_full_half_k),
         measured,
-        tuple(backtest(days, params, context, flow, now)),
+        () if issue is not None else tuple(backtest(days, params, context, now)),
         comfort_c,
+        g0,
+        loss.g_w,
     )
 
 

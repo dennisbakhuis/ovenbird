@@ -4,7 +4,8 @@ The hours run on whole hours from :data:`PAST_H` hours before now to ``hours`` a
 Every value comes from the core functions the controller uses: the forecast bias and the
 forecast-effective outside temperature (:func:`ovenbird_core.control.forecast.forecast_bias`,
 :func:`~ovenbird_core.control.forecast.effective_outside`) and the house curve
-(:func:`ovenbird.housecurve.formula.house_curve`).
+(:func:`ovenbird_core.control.housecurve.house_curve`, through
+:meth:`ovenbird.housecurve.learner.CurveContext.evaluate`).
 
 - Past hours use the measured hourly outside temperature.
 - For a coming hour the measured value is not known yet; the bias-corrected forecast of
@@ -37,9 +38,8 @@ from ovenbird.control.forecastread import (
     load_measured_hours,
 )
 from ovenbird.history.query import query_series
-from ovenbird.housecurve.formula import CurveParams, house_curve
 from ovenbird.housecurve.learner import CurveContext
-from ovenbird.housecurve.payload import num
+from ovenbird.housecurve.payload import at_flow, num
 from ovenbird.insight.daily import SETPOINT
 from ovenbird_core.control.config import ForecastLeadConfig
 from ovenbird_core.control.forecast import (
@@ -48,6 +48,7 @@ from ovenbird_core.control.forecast import (
     forecast_at,
     forecast_bias,
 )
+from ovenbird_core.control.housecurve import HouseCurveParams
 
 type ForecastSource = Literal["forecast", "stale", "missing"]
 
@@ -77,11 +78,11 @@ class ForecastInputs:
         The room PI's correction now.
     outside_now_c
         The controller's filtered outside temperature now.
-    flow_w_per_k
-        The loop's heat per K of spread now.
+    flow_lpm
+        The flow the controller uses now, l/min (``None``: the calibration flow).
     """
 
-    params: CurveParams | None
+    params: HouseCurveParams | None
     params_source: str | None
     context: CurveContext
     lead: ForecastLeadConfig
@@ -89,7 +90,7 @@ class ForecastInputs:
     target_c: float
     room_pi_k: float
     outside_now_c: float | None
-    flow_w_per_k: float | None
+    flow_lpm: float | None
 
 
 def _source(window: ForecastWindow, now_ts: float) -> ForecastSource:
@@ -194,6 +195,7 @@ def _effective(
         max_age_s=lead.max_age_s,
         measured_hours=tuple(expected.items()),
         bias_window_h=lead.bias_window_h,
+        max_bias_k=lead.max_bias_k,
     )
     return result.value_c
 
@@ -256,24 +258,17 @@ def _hour(
     }
     if outside is None:
         return body
-    limits = context.limits(outside)
+    low, high = context.safety(outside)
     configured = context.configured(outside)
     water = configured
-    if inputs.params is not None:
-        value = house_curve(
-            inputs.params,
-            inputs.target_c,
-            outside,
-            sun_wm2,
-            limits,
-            flow_w_per_k=inputs.flow_w_per_k,
-            use_sun=context.use_sun,
-        )
+    params = at_flow(inputs.params, inputs.flow_lpm)
+    if params is not None:
+        value = context.evaluate(params, inputs.target_c, outside, sun_wm2)
         water = value.water_c
         body["q_w"] = num(value.q_w, 0)
         body["house_curve_c"] = num(water, 2)
         body["correction_k"] = num(water - configured, 2)
-    expected_setpoint = min(max(water + inputs.room_pi_k, limits.low_c), limits.high_c)
+    expected_setpoint = min(max(water + inputs.room_pi_k, low), high)
     body["configured_curve_c"] = num(configured, 2)
     body["expected_setpoint_c"] = num(expected_setpoint, 2)
     return body

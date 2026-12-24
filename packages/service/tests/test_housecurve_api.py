@@ -23,7 +23,6 @@ from ovenbird.history import open_history
 from ovenbird.history.forecast import ForecastRow, write_forecast
 from ovenbird.housecurve.days import Exclusion, HouseDay
 from ovenbird.housecurve.forecast import ForecastInputs, forecast_payload
-from ovenbird.housecurve.formula import CurveParams
 from ovenbird.housecurve.learner import CurveContext, Learned, learn
 from ovenbird.housecurve.service import HouseCurve, HouseCurveRefusedError
 from ovenbird.insight.daily import DayFigures, HeatingHour, LocalDay
@@ -31,6 +30,7 @@ from ovenbird.runtime import Runtime
 from ovenbird.service import build_control
 from ovenbird.testing import FakeClock
 from ovenbird_core.control.config import ForecastLeadConfig
+from ovenbird_core.control.housecurve import HouseCurveParams, effective_emitter
 
 PASSWORD = "pw-123"
 READ = "r" * 40
@@ -38,11 +38,19 @@ WRITE = {"Content-Type": "application/json", "X-Ovenbird-Request": "1"}
 BASE = "/api/v1"
 H, G0, SUN, K = 360.0, 500.0, 9.0, 730.0
 FLOW_LPM = 24.0
-FLOW = FLOW_LPM * 0.996 * 4180 / 60
-K_S = K / (1 + K / (2 * FLOW))
+K_S = effective_emitter(K, FLOW_LPM)
 COMFORT = 21.0
 CONTEXT = CurveContext(lambda outside: 34.0 - 0.6 * outside, lambda _outside: (20.0, 55.0))
-PARAMS = CurveParams(H, G0, SUN, K, 0.55, 2.6, 4000.0)
+PARAMS = HouseCurveParams(
+    h_w_per_k=H,
+    g_w=G0,
+    k_w_per_k=K,
+    flow_lpm=FLOW_LPM,
+    c_full_k=0.55,
+    c_cycle_k=2.6,
+    q_full_w=4000.0,
+    sun_w_per_wm2=SUN,
+)
 
 
 def learned_at(now: float, *, credible: bool = True, seed: int = 3) -> Learned:
@@ -307,7 +315,7 @@ def test_approve_writes_a_configuration_version(rig: Rig) -> None:
     assert before is None or after.version > before.version
     assert body["active"]["candidate_id"] == stored.id
     settings = rig.manager.settings
-    assert settings.control_house_curve_h_w_per_k == stored.params["h_w_per_k"]  # type: ignore[attr-defined]
+    assert settings.control_house_curve_h_w_per_k == stored.params["h_w_per_k"]
 
 
 @dataclass
@@ -400,6 +408,29 @@ def test_approve_writes_the_parameters_with_flow_and_id(
     assert approved.id == stored.id
 
 
+@pytest.mark.parametrize(("use_sun", "field_name"), [(False, "g_mean_sun_w"), (True, "g0_w")])
+def test_the_free_heat_written_matches_the_sun_switch(
+    fake: tuple[HouseCurve, FakeManager],
+    monkeypatch: pytest.MonkeyPatch,
+    use_sun: bool,
+    field_name: str,
+) -> None:
+    """``G0`` is written while the sun feeds forward, ``G0`` plus the mean sun otherwise."""
+    monkeypatch.setattr("ovenbird.housecurve.service.SUN_LOCKED", False)
+    house_curve, manager = fake
+    manager.settings.values["control_house_curve_use_sun"] = use_sun
+    stored = house_curve.propose(learned_at(house_curve.clock().wall.timestamp()))
+    assert stored is not None
+    assert stored.params["g0_w"] < stored.params["g_mean_sun_w"]
+    house_curve.approve(stored.id, Actor("admin"))
+    (applied,) = manager.applies
+    assert applied["changes"]["control_house_curve_g_w"] == stored.params[field_name]
+    active, _ = house_curve.active()
+    assert active is not None
+    assert active.use_sun is use_sun
+    assert active.g_w == stored.params[field_name]
+
+
 def test_rollback_writes_the_previous_parameters(fake: tuple[HouseCurve, FakeManager]) -> None:
     """A rollback writes the parameters approved before and rejects the current ones."""
     house_curve, manager = fake
@@ -449,7 +480,7 @@ def write_issue(path: Path, issued: float, start: float, hours: int) -> None:
         conn.close()
 
 
-def inputs(params: CurveParams | None = PARAMS) -> ForecastInputs:
+def inputs(params: HouseCurveParams | None = PARAMS) -> ForecastInputs:
     """Return forecast inputs with the lead on."""
     return ForecastInputs(
         params=params,
@@ -460,7 +491,7 @@ def inputs(params: CurveParams | None = PARAMS) -> ForecastInputs:
         target_c=COMFORT,
         room_pi_k=0.0,
         outside_now_c=5.0,
-        flow_w_per_k=FLOW,
+        flow_lpm=FLOW_LPM,
     )
 
 

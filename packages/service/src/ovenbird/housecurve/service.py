@@ -13,7 +13,14 @@ superseded). Nothing changes control: approving a candidate writes its parameter
 ``base_version`` checked, audited as ``house_curve_approve``); a rollback writes the
 previously approved parameters back the same way (``house_curve_rollback``). Both hold
 one lock with the candidate store, so an approval, a rollback and a new candidate never
-interleave (compare-and-set on the candidate id and status).
+interleave (compare-and-set on the candidate id and status). The free heat written is the
+one that matches the sun switch in effect (:func:`~ovenbird.housecurve.payload.free_heat`):
+``G0`` while the sun feeds forward, else ``G0`` plus the mean sun, so the controller never
+counts the sun twice.
+
+The ``control_house_curve_*`` parameters are ordinary advanced settings: an admin may also
+edit them in Settings (expert view) or through ``POST config/apply``; the approval is the
+guided path that fills them from a candidate.
 
 ``notify_house_curve_proposal`` (off by default) sends "new house curve proposed" through
 the notifier when a pending candidate becomes credible.
@@ -33,14 +40,21 @@ from zoneinfo import ZoneInfo
 
 from ovenbird.clock import Clock, Sleep, iso_from_unix
 from ovenbird.config import Settings
+from ovenbird.config.validation.housecurve import SUN_LOCKED
 from ovenbird.configstore import Actor, ConfigManager, ConfigRefusedError
-from ovenbird.housecurve.formula import DEFAULT_MAX_DEVIATION_K, DEFAULT_Q_FULL_W, CurveParams
-from ovenbird.housecurve.learner import CurveContext, Learned, compute
+from ovenbird.housecurve.learner import (
+    DEFAULT_MAX_DEVIATION_K,
+    DEFAULT_Q_FULL_W,
+    CurveContext,
+    Learned,
+    compute,
+)
 from ovenbird.housecurve.payload import (
     FLOW_FIELD,
     PARAM_FIELDS,
     SETTING_PREFIX,
     candidate_row,
+    free_heat,
     params_json,
     params_of,
     settings_values,
@@ -51,6 +65,7 @@ from ovenbird.housecurve.store import (
     CandidateStore,
     new_id,
 )
+from ovenbird_core.control.housecurve import HouseCurveParams
 
 LOGGER = logging.getLogger("ovenbird.housecurve")
 NIGHTLY_HOUR: Final = 3
@@ -86,6 +101,11 @@ def setting(settings: Settings, name: str, default: Any) -> Any:
     return default if value is None else value
 
 
+def sun_on(settings: Settings) -> bool:
+    """Whether the controller subtracts the forecast sun (never while the sun is locked)."""
+    return bool(setting(settings, "use_sun", False)) and not SUN_LOCKED
+
+
 def context_of(settings: Settings) -> CurveContext:
     """Return the curve context of the settings: configured curve, clamps, sun switch."""
     config = settings.controller_config()
@@ -100,7 +120,7 @@ def context_of(settings: Settings) -> CurveContext:
         config.base_water,
         bounds,
         float(setting(settings, "max_deviation_k", DEFAULT_MAX_DEVIATION_K)),
-        bool(setting(settings, "use_sun", False)),
+        sun_on(settings),
     )
 
 
@@ -311,10 +331,10 @@ class HouseCurve:
         task.add_done_callback(self._tasks.discard)
         return {"accepted": True, "next_allowed_at": iso_from_unix(now + REFIT_SPACING_S)}
 
-    def active(self) -> tuple[CurveParams | None, dict[str, Any] | None]:
+    def active(self) -> tuple[HouseCurveParams | None, dict[str, Any] | None]:
         """Return the approved parameters from the settings and their ``Params`` body."""
         values = settings_values(self.settings)
-        params = params_of(values)
+        params = params_of(values, use_sun=sun_on(self.settings))
         if params is None:
             return None, None
         candidate_id = values.get("candidate_id")
@@ -329,7 +349,8 @@ class HouseCurve:
         Parameters
         ----------
         values
-            The seven numbers by contract name.
+            The seven numbers by contract name with the calibration flow (a candidate's
+            stored parameters, with ``g0_w`` and ``g_mean_sun_w``).
         candidate_id
             Stored as ``control_house_curve_candidate_id``.
         actor
@@ -348,6 +369,7 @@ class HouseCurve:
                 409, {"detail": "the parameters have no calibration flow", "candidate_id": None}
             )
         changes: dict[str, Any] = {SETTING_PREFIX + name: values[name] for name, _ in PARAM_FIELDS}
+        changes[SETTING_PREFIX + "g_w"] = free_heat(values, sun_on(self.settings))
         changes[SETTING_PREFIX + FLOW_FIELD] = flow
         changes[SETTING_PREFIX + "candidate_id"] = candidate_id
         manager = self.config

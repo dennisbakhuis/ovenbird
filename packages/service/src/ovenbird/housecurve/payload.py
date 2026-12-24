@@ -1,22 +1,23 @@
 """Bodies of ``GET api/v1/insight/house-curve``: parameters, curves, loss, floor, now.
 
-Every water temperature is computed with :func:`ovenbird.housecurve.formula.house_curve`
-(the controller's formula); the curves are drawn at the room target of the latest decision
-(the comfort target before the first one).
+Every water temperature is computed with the controller's
+:func:`ovenbird_core.control.housecurve.house_curve` (through
+:meth:`ovenbird.housecurve.learner.CurveContext.evaluate`, which adds the safety bounds);
+the curves are drawn at the room target of the latest decision (the comfort target before
+the first one) and at the flow the controller uses now.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from ovenbird.clock import iso_from_unix
-from ovenbird.housecurve.formula import CurveParams, house_curve, supply_figure
 from ovenbird.housecurve.learner import CurveContext, Learned, band_at
 from ovenbird.housecurve.store import CandidateRow
-from ovenbird_core import heat_power_w
+from ovenbird_core.control.housecurve import HouseCurveParams, params_issue
 
 type Json = dict[str, Any]
 
@@ -36,6 +37,10 @@ PARAM_FIELDS: Final = (
 """Parameter names (the setting names without :data:`SETTING_PREFIX`) and their digits."""
 FLOW_FIELD: Final = "flow_lpm"
 """The calibration's water flow (l/min), stored and approved with the parameters."""
+G0_FIELD: Final = "g0_w"
+"""A candidate's free heat without sun (the ``g_w`` written while the sun feeds forward)."""
+G_MEAN_SUN_FIELD: Final = "g_mean_sun_w"
+"""A candidate's free heat with the mean sun (the ``g_w`` written while it does not)."""
 
 
 def num(value: float | None, digits: int = 1) -> float | None:
@@ -45,28 +50,69 @@ def num(value: float | None, digits: int = 1) -> float | None:
     return round(value, digits)
 
 
-def params_values(params: CurveParams) -> dict[str, float]:
+def params_values(params: HouseCurveParams) -> dict[str, float]:
     """Return the parameters by contract name, rounded as stored."""
     return {name: round(float(getattr(params, name)), digits) for name, digits in PARAM_FIELDS}
 
 
-def flow_lpm_of(flow_w_per_k: float | None) -> float | None:
-    """Return the water flow (l/min) of a heat per K of spread, ``None`` when unknown."""
-    if flow_w_per_k is None or not math.isfinite(flow_w_per_k) or flow_w_per_k <= 0.0:
+def _given(value: Any) -> float | None:
+    """Return a stored number as a float (``None`` for a missing value or a bool)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return round(flow_w_per_k / heat_power_w(1.0, 0.0, 1.0), 1)
+    return float(value)
 
 
-def params_of(values: Mapping[str, Any]) -> CurveParams | None:
-    """Return the parameters of a stored or settings mapping (``None`` when one is missing)."""
+def params_of(
+    values: Mapping[str, Any], *, use_sun: bool = False, flow_lpm: float | None = None
+) -> HouseCurveParams | None:
+    """Return the controller's parameters of a stored or settings mapping.
+
+    Parameters
+    ----------
+    values
+        The numbers by contract name with the calibration flow (:data:`FLOW_FIELD`); a
+        candidate's ``g_w`` is chosen by :func:`free_heat`.
+    use_sun
+        The sun feeds forward.
+    flow_lpm
+        The flow to evaluate at (``None``: the calibration flow).
+
+    Returns
+    -------
+    HouseCurveParams or None
+        ``None`` when a number or the flow is missing, or the controller would refuse them
+        (:func:`~ovenbird_core.control.housecurve.params_issue`).
+    """
     found: dict[str, float] = {}
+    chosen = {**values, "g_w": free_heat(values, use_sun)}
     for name, _ in PARAM_FIELDS:
-        value = values.get(name)
-        if isinstance(value, bool) or not isinstance(value, int | float):
+        value = _given(chosen.get(name))
+        if value is None:
             return None
-        found[name] = float(value)
-    params = CurveParams(**found)
-    return params if params.valid() else None
+        found[name] = value
+    flow = flow_lpm if flow_lpm is not None else _given(values.get(FLOW_FIELD))
+    if flow is None:
+        return None
+    params = HouseCurveParams(flow_lpm=flow, use_sun=use_sun, **found)
+    return params if params_issue(params) is None else None
+
+
+def at_flow(params: HouseCurveParams | None, flow_lpm: float | None) -> HouseCurveParams | None:
+    """Return ``params`` at another flow (unchanged without one, ``None`` stays ``None``)."""
+    if params is None or flow_lpm is None:
+        return params
+    return replace(params, flow_lpm=flow_lpm)
+
+
+def free_heat(values: Mapping[str, Any], use_sun: bool) -> Any:
+    """Return the ``g_w`` to write for a candidate under the sun switch.
+
+    ``g0_w`` while the sun feeds forward (the controller subtracts the forecast sun
+    itself), else the free heat with the mean sun; a candidate without the two keeps its
+    ``g_w``.
+    """
+    chosen = values.get(G0_FIELD if use_sun else G_MEAN_SUN_FIELD)
+    return values.get("g_w") if chosen is None else chosen
 
 
 def settings_values(settings: object) -> dict[str, Any]:
@@ -145,7 +191,7 @@ def candidate_row(learned: Learned, candidate_id: str) -> CandidateRow | None:
         return None
     fit = learned.loss.fit
     calibration = learned.calibration
-    k_s = supply_figure(params.k_w_per_k, learned.flow_w_per_k)
+    k_s = params.k_s_w_per_k
     half = calibration.c_full_half_k if calibration is not None else 0.0
     bands = (
         [round(band_at(fit, learned.target_c, outside, k_s, half), 2) for outside in OUTSIDE_GRID]
@@ -157,7 +203,9 @@ def candidate_row(learned: Learned, candidate_id: str) -> CandidateRow | None:
         created_at=learned.computed_at,
         params={
             **params_values(params),
-            FLOW_FIELD: flow_lpm_of(learned.flow_w_per_k),
+            FLOW_FIELD: num(params.flow_lpm, 1),
+            G0_FIELD: num(learned.g0_w, 0),
+            G_MEAN_SUN_FIELD: num(learned.g_mean_sun_w, 0),
             "priors": list(learned.priors),
             "sources": dict(learned.sources),
         },
@@ -169,7 +217,7 @@ def candidate_row(learned: Learned, candidate_id: str) -> CandidateRow | None:
             "band_at_minus10_k": num(learned.band_at_minus10_k, 2),
             "reasons": list(learned.reasons),
             "target_c": learned.target_c,
-            "flow_w_per_k": num(learned.flow_w_per_k, 1),
+            "flow_lpm": num(learned.flow_lpm, 1),
             "band_k": bands,
             "measured_range": None
             if learned.measured_range is None
@@ -250,34 +298,29 @@ def now_inputs(record: Mapping[str, Any] | None, comfort_c: float) -> NowInputs:
 
 
 def _water(
-    params: CurveParams | None,
+    params: HouseCurveParams | None,
     target: float,
     outside: float,
     context: CurveContext,
-    flow: float | None,
 ) -> float | None:
     """Return the house curve's water at one outside temperature (``None`` without params).
 
     Parameters
     ----------
     params
-        The parameters.
+        The parameters at the flow to draw at.
     target, outside
         The room target and the outside temperature.
     context
         Configured curve and clamps.
-    flow
-        The loop's heat per K of spread.
     """
     if params is None:
         return None
-    return house_curve(
-        params, target, outside, None, context.limits(outside), flow_w_per_k=flow
-    ).water_c
+    return context.evaluate(params, target, outside, None).water_c
 
 
 def curves_json(
-    active: CurveParams | None,
+    active: HouseCurveParams | None,
     candidate: CandidateRow | None,
     context: CurveContext,
     target_c: float,
@@ -297,12 +340,17 @@ def curves_json(
     target_c
         The room target.
     flow
-        The loop's heat per K of spread now.
+        The flow the controller uses now, l/min (``None``: each one's calibration flow).
     measured_range
         Lowest and highest qualifying daily outside mean.
     """
     grid = list(OUTSIDE_GRID)
-    chosen = params_of(candidate.params) if candidate is not None else None
+    chosen = (
+        params_of(candidate.params, use_sun=context.use_sun, flow_lpm=flow)
+        if candidate is not None
+        else None
+    )
+    shown = at_flow(active, flow)
     body: Json = {
         "outside_c": grid,
         "configured": [num(context.configured(t), 2) for t in grid],
@@ -312,10 +360,10 @@ def curves_json(
         "candidate_high": None,
         "measured_range": None if measured_range is None else list(measured_range),
     }
-    if active is not None:
-        body["active"] = [num(_water(active, target_c, t, context, flow), 2) for t in grid]
+    if shown is not None:
+        body["active"] = [num(_water(shown, target_c, t, context), 2) for t in grid]
     if chosen is not None and candidate is not None:
-        water = [_water(chosen, target_c, t, context, flow) or 0.0 for t in grid]
+        water = [_water(chosen, target_c, t, context) or 0.0 for t in grid]
         band = candidate.summary.get("band_k") or [0.0] * len(grid)
         body["candidate"] = [num(value, 2) for value in water]
         body["candidate_low"] = [num(w - b, 2) for w, b in zip(water, band, strict=False)]
@@ -378,7 +426,7 @@ def loss_json(learned: Learned | None, target_c: float, outside_now: float | Non
     }
 
 
-def floor_json(params: CurveParams | None, priors: Sequence[str], flow: float | None) -> Json:
+def floor_json(params: HouseCurveParams | None, priors: Sequence[str], flow: float | None) -> Json:
     """Return the ``floor`` object: ``K``, ``K_s`` at the flow now and the cycling lift.
 
     Parameters
@@ -388,7 +436,7 @@ def floor_json(params: CurveParams | None, priors: Sequence[str], flow: float | 
     priors
         Their priors.
     flow
-        The loop's heat per K of spread now.
+        The flow the controller uses now, l/min (``None``: the calibration flow).
     """
     if params is None:
         return {
@@ -400,7 +448,8 @@ def floor_json(params: CurveParams | None, priors: Sequence[str], flow: float | 
             "priors": list(priors),
             "table": [],
         }
-    k_s = supply_figure(params.k_w_per_k, flow)
+    shown = at_flow(params, flow) or params
+    k_s = shown.k_s_w_per_k
     rows = []
     heat = 0.0
     while heat <= FLOOR_HEAT_MAX_W:
@@ -425,7 +474,7 @@ def floor_json(params: CurveParams | None, priors: Sequence[str], flow: float | 
 
 
 def now_json(
-    params: CurveParams | None,
+    params: HouseCurveParams | None,
     inputs: NowInputs,
     context: CurveContext,
     flow: float | None,
@@ -441,7 +490,7 @@ def now_json(
     context
         Configured curve and clamps.
     flow
-        The loop's heat per K of spread now.
+        The flow the controller uses now, l/min (``None``: the calibration flow).
     """
     outside = inputs.outside_effective_c
     body: Json = {
@@ -459,17 +508,10 @@ def now_json(
         "room_pi_k": num(inputs.room_pi_k, 2),
         "setpoint_c": num(inputs.setpoint_c, 1),
     }
-    if params is None or outside is None:
+    shown = at_flow(params, flow)
+    if shown is None or outside is None:
         return body
-    value = house_curve(
-        params,
-        inputs.target_c,
-        outside,
-        inputs.sun_wm2,
-        context.limits(outside),
-        flow_w_per_k=flow,
-        use_sun=context.use_sun,
-    )
+    value = context.evaluate(shown, inputs.target_c, outside, inputs.sun_wm2)
     body |= {
         "q_w": num(value.q_w, 0),
         "floor_k": num(value.floor_k, 2),

@@ -32,7 +32,6 @@ from ovenbird.clock import iso_from_unix
 from ovenbird.config import Settings
 from ovenbird.control.loop import ControlLoop
 from ovenbird.housecurve.forecast import MAX_HOURS, ForecastInputs, forecast_payload
-from ovenbird.housecurve.formula import CurveParams
 from ovenbird.housecurve.payload import (
     candidate_json,
     curves_json,
@@ -43,10 +42,11 @@ from ovenbird.housecurve.payload import (
     params_json,
     params_of,
 )
-from ovenbird.housecurve.service import HouseCurve, HouseCurveRefusedError, setting
+from ovenbird.housecurve.service import HouseCurve, HouseCurveRefusedError, setting, sun_on
 from ovenbird.payloads import Json
 from ovenbird.runtime import Runtime
-from ovenbird_core import HeishaSignal, heat_power_w
+from ovenbird_core import HeishaSignal
+from ovenbird_core.control.housecurve import HouseCurveParams
 from ovenbird_core.control.observe import as_number
 
 MAX_CANDIDATE_ID = 64
@@ -79,14 +79,25 @@ class HouseCurveDeps:
 
 
 def _flow(deps: HouseCurveDeps) -> float | None:
-    """Return the loop's heat per K of spread at the fresh flow now, else the learner's."""
+    """Return the flow the house curve is drawn at, l/min (``None``: the calibration flow).
+
+    The flow the controller's latest decision used (``house_curve_flow_lpm``: filtered and
+    clamped to the calibrated range); without one the fresh ``Pump_Flow`` clamped the same
+    way (:meth:`~ovenbird_core.control.config.HouseCurveConfig.flow_in_use`), else the
+    learner's mean flow.
+    """
+    record = _record(deps)
+    state = record.get("controller_state") if record is not None else None
+    recorded = as_number(state.get("house_curve_flow_lpm")) if isinstance(state, dict) else None
+    if recorded is not None and recorded > 0.0:
+        return recorded
     now = deps.runtime.clock()
     view = deps.runtime.store.view(HeishaSignal.PUMP_FLOW.value, now)
     flow = as_number(view.value) if view is not None and view.fresh else None
     if flow is not None and flow > 0.0:
-        return heat_power_w(flow, 0.0, 1.0)
+        return deps.house_curve.settings.house_curve_config().flow_in_use(flow)[0]
     learned = deps.house_curve.latest
-    return learned.flow_w_per_k if learned is not None else None
+    return learned.flow_lpm if learned is not None else None
 
 
 def _record(deps: HouseCurveDeps) -> dict[str, Any] | None:
@@ -96,7 +107,7 @@ def _record(deps: HouseCurveDeps) -> dict[str, Any] | None:
     return record if isinstance(record, dict) else None
 
 
-def _shown(deps: HouseCurveDeps) -> tuple[CurveParams | None, str | None, list[str]]:
+def _shown(deps: HouseCurveDeps) -> tuple[HouseCurveParams | None, str | None, list[str]]:
     """Return the parameters shown (approved, else the pending candidate) and their priors."""
     hc = deps.house_curve
     active, body = hc.active()
@@ -104,7 +115,8 @@ def _shown(deps: HouseCurveDeps) -> tuple[CurveParams | None, str | None, list[s
         return active, "active", list(body.get("priors", []))
     pending = hc.store.pending()
     if pending is not None:
-        return params_of(pending.params), "candidate", list(pending.params.get("priors", []))
+        params = params_of(pending.params, use_sun=sun_on(hc.settings))
+        return params, "candidate", list(pending.params.get("priors", []))
     return None, None, []
 
 
@@ -206,7 +218,7 @@ async def forecast_get(
         target_c=inputs.target_c,
         room_pi_k=inputs.room_pi_k or 0.0,
         outside_now_c=inputs.outside_measured_c,
-        flow_w_per_k=_flow(deps),
+        flow_lpm=_flow(deps),
     )
     return await asyncio.to_thread(
         forecast_payload, settings.history_path, deps.runtime.clock().wall, hours, body

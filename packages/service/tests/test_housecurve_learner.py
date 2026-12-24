@@ -10,7 +10,6 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from ovenbird.housecurve.days import DaySource, Exclusion, HouseDay
-from ovenbird.housecurve.formula import CurveLimits, CurveParams, house_curve, supply_figure
 from ovenbird.housecurve.learner import (
     PRIOR_C_CYCLE_K,
     PRIOR_C_FULL_K,
@@ -20,11 +19,12 @@ from ovenbird.housecurve.learner import (
     learn,
 )
 from ovenbird.insight.daily import DayFigures, HeatingHour, LocalDay
+from ovenbird_core.control.housecurve import HouseCurveParams, effective_emitter, flow_capacity
 
 H, G0, SUN, K, C_FULL, C_CYCLE, Q_FULL = 360.0, 500.0, 9.0, 730.0, 0.55, 2.6, 4000.0
 FLOW_LPM = 24.0
-FLOW = FLOW_LPM * 0.996 * 4180 / 60
-K_S = K / (1 + K / (2 * FLOW))
+FLOW = flow_capacity(FLOW_LPM)
+K_S = effective_emitter(K, FLOW_LPM)
 COMFORT = 21.8
 START = datetime(2026, 10, 1, tzinfo=UTC)
 CONTEXT = CurveContext(lambda outside: 34.0 - 0.6 * outside, lambda _outside: (20.0, 55.0))
@@ -98,7 +98,9 @@ def test_the_learner_recovers_the_house() -> None:
     assert learned.sources["h"] == "fit_other_controller"
     assert learned.sources["c_cycle"] == "fit_other_controller"
     assert learned.sources["q_full"] == "prior"
-    assert learned.flow_w_per_k == pytest.approx(FLOW, rel=0.02)
+    assert learned.flow_lpm == pytest.approx(FLOW_LPM, rel=0.02)
+    assert params.flow_lpm == learned.flow_lpm
+    assert params.k_s_w_per_k == pytest.approx(K_S, rel=0.05)
     assert learned.band_at_minus10_k is not None
     assert learned.band_at_minus10_k < 3.0
     assert learned.measured_range is not None
@@ -222,11 +224,77 @@ def test_the_lifts_calibrate_on_the_modelled_heat() -> None:
     assert scaled.calibration.days == plain.calibration.days
 
 
+PARAMS = HouseCurveParams(
+    h_w_per_k=H,
+    g_w=G0,
+    k_w_per_k=K,
+    flow_lpm=FLOW_LPM,
+    c_full_k=C_FULL,
+    c_cycle_k=C_CYCLE,
+    q_full_w=Q_FULL,
+    sun_w_per_wm2=SUN,
+)
+
+
 def test_the_curve_is_clamped_to_the_configured_curve() -> None:
     """The house curve stays within ``max_deviation_k`` of the configured curve."""
-    params = CurveParams(H, G0, SUN, K, C_FULL, C_CYCLE, Q_FULL)
-    limits = CurveLimits(25.0, 3.0, 20.0, 55.0)
-    value = house_curve(params, 21.0, -10.0, None, limits, flow_w_per_k=FLOW)
+    context = CurveContext(lambda _outside: 25.0, lambda _outside: (20.0, 55.0), 3.0)
+    value = context.evaluate(PARAMS, 21.0, -10.0, None)
     assert value.water_c == pytest.approx(28.0)
     assert value.clamp == "deviation_high"
-    assert value.k_s_w_per_k == pytest.approx(supply_figure(K, FLOW))
+    assert value.k_s_w_per_k == pytest.approx(K_S)
+
+
+def test_the_curve_is_the_controllers_curve_within_the_safety_bounds() -> None:
+    """The service's curve is the core house curve, then the safety bounds."""
+    context = CurveContext(lambda _outside: 40.0, lambda _outside: (20.0, 38.0), 3.0)
+    value = context.evaluate(PARAMS, 21.0, -10.0, None)
+    assert value.result.value_c == pytest.approx(min(value.result.water_c, 43.0))
+    assert value.water_c == pytest.approx(38.0)
+    assert value.clamp == "safety_high"
+
+
+def test_without_the_sun_feed_forward_the_mean_sun_is_in_g() -> None:
+    """With the sun off ``g_w`` holds the mean sun; with it on ``g_w`` is ``G0``."""
+    days, hours, now = synthetic()
+    off = run(days, hours, now)
+    sunny = replace(CONTEXT, use_sun=True)
+    on = learn(days, hours, timezone="UTC", comfort_c=COMFORT, context=sunny, now=now)
+    assert off.params is not None
+    assert on.params is not None
+    assert off.g0_w is not None
+    assert off.g_mean_sun_w is not None
+    assert off.loss.mean_sun_wm2 is not None
+    assert off.params.g_w == pytest.approx(off.g_mean_sun_w)
+    assert off.g_mean_sun_w == pytest.approx(
+        off.g0_w + off.params.sun_w_per_wm2 * off.loss.mean_sun_wm2
+    )
+    assert on.params.g_w == pytest.approx(off.g0_w)
+    assert on.params.use_sun
+    assert not off.params.use_sun
+
+
+def test_the_sun_is_never_counted_twice() -> None:
+    """At the mean sun the curve with the sun on equals the curve with it off."""
+    days, hours, now = synthetic()
+    off = run(days, hours, now)
+    sunny = replace(CONTEXT, use_sun=True)
+    on = learn(days, hours, timezone="UTC", comfort_c=COMFORT, context=sunny, now=now)
+    assert off.params is not None
+    assert on.params is not None
+    mean_sun = off.loss.mean_sun_wm2
+    assert mean_sun is not None
+    without = CONTEXT.evaluate(off.params, 21.0, 0.0, mean_sun)
+    with_sun = sunny.evaluate(on.params, 21.0, 0.0, mean_sun)
+    assert with_sun.q_w == pytest.approx(without.q_w)
+    assert with_sun.result.sun_w == pytest.approx(on.params.sun_w_per_wm2 * mean_sun)
+    assert without.result.sun_w == 0.0
+
+
+def test_without_a_flow_no_candidate_is_made() -> None:
+    """Run hours without a flow give no parameters (the controller needs the flow)."""
+    days, hours, now = synthetic()
+    dry = [replace(hour, flow_l_min=None) for hour in hours]
+    learned = run(days, dry, now)
+    assert learned.params is None
+    assert "emitter_no_flow" in learned.reasons
