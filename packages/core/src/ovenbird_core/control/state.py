@@ -195,6 +195,12 @@ class OvenbirdState:
     uncontrolled_resets
         The configured mode was ``shadow`` or ``off`` during that gap: the go-live resets
         the integrator whatever the gap's length.
+    house_flow_lpm, house_flow_at
+        The house curve's live flow (``Pump_Flow`` filtered over compressor runs) and when
+        it last took a sample (``None`` while the house curve is ``off`` or none was seen).
+    house_target_c, house_target_at
+        The rate-limited room target the house curve follows and the controlled tick it
+        was set at (``None`` while the house curve is ``off``).
     """
 
     setpoint: int | None = None
@@ -253,6 +259,10 @@ class OvenbirdState:
     schedule_sig: int | None = None
     uncontrolled_since: float | None = None
     uncontrolled_resets: bool = False
+    house_flow_lpm: float | None = None
+    house_flow_at: float | None = None
+    house_target_c: float | None = None
+    house_target_at: float | None = None
 
     @property
     def stove_active(self) -> bool:
@@ -287,7 +297,8 @@ class OvenbirdState:
         entries only once its slow mean has a value,
         and the pump power entries only once one of them left its default
         (``power_verified`` only during an episode of ovenbird's), the time schedule's
-        only with a schedule, and the gap in control only while ovenbird does not control,
+        only with a schedule, the gap in control only while ovenbird does not control, and
+        the house curve's live flow and target only while it tracks them,
         so a configuration without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
@@ -362,5 +373,12 @@ class OvenbirdState:
             flat |= {
                 "uncontrolled_since": self.uncontrolled_since,
                 "uncontrolled_resets": self.uncontrolled_resets,
+            }
+        if self.house_flow_lpm is not None or self.house_target_c is not None:
+            flat |= {
+                "house_flow_lpm": self.house_flow_lpm,
+                "house_flow_at": self.house_flow_at,
+                "house_target_c": self.house_target_c,
+                "house_target_at": self.house_target_at,
             }
         return flat

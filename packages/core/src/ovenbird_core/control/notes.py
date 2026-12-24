@@ -432,6 +432,9 @@ class NoteInputs:
         ovenbird does not control and the room PI is active: its integral holds.
     reset_from_k
         The integral the go-live reset to 0, in K (``None``: no reset this tick).
+    house_outside_c
+        The outside temperature the house curve used while it gives ``curve_sp``, in °C
+        (``None``: the configured curve).
     """
 
     curve_sp: float
@@ -467,6 +470,7 @@ class NoteInputs:
     quiet_defrost: int | None = None
     not_in_control: bool = False
     reset_from_k: float | None = None
+    house_outside_c: float | None = None
 
 
 def decision_note(note: NoteInputs) -> str:
@@ -491,6 +495,8 @@ def _curve_text(note: NoteInputs) -> str:
     """Return the curve as the lead sentence names it (or the fixed setpoint)."""
     if note.fixed:
         return f"the fixed {note.curve_sp:.1f} °C (weather-dependent control off)"
+    if note.house_outside_c is not None:
+        return f"the house curve's {note.curve_sp:.1f} °C at {note.house_outside_c:.1f} °C outside"
     return f"the curve's {note.curve_sp:.1f} °C at {note.outside_f:.1f} °C outside"
 
 

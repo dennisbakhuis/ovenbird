@@ -3,6 +3,8 @@
 from ovenbird_core.control.config import (
     CyclingConfig,
     ForecastLeadConfig,
+    HouseCurveConfig,
+    HouseCurveMode,
     OutsideSource,
     OvenbirdConfig,
     PowerConfig,
@@ -107,6 +109,8 @@ __all__ = [
     "EmitterType",
     "ForecastLeadConfig",
     "HeatingCurve",
+    "HouseCurveConfig",
+    "HouseCurveMode",
     "InputRef",
     "IntentKind",
     "JsonDict",

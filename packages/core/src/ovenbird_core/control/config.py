@@ -53,6 +53,18 @@ from zoneinfo import ZoneInfo
 
 from ovenbird_core.catalogue import HeishaSignal
 from ovenbird_core.control.curve import HeatingCurve
+from ovenbird_core.control.housecurve import (
+    C_RANGE_K,
+    FLOW_RANGE_LPM,
+    G_RANGE_W,
+    H_RANGE_W_PER_K,
+    K_RANGE_W_PER_K,
+    Q_FULL_RANGE_W,
+    SUN_RANGE_W_PER_WM2,
+    FlowSource,
+    HouseCurveMode,
+    HouseCurveParams,
+)
 from ovenbird_core.control.power import POWER_MAX_DWELL_S, PowerConfig, PowerMode
 from ovenbird_core.control.safety import (
     ABSOLUTE_MAX_SUPPLY_C,
@@ -118,6 +130,8 @@ __all__ = [
     "TCAP_RELAXED_HZ",
     "CyclingConfig",
     "ForecastLeadConfig",
+    "HouseCurveConfig",
+    "HouseCurveMode",
     "OvenbirdConfig",
     "PowerConfig",
     "PowerMode",
@@ -960,6 +974,204 @@ class ForecastLeadConfig:
         check_settings(self)
 
 
+@dataclass(frozen=True, slots=True)
+class HouseCurveConfig:
+    """The house curve (off by default; see :mod:`ovenbird_core.control.housecurve`).
+
+    The parameters are the approved ones: written by the approval (and its rollback)
+    through the normal configuration path. The settings are described on the fields.
+    """
+
+    mode: HouseCurveMode = setting(
+        HouseCurveMode.OFF,
+        doc=(
+            "``off`` (default): nothing is computed; ``advise``: the house curve is "
+            "computed and recorded with every decision, without any effect; ``on``: it "
+            "replaces the heating curve's value while its approved parameters are valid."
+        ),
+    )
+    h_w_per_k: float | None = setting(
+        None,
+        ge=H_RANGE_W_PER_K[0],
+        le=H_RANGE_W_PER_K[1],
+        unit="W/K",
+        doc="Approved heat loss per kelvin between the room target and the outside.",
+    )
+    g_w: float | None = setting(
+        None,
+        ge=G_RANGE_W[0],
+        le=G_RANGE_W[1],
+        unit="W",
+        doc="Approved free gains (heat the house gets without the heating).",
+    )
+    sun_w_per_wm2: float | None = setting(
+        None,
+        ge=SUN_RANGE_W_PER_WM2[0],
+        le=SUN_RANGE_W_PER_WM2[1],
+        unit="m²",
+        doc=(
+            "Approved gain of the sun: W per W/m² of irradiance, an effective window area "
+            "(used only with the sun switched on)."
+        ),
+    )
+    k_w_per_k: float | None = setting(
+        None,
+        ge=K_RANGE_W_PER_K[0],
+        le=K_RANGE_W_PER_K[1],
+        unit="W/K",
+        doc="Approved emitter of the floor (W per K of mean water above the room).",
+    )
+    flow_lpm: float | None = setting(
+        None,
+        ge=FLOW_RANGE_LPM[0],
+        le=FLOW_RANGE_LPM[1],
+        unit="l/min",
+        doc=(
+            "The calibration's water flow: the emitter's temperature drop uses it until a "
+            "live flow was seen during a compressor run."
+        ),
+    )
+    flow_min_lpm: float = setting(
+        10.0,
+        ge=FLOW_RANGE_LPM[0],
+        le=FLOW_RANGE_LPM[1],
+        unit="l/min",
+        doc="Lowest live flow the emitter's temperature drop uses (the calibrated range).",
+    )
+    flow_max_lpm: float = setting(
+        40.0,
+        ge=FLOW_RANGE_LPM[0],
+        le=FLOW_RANGE_LPM[1],
+        unit="l/min",
+        doc="Highest live flow the emitter's temperature drop uses (the calibrated range).",
+    )
+    c_full_k: float | None = setting(
+        None,
+        ge=C_RANGE_K[0],
+        le=C_RANGE_K[1],
+        unit="K",
+        doc="Approved cycling calibration at and above the full-load heat.",
+    )
+    c_cycle_k: float | None = setting(
+        None,
+        ge=C_RANGE_K[0],
+        le=C_RANGE_K[1],
+        unit="K",
+        doc="Approved extra cycling calibration at no load (linear to 0 at the full load).",
+    )
+    q_full_w: float = setting(
+        4000.0,
+        ge=Q_FULL_RANGE_W[0],
+        le=Q_FULL_RANGE_W[1],
+        unit="W",
+        doc="Heat from which the pump no longer cycles (the cycling calibration's hinge).",
+    )
+    candidate_id: str | None = setting(
+        None, doc="The approved candidate the parameters came from (informational)."
+    )
+    max_deviation_k: float = setting(
+        3.0,
+        ge=0.0,
+        le=10.0,
+        unit="K",
+        doc="Largest distance of the house curve from the configured heating curve.",
+    )
+    integral_limit_k: float = setting(
+        1.5,
+        ge=0.0,
+        le=5.0,
+        unit="K",
+        doc=(
+            "Clamp of the room feedback's integrator while the house curve drives the "
+            "water (instead of the feedback's own; at most the feedback clamp)."
+        ),
+    )
+    target_rate_k_per_h: float = setting(
+        1.0,
+        ge=0.1,
+        le=10.0,
+        unit="K/h",
+        doc=(
+            "How fast the room target the house curve follows may change: a target step "
+            "reaches the house curve at this rate (the room feedback answers it at once)."
+        ),
+    )
+    use_sun: bool = setting(
+        False,
+        doc="Take the forecast sun's gain off the heat loss (locked until evaluated).",
+    )
+
+    def __post_init__(self) -> None:
+        """Validate the mode, the ranges and the flow range's order."""
+        object.__setattr__(self, "mode", HouseCurveMode(self.mode))
+        check_settings(self)
+        _check(
+            self.flow_min_lpm <= self.flow_max_lpm,
+            "the house curve's lowest flow must not exceed its highest",
+        )
+
+    def _required(self) -> tuple[float | None, ...]:
+        """Return the parameters every house curve needs (the sun's only with ``use_sun``)."""
+        values = (
+            self.h_w_per_k,
+            self.g_w,
+            self.k_w_per_k,
+            self.flow_lpm,
+            self.c_full_k,
+            self.c_cycle_k,
+        )
+        return (*values, self.sun_w_per_wm2) if self.use_sun else values
+
+    @property
+    def partial(self) -> bool:
+        """Whether some, but not all, of the needed parameters are set."""
+        given = [value is not None for value in self._required()]
+        return any(given) and not all(given)
+
+    def flow_in_use(self, live_lpm: float | None) -> tuple[float | None, FlowSource | None]:
+        """Return the flow the emitter's temperature drop uses, and where it came from.
+
+        The live flow clamped to ``[flow_min_lpm, flow_max_lpm]``, else the calibration's
+        reference flow (``None`` without one).
+        """
+        if live_lpm is not None:
+            return min(max(live_lpm, self.flow_min_lpm), self.flow_max_lpm), FlowSource.LIVE
+        if self.flow_lpm is None:
+            return None, None
+        return self.flow_lpm, FlowSource.REFERENCE
+
+    def params(self, flow_lpm: float | None = None) -> HouseCurveParams | None:
+        """Return the approved parameters at a flow, ``None`` while a needed one is not set.
+
+        Parameters
+        ----------
+        flow_lpm
+            The flow to use (``None``: the calibration's reference flow).
+        """
+        h, g, k, c_full, c_cycle = (
+            self.h_w_per_k,
+            self.g_w,
+            self.k_w_per_k,
+            self.c_full_k,
+            self.c_cycle_k,
+        )
+        if h is None or g is None or k is None or c_full is None or c_cycle is None:
+            return None
+        if self.flow_lpm is None or (self.use_sun and self.sun_w_per_wm2 is None):
+            return None
+        return HouseCurveParams(
+            h_w_per_k=h,
+            g_w=g,
+            k_w_per_k=k,
+            flow_lpm=self.flow_lpm if flow_lpm is None else flow_lpm,
+            c_full_k=c_full,
+            c_cycle_k=c_cycle,
+            q_full_w=self.q_full_w,
+            sun_w_per_wm2=self.sun_w_per_wm2 or 0.0,
+            use_sun=self.use_sun,
+        )
+
+
 def default_curve(emitter: EmitterType) -> HeatingCurve:
     """Return the preset heating curve for ``emitter``.
 
@@ -1112,7 +1324,9 @@ class OvenbirdConfig:
         Optional weekly time schedule (room target, quiet level, pump power, feature
         switches); ``None`` disables it.
     forecast_lead
-        The forecast-effective outside temperature (recorded only, off by default).
+        The forecast-effective outside temperature (off by default).
+    house_curve
+        The house curve (off by default).
     """
 
     emitter: EmitterType
@@ -1171,6 +1385,7 @@ class OvenbirdConfig:
     room_fallback: RoomFallbackConfig | None = None
     schedule: ScheduleConfig | None = None
     forecast_lead: ForecastLeadConfig = field(default_factory=ForecastLeadConfig)
+    house_curve: HouseCurveConfig = field(default_factory=HouseCurveConfig)
 
     def __post_init__(self) -> None:
         """Validate the settings and the cross-field constraints."""

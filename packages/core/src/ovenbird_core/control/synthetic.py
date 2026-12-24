@@ -54,6 +54,8 @@ class PlantView:
         Seconds since the thermostat's value last changed (``None``: unknown).
     alive
         HeishaMon heartbeat alive.
+    flow
+        ``Pump_Flow`` in l/min (``None``: not reported).
     stale
         Signals reported with an age beyond their maximum.
     """
@@ -74,6 +76,7 @@ class PlantView:
     thermostat: float | None = None
     thermostat_held_s: float | None = 600.0
     alive: bool = True
+    flow: float | None = None
     stale: frozenset[SignalId] = field(default_factory=frozenset)
 
 
@@ -151,6 +154,7 @@ def synthetic_snapshot(
         (HeishaSignal.MAX_PUMP_DUTY, plant.max_pump_duty, SourceKind.HEISHAMON),
         (HeishaSignal.QUIET_MODE_LEVEL, plant.quiet, SourceKind.HEISHAMON),
         (HeishaSignal.HEATPUMP_STATE, plant.heatpump_state, SourceKind.HEISHAMON),
+        (HeishaSignal.PUMP_FLOW, plant.flow, SourceKind.HEISHAMON),
         (room_signal, plant.room, SourceKind.HA),
     )
     views = {
