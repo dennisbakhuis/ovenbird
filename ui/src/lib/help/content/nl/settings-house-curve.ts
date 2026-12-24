@@ -55,7 +55,19 @@ export const topic: HelpTopic = {
       id: 'limits',
       kind: 'know',
       title: 'Grenzen',
-      body: 'Onder **Grenzen**: hoe ver de huiscurve van de stookcurve mag afwijken (standaard 3 K) en hoe groot de kamercorrectie mag worden zolang de huiscurve in gebruik is (1,5 K). De zonvoorspelling gebruiken is vergrendeld totdat die de evaluatie heeft gehaald.',
+      body: 'Onder **Grenzen**: hoe ver de huiscurve van de stookcurve mag afwijken (standaard 3 K), hoe groot de kamercorrectie mag worden zolang de huiscurve in gebruik is (1,5 K) en hoe snel de kamerwens die de huiscurve volgt mag veranderen (1 K per uur: een nieuwe kamerwens bereikt het water over uren, zoals een vloer toch al nodig heeft; de kamercorrectie reageert meteen). De zonvoorspelling gebruiken is vergrendeld totdat die de evaluatie heeft gehaald: de zon wordt altijd geleerd, maar stuurt nog niet.',
+    },
+    {
+      id: 'lead',
+      kind: 'know',
+      title: 'Vooruitkijken met de voorspelling',
+      body: 'Een vloer reageert langzaam, dus het water dat hij nodig heeft volgt het weer van de komende uren meer dan het weer nu. Onder **Verwachte buitentemperatuur** (Instellingen → Mijn huis, expertweergave) kun je een mix aanzetten van je buitenthermometer en het gemiddelde van de voorspelling over de komende uren (standaard 6 uur, 30 % gemeten). Het staat standaard uit; de huiscurve gebruikt de gemeten buitentemperatuur totdat je het aanzet.\n\nJe thermometer en de voorspelling komen zelden precies overeen, dus de voorspelling wordt eerst verschoven met hun gemiddelde verschil over de laatste 24 uur (de voorspellingsafwijking). De gemeten waarde wordt gebruikt, en de reden wordt getoond, als:\n\n- de voorspelling ouder is dan 6 uur (**verouderd**) of ontbreekt;\n- de afwijking groter is dan 3 K (een defecte thermometer of voorspelling, geen verschuiving);\n- de voorspelling voor dit uur nog steeds meer dan 3 K van de meting afwijkt;\n- minder dan driekwart van de vooruitkijkuren bekend is.\n\nEen oude voorspelling is dus geen probleem: de huiscurve blijft werken op de gemeten buitentemperatuur.',
+    },
+    {
+      id: 'edit',
+      kind: 'know',
+      title: 'De waarden zelf aanpassen',
+      body: 'Goedkeuren is de begeleide weg, maar de goedgekeurde waarden (warmteverlies, gratis warmte, vloervermogen, de cycluscorrecties en het debiet) zijn gewone geavanceerde instellingen; in de expertweergave kan een beheerder ze aanpassen. Een waarde buiten het bereik laat de huiscurve terugvallen op de stookcurve, en de reden zegt dat. Elke wijziging, door goedkeuring of met de hand, is een [[config-version|versie]] waar je naar terug kunt.',
     },
   ],
   questions: [
@@ -68,6 +80,16 @@ export const topic: HelpTopic = {
       id: 'stuck',
       q: 'De kandidaat is dagenlang niet klaar. Waarom?',
       a: 'Ze heeft 20 bruikbare dagen nodig met minstens 6 K spreiding in buitentemperatuur. Een zachte periode geeft dagen die allemaal ongeveer even warm zijn; de koudere dagen komen nog. Het deel met redenen zegt wat er ontbreekt.',
+    },
+    {
+      id: 'stale',
+      q: 'Wat als de voorspelling oud is of ontbreekt?',
+      a: 'Er gaat niets stuk. De huiscurve gebruikt dan de gemeten buitentemperatuur, zoals eerder, en de pagina Inzichten laat zien dat de voorspelling **verouderd** is. Zodra er een verse voorspelling is, schakelt ze zelf terug.',
+    },
+    {
+      id: 'sun',
+      q: 'De zon wordt geleerd, maar waarom kan ik haar niet aanzetten?',
+      a: 'Zonder de zon zou het warmteverlies te hoog uitkomen, dus ovenbird leert haar altijd. De voorspelde zon het water laten verlagen is een aparte stap die eerst een eigen evaluatie moet halen; tot dan is de schakelaar vergrendeld.',
     },
   ],
   related: ['settings/curve', 'insights/house-curve', 'settings/room'],

@@ -35,7 +35,7 @@ export const topic: HelpTopic = {
       id: 'order',
       kind: 'know',
       title: 'In which order',
-      body: 'To take over from another controller: watch in [[shadow|Shadow]] for at least 14 days, work through the Go-live checklist, then go live in Auto. The [Setup guide](#/setup) walks you through the same steps.',
+      body: 'To take over from another controller (or from the pump’s own settings): watch in [[shadow|Shadow]] for at least 14 days, work through the Go-live checklist, then go live in Auto. The [Setup guide](#/setup) walks you through the same steps.',
     },
   ],
   questions: [

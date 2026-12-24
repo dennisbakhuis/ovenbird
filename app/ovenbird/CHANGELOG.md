@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: the house curve, learned from your house and the forecast, proposed nightly and used only when you approve it and switch it on.
+- Fixed: after Shadow beside another controller, the first night no longer starts with a stale room correction.
+
 ## 0.10.1 - 2026-12-23
 
 - The API reference on Advanced → Access & API loads again.

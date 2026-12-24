@@ -6,7 +6,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Ruimtecorrectie',
     short:
       'Hoe ovenbird de watertemperatuur bijstuurt als de kamer warmer of kouder is dan je comfortdoel.',
-    body: 'Te koud: er komt iets bij de stooklijn bij; te warm: er gaat iets af, binnen een grens (standaard 3 K). Eén deel reageert meteen; een ander deel, de integrator, bouwt zich in de loop van uren op om een blijvend verschil weg te werken. Zonder betrouwbare kamerwaarde pauzeert de correctie, en een correctie die verwarmt zwakt in 24 uur af. De instellingen horen bij [Verwarming](#/settings/heating?field=control_feedback_enabled). Node-RED noemt het RTC.',
+    body: 'Te koud: er komt iets bij de stooklijn bij; te warm: er gaat iets af, binnen een grens (standaard 3 K). Eén deel reageert meteen; een ander deel, de integrator, bouwt zich in de loop van uren op om een blijvend verschil weg te werken. Zonder betrouwbare kamerwaarde pauzeert de correctie, en een correctie die verwarmt zwakt in 24 uur af. Zolang ovenbird niet regelt (Shadow, pauze, teruggegeven, uit, een opdrachtblokkade) staat de integrator stil, want de kamer zegt dan niets over het setpoint van ovenbird; als ovenbird na Shadow weer regelt, begint hij bij nul. De instellingen horen bij [Verwarming](#/settings/heating?field=control_feedback_enabled). Node-RED noemt het RTC.',
     related: ['comfort-band', 'room-sensor', 'heating-curve'],
     aliases: ['RTC', 'kamercorrectie', 'ruimtetemperatuurcorrectie'],
   },
@@ -214,7 +214,7 @@ export const glossary: GlossaryEntry[] = [
     term: 'Regeling teruggeven',
     short:
       'De pomp teruggeven: ovenbird stopt, zet de pompinstellingen terug die hij bij de overstap aantrof en blijft uitgezet.',
-    body: 'Bij de overstap legt ovenbird de watertemperatuur, het pompvermogen en het stilteniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna uitgezet, zodat een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Overstap](#/advanced/golive).',
+    body: 'Bij de overstap legt ovenbird de watertemperatuur, het pompvermogen en het stilteniveau van de pomp vast. Regeling teruggeven schrijft elke waarde terug die afwijkt, controleert ze en blijft daarna uitgezet, zodat de pomp weer op zijn eigen instellingen draait of een andere regeling het kan overnemen. Een **oefening** doet hetzelfde als proef. Het doel is binnen 5 minuten. Zie [Overstap](#/advanced/golive).',
     related: ['divergence', 'shadow', 'auto-mode'],
     aliases: ['release control', 'terugzetten', 'rollback', 'teruggeven', 'fallback'],
   },

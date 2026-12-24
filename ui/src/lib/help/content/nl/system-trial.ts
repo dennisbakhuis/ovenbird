@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'system/trial',
   title: 'Geavanceerd: overstap',
-  lead: 'Wat er nog nodig is voordat ovenbird het overneemt van je oude regeling, hoe de proef zich verhoudt tot daarvoor, en hoe je de regeling teruggeeft.',
+  lead: 'Wat er nog nodig is voordat ovenbird het overneemt (van je oude regeling, of van de eigen instellingen van de pomp), hoe de proef zich verhoudt tot daarvoor, en hoe je de regeling teruggeeft.',
   art: 'system',
   sections: [
     {
@@ -132,6 +132,16 @@ export const topic: HelpTopic = {
       id: 'after-release',
       q: 'Wie regelt de pomp na het teruggeven?',
       a: 'Niemand, tot je je oude regeling weer aanzet. De pomp houdt de waarden die ovenbird heeft teruggezet. Controleer de eerste schrijfactie ervan bij [Schaduw](#/advanced/shadow).',
+    },
+    {
+      id: 'no-other-controller',
+      q: 'Ik heb geen andere regeling. Wat betekent teruggeven dan?',
+      a: 'De pomp keert terug naar zijn eigen instellingen: de watertemperatuur, het pompvermogen en het stilteniveau die de pomp had toen ovenbird voor het eerst live ging worden teruggeschreven, en de pomp draait daar dan op (zijn eigen stooklijn) totdat je ovenbird weer aanzet. Zonder andere regeling valt er in Shadow niets te vergelijken, dus de onderdelen over het verschil kunnen leeg blijven; de bij de overstap vastgelegde pompstand, het geplande teruggeven en de oefening gelden nog steeds.',
+    },
+    {
+      id: 'warm-shadow',
+      q: 'Hangt de eerste nacht na de overstap af van wat er in Shadow gebeurde?',
+      a: 'Nee. Het geheugen van de kamercorrectie (de integraal) staat stil zolang ovenbird de pomp niet regelt en begint bij nul als ovenbird na Shadow overneemt, dus de kamer wordt niet bijgestuurd door een correctie die is geleerd terwijl een andere regeling de verwarming deed.',
     },
   ],
   related: ['system/shadow', 'system', 'status'],

@@ -113,6 +113,67 @@ plausible_max_c, max_deviation_k)`, service settings `control_outside_signal`,
 Without `outside` the decision record is byte-identical to before (no extra note,
 reference or state keys).
 
+### The house curve term
+
+With `control_house_curve_mode` `advise` or `on` ([design](design.md#house-curve)) the controller
+computes the house curve of every controlled tick with `house_curve_step` and the room PI's
+integrator is limited to `control_house_curve_integral_limit_k` while the curve is applied. In
+`on` with valid approved parameters its water temperature replaces the `curve` term's value
+(the decision note then reads "the house curve's 30.2 °C at 4.0 °C outside"); in `advise` it is only
+recorded and the decision is byte-identical to `off`. Mode `off` adds no key. The record keeps
+every input at full precision, so a replay reproduces the term without the forecast feed.
+All keys are in `controller_state`:
+
+| Key | Meaning |
+| --- | --- |
+| `house_curve_mode` | `advise` or `on` |
+| `house_curve_applied` | `true` when the house curve replaced the curve term's value this tick |
+| `house_curve_fallback` | why the configured curve stays: `no_params`, `invalid_params`, `fixed_water`, `no_target`, `no_outside`; `null` when computed |
+| `house_curve_c` | the house curve's water temperature after the deviation clamp, °C |
+| `house_curve_water_c` | the same before that clamp |
+| `house_curve_clamp` | `deviation_low` or `deviation_high`: which side of the configured curve ± `max_deviation_k` limited it; `null` when none |
+| `house_curve_clamp_basis` | `effective` or `measured`: whether the configured curve at `T_eff` or at the measured, filtered outside temperature bound the clamp (the limit is the intersection of both bands); `null` without a clamp |
+| `house_curve_configured_c` | the configured curve at the same outside temperature, °C |
+| `house_curve_target_c` | the room target the formula used (after its rate limit of `target_rate_k_per_h`), °C |
+| `house_curve_room_target_c` | the room target in effect, °C |
+| `house_curve_outside_c` | `T_eff`, the outside temperature the formula used, °C |
+| `house_curve_outside_source` | `forecast` (the forecast-effective value) or `measured` (the filtered one) |
+| `house_curve_forecast_issued_ts` | issue time of the newest stored forecast, unix seconds |
+| `house_curve_sun_wm2` | irradiance over the lead window, W/m²; `null` without |
+| `house_curve_q_w` | the heat need `Q`, W |
+| `house_curve_sun_w` | the sun's gain taken off `Q`, W (0 while `use_sun` is off) |
+| `house_curve_flow_lpm` | the flow `K_s` was computed at, l/min |
+| `house_curve_flow_source` | `live` (filtered `Pump_Flow`, clamped) or `reference` (the calibration's flow, before any live flow) |
+| `house_curve_flow_w_per_k` | the flow's heat capacity `W`, W/K |
+| `house_curve_k_s_w_per_k` | the emitter seen from the supply, W/K |
+| `house_curve_floor_k` | the steady part `Q / K_s`, K |
+| `house_curve_cycling_k` | the cycling calibration `c_full + c_cycle x max(0, 1 - Q / Q_full)`, K |
+| `house_curve_candidate_id` | the approved candidate the parameters came from, if known |
+
+Water temperature = target + `house_curve_floor_k` + `house_curve_cycling_k`.
+
+**Effective outside temperature.** While `control_forecast_lead_enabled` is on, each record also
+carries `outside_effective_c` (the value in use), `outside_effective_source` (`forecast` or
+`measured`), `outside_effective_reason` (why it fell back: `measured_missing`, `no_forecast`,
+`forecast_stale`, `bias_large`, `no_forecast_now`, `forecast_disagrees`, `forecast_short`,
+`not_finite`; `null` with source `forecast`), `outside_effective_forecast_c` (the bias-corrected
+window mean), `outside_effective_hours` (forecast hours used), `outside_effective_sun_wm2` and
+`outside_effective_bias_k` (the correction added to the forecast). The house curve uses
+`outside_effective_c` as `T_eff`; without the lead it uses the filtered outside temperature
+(`house_curve_outside_source` `measured`).
+
+**The integrator outside control.** The room PI integrator holds with `frozen_by`
+`not_in_control` whenever ovenbird's setpoint does not reach the pump, and no silent-device
+rollback is applied. A tick without control carries `control_gap`: `shadow`, `off`, `paused`,
+`refused`, `foreign_writer`, `hold`, `budget` or `no_adapter` (the configured mode, an operator
+pause or release, a refused gate, and in `auto` a foreign-writer hold, any other adapter hold,
+the daily write budget used up, no adapter). The first controlled tick after a gap that reset
+the integrator carries `integral_reset_k`, the value it had. The reset happens always after
+`shadow` and `off`, and after `paused`, `foreign_writer` and `no_adapter` once the gap lasted
+`control_feedback_go_live_reset_after_s` (6 h; 0 turns off only that length-based reset);
+`refused`, `hold` and `budget` never reset it. Both keys are absent on a controlled tick that did
+not reset.
+
 ## Outputs
 
 ```python

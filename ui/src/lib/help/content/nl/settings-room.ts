@@ -42,6 +42,12 @@ export const topic: HelpTopic = {
       target: 'settings/room.correction',
     },
     {
+      id: 'integral',
+      kind: 'know',
+      title: 'Wanneer ovenbird niet regelt',
+      body: 'Het trage deel van de ruimtecorrectie (de integraal) leert alleen terwijl het setpoint van ovenbird de pomp echt bereikt. In [[shadow|Shadow]], bij pauze of teruggegeven regeling, als hij uit staat en bij geblokkeerde opdrachten (een andere schrijver, een mislukte controle, het dagbudget voor schrijfacties op) zegt de kamer niets over het setpoint van ovenbird, dus de integraal staat stil. Als ovenbird weer regelt, begint hij bij nul na Shadow of uit, en na een pauze of blokkade die minstens **Integraal opnieuw na** duurde (6 uur, onder **Meer: Ruimtecorrectie**). Een kortere pauze behoudt hem. Een weigering zet hem nooit terug; 0 zet alleen het terugzetten na een lange pauze of blokkade uit, niet dat na Shadow. Zolang de [huiscurve](#/settings/heating) in gebruik is, mag de integraal niet boven 1,5 K komen.',
+    },
+    {
       id: 'monitor',
       kind: 'know',
       title: 'Bewaking',

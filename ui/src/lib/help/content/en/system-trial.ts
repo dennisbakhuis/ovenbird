@@ -3,7 +3,7 @@ import type { HelpTopic } from '$lib/help/types';
 export const topic: HelpTopic = {
   id: 'system/trial',
   title: 'Advanced: go-live',
-  lead: 'What is still needed before ovenbird takes over from your old controller, how the first weeks compare with before, and how to hand control back.',
+  lead: 'What is still needed before ovenbird takes over (from your old controller, or from the pump’s own settings), how the first weeks compare with before, and how to hand control back.',
   art: 'system',
   sections: [
     {
@@ -132,6 +132,16 @@ export const topic: HelpTopic = {
       id: 'after-release',
       q: 'After a release, who controls the pump?',
       a: 'Nobody, until you switch your old controller back on. The pump keeps the values ovenbird restored. Check its first write on [Shadow](#/advanced/shadow).',
+    },
+    {
+      id: 'no-other-controller',
+      q: 'I have no other controller. What does handing back mean?',
+      a: 'The pump returns to its own settings: the water temperature, pump duty and quiet level it had when ovenbird first went live are written back, and the pump then runs on them (its own heating curve) until you switch ovenbird on again. Without another controller there is nothing to compare in Shadow, so the difference items may stay empty; the pump state recorded at go-live, the planned hand-back and the rehearsal still apply.',
+    },
+    {
+      id: 'warm-shadow',
+      q: 'Does the first night after go-live depend on what happened in Shadow?',
+      a: 'No. The room correction’s memory (the integral) is frozen while ovenbird does not control the pump, and starts at zero when it takes over after Shadow, so the room is not pushed by a correction learned while another controller ran the heating.',
     },
   ],
   related: ['system/shadow', 'system', 'status'],
