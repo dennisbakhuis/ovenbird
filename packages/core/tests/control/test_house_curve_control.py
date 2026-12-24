@@ -212,8 +212,8 @@ def test_on_with_wrong_parameters_stays_within_the_deviation() -> None:
 def test_fallbacks_keep_the_configured_curve() -> None:
     """Without parameters, or with weather compensation off, the curve stays, with a reason."""
     cases = {
-        "no_parameters": replace(MIXED, house_curve=HouseCurveConfig(mode=HouseCurveMode.ON)),
-        "invalid_parameters": with_house(c_cycle_k=None),
+        "no_params": replace(MIXED, house_curve=HouseCurveConfig(mode=HouseCurveMode.ON)),
+        "invalid_params": with_house(c_cycle_k=None),
         "fixed_water": replace(with_house(), weather_compensation=False),
     }
     for reason, config in cases.items():
@@ -221,7 +221,7 @@ def test_fallbacks_keep_the_configured_curve() -> None:
         records = run(config, 60)
         assert [r.setpoint for r in records] == [r.setpoint for r in plain]
         last = records[-1]
-        assert last.controller_state["house_curve_reason"] == reason
+        assert last.controller_state["house_curve_fallback"] == reason
         curve = last.term("curve")
         assert curve is not None
         assert "house curve not used" in curve.note

@@ -144,6 +144,8 @@ export const features: Record<keyof typeof en, string> = {
     'Regel {id} van het schema zet de pomp aan of uit. Sta het schema eerst toe de pomp te schakelen, of zet die regel uit.',
   check_schedule_power_never_on:
     'Regel {id} van het schema zet de pomp uit en geen regel zet hem weer aan: de pomp blijft uit tot je het schema wijzigt. Voeg een regel toe die de pomp aanzet, of bevestig dat je dit wilt.',
+  check_house_curve_sun_locked:
+    'De zon in de huiscurve is nog niet geëvalueerd, dus die blijft voorlopig uit.',
   check_dayshift_windows:
     'De tijden kloppen niet: de dag moet beginnen voordat hij eindigt, en de nacht moet eindigen voordat de kamer weer warm moet zijn, met genoeg tijd om op te warmen.',
   check_dayshift_on_needs_ack:

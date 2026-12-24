@@ -174,6 +174,57 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.weather_location_source.opt.ha_zone_home': 'Thuiszone van Home Assistant',
   'cfg.weather_location_source.opt.manual': 'Handmatig ingevuld',
   'cfg.weather_location_source.opt.browser': 'Deze browser',
+  'cfg.control_house_curve_mode.label': 'Huiscurve',
+  'cfg.control_house_curve_mode.help':
+    'Een watertemperatuur berekend uit wat ovenbird over je huis heeft geleerd: het warmteverlies, de gratis warmte en de vloer. Uit: niet gebruikt. Advies: berekend en bij elke beslissing getoond, zonder effect. Aan: vervangt de stooklijn zolang er goedgekeurde waarden zijn, nooit verder dan de toegestane afstand van je stooklijn.',
+  'cfg.control_house_curve_mode.opt.off': 'Uit',
+  'cfg.control_house_curve_mode.opt.advise': 'Advies',
+  'cfg.control_house_curve_mode.opt.on': 'Aan',
+  'cfg.control_house_curve_h_w_per_k.label': 'Warmteverlies',
+  'cfg.control_house_curve_h_w_per_k.help':
+    'Warmte die het huis verliest per graad tussen het kamerdoel en buiten. Wordt gezet door een huiscurve-analyse goed te keuren.',
+  'cfg.control_house_curve_g_w.label': 'Gratis warmte',
+  'cfg.control_house_curve_g_w.help':
+    'Warmte die het huis krijgt zonder de verwarming: mensen, apparaten. Wordt gezet door een huiscurve-analyse goed te keuren.',
+  'cfg.control_house_curve_sun_w_per_wm2.label': 'Zonwinst',
+  'cfg.control_house_curve_sun_w_per_wm2.help':
+    'Warmte van de zon per W/m² zonnestraling, als een effectief raamoppervlak. Alleen gebruikt als de zon aan staat.',
+  'cfg.control_house_curve_k_w_per_k.label': 'Afgifte van de vloer',
+  'cfg.control_house_curve_k_w_per_k.help':
+    'Warmte die de vloer afgeeft per graad gemiddeld water boven de kamer. Wordt gezet door een huiscurve-analyse goed te keuren.',
+  'cfg.control_house_curve_flow_lpm.label': 'Debiet van de analyse',
+  'cfg.control_house_curve_flow_lpm.help':
+    'Het waterdebiet van de analyse. Gebruikt tot ovenbird het debiet tijdens een run heeft gemeten; daarna telt het gemeten debiet.',
+  'cfg.control_house_curve_flow_min_lpm.label': 'Laagste gebruikte debiet',
+  'cfg.control_house_curve_flow_min_lpm.help':
+    'Een gemeten debiet hieronder telt als deze waarde bij het berekenen van de afgifte van de vloer.',
+  'cfg.control_house_curve_flow_max_lpm.label': 'Hoogste gebruikte debiet',
+  'cfg.control_house_curve_flow_max_lpm.help':
+    'Een gemeten debiet hierboven telt als deze waarde bij het berekenen van de afgifte van de vloer.',
+  'cfg.control_house_curve_c_full_k.label': 'Correctie bij vol vermogen',
+  'cfg.control_house_curve_c_full_k.help':
+    'Graden die bij het water worden opgeteld als het huis veel warmte vraagt en de pomp rustig doorloopt.',
+  'cfg.control_house_curve_c_cycle_k.label': 'Extra correctie bij lage last',
+  'cfg.control_house_curve_c_cycle_k.help':
+    'Graden die er bovenop komen als het huis weinig warmte vraagt en de pomp aan en uit gaat; ze nemen af naar vol vermogen.',
+  'cfg.control_house_curve_q_full_w.label': 'Vol vermogen vanaf',
+  'cfg.control_house_curve_q_full_w.help':
+    'Warmtevraag vanaf waar de pomp rustig doorloopt en alleen de correctie bij vol vermogen geldt.',
+  'cfg.control_house_curve_candidate_id.label': 'Goedgekeurde analyse',
+  'cfg.control_house_curve_candidate_id.help':
+    'Van welke huiscurve-analyse de waarden komen. Alleen ter informatie.',
+  'cfg.control_house_curve_max_deviation_k.label': 'Grootste afstand tot de stooklijn',
+  'cfg.control_house_curve_max_deviation_k.help':
+    'De huiscurve vraagt nooit meer dan dit boven of onder je stooklijn.',
+  'cfg.control_house_curve_integral_limit_k.label': 'Geheugen van de ruimtecorrectie bij aan',
+  'cfg.control_house_curve_integral_limit_k.help':
+    'Zolang de huiscurve het water bepaalt, blijft het trage deel van de ruimtecorrectie binnen zoveel graden. De huiscurve draagt de rest.',
+  'cfg.control_house_curve_target_rate_k_per_h.label': 'Snelheid van doelwijzigingen',
+  'cfg.control_house_curve_target_rate_k_per_h.help':
+    'Hoe snel een nieuw kamerdoel de huiscurve bereikt, in graden per uur. De ruimtecorrectie reageert meteen; de huiscurve volgt geleidelijk, zoals de vloer.',
+  'cfg.control_house_curve_use_sun.label': 'Zon gebruiken',
+  'cfg.control_house_curve_use_sun.help':
+    'Trek de verwachte zonneschijn af van het warmteverlies. Vergrendeld tot dit is geëvalueerd.',
   'cfg.control_forecast_lead_enabled.label': 'Verwachte buitentemperatuur',
   'cfg.control_forecast_lead_enabled.help':
     'Bereken de buitentemperatuur die de komende uren te verwachten is: de gemeten waarde gemengd met de weersverwachting. Aan legt elke beslissing haar vast met de bron; er wordt nog niet op gestuurd. Standaard uit.',

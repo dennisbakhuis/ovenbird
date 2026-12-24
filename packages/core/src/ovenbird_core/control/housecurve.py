@@ -131,8 +131,8 @@ class HouseCurveMode(StrEnum):
 class HouseCurveFallback(StrEnum):
     """Why the configured curve stays (the house curve is not used)."""
 
-    NO_PARAMETERS = "no_parameters"
-    INVALID_PARAMETERS = "invalid_parameters"
+    NO_PARAMETERS = "no_params"
+    INVALID_PARAMETERS = "invalid_params"
     FIXED_WATER = "fixed_water"
     NO_TARGET = "no_target"
     NO_OUTSIDE = "no_outside"
@@ -721,11 +721,11 @@ def house_curve_entries(step: HouseCurveStep | None) -> dict[str, float | int | 
     Returns
     -------
     dict
-        ``house_curve_mode``, ``_applied``, ``_reason``, ``_c`` (after the deviation clamp),
+        ``house_curve_mode``, ``_applied``, ``_fallback``, ``_c`` (after the deviation clamp),
         ``_water_c`` (before it), ``_clamp``, ``_configured_c``, ``_target_c`` (after the
         rate limit), ``_room_target_c``, ``_outside_c`` (``T_eff``), ``_outside_source``,
         ``_forecast_issued_ts``, ``_sun_wm2``, ``_q_w``, ``_sun_w``, ``_flow_lpm``,
-        ``_flow_source``, ``_w_per_k``, ``_k_s_w_per_k``, ``_floor_k``, ``_cycling_k`` and
+        ``_flow_source``, ``_flow_w_per_k``, ``_k_s_w_per_k``, ``_floor_k``, ``_cycling_k`` and
         ``_candidate_id``.
     """
     if step is None:
@@ -734,7 +734,7 @@ def house_curve_entries(step: HouseCurveStep | None) -> dict[str, float | int | 
     return {
         "house_curve_mode": step.mode.value,
         "house_curve_applied": step.applied,
-        "house_curve_reason": None if step.reason is None else step.reason.value,
+        "house_curve_fallback": None if step.reason is None else step.reason.value,
         "house_curve_c": None if result is None else result.value_c,
         "house_curve_water_c": None if result is None else result.water_c,
         "house_curve_clamp": None if result is None or result.clamp is None else result.clamp.value,
@@ -749,7 +749,7 @@ def house_curve_entries(step: HouseCurveStep | None) -> dict[str, float | int | 
         "house_curve_sun_w": None if result is None else result.sun_w,
         "house_curve_flow_lpm": step.flow_lpm,
         "house_curve_flow_source": None if step.flow_source is None else step.flow_source.value,
-        "house_curve_w_per_k": None if result is None else result.w_per_k,
+        "house_curve_flow_w_per_k": None if result is None else result.w_per_k,
         "house_curve_k_s_w_per_k": None if result is None else result.k_s_w_per_k,
         "house_curve_floor_k": None if result is None else result.floor_k,
         "house_curve_cycling_k": None if result is None else result.cycling_k,

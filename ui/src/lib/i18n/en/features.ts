@@ -139,6 +139,8 @@ export const features = {
     'Schedule entry {id} switches the pump. Allow the schedule to switch the pump first, or disable that entry.',
   check_schedule_power_never_on:
     'Schedule entry {id} switches the pump off and no entry switches it on again: the pump stays off until you change the schedule. Add a pump-on entry, or confirm that this is what you want.',
+  check_house_curve_sun_locked:
+    'Using the sun in the house curve is not evaluated yet, so it stays off for now.',
   check_dayshift_windows:
     'The times do not fit: the day must start before it ends, and the night must run from its start to its end and give the room time to warm up before the next day.',
   check_dayshift_on_needs_ack:

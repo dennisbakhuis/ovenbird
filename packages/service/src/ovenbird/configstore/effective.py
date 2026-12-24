@@ -134,6 +134,7 @@ VALIDATION_ERRORS: Final = (
     "max_supply_raise",
     "dayshift_windows",
     "dayshift_on_needs_ack",
+    "house_curve_sun_locked",
     "schedule_id_repeated",
     "schedule_clash",
     "schedule_power_off",

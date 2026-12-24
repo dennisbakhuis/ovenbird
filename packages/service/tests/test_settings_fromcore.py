@@ -16,6 +16,7 @@ from ovenbird.config.fromcore import CORE_FIELDS, CoreSource
 from ovenbird.configstore.fields import FIELDS, unit_of
 from ovenbird_core.control import (
     CyclingConfig,
+    HouseCurveConfig,
     OutsideSource,
     OvenbirdConfig,
     PumpDutyConfig,
@@ -31,6 +32,7 @@ from ovenbird_core.setting import specs
 
 CONFIGS: Final = (
     CyclingConfig,
+    HouseCurveConfig,
     OutsideSource,
     OvenbirdConfig,
     PumpDutyConfig,
