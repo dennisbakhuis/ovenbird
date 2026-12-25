@@ -356,6 +356,7 @@ them (CI, a fresh clone) those checks are skipped and say so.
 - [docs/upgrading-0.9.md](docs/upgrading-0.9.md): what changes when upgrading to 0.9
 - [docs/mcp.md](docs/mcp.md): the MCP server for AI assistants
 - [docs/data-export.md](docs/data-export.md): exports and pulling the data
+- [docs/room-sensors.md](docs/room-sensors.md): room sensors, such as the Sonoff SNZB-02D, and how to set them up
 - [docs/control-interface.md](docs/control-interface.md): the interface between the control algorithm and the service
 - [docs/decisions/](docs/decisions/): owner decisions
 - [ui/README.md](ui/README.md): UI primitives, tokens, tests
