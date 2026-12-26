@@ -27,6 +27,7 @@ from ovenbird_core.control import (
     StepResult,
     StoveConfig,
 )
+from ovenbird_core.control.stages import dwell_time
 from ovenbird_core.control.synthetic import ROOM_SIGNAL, PlantView, synthetic_inputs
 from ovenbird_core.instant import Instant
 
@@ -507,12 +508,15 @@ def start_sequence(
     return run(plants, controller)
 
 
+SETTLE_TICKS = int(MIXED.ramp.settle_s / 60)
+
+
 class TestStartRamp:
     """Start ramp limiting the setpoint after a compressor start."""
 
     def test_start_caps_just_under_outlet_but_not_below_curve_minus_k(self) -> None:
-        """A start caps the setpoint just under the outlet, but not far below the curve."""
-        results = start_sequence([25.0])
+        """After settling the cap sits just under the outlet, but not far below the curve."""
+        results = start_sequence([25.0] * (SETTLE_TICKS + 1))
         start = results[-1]
         assert start.state.ramp_phase is RampPhase.HOLD
         assert start.decision.term("start_ramp").value == pytest.approx(26.0 - 31.0)  # type: ignore[union-attr]
@@ -520,9 +524,64 @@ class TestStartRamp:
         assert start.decision.binding == "start_ramp"
         assert start.decision.reason is ReasonCode.START_RAMP
 
+    def test_settles_before_the_first_cap(self) -> None:
+        """The first run minutes leave the setpoint alone: the cold loop is no reference."""
+        results = start_sequence([25.75, 31.0][:SETTLE_TICKS])
+        for result in results[1:]:
+            assert result.state.ramp_phase is RampPhase.HOLD
+            assert result.state.ramp_cap is None
+            assert result.decision.term("start_ramp").value == 0.0  # type: ignore[union-attr]
+            assert result.decision.setpoint == results[0].decision.setpoint
+
+    def test_first_cap_follows_the_settled_outlet(self) -> None:
+        """The first cap comes from the outlet after its start surge, not the cold loop."""
+        results = start_sequence([25.75] + [30.0] * SETTLE_TICKS)
+        capped = results[-1]
+        assert capped.state.ramp_cap == pytest.approx(29.0)
+        assert capped.decision.setpoint == 29
+        assert capped.decision.binding == "start_ramp"
+
+    def test_cap_rounds_the_outlet_up(self) -> None:
+        """The cap is the outlet rounded up minus 1 K, so the setpoint stays within 1 K."""
+        results = start_sequence([25.0] + [30.5] * SETTLE_TICKS)
+        assert results[-1].state.ramp_cap == pytest.approx(30.0)
+        assert results[-1].decision.setpoint == 30
+
+    def test_settle_zero_caps_at_the_start(self) -> None:
+        """Without settling the cap is set on the start tick, as before."""
+        controller = OvenbirdController(replace(MIXED, ramp=replace(MIXED.ramp, settle_s=0.0)))
+        results = start_sequence([25.0], controller)
+        assert results[-1].state.ramp_cap == pytest.approx(26.0)
+        assert results[-1].decision.setpoint == 26
+
+    def test_surge_while_settling_does_not_end_the_ramp(self) -> None:
+        """A surge above the target while settling keeps the ramp."""
+        surging = start_sequence([25.0, 33.0][:SETTLE_TICKS])
+        assert surging[-1].state.ramp_phase is RampPhase.HOLD
+
+    def test_stop_under_the_cap_restores_the_setpoint_at_once(self) -> None:
+        """A compressor stop under the cap undoes the ramp without waiting for the dwell."""
+        results = start_sequence([25.0] * (SETTLE_TICKS + 1))
+        assert results[-1].decision.setpoint == 26
+        stopped = tick(
+            results[-1].state, 60.0 * (SETTLE_TICKS + 2), replace(IDLE, outlet=25.0, room=None)
+        )
+        assert stopped.state.ramp_phase is RampPhase.IDLE
+        assert stopped.decision.setpoint == results[0].decision.setpoint
+
+    def test_dwell_exemptions(self) -> None:
+        """Only the first cap and a stop under the cap skip the dwell; settling does not."""
+        hold, idle = RampPhase.HOLD, RampPhase.IDLE
+        stages = MIXED.stages
+        assert dwell_time(MIXED, hold, None, hold, None) == stages.dwell_s
+        assert dwell_time(MIXED, hold, 26.0, hold, None) == 0.0
+        assert dwell_time(MIXED, hold, 27.0, hold, 26.0) == stages.ramp_dwell_s
+        assert dwell_time(MIXED, idle, None, idle, None) == stages.dwell_s
+        assert dwell_time(MIXED, idle, None, idle, None, stopped=True) == 0.0
+
     def test_cap_tracks_the_outlet(self) -> None:
         """The ramp cap follows the rising outlet temperature."""
-        results = start_sequence([25.0, 26.0, 27.0, 28.0, 29.0])
+        results = start_sequence([25.0] * SETTLE_TICKS + [26.0, 27.0, 28.0, 29.0])
         assert results[-1].state.ramp_cap == pytest.approx(28.0)
         assert results[-1].decision.setpoint == 28
 
@@ -539,7 +598,7 @@ class TestStartRamp:
 
     def test_ends_when_the_outlet_reaches_the_target(self) -> None:
         """The ramp ends once the outlet reaches the target."""
-        results = start_sequence([25.0, 33.0])
+        results = start_sequence([25.0] * SETTLE_TICKS + [33.0])
         assert results[-1].state.ramp_phase is RampPhase.IDLE
         assert results[-1].decision.term("start_ramp").value == 0.0  # type: ignore[union-attr]
 

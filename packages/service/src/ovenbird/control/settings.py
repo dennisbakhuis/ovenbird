@@ -510,6 +510,7 @@ class TuningSettings(FeatureSettings):
     control_ramp_release_k_per_h: float | None = core_field(
         StartRampConfig, "release_k_per_h", unset=True
     )
+    control_ramp_settle_s: float = core_field(StartRampConfig, "settle_s")
     control_ramp_restart: bool = core_field(StartRampConfig, "restart")
     control_ramp_relaxed_hz: float = core_field(StartRampConfig, "relaxed_hz")
     control_ramp_tcap: bool = core_field(StartRampConfig, "tcap")
@@ -728,6 +729,7 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
             below_outlet_k=pick(settings.control_ramp_below_outlet_k, ramp.below_outlet_k),
             max_below_curve_k=pick(settings.control_ramp_max_below_curve_k, ramp.max_below_curve_k),
             release_k_per_h=pick(settings.control_ramp_release_k_per_h, ramp.release_k_per_h),
+            settle_s=settings.control_ramp_settle_s,
             restart=settings.control_ramp_restart,
             relaxed_hz=settings.control_ramp_relaxed_hz,
             tcap=settings.control_ramp_tcap,

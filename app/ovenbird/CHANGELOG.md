@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1 - 2026-12-26
+
+- Fixed: the slow start no longer stops the compressor right after a start. It now waits two minutes before lowering the water, stays within 1 K of the outlet, and restores the water at once when the compressor stops.
+
 ## 0.11.0 - 2026-12-24
 
 - New: the house curve, learned from your house and the forecast and proposed nightly, as advice only: it is shown next to every decision; driving the water (mode On) stays locked until a later evaluation passes.

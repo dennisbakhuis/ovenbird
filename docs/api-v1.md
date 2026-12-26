@@ -263,7 +263,7 @@ Body `{}` (the request rules apply). Revokes the key at once (see above) and ans
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.11.0", "api_version": 1,
+{"live": true, "ready": true, "version": "0.11.1", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1258,7 +1258,10 @@ dynamic bounds follow the current emitter and limits).
   correction limit `control_feedback_output_limit_k`, which stays the limit downwards;
   soft maximum 5 K; above 5 K only with `pump_pro_enabled`, error `upper_limit_needs_pro`,
   which also refuses switching pro mode off under such a cap): how far the room feedback
-  may raise the water, with the integrator's upper clamp scaled in the same ratio. `ramp` adds the advanced frequency-based soft
+  may raise the water, with the integrator's upper clamp scaled in the same ratio. `ramp` adds
+  `control_ramp_settle_s` (0 to 600 s, 120 s): the run time after a start before the ramp's
+  first cap, while the outlet surges from the cold loop (0: cap at the start tick, the old
+  behaviour). It also adds the advanced frequency-based soft
   start: `control_ramp_restart` (off), `control_ramp_relaxed_hz` (10 to 60 Hz, 21 Hz),
   `control_ramp_tcap` (off: a T-CAP unit), `control_ramp_tcap_hz` (10 to 80 Hz, 36 Hz),
   `control_ramp_tcap_below_c` (−15 to 15 °C, 5 °C) and `control_ramp_max_restarts` (1 to
@@ -1771,7 +1774,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.11.0", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.11.1", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -3219,7 +3222,7 @@ service.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.11.0", "api_version": 1, "service_time": "...",
+{"version": "0.11.1", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",

@@ -302,10 +302,13 @@ def assert_dwell_and_deadband(controller: OvenbirdController, sequence: list[Tic
             continue
         if decision.binding in HARD_BINDINGS:
             continue
-        ramp_onset = before.ramp_cap is None and result.state.ramp_phase is not RampPhase.IDLE
+        ramp_onset = before.ramp_cap is None and result.state.ramp_cap is not None
+        ramp_undone = (
+            before.ramp_cap is not None and before.running is True and result.state.running is False
+        )
         assert decision.pre_round is not None
         assert abs(decision.pre_round - previous) >= stages.deadband_k - 1e-9
-        if not ramp_onset and before.last_change_at is not None:
+        if not (ramp_onset or ramp_undone) and before.last_change_at is not None:
             assert inputs.now.monotonic - before.last_change_at >= shortest_dwell
             ramping = (
                 before.ramp_phase is not RampPhase.IDLE

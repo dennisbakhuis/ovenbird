@@ -19,7 +19,7 @@ Decisions (``ovenbird_core.control.ovenbird``)
       cycling floor or a safety bound moves at least ``change_threshold_k`` from the
       previous setpoint and comes at least the applied dwell after the previous change;
       the applied dwell is ``dwell_s``, or ``ramp_dwell_s`` only while a start ramp
-      runs, or 0 only on a ramp's first tick;
+      runs, or 0 only on a ramp's first cap or when the compressor stops under the cap;
     - defrost and DHW: no setpoint decrease (unless a safety upper bound forces it),
       the integrator and the start-ramp cap unchanged (a go-live reset in a defrost or
       DHW run, ``integral_reset_k``, leaves the integrator at exactly 0 and resets the
@@ -1205,8 +1205,11 @@ class InvariantChecker:
         allowed = {stages.dwell_s}
         if self._ramp_evident(prev, state):
             allowed.add(stages.ramp_dwell_s)
-            if prev.get("ramp_cap_c") is None:
+            if prev.get("ramp_cap_c") is None and state.get("ramp_cap_c") is not None:
                 allowed.add(0.0)
+        undone = prev.get("ramp_cap_c") is not None and prev.get("running") is True
+        if undone and state.get("running") is False:
+            allowed.add(0.0)
         if not any(abs(applied - option) < EPSILON for option in allowed):
             self._fail(
                 "dwell",

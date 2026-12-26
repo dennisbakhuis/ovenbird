@@ -236,10 +236,11 @@ class TestInteractions:
 
     def test_the_start_ramp_still_caps_a_raised_target(self) -> None:
         """After a start the ramp's cap binds with or without a +1 K slice."""
-        plants = [IDLE] + [replace(RUNNING, outlet=26.0)] * 5
+        settle = int(CTRL.config.ramp.settle_s / 60)
+        plants = [IDLE] + [replace(RUNNING, outlet=26.0)] * (settle + 5)
         plain = run(CTRL, plants)
         shifted = run(CTRL, plants, rule(1.0))
-        for a, b in zip(plain[1:], shifted[1:], strict=True):
+        for a, b in zip(plain[1 + settle :], shifted[1 + settle :], strict=True):
             assert b.decision.binding == "start_ramp"
             assert b.decision.setpoint == a.decision.setpoint == 26
             assert b.decision.term("start_ramp").value < 0.0  # type: ignore[union-attr]

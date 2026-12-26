@@ -152,7 +152,8 @@ def test_mixed_preset_engages_ramp_and_cycling_protection(capture_slice: Path) -
     """The mixed preset engages start ramp and cycling floor and stays within 28 to 38."""
     result = replay(OvenbirdController(OvenbirdConfig.preset("mixed")), capture_slice)
     bindings = Counter(d.binding for d in result.decisions)
-    assert bindings["start_ramp"] >= 1
+    ramp_notes = {d.term("start_ramp").note for d in result.decisions if d.term("start_ramp")}  # type: ignore[union-attr]
+    assert ramp_notes - {"no ramp"}
     if capture_slice.parent.name != "synthetic":
         assert bindings["cycling_floor"] >= 1
     assert min(result.setpoints()) >= 28

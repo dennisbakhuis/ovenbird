@@ -116,6 +116,9 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_ramp_release_k_per_h.label': 'Vrijgavesnelheid zachte start',
   'cfg.control_ramp_release_k_per_h.help':
     'Hoe snel de aanvoertemperatuur terugklimt naar de stooklijn, in K per uur.',
+  'cfg.control_ramp_settle_s.label': 'Wachttijd zachte start',
+  'cfg.control_ramp_settle_s.help':
+    'Hoe lang na een compressorstart het setpunt ongemoeid blijft, in seconden. Vlak na een start meet de aanvoer nog het koude systeem en springt dan binnen een minuut een paar graden omhoog; een setpunt dat op die koude waarde wordt verlaagd laat de warmtepomp meteen stoppen.',
   'cfg.control_ramp_restart.label': 'Wachten tot de compressor terugschakelt',
   'cfg.control_ramp_restart.help':
     'Als de aanhoudtijd afloopt terwijl de compressor nog hoog toert, begint de aanhoudtijd opnieuw, zoals de zachte start van HeishaMoNR. De aanvoertemperatuur blijft dan net onder de uitlaat tot de compressor tot rust is gekomen.',

@@ -113,6 +113,9 @@ export const fields = {
   'cfg.control_ramp_release_k_per_h.label': 'Slow start release speed',
   'cfg.control_ramp_release_k_per_h.help':
     'How fast the setpoint climbs back to the curve, in K per hour.',
+  'cfg.control_ramp_settle_s.label': 'Slow start settle time',
+  'cfg.control_ramp_settle_s.help':
+    'How long after a compressor start the setpoint stays untouched, in seconds. Right after a start the outlet still shows the cold loop and then jumps several degrees within a minute; lowering the setpoint to the cold reading makes the heat pump stop at once.',
   'cfg.control_ramp_restart.label': 'Wait until the compressor slows down',
   'cfg.control_ramp_restart.help':
     "When the hold time ends while the compressor still runs fast, start the hold again, as HeishaMoNR's soft start does. The water setpoint then stays just under the outlet until the compressor has settled.",

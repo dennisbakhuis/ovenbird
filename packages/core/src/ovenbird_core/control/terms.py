@@ -743,10 +743,13 @@ def start_ramp(
 ) -> Ramp:
     """Return the start ramp (≤ 0): a cap tracking the outlet after a compressor start.
 
-    The cap holds for ``hold_s`` (restarted by the tracking while the compressor has
+    No cap is set during the first ``settle_s`` of run time, while the outlet surges
+    from the cold loop (a surge above ``base`` does not end the ramp either). The
+    cap holds for ``hold_s`` (restarted by the tracking while the compressor has
     not relaxed, see :class:`~ovenbird_core.control.config.StartRampConfig`) and then
-    rises at ``release_k_per_h``; it never
-    falls below the outlet minus ``below_outlet_k`` or the curve minus
+    rises at ``release_k_per_h``; it never falls below the outlet rounded up to a whole
+    degree minus ``below_outlet_k`` (as HeishaMoNR's soft start does, so rounding
+    cannot put the setpoint 1.5 K under the outlet) or the curve minus
     ``max_below_curve_k``, and is frozen during defrost and DHW. The ramp ends once
     the cap is no longer below ``base``.
 
@@ -777,8 +780,13 @@ def start_ramp(
     if phase is not RampPhase.IDLE and running:
         rc = cfg.ramp
         floor_curve = curve_sp - rc.max_below_curve_k
-        track = outlet - rc.below_outlet_k
+        track = math.ceil(outlet) - rc.below_outlet_k
         phase = RampPhase.RELEASE if state.ramp_elapsed_s >= rc.hold_s else RampPhase.HOLD
+        if cap is None and state.ramp_elapsed_s < rc.settle_s:
+            ramp_note = (
+                f"settling, {state.ramp_elapsed_s:.0f} of {rc.settle_s:.0f} s run before the cap"
+            )
+            return Ramp(phase, None, 0.0, 0.0, Term("start_ramp", 0.0, 0.0, "K", ramp_note))
         if defrost or dhw:
             cap = cap if cap is not None else max(track, floor_curve)
         else:

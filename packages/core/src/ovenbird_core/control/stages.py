@@ -30,13 +30,18 @@ def round_half_up(value: float) -> int:
 
 
 def dwell_time(
-    cfg: OvenbirdConfig, phase: RampPhase, before: RampPhase, before_cap: float | None
+    cfg: OvenbirdConfig,
+    phase: RampPhase,
+    cap: float | None,
+    before: RampPhase,
+    before_cap: float | None,
+    *,
+    stopped: bool = False,
 ) -> float:
-    """Return the dwell time before a change: shorter while a start ramp runs.
+    """Return the dwell time before a change: shorter while a start ramp caps.
 
-    ``phase`` is the ramp phase after this tick, ``before`` and ``before_cap`` the
-    phase and cap it started from. On the ramp's first tick (no cap yet) there is
-    no dwell.
+    The ramp's first cap and a compressor stop under the cap (which undoes the ramp)
+    have no dwell; settling before the first cap has the normal one.
 
     Parameters
     ----------
@@ -44,18 +49,22 @@ def dwell_time(
         Controller configuration.
     phase
         Ramp phase after this tick.
+    cap
+        Ramp cap after this tick, in °C, or ``None``.
     before
         Ramp phase at the start of this tick.
     before_cap
         Ramp cap at the start of this tick, in °C, or ``None``.
+    stopped
+        The compressor stopped this tick while the ramp capped the setpoint.
     """
-    ramping = phase is not RampPhase.IDLE or (
-        before is not RampPhase.IDLE and before_cap is not None
-    )
-    dwell = cfg.stages.ramp_dwell_s if ramping else cfg.stages.dwell_s
-    if phase is not RampPhase.IDLE and before_cap is None:
-        dwell = 0.0
-    return dwell
+    if stopped:
+        return 0.0
+    capping = phase is not RampPhase.IDLE and cap is not None
+    ramping = capping or (before is not RampPhase.IDLE and before_cap is not None)
+    if capping and before_cap is None:
+        return 0.0
+    return cfg.stages.ramp_dwell_s if ramping else cfg.stages.dwell_s
 
 
 def soften(
