@@ -548,10 +548,14 @@ class StartRampConfig:
     For ``hold_s`` seconds of non-defrost run time after a detected start, the
     setpoint is capped just under the outlet temperature (``below_outlet_k``) so
     the compressor stays near its minimum modulation, but the cap never drops
-    below ``curve - max_below_curve_k``. Afterwards the cap rises by
+    below ``curve - max_below_curve_k``. The first cap waits ``settle_s`` of run
+    time: right after a start the outlet still reads the cold loop and surges
+    several kelvin within the first minute, so a cap taken then lands far below
+    the surging outlet and the pump stops the compressor at once. A compressor
+    stop under the cap undoes the ramp without waiting for the dwell. Afterwards the cap rises by
     ``release_k_per_h`` until it no longer limits the setpoint. The cap never
     decreases during a ramp, so a defrost (outlet drops) never ramps the setpoint
-    down; the ramp clock pauses during defrost. The ramp's first tick ignores the
+    down; the ramp clock pauses during defrost. The ramp's first cap ignores the
     dwell time (a start is a pump event, not a setpoint whim); later ramp changes
     wait ``ramp_dwell_s``. The settings are described on the fields.
 
@@ -611,6 +615,13 @@ class StartRampConfig:
         le=_HOUR_S,
         unit="s",
         doc="Tracking phase length in non-defrost run seconds.",
+    )
+    settle_s: float = setting(
+        120.0,
+        ge=0.0,
+        le=600.0,
+        unit="s",
+        doc="Run seconds after a start before the first cap, while the outlet surges.",
     )
     below_outlet_k: float = setting(
         1.0, ge=0.0, lt=2.0, unit="K", doc="Distance of the cap below the outlet temperature."

@@ -289,6 +289,9 @@ class Settings(
     control_ramp_enabled, control_ramp_hold_s, control_ramp_max_below_curve_k,
     control_ramp_release_k_per_h
         Start ramp after a compressor start; unset takes the preset's.
+    control_ramp_settle_s
+        Run time after a start before the ramp's first cap (120 s): the outlet surges
+        from the cold loop first, and a cap taken then stops the compressor.
     control_ramp_restart, control_ramp_relaxed_hz, control_ramp_tcap, control_ramp_tcap_hz,
     control_ramp_tcap_below_c, control_ramp_max_restarts
         Frequency-based soft start (off by default): the ramp's hold restarts while the

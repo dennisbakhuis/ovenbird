@@ -895,6 +895,13 @@
       "stored": null,
       "value": false
     },
+    "control_ramp_settle_s": {
+      "default": 120.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 120.0
+    },
     "control_ramp_tcap": {
       "default": false,
       "locked": false,

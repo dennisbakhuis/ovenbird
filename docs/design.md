@@ -158,7 +158,12 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   the PI target, without one they map to water via the curve's sensitivity.
 - Start ramp (on by default for high-mass emitters): setpoint tracks just under outlet for
   the first N min after a compressor start, bounded at curve − N K, defrost-aware,
-  model-specific (T-CAP vs others). Opt-in frequency-based restart (HeishaMoNR's
+  model-specific (T-CAP vs others). It waits `settle_s` (2 min) of run time before the
+  first cap, because the outlet first reads the cold loop and then surges several K within
+  a minute: a cap taken from the cold reading lands far under the surge and the pump stops
+  the compressor at once (seen live: 9 of 32 starts stopped within a minute). The cap is
+  the outlet rounded up minus 1 K, as HeishaMoNR does, and a stop under the cap restores
+  the setpoint without waiting for the dwell. Opt-in frequency-based restart (HeishaMoNR's
   SoftStart v2): when the hold ends while the compressor still runs above 21 Hz (a T-CAP
   unit 36 Hz below 5 °C outside), the hold starts again, at most 7 times per run.
 - Cycling: never let the setpoint trigger the pump's stop rule inside a minimum-run window;

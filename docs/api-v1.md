@@ -1258,7 +1258,10 @@ dynamic bounds follow the current emitter and limits).
   correction limit `control_feedback_output_limit_k`, which stays the limit downwards;
   soft maximum 5 K; above 5 K only with `pump_pro_enabled`, error `upper_limit_needs_pro`,
   which also refuses switching pro mode off under such a cap): how far the room feedback
-  may raise the water, with the integrator's upper clamp scaled in the same ratio. `ramp` adds the advanced frequency-based soft
+  may raise the water, with the integrator's upper clamp scaled in the same ratio. `ramp` adds
+  `control_ramp_settle_s` (0 to 600 s, 120 s): the run time after a start before the ramp's
+  first cap, while the outlet surges from the cold loop (0: cap at the start tick, the old
+  behaviour). It also adds the advanced frequency-based soft
   start: `control_ramp_restart` (off), `control_ramp_relaxed_hz` (10 to 60 Hz, 21 Hz),
   `control_ramp_tcap` (off: a T-CAP unit), `control_ramp_tcap_hz` (10 to 80 Hz, 36 Hz),
   `control_ramp_tcap_below_c` (−15 to 15 °C, 5 °C) and `control_ramp_max_restarts` (1 to

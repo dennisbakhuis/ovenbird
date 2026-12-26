@@ -16,8 +16,9 @@
 5. **Rounding with hysteresis, deadband, dwell**: the issued integer setpoint keeps
    its value while ``pre_round`` stays within ``0.5 + hysteresis`` (rounding) or
    ``deadband`` (≥ 1 K) of it; a change also waits for the dwell time since the
-   previous change (a shorter one while a start ramp runs, none on the ramp's
-   first tick); during defrost and DHW the setpoint never decreases.
+   previous change (a shorter one while a start ramp caps, none on the ramp's
+   first cap or when the compressor stops under the cap); during defrost and DHW the
+   setpoint never decreases.
 6. **Hard constraints** bypass stage 5: the cycling floor (inside the minimum-run
    window; a decrease there must also keep extra headroom so outlet jitter cannot
    flip the setpoint) and the safety envelope on the integer value, which always
@@ -1948,7 +1949,15 @@ class OvenbirdController:
         reference = previous.setpoint
         if reference is None and inputs.actual.water_target is not None:
             reference = _fresh_int(inputs.actual.water_target)
-        dwell = dwell_time(cfg, total.ramp.phase, state.ramp_phase, state.ramp_cap)
+        stopped = previous.ramp_cap is not None and previous.running is True
+        dwell = dwell_time(
+            cfg,
+            total.ramp.phase,
+            total.ramp.cap,
+            state.ramp_phase,
+            state.ramp_cap,
+            stopped=stopped and state.running is False,
+        )
         manual = tick.manual_setpoint is not None
         stages = soften(
             cfg.stages,

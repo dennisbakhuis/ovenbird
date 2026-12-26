@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The start ramp no longer stops the compressor right after a start.** It took its cap
+  from the outlet on the first tick after a start, while the outlet still read the cold
+  loop; the outlet then surged several kelvin within a minute, the setpoint sat far under
+  it and the pump stopped the compressor (live: 9 of 32 starts ran under a minute, and each
+  one kept the setpoint low for the 15 min dwell). Now:
+  - the ramp waits `control_ramp_settle_s` (120 s of run time) before its first cap;
+  - the cap is the outlet rounded up to a whole degree minus 1 K, as HeishaMoNR's soft
+    start does, so rounding cannot put the setpoint 1.5 K under the outlet;
+  - a compressor stop under the cap restores the setpoint at once, without the dwell.
+
+  In the simulator streams, runs under 30 minutes fell from 42 to 18 and setpoint changes
+  from 520 to 484. The golden streams are regenerated for this change.
+
 ## [0.11.0] - 2026-12-24
 
 ### Added
