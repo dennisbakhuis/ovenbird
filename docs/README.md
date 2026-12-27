@@ -12,6 +12,7 @@ Index of the project documentation.
 | [api-v1.md](api-v1.md) | HTTP and WebSocket API contract |
 | [mcp.md](mcp.md) | The MCP server: ask an AI assistant about the heat pump, read-only by default |
 | [data-export.md](data-export.md) | What is recorded and the contract of a daily pull into the Datalake |
+| [room-sensors.md](room-sensors.md) | Room sensors as ovenbird's room input: the Sonoff SNZB-02D, its reporting and firmware |
 | [deploy.md](deploy.md) | Running the container: image, environment, secrets, data, shadow first, upgrade, backup |
 | [upgrading-0.9.md](upgrading-0.9.md) | What changes for an installation that upgrades to 0.9 |
 | [decisions/](decisions/README.md) | One short file per owner decision |
