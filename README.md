@@ -379,10 +379,11 @@ without it. Thank you to everyone behind these projects:
   protocol and documented every topic; ovenbird talks to the pump only through it.
 - [HeishaMoNR](https://github.com/edterbak/HeishaMoNR) by Ed ter Bak: a great effort that
   brings smart heat pump control to HeishaMon, built entirely in Node-RED.
-- [Open-Meteo](https://open-meteo.com): the free weather API behind the forecasts and the
-  historical weather (weather data by Open-Meteo.com, CC BY 4.0).
-- [Home Assistant](https://www.home-assistant.io): the room sensors, the notifications and
-  the integration with its dashboard card.
+- [Open-Meteo](https://open-meteo.com) ([GitHub](https://github.com/open-meteo/open-meteo)):
+  the free weather API behind the forecasts and the historical weather (weather data by
+  Open-Meteo.com, CC BY 4.0).
+- [Home Assistant](https://www.home-assistant.io) ([GitHub](https://github.com/home-assistant/core)):
+  the room sensors, the notifications and the integration with its dashboard card.
 
 ## License
 
