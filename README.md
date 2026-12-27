@@ -377,10 +377,8 @@ without it. Thank you to everyone behind these projects:
 - [HeishaMon](https://github.com/heishamon/HeishaMon): the open-source board and firmware
   that connects Panasonic Aquarea heat pumps to MQTT. Its contributors decoded the pump's
   protocol and documented every topic; ovenbird talks to the pump only through it.
-- [HeishaMoNR](https://github.com/edterbak/HeishaMoNR) by Ed ter Bak: a Node-RED flow for
-  HeishaMon that showed how far a heat pump can be tuned from outside the unit. ovenbird
-  ran in Shadow next to it for weeks, and its soft start, room correction and quiet-mode
-  manager were the reference for ovenbird's own versions of them.
+- [HeishaMoNR](https://github.com/edterbak/HeishaMoNR) by Ed ter Bak: a great effort that
+  brings smart heat pump control to HeishaMon, built entirely in Node-RED.
 - [Open-Meteo](https://open-meteo.com): the free weather API behind the forecasts and the
   historical weather (weather data by Open-Meteo.com, CC BY 4.0).
 - [Home Assistant](https://www.home-assistant.io): the room sensors, the notifications and
