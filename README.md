@@ -19,6 +19,8 @@ It runs as its own container next to Home Assistant, not inside it, so it keeps 
 house when Home Assistant restarts. A Home Assistant integration adds entities, actions and
 a dashboard card.
 
+Built by Dennis Bakhuis at [DinkelLabs](https://dinkellabs.com).
+
 ![The ovenbird Home page: room temperature, heat pump status and the last 24 hours](docs/images/home.png)
 
 ## Why
@@ -94,8 +96,8 @@ acts only on request (see the [changelog](CHANGELOG.md)).
 
 ## A tour
 
-All screenshots come from the built-in mock server with invented data, not from a real house.
-The interface has five areas: **Home**, **Insights**, **Status**, **Settings** and, for
+The screenshots come from the author's own installation: ovenbird 0.11.1 controlling a 12 kW
+Panasonic Aquarea T-CAP with underfloor heating, in December 2026. The interface has five areas: **Home**, **Insights**, **Status**, **Settings** and, for
 experts, **Advanced**.
 
 | Insights → Energy: electricity, heat, COP and hot water per day | Insights → Why: how the water temperature is built, and what would change it |
@@ -106,13 +108,17 @@ experts, **Advanced**.
 | --- | --- |
 | ![Insights → Heat pump with the water loop, the timeline and today's starts, runs and COP](docs/images/pump.png) | ![Insights → House with the heat loss and the heat from the heat pump](docs/images/house.png) |
 
-| Insights → Weather: outside temperature, forecast and the curve water ahead | Status: each problem with what it means, what ovenbird does and what you can do |
+| Insights → House curve: what the house needs, learned from its own days | Insights → Weather: outside temperature, forecast and the curve water ahead |
 | --- | --- |
-| ![Insights → Weather with measured and forecast temperature, sun and cloud](docs/images/weather.png) | ![Status with a command hold explained and its actions](docs/images/status.png) |
+| ![Insights → House curve with the heat loss per degree and the water temperature it asks for, part by part](docs/images/house-curve.png) | ![Insights → Weather with measured and forecast temperature, sun and cloud](docs/images/weather.png) |
 
-| Advanced → Replay: what ovenbird would have sent with another configuration | Light, dark or automatic, from the top bar |
+| Status: the HeishaMon board and a timeline of alarms, holds, changes and commands | Advanced → Replay: what ovenbird would have sent with another configuration |
 | --- | --- |
-| ![Advanced → Replay with the period picker and the stored decisions per day](docs/images/replay.png) | ![The Home page in the dark theme](docs/images/home-dark.png) |
+| ![Status with the HeishaMon board health, the timeline and the active alarms](docs/images/status.png) | ![Advanced → Replay with the period picker and the stored decisions per day](docs/images/replay.png) |
+
+Light, dark or automatic, from the top bar:
+
+![The Home page in the dark theme](docs/images/home-dark.png)
 
 <p align="center"><img src="docs/images/home-phone.png" alt="The Home page at phone width, with the bottom navigation" width="300"></p>
 
@@ -256,10 +262,11 @@ deliberately kept open, and pull requests from people who do use hot water are v
 
 ## Status
 
-Pre-alpha. The whole system runs closed loop on a simulated plant fitted to recorded heat
-pump traffic, and since the end of November 2026 it runs in Shadow next to an existing
-controller on a real installation. It has not controlled a real pump yet; that is the next
-step, through the go-live checklist above.
+Early, but in daily use. The whole system runs closed loop on a simulated plant fitted to
+recorded heat pump traffic. On a real installation it ran in Shadow next to HeishaMoNR from
+27 November 2026, and since 23 December 2026 it controls that heat pump itself, after the
+go-live checklist above. Expect changes between versions, and read the
+[changelog](CHANGELOG.md) before upgrading.
 
 ## Getting started
 
@@ -364,13 +371,25 @@ them (CI, a fresh clone) those checks are skipped and say so.
 
 ## Credits
 
-ovenbird builds on the work of others:
+ovenbird stands on the shoulders of fantastic open-source work, and would not exist
+without it. Thank you to everyone behind these projects:
 
 - [HeishaMon](https://github.com/heishamon/HeishaMon): the open-source board and firmware
-  that connects Panasonic Aquarea heat pumps to MQTT. ovenbird talks to the pump through it.
+  that connects Panasonic Aquarea heat pumps to MQTT. Its contributors decoded the pump's
+  protocol and documented every topic; ovenbird talks to the pump only through it.
 - [HeishaMoNR](https://github.com/edterbak/HeishaMoNR) by Ed ter Bak: a Node-RED flow for
-  HeishaMon that showed how far a heat pump can be tuned from outside the unit.
+  HeishaMon that showed how far a heat pump can be tuned from outside the unit. ovenbird
+  ran in Shadow next to it for weeks, and its soft start, room correction and quiet-mode
+  manager were the reference for ovenbird's own versions of them.
+- [Open-Meteo](https://open-meteo.com): the free weather API behind the forecasts and the
+  historical weather (weather data by Open-Meteo.com, CC BY 4.0).
+- [Home Assistant](https://www.home-assistant.io): the room sensors, the notifications and
+  the integration with its dashboard card.
 
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
+
+---
+
+<p align="center"><sub>Made by <a href="https://dinkellabs.com">DinkelLabs</a></sub></p>
