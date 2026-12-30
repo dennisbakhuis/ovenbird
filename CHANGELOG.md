@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Room trend term** (off by default). Underfloor heating answers hours late, so the room
+  feedback can also look at how fast the room warms or cools: two filters of the measured
+  room give its slope, and `control_feedback_trend_td_s` (seconds of look-ahead) times that
+  slope, clamped to `control_feedback_trend_limit_k`, is added to the error before the gain.
+  The integrator still sees only the error, and target steps cannot kick the term because it
+  reads the measured room. It is frozen when the room is untrusted or on the fall-back
+  sensor, in stove mode and its tail, in summer, at go-live and after a gap. The note shows
+  the slope and the term, e.g. "trend -0.10 K/h → +0.30 K".
+- **Simulator calibration against the live pump.** The plant model gains three optional
+  parts, all off by default so existing runs and the golden streams are unchanged:
+  - a wider steady restart margin while the next run would start on the pump's raised
+    cold floor (`start_steady_cold_extra_k`);
+  - an hourly profile of the internal gains (`q_int_hourly_w`, 24 values, may be
+    negative) for what the building network misses at each time of day;
+  - a replay of signed residual heat in the closed loop (`LoopOptions.residual_heat_w`),
+    with `day_blocks` and `day_block_bootstrap` to draw recorded days.
+
+  `ovenbird_sim.identify.calibrate` holds the generic steps: the true outside temperature,
+  the capacity refit on steady running minutes, the start gaps per floor regime, the
+  residual heat, its hourly profile and cycling figures per regime. A local-only test checks
+  a fitted private plant against the live house when the private files are present.
+
 ### Fixed
 
 - **No more `mode_unknown` after a restart.** The broker's retained HeishaMon values are not

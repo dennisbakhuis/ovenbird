@@ -4,8 +4,10 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from ovenbird_sim.heishamon.reference import REFERENCE_PARAMS
+from ovenbird_sim.identify.calibrate import Cycling, cycling
 from ovenbird_sim.model import heatpump as hp
-from ovenbird_sim.model.building import BuildingParams, discretise, stored_energy_j
+from ovenbird_sim.model.building import BuildingParams, discretise, hourly_value, stored_energy_j
 from ovenbird_sim.model.heatpump import HeatPumpParams
 from ovenbird_sim.model.plant import Exogenous, PlantParams, PlantState, initial_state, step
 from ovenbird_sim.model.simulate import Trajectory, run
@@ -283,3 +285,121 @@ def test_a_pump_switched_off_makes_no_heat_and_no_flow() -> None:
     assert (obs.compressor_freq, obs.pump_flow, obs.heat_w, obs.elec_w) == (0, 0.0, 0.0, 0.0)
     later, _ = step(off, PARAMS, 35.0, Exogenous(2.0), 60.0, powered=False)
     assert later.off_s == 120.0
+
+
+OVERSIZED = replace(
+    REFERENCE_PARAMS,
+    heat_pump=REFERENCE_PARAMS.heat_pump.replace(
+        k0=150.0,
+        hz_min_cold=34.0,
+        cold_floor_outside_c=4.0,
+        hz_resume0=20.0,
+        hz_resume_o=0.0,
+        stop_margin_k=2.0,
+        stop_delay_s=180.0,
+        start_steady_margin_k=4.5,
+        start_steady_delay_s=300.0,
+        start_steady_cold_extra_k=1.5,
+    ),
+)
+
+
+def _cycling_at(
+    params: PlantParams, outside: float, setpoint: float, days: int = 4
+) -> tuple[Cycling, Trajectory, slice]:
+    """Return the cycling and the trajectory after a day of settling at a constant setpoint."""
+    traj = _run_days(params, days, setpoint=setpoint, outside=outside)
+    settled = slice(1440, None)
+    cold = np.full(traj.running[settled].size, hp.cold_floor_start(params.heat_pump, outside))
+    return cycling(traj.running[settled], cold), traj, settled
+
+
+def test_oversized_pump_cycles_harder_on_its_cold_floor() -> None:
+    """The example house with an oversized two-floor pump: more starts on the cold floor."""
+    mild, mild_traj, k = _cycling_at(OVERSIZED, 7.0, 29.0)
+    cold, cold_traj, _ = _cycling_at(OVERSIZED, 2.0, 31.0)
+    assert 8.0 <= mild.mild.starts_per_day <= 16.0
+    assert 0.4 <= mild.duty <= 0.7
+    assert mild.mild.run_median_min >= 45.0
+    assert np.median(mild_traj.hz[k][mild_traj.running[k] > 0]) == OVERSIZED.heat_pump.hz_min
+    assert 18.0 <= cold.cold.starts_per_day <= 34.0
+    assert 0.3 <= cold.duty <= 0.55
+    assert cold_traj.hz[k][cold_traj.running[k] > 0].min() >= OVERSIZED.heat_pump.hz_min_cold
+    assert cold.cold.starts_per_day > 1.5 * mild.mild.starts_per_day
+    assert cold_traj.heat_w[k].mean() > mild_traj.heat_w[k].mean()
+
+
+def test_cold_start_margin_lengthens_the_off_time_on_the_cold_floor_only() -> None:
+    """The extra steady start margin waits longer in the cold and changes nothing when mild."""
+    narrow = replace(
+        OVERSIZED, heat_pump=OVERSIZED.heat_pump.replace(start_steady_cold_extra_k=0.0)
+    )
+    wide_cold, _, _ = _cycling_at(OVERSIZED, 2.0, 31.0)
+    narrow_cold, _, _ = _cycling_at(narrow, 2.0, 31.0)
+    assert wide_cold.cold.off_median_min > narrow_cold.cold.off_median_min + 5.0
+    assert wide_cold.cold.starts_per_day < narrow_cold.cold.starts_per_day
+    assert _cycling_at(OVERSIZED, 7.0, 29.0)[0].mild == _cycling_at(narrow, 7.0, 29.0)[0].mild
+
+
+def test_steady_start_margin_follows_the_floor_of_the_next_run() -> None:
+    """The margin widens where a start would run on the cold floor (the running reading)."""
+    p = OVERSIZED.heat_pump
+    assert hp.cold_floor_start(p, 4.0)
+    assert hp.cold_floor_start(p, 5.4)
+    assert not hp.cold_floor_start(p, 5.6)
+    assert hp.steady_start_margin(p, 2.0) == p.start_steady_margin_k + 1.5
+    assert hp.steady_start_margin(p, 8.0) == p.start_steady_margin_k
+    flat = p.replace(hz_min_cold=p.hz_min)
+    assert not hp.cold_floor_start(flat, -10.0)
+
+
+def test_steady_start_waits_for_the_wider_cold_margin() -> None:
+    """An inlet between the two margins starts the pump when mild but not in the cold."""
+    params = OVERSIZED
+    p = params.heat_pump
+    gap = p.start_steady_margin_k + 0.75
+    idle = PlantState(
+        t_water=31.0 - gap, t_mass=31.0 - gap, t_air=21.0, off_s=3600.0, last_setpoint=31.0
+    )
+
+    def started(outside: float) -> bool:
+        """Return whether the idle pump starts within 10 minutes at ``outside``."""
+        s = idle
+        for _ in range(10):
+            s, _ = step(s, params, 31.0, Exogenous(outside), 60.0)
+            s = replace(s, t_water=idle.t_water, t_mass=idle.t_mass, returns=())
+            if s.running:
+                return True
+        return False
+
+    assert started(8.0)
+    assert not started(2.0)
+
+
+def test_hourly_profile_adds_to_the_internal_gains_and_wraps() -> None:
+    """The hourly profile sits at the hour midpoints, is linear between them and wraps."""
+    profile = tuple(float(h * 10) for h in range(24))
+    assert hourly_value((), 7.3) == 0.0
+    assert hourly_value(profile, 5.5) == pytest.approx(50.0)
+    assert hourly_value(profile, 6.0) == pytest.approx(55.0)
+    assert hourly_value(profile, 0.0) == pytest.approx(115.0)
+    assert hourly_value(profile, 23.75) == pytest.approx(230.0 * 0.75 + 0.0 * 0.25)
+    b = BuildingParams(q_int_w=300.0, q_int_modulation=0.0, q_int_hourly_w=profile)
+    assert b.internal_gain(5.5) == pytest.approx(350.0)
+    negative = BuildingParams(q_int_w=100.0, q_int_hourly_w=(-400.0,) * 24)
+    assert negative.internal_gain(3.0) == pytest.approx(-300.0)
+    with pytest.raises(ValueError, match="q_int_hourly_w"):
+        BuildingParams(q_int_hourly_w=(1.0, 2.0))
+    with pytest.raises(ValueError, match="q_int_hourly_w"):
+        BuildingParams(q_int_hourly_w=(math.nan,) * 24)
+
+
+def test_residual_heat_is_signed_and_extra_heat_is_not() -> None:
+    """A replayed residual can cool the room; a stove's extra heat never does."""
+    state = initial_state(PARAMS, 21.0)
+    plain, _ = step(state, PARAMS, 20.0, Exogenous(5.0), 600.0)
+    cooled, _ = step(state, PARAMS, 20.0, Exogenous(5.0, residual_heat_w=-3000.0), 600.0)
+    warmed, _ = step(state, PARAMS, 20.0, Exogenous(5.0, residual_heat_w=3000.0), 600.0)
+    clipped, _ = step(state, PARAMS, 20.0, Exogenous(5.0, extra_heat_w=-3000.0), 600.0)
+    assert cooled.t_air < plain.t_air < warmed.t_air
+    assert clipped == plain
