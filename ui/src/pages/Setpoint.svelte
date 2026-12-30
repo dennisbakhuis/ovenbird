@@ -267,7 +267,10 @@
       return;
     }
     if (lock === null && nowCard && changeCard)
-      lock = { now: nowCard.offsetHeight, change: changeCard.offsetHeight };
+      lock = {
+        now: nowCard.getBoundingClientRect().height,
+        change: changeCard.getBoundingClientRect().height,
+      };
     scrubTimer = window.setTimeout(() => {
       decisionNear(ms)
         .then((decision) => {
