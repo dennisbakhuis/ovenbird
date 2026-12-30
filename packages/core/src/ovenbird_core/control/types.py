@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from ovenbird_core.control.forecast import EffectiveOutside, StoredForecast
 from ovenbird_core.instant import Instant
+from ovenbird_core.pumpmodel import FrequencyRegime as FrequencyRegime
 from ovenbird_core.readings import SignalId
 from ovenbird_core.store import Snapshot
 
@@ -89,6 +90,8 @@ class ReasonCode(StrEnum):
     PUMP_POWER_ON = "pump_power_on"
     ROOM_FALLBACK = "room_fallback"
     SCHEDULE = "schedule"
+    FLOOR_HOLD = "floor_hold"
+    DELIBERATE_STOP = "deliberate_stop"
 
 
 class RoomProfile(StrEnum):

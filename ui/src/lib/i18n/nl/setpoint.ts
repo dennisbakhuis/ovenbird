@@ -86,6 +86,10 @@ export const setpoint: Record<keyof typeof en, string> = {
     'De compressor is net gestart, dus houdt de zachte start de aanvoer {rampAbs} K onder de stooklijn tijdens het opwarmen. Aanvoertemperatuur {setpoint} °C.',
   explain_reason_cycling_protect:
     'De pendelbeveiliging verhoogt de aanvoertemperatuur met {cycling}, zodat de pomp niet te vroeg stopt binnen de minimale looptijd. Aanvoertemperatuur {setpoint} °C.',
+  explain_reason_floor_hold:
+    'De compressor draait op zijn laagste frequentie en kan niet verder terug, dus een lagere aanvoertemperatuur richting {preRound} °C zou de pomp zelf laten stoppen. De aanvoertemperatuur blijft {setpoint} °C tot een grotere verlaging nodig is of de kamer warm is en nog stijgt.',
+  explain_reason_deliberate_stop:
+    'De compressor draait op zijn laagste frequentie en het huis vraagt minder warmte, dus de aanvoertemperatuur gaat bewust naar {setpoint} °C: de pomp zet de compressor dan uit.',
   explain_reason_defrost_freeze:
     'De warmtepomp ontdooit, dus wordt de aanvoertemperatuur ondertussen niet verlaagd. Aanvoertemperatuur {setpoint} °C.',
   explain_reason_dhw_freeze:
@@ -126,6 +130,10 @@ export const setpoint: Record<keyof typeof en, string> = {
     'De veiligheidsband staat bij deze buitentemperatuur niet meer dan {high} °C toe.',
   explain_binding_cycling_floor:
     'De pendelbeveiliging houdt de aanvoertemperatuur op of boven de stopdrempel van de pomp.',
+  explain_binding_floor_hold:
+    'Een lagere aanvoertemperatuur zou de pomp de compressor op zijn laagste frequentie laten uitzetten, dus de aanvoertemperatuur blijft staan.',
+  explain_binding_deliberate_stop:
+    'De aanvoertemperatuur gaat bewust omlaag, ook al zet de pomp de compressor op zijn laagste frequentie dan uit.',
   explain_binding_defrost_hold: 'De aanvoertemperatuur wordt tijdens het ontdooien niet verlaagd.',
   explain_binding_dhw_hold:
     'De aanvoertemperatuur wordt niet verlaagd terwijl de pomp warm water verwarmt.',

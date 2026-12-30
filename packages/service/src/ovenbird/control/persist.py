@@ -48,6 +48,7 @@ from ovenbird.history.journal import (
 from ovenbird_core import PUMP_SETTINGS, Instant, PumpAction, PumpSetting
 from ovenbird_core.control import (
     DecisionRecord,
+    FrequencyRegime,
     OvenbirdState,
     PowerCause,
     RampPhase,
@@ -83,6 +84,7 @@ TIME_FIELDS: Final = frozenset(
         "house_flow_at",
         "house_target_at",
         "room_trend_at",
+        "floor_since",
     }
 )
 POWER_FIELDS: Final = frozenset(
@@ -120,6 +122,8 @@ OPTIONAL_FIELDS: Final = (
             "room_fast_c",
             "room_slow_c",
             "room_trend_at",
+            "freq_regime",
+            "floor_since",
         }
     )
     | POWER_FIELDS
@@ -129,6 +133,7 @@ ENUM_FIELDS: Final = {
     "stove_source": StoveSource,
     "stove_trigger": StoveTrigger,
     "power_owner": PowerCause,
+    "freq_regime": FrequencyRegime,
 }
 
 
@@ -147,8 +152,8 @@ def encode_state(state: OvenbirdState, now: Instant) -> str:
     str
         ``{"schema", "wall", "state"}`` with times as ages in seconds; the summer
         switch's, the pump power's, the soft-start restart count's, the room-sensor
-        fallback's, the time schedule's, the control gap's and the room trend's fields are
-        left out while
+        fallback's, the time schedule's, the control gap's, the room trend's and the
+        frequency regime's fields are left out while
         at their defaults
         (a missing field loads as its default), so a configuration without them stores
         what it did before.

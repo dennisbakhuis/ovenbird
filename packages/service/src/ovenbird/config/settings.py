@@ -304,6 +304,15 @@ class Settings(
         compressor runs above 21 Hz (a T-CAP unit: 36 Hz below 5 °C), at most 7 times.
     control_cycling_enabled, control_cycling_min_run_s
         Protection against the pump's stop rule early in a run.
+    control_cycling_floor_stop, control_cycling_floor_stop_k
+        Floor-stop rule: ``off`` (default), ``shadow`` (recorded only) or ``on`` (at a
+        compressor frequency floor a decrease that would stop the compressor is held
+        unless the continuous setpoint is at least 1.5 K lower or the room is above its
+        target and still rising).
+    control_cycling_floor_mild_hz, control_cycling_floor_cold_hz,
+    control_cycling_floor_cold_at_c, control_cycling_floor_mild_at_c
+        The pump's frequency floors (expert): 21 Hz, and 36 Hz at a pump outside reading
+        of 4 °C or less (5 °C or more: the mild floor only).
     control_quiet_windows
         Up to four daily quiet-mode windows ``{start, end, level}`` (JSON list).
     control_timezone

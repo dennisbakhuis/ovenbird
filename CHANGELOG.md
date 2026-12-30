@@ -16,6 +16,19 @@ All notable changes to this project are documented here. The format follows
   reads the measured room. It is frozen when the room is untrusted or on the fall-back
   sensor, in stove mode and its tail, in summer, at go-live and after a gap. The note shows
   the slope and the term, e.g. "trend -0.10 K/h → +0.30 K".
+- **Floor stop: no compressor stop by a rounding step** (off by default). At its lowest
+  compressor frequency the pump cannot slow down, the outlet runs 1–2 K above the
+  setpoint, and a 1 K lower setpoint can make the pump stop itself. The controller now
+  knows the frequency regime (`off`, `mild_floor`, `cold_floor`, `modulating`, `unknown`)
+  from the compressor frequency and the pump's own outside reading. With
+  `control_cycling_floor_stop` `on`, a decrease at a floor that would meet the stop rule is
+  held (`floor_hold`) unless the calculated setpoint is at least
+  `control_cycling_floor_stop_k` (1.5 K) lower or the room is above its target and still
+  rising; such a stop is recorded as `deliberate_stop` with a note, e.g. "lowering to 30 °C
+  stops the compressor (20 Hz mild floor, outlet 32.4 °C): room +0.25 K, rising". The
+  minimum run and the safety limits still decide first. `shadow` only records
+  `would_hold` or `would_stop`. Harness invariant `floor_stop`; the golden streams are
+  unchanged.
 - **Simulator calibration against the live pump.** The plant model gains three optional
   parts, all off by default so existing runs and the golden streams are unchanged:
   - a wider steady restart margin while the next run would start on the pump's raised

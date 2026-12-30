@@ -1290,7 +1290,11 @@ dynamic bounds follow the current emitter and limits).
   are checked again and the connection goes to the checked address (the name stays the
   `Host` header and the TLS name), so a changing DNS answer cannot reach a refused
   address; private LAN ranges are allowed. `control_cycling_max_raise_k` is an advanced field of
-  `cycling`.
+  `cycling`, as are the floor-stop rule `control_cycling_floor_stop` (`off`, `shadow` or `on`;
+  off by default) and its stop distance `control_cycling_floor_stop_k` (0.5 to 5 K, 1.5 K; soft
+  maximum 3 K); the pump's frequency floors `control_cycling_floor_mild_hz` (21 Hz),
+  `_cold_hz` (36 Hz), `_cold_at_c` (4 °C) and `_mild_at_c` (5 °C; above `_cold_at_c`) are expert
+  fields of `controller`.
 - `feature`: the feature a field tunes (the ids of `GET control/features`), null for a
   general field. `read_only`: true for a field the API does not change (the expert tier),
   so a UI can show expert values flagged as fixed.

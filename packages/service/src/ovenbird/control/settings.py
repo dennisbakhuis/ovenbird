@@ -31,6 +31,7 @@ from ovenbird.config.values import (
     CurvePairs,
     DefrostLowFlowMode,
     EmitterName,
+    FloorStopModeName,
     HouseCurveModeName,
     QuietDefrostName,
     QuietWindowSetting,
@@ -44,6 +45,7 @@ from ovenbird.control.dayshift import DEFAULT_MIN_SUN_WM2, DEFAULT_RECOVERY_S
 from ovenbird.stove.settings import power_config
 from ovenbird_core.control import (
     CyclingConfig,
+    FloorStopMode,
     ForecastLeadConfig,
     HouseCurveConfig,
     HouseCurveMode,
@@ -467,6 +469,17 @@ class TuningSettings(FeatureSettings):
         :class:`~ovenbird_core.control.StartRampConfig`): restart the start ramp's hold
         while the compressor runs above 21 Hz (a T-CAP unit: 36 Hz below 5 °C outside),
         at most 7 times per run.
+    control_cycling_floor_stop, control_cycling_floor_stop_k
+        Floor-stop rule (``off`` by default, ``shadow`` or ``on``; see
+        :func:`~ovenbird_core.control.stages.floor_stop`): at a compressor frequency
+        floor a decrease that would meet the pump's stop rule is held unless the
+        continuous setpoint lies at least this far below the current one (1.5 K) or the
+        room is above its target and still rising.
+    control_cycling_floor_mild_hz, control_cycling_floor_cold_hz,
+    control_cycling_floor_cold_at_c, control_cycling_floor_mild_at_c
+        The pump's frequency floors (expert): at or below 21 Hz the mild one, at or
+        below 36 Hz the cold one at a pump outside reading of 4 °C or less (5 °C or more:
+        mild only; in between the previous one holds).
     control_quiet_windows
         Up to four daily quiet-mode windows.
     control_quiet_enabled
@@ -528,6 +541,12 @@ class TuningSettings(FeatureSettings):
     control_ramp_max_restarts: int = core_field(StartRampConfig, "max_restarts")
     control_cycling_enabled: bool | None = core_field(CyclingConfig, "enabled", unset=True)
     control_cycling_min_run_s: float | None = core_field(CyclingConfig, "min_run_s", unset=True)
+    control_cycling_floor_stop: FloorStopModeName = core_field(CyclingConfig, "floor_stop")
+    control_cycling_floor_stop_k: float = core_field(CyclingConfig, "floor_stop_k")
+    control_cycling_floor_mild_hz: float = core_field(CyclingConfig, "floor_mild_hz")
+    control_cycling_floor_cold_hz: float = core_field(CyclingConfig, "floor_cold_hz")
+    control_cycling_floor_cold_at_c: float = core_field(CyclingConfig, "floor_cold_at_c")
+    control_cycling_floor_mild_at_c: float = core_field(CyclingConfig, "floor_mild_at_c")
     control_quiet_windows: tuple[QuietWindowSetting, ...] = Field(
         default=(), max_length=MAX_QUIET_WINDOWS
     )
@@ -759,6 +778,12 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
             decrease_headroom_k=pick(
                 settings.control_cycling_decrease_headroom_k, cyc.decrease_headroom_k
             ),
+            floor_stop=FloorStopMode(settings.control_cycling_floor_stop),
+            floor_stop_k=settings.control_cycling_floor_stop_k,
+            floor_mild_hz=settings.control_cycling_floor_mild_hz,
+            floor_cold_hz=settings.control_cycling_floor_cold_hz,
+            floor_cold_at_c=settings.control_cycling_floor_cold_at_c,
+            floor_mild_at_c=settings.control_cycling_floor_mild_at_c,
         ),
         stages=SetpointStageConfig(
             rounding_hysteresis_k=pick(

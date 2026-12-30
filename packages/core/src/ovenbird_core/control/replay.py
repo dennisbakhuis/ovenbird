@@ -52,6 +52,7 @@ from ovenbird_core.control.types import (
     RoomInput,
 )
 from ovenbird_core.instant import Instant
+from ovenbird_core.pumpmodel import FrequencyRegime
 from ovenbird_core.readings import SignalId, SourceKind
 from ovenbird_core.store import HeishaMonStatus, SignalView, Snapshot
 
@@ -81,6 +82,7 @@ STATE_TIME_FIELDS: Final = frozenset(
         "house_flow_at",
         "house_target_at",
         "room_trend_at",
+        "floor_since",
     }
 )
 SERVICE_GAPS: Final = frozenset(
@@ -155,6 +157,8 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             values[item.name] = None if raw is None else StoveTrigger(str(raw))
         elif item.name == "power_owner":
             values[item.name] = None if raw is None else PowerCause(str(raw))
+        elif item.name == "freq_regime":
+            values[item.name] = None if raw is None else FrequencyRegime(str(raw))
         elif item.name in ("running", "house_target_pi"):
             values[item.name] = None if raw is None else bool(raw)
         elif item.name in (
