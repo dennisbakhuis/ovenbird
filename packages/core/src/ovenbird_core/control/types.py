@@ -315,6 +315,22 @@ class PumpActual:
 
 
 @dataclass(frozen=True, slots=True)
+class RestoredInput:
+    """A pump value taken from before a service restart (:mod:`ovenbird_core.control.restart`).
+
+    Parameters
+    ----------
+    signal
+        Signal id.
+    age_s
+        Seconds since HeishaMon last confirmed the value (before the restart).
+    """
+
+    signal: SignalId
+    age_s: float
+
+
+@dataclass(frozen=True, slots=True)
 class ControlInputs:
     """Everything a controller sees on one tick.
 
@@ -354,6 +370,9 @@ class ControlInputs:
         A recorded forecast-effective outside temperature (replay rebuilds it from the
         record): used instead of computing it from ``forecast`` (``None``: computed; a
         recorded ``measured`` fallback takes this tick's filtered value).
+    restored
+        Pump values in ``snapshot`` that the service took from before its restart
+        (fresh at their real age); the note names them.
     """
 
     now: Instant
@@ -368,6 +387,7 @@ class ControlInputs:
     forecast: StoredForecast | None = None
     uncontrolled_reason: ControlGap | None = None
     outside_effective: EffectiveOutside | None = None
+    restored: tuple[RestoredInput, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

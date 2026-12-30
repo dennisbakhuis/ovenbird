@@ -15,7 +15,20 @@ async function layout(page: Page) {
     .first()
     .boundingBox();
   if (!card || !chart) throw new Error('no layout');
-  return { card: Math.round(card.height), chartY: Math.round(chart.y) };
+  return { card: card.height, chartY: chart.y };
+}
+
+/**
+ * Compare two layouts to a twentieth of a pixel: rounding to whole pixels would let a sub-pixel
+ * shift pass or fail depending on where the page's fractional heights happen to fall.
+ */
+function expectSameLayout(
+  actual: Awaited<ReturnType<typeof layout>>,
+  expected: Awaited<ReturnType<typeof layout>>,
+  where: string,
+): void {
+  expect(actual.card, `card height ${where}`).toBeCloseTo(expected.card, 1);
+  expect(actual.chartY, `chart position ${where}`).toBeCloseTo(expected.chartY, 1);
 }
 
 test.describe('setpoint page', () => {
@@ -80,7 +93,7 @@ test.describe('setpoint page', () => {
         await page.mouse.move(box.x + box.width * fraction, box.y + 40);
         await expect(title).toContainText('crosshair');
         await settled(page);
-        expect(await layout(page), `layout at ${fraction}`).toEqual(before);
+        expectSameLayout(await layout(page), before, `at ${fraction}`);
       }
       await page.mouse.move(2, 2);
       await expect(title).toHaveText('Now');
