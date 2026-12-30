@@ -66,6 +66,10 @@ class Exogenous:
     extra_heat_w
         Heat from a source the controller does not know (a wood stove, a party) released
         into the air node, in W, on top of the internal-gains profile.
+    residual_heat_w
+        Signed heat into the air node in W: a replayed calibration residual (what the
+        network missed in a recorded day, see
+        :func:`ovenbird_sim.identify.calibrate.residual_heat`).
     """
 
     outside_c: float
@@ -73,6 +77,7 @@ class Exogenous:
     local_hour: float = 12.0
     rh_pct: float = math.nan
     extra_heat_w: float = 0.0
+    residual_heat_w: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,7 +323,7 @@ def _switch(
             since_restart_s=restart,
         )
     off = s.off_s + dt
-    steady = inlet <= setpoint - p.start_steady_margin_k
+    steady = inlet <= setpoint - hp.steady_start_margin(p, outside_c)
     start_timer = s.start_timer_s + dt if steady and not changed else 0.0
     allowed = off >= p.min_off_s
     trigger = changed and inlet <= setpoint - p.start_trigger_margin_k
@@ -378,7 +383,7 @@ def _returns(p: hp.HeatPumpParams, s: PlantState, dt: float) -> tuple[float, ...
 
 
 def _heat(p: hp.HeatPumpParams, s: PlantState, outside_c: float) -> float:
-    """Return ``value`` rounded to the nearest multiple of ``step``."""
+    """Return the heat delivered to the loop in W (the defrost draw while defrosting)."""
     if not s.running:
         return 0.0
     if s.defrosting:
@@ -434,7 +439,8 @@ def step(
     """
     if not dt > 0:
         raise ValueError("dt must be positive")
-    if not all(map(math.isfinite, (setpoint, exogenous.outside_c, exogenous.solar_w_m2))):
+    inputs = (setpoint, exogenous.outside_c, exogenous.solar_w_m2, exogenous.residual_heat_w)
+    if not all(map(math.isfinite, inputs)):
         raise ValueError("setpoint and exogenous inputs must be finite")
     p = params.heat_pump
     t_o = exogenous.outside_c
@@ -444,7 +450,11 @@ def step(
         else _switched_off(state, dt)
     )
     heat = _heat(p, switched, t_o)
-    q_int = params.building.internal_gain(exogenous.local_hour) + max(exogenous.extra_heat_w, 0.0)
+    q_int = (
+        params.building.internal_gain(exogenous.local_hour)
+        + max(exogenous.extra_heat_w, 0.0)
+        + exogenous.residual_heat_w
+    )
     ad, bd = discretise(params.building, dt)
     x = np.array([switched.t_water, switched.t_mass, switched.t_air])
     u = np.array([heat, t_o, max(exogenous.solar_w_m2, 0.0), q_int])

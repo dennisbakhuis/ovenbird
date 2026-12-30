@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Simulator calibration against the live pump.** The plant model gains three optional
+  parts, all off by default so existing runs and the golden streams are unchanged:
+  - a wider steady restart margin while the next run would start on the pump's raised
+    cold floor (`start_steady_cold_extra_k`);
+  - an hourly profile of the internal gains (`q_int_hourly_w`, 24 values, may be
+    negative) for what the building network misses at each time of day;
+  - a replay of signed residual heat in the closed loop (`LoopOptions.residual_heat_w`),
+    with `day_blocks` and `day_block_bootstrap` to draw recorded days.
+
+  `ovenbird_sim.identify.calibrate` holds the generic steps: the true outside temperature,
+  the capacity refit on steady running minutes, the start gaps per floor regime, the
+  residual heat, its hourly profile and cycling figures per regime. A local-only test checks
+  a fitted private plant against the live house when the private files are present.
+
 ## [0.11.1] - 2026-12-26
 
 ### Fixed

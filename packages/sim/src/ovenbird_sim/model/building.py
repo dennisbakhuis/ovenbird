@@ -22,8 +22,10 @@ Energy balances::
 ``H_wm`` is the floor loop (water to screed), ``H_wa`` the radiators (water to air),
 ``H_ao`` the whole envelope including ventilation, ``A_sol`` the solar aperture applied
 to global horizontal irradiance ``I`` and ``Q_int(h) = q0 (1 + m cos(2 pi (h - h_peak) /
-24))`` the internal gains over the local hour ``h``; with ``0 <= m <= 1`` they are never
-negative.
+24)) + P(h)`` the internal gains over the local hour ``h``. ``P`` is an optional hourly
+profile (24 values, linear between the hour midpoints, periodic) fitted to what the
+network misses at each time of day (people, cooking, sun on the sensor room); without
+it, and with ``0 <= m <= 1``, the gains are never negative.
 
 With ``Q``, ``T_o``, ``I`` and ``Q_int`` held over a step the system is linear and
 time-invariant, so :func:`discretise` integrates it exactly (zero-order hold, matrix
@@ -43,6 +45,7 @@ from scipy.linalg import expm
 N_STATES = 3
 N_INPUTS = 4
 SECONDS_PER_HOUR = 3600.0
+HOURS_PER_DAY = 24
 J_PER_KWH = 3.6e6
 
 
@@ -66,6 +69,9 @@ class BuildingParams:
         Relative daily swing of the internal gains, within ``[0, 1]``.
     q_int_peak_hour
         Local hour of the internal-gains peak.
+    q_int_hourly_w
+        Hourly profile added to the internal gains in W, the value of local hour ``i``
+        at ``i + 0.5`` (empty: none; otherwise 24 finite values, possibly negative).
     """
 
     c_water: float = 2.5e6
@@ -80,6 +86,7 @@ class BuildingParams:
     q_int_w: float = 300.0
     q_int_modulation: float = 0.0
     q_int_peak_hour: float = 19.0
+    q_int_hourly_w: tuple[float, ...] = ()
 
     def __post_init__(self) -> None:
         """Validate physical ranges."""
@@ -93,8 +100,12 @@ class BuildingParams:
             raise ValueError("solar_mass_fraction must be within [0, 1]")
         if self.q_int_w < 0 or not 0.0 <= self.q_int_modulation <= 1.0:
             raise ValueError("internal gains must be non-negative with modulation in [0, 1]")
+        if len(self.q_int_hourly_w) not in (0, HOURS_PER_DAY) or not all(
+            map(math.isfinite, self.q_int_hourly_w)
+        ):
+            raise ValueError("q_int_hourly_w must be empty or 24 finite values")
 
-    def replace(self, **changes: float) -> BuildingParams:
+    def replace(self, **changes: float | tuple[float, ...]) -> BuildingParams:
         """Return a copy with some fields changed."""
         values = {f.name: getattr(self, f.name) for f in fields(self)}
         values.update(changes)
@@ -111,7 +122,22 @@ class BuildingParams:
     def internal_gain(self, local_hour: float) -> float:
         """Return the internal gains in W at a local hour of day."""
         angle = 2.0 * math.pi * (local_hour - self.q_int_peak_hour) / 24.0
-        return self.q_int_w * (1.0 + self.q_int_modulation * math.cos(angle))
+        base = self.q_int_w * (1.0 + self.q_int_modulation * math.cos(angle))
+        return base + hourly_value(self.q_int_hourly_w, local_hour)
+
+
+def hourly_value(profile: tuple[float, ...], local_hour: float) -> float:
+    """Return a 24-value hourly profile at ``local_hour`` (0 when the profile is empty).
+
+    The value of hour ``i`` sits at ``i + 0.5``; between the midpoints it is linear, and
+    the profile wraps around midnight.
+    """
+    if not profile:
+        return 0.0
+    x = (local_hour - 0.5) % HOURS_PER_DAY
+    i = int(x)
+    frac = x - i
+    return profile[i] * (1.0 - frac) + profile[(i + 1) % HOURS_PER_DAY] * frac
 
 
 def continuous(p: BuildingParams) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
