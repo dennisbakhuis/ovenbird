@@ -128,6 +128,7 @@ VALIDATION_ERRORS: Final = (
     "curve_range",
     "outside_envelope",
     "integral_above_output",
+    "trend_fast_not_below_slow",
     "ramp_below_envelope",
     "fixed_range",
     "location_pair",

@@ -77,3 +77,56 @@ def test_min_setpoint_above_the_preset_maximum_is_rejected() -> None:
     """A minimum setpoint above the preset maximum supply is rejected."""
     with pytest.raises(ValueError, match="max_supply_c"):
         controller_config(settings(control_min_setpoint_c=40))
+
+
+def test_the_room_trend_is_off_by_default() -> None:
+    """Without a derivative time the trend term is off, with the core defaults."""
+    feedback = controller_config(settings()).feedback
+    assert not feedback.trend_on
+    assert (feedback.trend_fast_s, feedback.trend_slow_s, feedback.trend_limit_k) == (
+        1800.0,
+        5400.0,
+        0.3,
+    )
+
+
+def test_the_room_trend_settings_reach_the_controller() -> None:
+    """The four trend settings reach the room feedback."""
+    feedback = controller_config(
+        settings(
+            control_feedback_trend_td_s=14_400,
+            control_feedback_trend_fast_s=1200,
+            control_feedback_trend_slow_s=3600,
+            control_feedback_trend_limit_k=0.5,
+        )
+    ).feedback
+    assert (
+        feedback.trend_td_s,
+        feedback.trend_fast_s,
+        feedback.trend_slow_s,
+        feedback.trend_limit_k,
+    ) == (14_400.0, 1200.0, 3600.0, 0.5)
+
+
+def test_the_room_trend_is_off_without_feedback() -> None:
+    """With the room feedback off the trend term is off too."""
+    config = controller_config(
+        settings(control_feedback_enabled=False, control_feedback_trend_td_s=14_400)
+    )
+    assert not config.feedback.trend_on
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"control_feedback_trend_fast_s": 5400},
+        {"control_feedback_trend_fast_s": 3600, "control_feedback_trend_slow_s": 1800},
+        {"control_feedback_trend_td_s": 30_000},
+        {"control_feedback_trend_limit_k": 1.5},
+        {"control_feedback_trend_fast_s": 0},
+    ],
+)
+def test_invalid_room_trend_settings_are_rejected(values: dict[str, object]) -> None:
+    """A fast filter not below the slow one, Td above 8 h or a clamp above 1 K is rejected."""
+    with pytest.raises(ValueError, match="trend"):
+        settings(**values)

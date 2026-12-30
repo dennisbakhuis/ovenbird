@@ -104,6 +104,15 @@ def limit_issues(settings: Settings) -> list[Issue]:
                 "the integrator limit must not exceed the feedback output limit",
             )
         )
+    if settings.control_feedback_trend_fast_s >= settings.control_feedback_trend_slow_s:
+        issues.append(
+            Issue(
+                "control_feedback_trend_fast_s",
+                "trend_fast_not_below_slow",
+                "the room trend's fast filter must be faster (shorter) than its slow filter",
+                {"max": settings.control_feedback_trend_slow_s},
+            )
+        )
     upper = settings.control_feedback_upper_limit_k
     if upper is not None and upper > UPPER_LIMIT_WITHOUT_PRO_K and not settings.pump_pro_enabled:
         issues.append(

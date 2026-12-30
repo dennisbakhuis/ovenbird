@@ -271,6 +271,41 @@ class RoomFeedbackConfig:
             "adapter at least this long (0: never after those); a refusal never resets it."
         ),
     )
+    trend_td_s: float = setting(
+        0.0,
+        ge=0.0,
+        le=8 * _HOUR_S,
+        unit="s",
+        doc=(
+            "Derivative time of the room trend term (0: off): the feedback adds kp times "
+            "minus this time times the measured room's slope, so a falling room raises "
+            "the water before the error grows and a rising one lowers it earlier."
+        ),
+    )
+    trend_fast_s: float = setting(
+        1800.0,
+        gt=0.0,
+        le=6 * _HOUR_S,
+        unit="s",
+        doc="Time constant of the fast room filter of the trend term (below the slow one).",
+    )
+    trend_slow_s: float = setting(
+        5400.0,
+        gt=0.0,
+        le=12 * _HOUR_S,
+        unit="s",
+        doc=(
+            "Time constant of the slow room filter of the trend term; the slope is the "
+            "difference of the two filters over the difference of their time constants."
+        ),
+    )
+    trend_limit_k: float = setting(
+        0.3,
+        ge=0.0,
+        le=1.0,
+        unit="K",
+        doc="Clamp of the trend term (±, K room) before the gain.",
+    )
 
     def __post_init__(self) -> None:
         """Validate the gains and limits."""
@@ -279,6 +314,15 @@ class RoomFeedbackConfig:
             self.integral_limit_k <= self.output_limit_k,
             "integral limit must be in [0, output_limit_k]",
         )
+        _check(
+            self.trend_fast_s < self.trend_slow_s,
+            "the trend's fast time constant must be below its slow one",
+        )
+
+    @property
+    def trend_on(self) -> bool:
+        """Whether the room trend term is on (a derivative time above 0)."""
+        return self.trend_td_s > 0.0
 
     @property
     def ki_per_s(self) -> float:

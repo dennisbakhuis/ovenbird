@@ -9,9 +9,10 @@
    Direct) or ``Operating_Mode_State`` (not heat) refuse: no intents at all. Missing
    required inputs hold: the last intents are repeated (a power intent of ovenbird's
    own off episode included).
-3. **Terms**: ``curve(filtered outside)`` + ``room_feedback`` (PI) + ``plan`` (+
-   ``boost``) + ``start_ramp`` (≤ 0) + ``cycling_floor`` (≥ 0), each recorded before
-   and after its own clamp.
+3. **Terms**: ``curve(filtered outside)`` + ``room_feedback`` (PI, with the optional
+   room trend term of :mod:`ovenbird_core.control.trend`) + ``plan`` (+ ``boost``) +
+   ``start_ramp`` (≤ 0) + ``cycling_floor`` (≥ 0), each recorded before and after its
+   own clamp.
 4. **Safety** clamps the continuous value to the envelope (``pre_round``).
 5. **Rounding with hysteresis, deadband, dwell**: the issued integer setpoint keeps
    its value while ``pre_round`` stays within ``0.5 + hysteresis`` (rounding) or
@@ -241,6 +242,7 @@ from ovenbird_core.control.terms import (
     start_ramp,
     summer_term,
 )
+from ovenbird_core.control.trend import RoomTrend, freeze_reason, room_trend
 from ovenbird_core.control.types import (
     ActualValue,
     CommandIntent,
@@ -285,7 +287,8 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     configuration without the summer switch forgets its slow mean and turns it off; a
     configuration without a time schedule forgets its latched condition verdicts (a
     changed schedule drops them at its next tick, see
-    :func:`~ovenbird_core.control.schedule.advance`).
+    :func:`~ovenbird_core.control.schedule.advance`); a configuration with the room trend
+    term off forgets its filters.
 
     Parameters
     ----------
@@ -343,6 +346,8 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
             house_target_at=None,
             house_target_pi=None,
         )
+    if not new.feedback.trend_on:
+        carried = replace(carried, room_fast_c=None, room_slow_c=None, room_trend_at=None)
     return carried
 
 
@@ -591,6 +596,7 @@ class _Tick:
     effective: EffectiveOutside | None = None
     state: OvenbirdState = field(default_factory=OvenbirdState)
     issued_ts: float | None = None
+    trend: RoomTrend | None = None
 
     @property
     def control_room(self) -> RoomInput | None:
@@ -1271,9 +1277,12 @@ class OvenbirdController:
             detail = "outside or outlet temperature unavailable"
             return self._hold(state, inputs, observed, ReasonCode.INPUTS_MISSING, detail, gap=gap)
         reset_from: float | None = None
+        live = gap is None and state.uncontrolled_since is not None
         if gap is None:
             state, reset_from = go_live(self.config, state, inputs.now.monotonic)
-        tick = self._tick(previous, state, inputs, observed, outside, outlet, outside_f)
+        tick = self._tick(
+            previous, state, inputs, observed, outside, outlet, outside_f, go_live=live
+        )
         total = self._sum(state, tick)
         setpoint = self._setpoint(previous, state, inputs, tick, total)
         integral, frozen_by, at_life = self._integrator(
@@ -1319,6 +1328,8 @@ class OvenbirdController:
             ),
             tick.stove,
         )
+        if tick.trend is not None:
+            new_state = tick.trend.state(new_state)
         reason = reason_code(
             setpoint.binding,
             tick.override is not None,
@@ -1435,6 +1446,8 @@ class OvenbirdController:
         outside: float,
         outlet: float,
         outside_f: float,
+        *,
+        go_live: bool = False,
     ) -> _Tick:
         """Gather what this tick sees: overrides, the trusted room value and the stove.
 
@@ -1454,6 +1467,8 @@ class OvenbirdController:
             Water outlet temperature, in °C.
         outside_f
             Filtered outside temperature, in °C.
+        go_live
+            This tick ends a gap in control (the room trend term starts again).
         """
         cfg = self.config
         now = inputs.now.monotonic
@@ -1501,6 +1516,21 @@ class OvenbirdController:
             else None
         )
         lost_for = 0.0 if room_lost_at is None else now - room_lost_at
+        trend = room_trend(
+            cfg.feedback,
+            state,
+            None if room is None else room.value,
+            now,
+            freeze_reason(
+                room=None if room is None else room.value,
+                seen=inputs.room is not None,
+                fallback=room is None and fallback is not None and fallback.room is not None,
+                stove=stove.active,
+                stove_tail=stove.blocked or stove.level_blocked,
+                summer=summer,
+                go_live=go_live,
+            ),
+        )
         return _Tick(
             now=now,
             dt=dt,
@@ -1553,6 +1583,7 @@ class OvenbirdController:
             effective=self._effective(inputs, outside_f),
             state=state,
             issued_ts=None if inputs.forecast is None else inputs.forecast.issued_ts,
+            trend=trend,
         )
 
     def _effective(
@@ -1833,6 +1864,7 @@ class OvenbirdController:
             lost_for=tick.lost_for,
             summer=tick.summer,
             fallback=None if tick.fallback is None else tick.fallback.clause,
+            trend=tick.trend,
         )
         terms.append(feedback.term)
         schedule_raw, schedule_w, schedule_t = schedule_term(
@@ -2168,6 +2200,8 @@ class OvenbirdController:
             extra["ramp_relaxed_hz"] = cfg.ramp.threshold_hz(observed.outside)
         extra |= self._fallback_extra(tick)
         extra |= house_curve_entries(total.house)
+        if feedback.trend is not None:
+            extra |= feedback.trend.entries()
         if not cfg.weather_compensation:
             extra["base"] = "fixed"
         if cfg.outside is not None:

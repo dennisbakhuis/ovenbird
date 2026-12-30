@@ -130,6 +130,8 @@ export const settings = {
   check_curve_range:
     'Water temperatures of the curve must lie between the minimum setpoint ({min} °C) and the maximum supply ({max} °C).',
   check_integral_above_output: 'The integral limit may not exceed the output limit.',
+  check_trend_fast_not_below_slow:
+    'The room trend’s fast filter must be shorter than its slow filter ({max} s).',
   check_upper_limit_needs_pro:
     'An upward correction limit above {max} K needs pro mode for pump settings (Settings → Pump protection). Switch pro mode on, or lower the limit to {max} K or less before switching pro mode off.',
   check_ramp_below_envelope:

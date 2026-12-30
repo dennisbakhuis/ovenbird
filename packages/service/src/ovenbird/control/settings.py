@@ -456,6 +456,11 @@ class TuningSettings(FeatureSettings):
         after ``shadow`` or ``off`` (always), or after a pause, a foreign-writer hold or
         a missing adapter of at least this long (0 to 30 days, 6 h; 0: never after
         those). It holds while ovenbird does not control; a refusal never resets it.
+    control_feedback_trend_td_s, control_feedback_trend_fast_s,
+    control_feedback_trend_slow_s, control_feedback_trend_limit_k
+        Room trend term (off by default, see :mod:`ovenbird_core.control.trend`): its
+        derivative time (0 to 8 h; 0: off), the fast and slow room filters (30 and
+        90 min; fast below slow) and its clamp (±0.3 K room, at most 1 K).
     control_ramp_restart, control_ramp_relaxed_hz, control_ramp_tcap, control_ramp_tcap_hz,
     control_ramp_tcap_below_c, control_ramp_max_restarts
         Frequency-based soft start (off by default, see
@@ -499,6 +504,10 @@ class TuningSettings(FeatureSettings):
     control_feedback_go_live_reset_after_s: float = core_field(
         RoomFeedbackConfig, "go_live_reset_after_s"
     )
+    control_feedback_trend_td_s: float = core_field(RoomFeedbackConfig, "trend_td_s")
+    control_feedback_trend_fast_s: float = core_field(RoomFeedbackConfig, "trend_fast_s")
+    control_feedback_trend_slow_s: float = core_field(RoomFeedbackConfig, "trend_slow_s")
+    control_feedback_trend_limit_k: float = core_field(RoomFeedbackConfig, "trend_limit_k")
     control_max_supply_c: float | None = core_field(SafetyLimits, "max_supply_c", unset=True)
     control_deadband_k: float | None = core_field(SetpointStageConfig, "deadband_k", unset=True)
     control_dwell_s: float | None = core_field(SetpointStageConfig, "dwell_s", unset=True, ge=300.0)
@@ -711,6 +720,10 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
         max_integration_step_s=pick(
             settings.control_feedback_max_integration_step_s, fb.max_integration_step_s
         ),
+        trend_td_s=settings.control_feedback_trend_td_s if enabled else 0.0,
+        trend_fast_s=settings.control_feedback_trend_fast_s,
+        trend_slow_s=settings.control_feedback_trend_slow_s,
+        trend_limit_k=settings.control_feedback_trend_limit_k,
     )
     return replace(
         preset,

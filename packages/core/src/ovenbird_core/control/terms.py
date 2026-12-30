@@ -25,6 +25,7 @@ from ovenbird_core.control.notes import SECONDS_PER_HOUR, duration_text, kept, r
 from ovenbird_core.control.record import Term
 from ovenbird_core.control.safety import SafetyBounds
 from ovenbird_core.control.state import OvenbirdState, RampPhase
+from ovenbird_core.control.trend import RoomTrend
 from ovenbird_core.control.types import Override, OverrideKind, PlanSlice, PlanSource, RoomInput
 from ovenbird_core.instant import Instant
 
@@ -201,6 +202,8 @@ class Feedback:
         (:func:`held_offset`).
     term
         The ``room_feedback`` term.
+    trend
+        The room trend term of the tick (``None`` while it is off).
     """
 
     error: float | None
@@ -212,6 +215,7 @@ class Feedback:
     u: float
     held_offset: float
     term: Term
+    trend: RoomTrend | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -366,12 +370,15 @@ def room_feedback(
     lost_for: float,
     summer: bool = False,
     fallback: str | None = None,
+    trend: RoomTrend | None = None,
 ) -> Feedback:
     """Return the room feedback (PI) of one tick (see the room value guards).
 
     ``room`` is the trusted room value, ``fresh_room`` the fresh one (implausible or
     not) and ``seen`` the room input as received (possibly stale). While the summer
     switch is on the feedback is paused with its integrator held, as in wood-stove mode.
+    With the room trend term on, ``u_raw = kp * (error + trend_k) + I``; it enters before
+    the clamp, so a cooling output is scaled by the cooling authority as before.
 
     Parameters
     ----------
@@ -402,6 +409,9 @@ def room_feedback(
     fallback
         Clause naming the fallback room input when ``room`` is the pump's thermostat
         (``None``: the room sensor's own value).
+    trend
+        The room trend term of this tick (``None`` while it is off;
+        :func:`~ovenbird_core.control.trend.room_trend`).
     """
     fb = cfg.feedback
     error: float | None = None
@@ -424,17 +434,26 @@ def room_feedback(
         error = target - room.value
         e_int = math.copysign(max(0.0, abs(error) - room.quantum_k), error)
         authority = cfg.room.authority(room.held_s, room.age)
-        u_raw = fb.kp * error + state.integral_k
+        if trend is None:
+            u_raw = fb.kp * error + state.integral_k
+        else:
+            u_raw = fb.kp * (error + trend.trend_k) + state.integral_k
         u_lim = fb.clamp_output(u_raw)
         if u_lim < 0.0:
             u = u_lim * authority + (1.0 - authority) * held_offset(cfg, state, room)
         else:
             u = u_lim
         status = room_status(room, authority, cooling=u_lim < 0.0)
-        fb_note = (
-            f"room {room.value:.2f} °C vs target {target:.2f} °C: "
-            f"P {signed(fb.kp * error)} K + I {signed(state.integral_k)} K; {status}"
-        )
+        if trend is None:
+            parts = f"P {signed(fb.kp * error)} K + I {signed(state.integral_k)} K"
+        else:
+            parts = (
+                f"P {signed(fb.kp * error)} K + trend {signed(fb.kp * trend.trend_k)} K + "
+                f"I {signed(state.integral_k)} K"
+            )
+        fb_note = f"room {room.value:.2f} °C vs target {target:.2f} °C: {parts}; {status}"
+        if trend is not None:
+            fb_note += f"; {trend.clause()}"
         if fallback is not None:
             fb_note = f"{fallback}: {fb_note}"
     elif implausible and fresh_room is not None:
@@ -456,7 +475,7 @@ def room_feedback(
     else:
         fb_note = "no room sensor; feedback off (curve only)"
     term = Term("room_feedback", u_raw, u, "K", fb_note)
-    return Feedback(error, e_int, authority, status, u_raw, u_lim, u, held, term)
+    return Feedback(error, e_int, authority, status, u_raw, u_lim, u, held, term, trend)
 
 
 def plan_term(

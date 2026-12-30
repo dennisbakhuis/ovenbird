@@ -220,6 +220,10 @@ class OvenbirdState:
         curve is ``off``): when it flips, the house curve's target is taken as it is, not
         ramped, because the room-target offsets then move between the target and the
         curve's slope.
+    room_fast_c, room_slow_c, room_trend_at
+        The room trend term's fast and slow filters of the measured room value and when
+        they last advanced (``None`` while the term is off, or reset without a room
+        value; see :mod:`ovenbird_core.control.trend`).
     """
 
     setpoint: int | None = None
@@ -283,6 +287,9 @@ class OvenbirdState:
     house_target_c: float | None = None
     house_target_at: float | None = None
     house_target_pi: bool | None = None
+    room_fast_c: float | None = None
+    room_slow_c: float | None = None
+    room_trend_at: float | None = None
 
     @property
     def stove_active(self) -> bool:
@@ -318,7 +325,8 @@ class OvenbirdState:
         and the pump power entries only once one of them left its default
         (``power_verified`` only during an episode of ovenbird's), the time schedule's
         only with a schedule, the gap in control only while ovenbird does not control, and
-        the house curve's live flow and target only while it tracks them,
+        the house curve's live flow and target only while it tracks them, and the room
+        trend's filters only while the trend term holds them,
         so a configuration without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
@@ -401,5 +409,11 @@ class OvenbirdState:
                 "house_target_c": self.house_target_c,
                 "house_target_at": self.house_target_at,
                 "house_target_pi": self.house_target_pi,
+            }
+        if self.room_trend_at is not None:
+            flat |= {
+                "room_fast_c": self.room_fast_c,
+                "room_slow_c": self.room_slow_c,
+                "room_trend_at": self.room_trend_at,
             }
         return flat

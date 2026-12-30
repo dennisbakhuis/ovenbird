@@ -27,6 +27,10 @@ Decisions (``ovenbird_core.control.ovenbird``)
     - defrost: no pump-duty intent at all (the pump drives its own duty);
     - wood-stove mode: while an episode runs the integrator stays at the value it had
       when the episode started (``stove_integral_k``) and the room feedback term is 0;
+    - room trend (``room_trend``, only with ``trend_td_s`` above 0): every controlled
+      decision records ``trend_k`` within ``±trend_limit_k``; a frozen term
+      (``trend_frozen_by``) is exactly 0, and the term is frozen during a wood-stove
+      episode, while the summer switch is on and on the room-sensor fallback;
     - pump duty: below the heat duty never while the compressor runs or a DHW run
       is active;
     - bypass bindings are real: ``cycling_floor`` only while the compressor runs
@@ -498,6 +502,7 @@ class InvariantChecker:
         self._check_outside_control(row, record, state)
         self._check_go_live(row, record, state)
         self._check_stove(row, record, state)
+        self._check_trend(row, record, state)
         self._check_bypass(row, record, state)
         self._check_envelope(row, record)
         self._check_queued_against(row, record)
@@ -772,6 +777,29 @@ class InvariantChecker:
         feedback = next((t.value for t in record.terms if t.name == "room_feedback"), None)
         if feedback is not None and abs(feedback) > EPSILON:
             self._fail("stove_freeze", row.ts, f"room feedback {feedback:+.3f} K in stove mode")
+
+    def _check_trend(self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]) -> None:
+        """Check that the room trend stays within its clamp and is 0 while frozen."""
+        fb = self.config.feedback
+        if not fb.trend_on or record.ladder not in CONTROL_LEVELS:
+            return
+        self.observations["room_trend_checked"] += 1
+        trend = _number(state.get("trend_k"))
+        if trend is None:
+            self._fail("room_trend", row.ts, "no trend_k with the room trend term on")
+            return
+        if abs(trend) > fb.trend_limit_k + EPSILON:
+            self._fail("room_trend", row.ts, f"trend_k {trend:+.3f} K beyond ±{fb.trend_limit_k} K")
+        frozen = state.get("trend_frozen_by")
+        if frozen is not None and trend != 0.0:
+            self._fail("room_trend", row.ts, f"trend_k {trend:+.3f} K while frozen by {frozen}")
+        must = (
+            state.get("stove_state") == "active"
+            or state.get("summer_state") == "active"
+            or state.get("room_fallback") is True
+        )
+        if must and frozen is None:
+            self._fail("room_trend", row.ts, "room trend not frozen in stove, summer or fallback")
 
     def _check_bypass(
         self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]

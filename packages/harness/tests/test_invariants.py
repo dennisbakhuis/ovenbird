@@ -18,7 +18,7 @@ from ovenbird_harness.invariants import (
     envelope_bounds,
     round_half_up,
 )
-from ovenbird_harness.testing import RecordedRun
+from ovenbird_harness.testing import RecordedRun, recorded_run, reference_config
 
 CONTROL = ("schedule_curve_feedback", "curve_only")
 
@@ -979,3 +979,86 @@ def test_a_restart_restoring_a_configured_gap_expects_the_reset(short_run: Recor
     fresh.restart(None)
     fresh.decision(second)
     assert fresh.counts["go_live_starts_at_zero"] == 0
+
+
+TREND_TD_S = 4 * 3600.0
+
+
+@pytest.fixture(scope="module")
+def trend_run(tmp_path_factory: pytest.TempPathFactory) -> RecordedRun:
+    """Return a recorded 12 h reference run with the room trend term on (Td 4 h)."""
+    config = reference_config(
+        tmp_path_factory.mktemp("trend"),
+        12.0,
+        settings=(("control_feedback_trend_td_s", TREND_TD_S),),
+    )
+    return recorded_run(config)
+
+
+def test_a_run_with_the_room_trend_is_clean(trend_run: RecordedRun) -> None:
+    """The trend term stays within its clamp, works, and the run has no violation."""
+    assert trend_run.result.passed, trend_run.result.summary
+    check = feed(checker(trend_run), trend_run.decisions)
+    assert check.config.feedback.trend_td_s == TREND_TD_S
+    assert check.total == 0, check.summary()
+    assert check.observations["room_trend_checked"] == len(controlled(trend_run))
+    trends = [
+        json.loads(trend_run.decisions[i].record)["controller_state"]["trend_k"]
+        for i in controlled(trend_run)
+    ]
+    assert any(value != 0.0 for value in trends)
+
+
+def _trend_index(run: RecordedRun, *, frozen: bool) -> int:
+    """Return a controlled decision whose trend term is frozen (or works)."""
+    return next(
+        i
+        for i in controlled(run)
+        if (json.loads(run.decisions[i].record)["controller_state"]["trend_frozen_by"] is None)
+        is not frozen
+    )
+
+
+def test_a_trend_beyond_its_clamp(trend_run: RecordedRun) -> None:
+    """A trend beyond ``±trend_limit_k`` is a violation."""
+    index = _trend_index(trend_run, frozen=False)
+
+    def beyond(record: dict[str, Any]) -> None:
+        """Push the trend past the clamp."""
+        record["controller_state"]["trend_k"] = 0.31
+
+    check = feed(checker(trend_run), [mutate(trend_run.decisions[index], beyond)])
+    assert check.counts["room_trend"] == 1
+
+
+def test_a_frozen_trend_must_be_zero(trend_run: RecordedRun) -> None:
+    """A frozen trend with a value is a violation."""
+    index = _trend_index(trend_run, frozen=True)
+
+    def nonzero(record: dict[str, Any]) -> None:
+        """Give the frozen trend a value."""
+        record["controller_state"]["trend_k"] = 0.1
+
+    check = feed(checker(trend_run), [mutate(trend_run.decisions[index], nonzero)])
+    assert check.counts["room_trend"] == 1
+
+
+def test_the_trend_must_be_frozen_in_stove_mode(trend_run: RecordedRun) -> None:
+    """A working trend during a wood-stove episode is a violation."""
+    index = _trend_index(trend_run, frozen=False)
+
+    def stove(record: dict[str, Any]) -> None:
+        """Mark the decision as inside a stove episode."""
+        record["controller_state"]["stove_state"] = "active"
+
+    check = feed(checker(trend_run), [mutate(trend_run.decisions[index], stove)])
+    assert check.counts["room_trend"] == 1
+
+
+def test_the_trend_is_not_checked_while_off(short_run: RecordedRun) -> None:
+    """Without the trend term nothing is checked or recorded."""
+    check = feed(checker(short_run), short_run.decisions)
+    assert check.observations["room_trend_checked"] == 0
+    assert all(
+        "trend_k" not in json.loads(row.record)["controller_state"] for row in short_run.decisions
+    )
