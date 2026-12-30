@@ -210,6 +210,21 @@ the command line still wins); the Python side reads it through
 | `REFERENCE_PLANT` | a fitted plant (`plant_params.json`) for `make sim`; `OVENBIRD_REFERENCE_PLANT` does the same for the command lines |
 | `NAS_HOST`, `NAS_DIR` | the recorder host and directory of the `recorder-*`, `nas-*` and `capture-pull` targets |
 
+### Plant calibration files (private, never committed)
+
+| File | What it holds |
+|---|---|
+| `models/plant_params.json` | the fitted plant; a calibration against live history adds a `calibration_*` section (data window, capacity fit, start rule, gain-profile days) and keeps the previous fit next to it |
+| `models/plant_residual.npz` | `blocks`: the residual heat of the recorded days (one row per local day, per minute) for `day_block_bootstrap` |
+| `calibration/live-december.npz` | the live 1 min history of the calibration window on one grid (outside, room, compressor, heat, setpoint) with `sim_from`, `eval_from`, `eval_to` |
+| `calibration/config.json` | the live `GET /api/v1/config` document of that window |
+
+The steps are in `ovenbird_sim.identify.calibrate`. With the files present,
+`packages/sim/tests/test_plant_calibration_local.py` runs the live controller on the
+fitted plant with the recorded days' residual and checks daily heat (10 %), starts (20 %)
+and the time outside ±0.3 K (factor 1.5) against the live window; without them it is
+skipped.
+
 ## Replaying
 
 ```fish

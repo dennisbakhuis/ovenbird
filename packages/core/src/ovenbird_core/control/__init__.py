@@ -2,6 +2,7 @@
 
 from ovenbird_core.control.config import (
     CyclingConfig,
+    FloorStopMode,
     ForecastLeadConfig,
     HouseCurveConfig,
     HouseCurveMode,
@@ -63,6 +64,7 @@ from ovenbird_core.control.replay import (
     shift_state,
     state_from_flat,
 )
+from ovenbird_core.control.restart import RestartMemory
 from ovenbird_core.control.safety import Bound, EmitterType, SafetyBounds, SafetyLimits
 from ovenbird_core.control.stages import round_half_up
 from ovenbird_core.control.state import (
@@ -78,6 +80,7 @@ from ovenbird_core.control.types import (
     ActualValue,
     CommandIntent,
     ControlInputs,
+    FrequencyRegime,
     IntentKind,
     LadderLevel,
     Mode,
@@ -88,6 +91,7 @@ from ovenbird_core.control.types import (
     PowerCommand,
     PumpActual,
     ReasonCode,
+    RestoredInput,
     RoomInput,
     RoomProfile,
 )
@@ -107,7 +111,9 @@ __all__ = [
     "CyclingConfig",
     "DecisionRecord",
     "EmitterType",
+    "FloorStopMode",
     "ForecastLeadConfig",
+    "FrequencyRegime",
     "HeatingCurve",
     "HouseCurveConfig",
     "HouseCurveMode",
@@ -140,6 +146,8 @@ __all__ = [
     "QuietWindow",
     "RampPhase",
     "ReasonCode",
+    "RestartMemory",
+    "RestoredInput",
     "RoomFallbackConfig",
     "RoomFeedbackConfig",
     "RoomInput",

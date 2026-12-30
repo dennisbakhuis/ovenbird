@@ -86,10 +86,12 @@
     "cycling_floor",
     "deadband",
     "defrost_hold",
+    "deliberate_stop",
     "dhw_hold",
     "dwell",
     "envelope_max",
     "envelope_min",
+    "floor_hold",
     "override",
     "plan_limit",
     "room_authority",
@@ -307,7 +309,9 @@
     "pump_off_panel",
     "pump_power_on",
     "room_fallback",
-    "schedule"
+    "schedule",
+    "floor_hold",
+    "deliberate_stop"
   ],
   "release_item_status": [
     "queued",
@@ -447,6 +451,9 @@
     "curve_range",
     "outside_envelope",
     "integral_above_output",
+    "trend_fast_not_below_slow",
+    "floor_mild_above_cold",
+    "floor_cold_not_below_mild",
     "ramp_below_envelope",
     "fixed_range",
     "location_pair",

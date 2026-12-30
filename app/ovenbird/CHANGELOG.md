@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 - 2026-12-30
+
+- New, off by default: a room trend term. Underfloor heating answers hours late, so the room correction can also look at how fast the room warms or cools.
+- New, off by default: the floor stop. At the pump's minimum speed a lower setpoint stops the compressor, so ovenbird lowers it there only when it means to stop (Off, Shadow or On).
+- Fixed: after a restart ovenbird no longer refuses for up to 5 minutes while it waits for HeishaMon's next full update; unchanged values from before the restart count at their real age, and nothing is sent until HeishaMon confirms them.
+- Simulator: calibrated against a pump whose minimum speed rises in cold weather.
+
 ## 0.11.1 - 2026-12-26
 
 - Fixed: the slow start no longer stops the compressor right after a start. It now waits two minutes before lowering the water, stays within 1 K of the outlet, and restores the water at once when the compressor stops.

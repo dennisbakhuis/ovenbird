@@ -27,6 +27,8 @@ from ovenbird_sim.evaluate.closedloop import (
     RecordedSetpoints,
     SyntheticHeishaMon,
     Weather,
+    day_block_bootstrap,
+    day_blocks,
     plant_readings,
     simulate,
 )
@@ -346,3 +348,43 @@ def test_room_sensor_calibration_finds_grid_noise_and_dropouts() -> None:
         np.tile([21.5, 21.7, 21.9], t_states.size),
     )
     assert calibrate_room(faster, reference, times).noise_k > 0.0
+
+
+def test_day_blocks_cut_whole_days_from_a_clock_time() -> None:
+    """Rows start at the given tick; a partial last day is dropped."""
+    values = np.arange(10.0)
+    blocks = day_blocks(values, 1, 4)
+    assert blocks.tolist() == [[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]]
+    with pytest.raises(ValueError, match="per_day"):
+        day_blocks(values, 0, 0)
+
+
+def test_day_block_bootstrap_draws_whole_days_seeded() -> None:
+    """Drawn days keep their clock alignment, start at the offset and repeat per seed."""
+    blocks = np.array([[0.0, 1.0, 2.0, 3.0], [10.0, 11.0, 12.0, 13.0], [20.0, 21.0, 22.0, 23.0]])
+    a = day_block_bootstrap(blocks, 10, seed=5, offset=2)
+    assert a.size == 10
+    assert np.array_equal(a, day_block_bootstrap(blocks, 10, seed=5, offset=2))
+    assert not np.array_equal(a, day_block_bootstrap(blocks, 10, seed=6, offset=2))
+    assert np.all(a % 10 == np.array([2, 3, 0, 1, 2, 3, 0, 1, 2, 3]))
+    with pytest.raises(ValueError, match="offset"):
+        day_block_bootstrap(blocks, 10, seed=5, offset=4)
+    with pytest.raises(ValueError, match="recorded day"):
+        day_block_bootstrap(np.zeros((0, 4)), 10, seed=5)
+
+
+def test_residual_heat_replay_moves_the_room_and_is_off_by_default() -> None:
+    """A replayed residual warms or cools the room; none leaves the run unchanged."""
+    weather = _weather(1.0)
+
+    def room(residual: np.ndarray | None) -> float:
+        """Return the final room of a constant-setpoint day with ``residual``."""
+        options = LoopOptions(initial_setpoint=30, residual_heat_w=residual)
+        return float(simulate(Constant(30), PARAMS, weather, _start(), options).room_c[-1])
+
+    base = room(None)
+    assert room(np.zeros(weather.n)) == base
+    assert room(np.full(weather.n, 2000.0)) > base + 0.5
+    assert room(np.full(weather.n, -2000.0)) < base - 0.5
+    with pytest.raises(ValueError, match="shorter"):
+        room(np.zeros(weather.n - 1))

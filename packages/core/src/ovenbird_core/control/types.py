@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from ovenbird_core.control.forecast import EffectiveOutside, StoredForecast
 from ovenbird_core.instant import Instant
+from ovenbird_core.pumpmodel import FrequencyRegime as FrequencyRegime
 from ovenbird_core.readings import SignalId
 from ovenbird_core.store import Snapshot
 
@@ -89,6 +90,8 @@ class ReasonCode(StrEnum):
     PUMP_POWER_ON = "pump_power_on"
     ROOM_FALLBACK = "room_fallback"
     SCHEDULE = "schedule"
+    FLOOR_HOLD = "floor_hold"
+    DELIBERATE_STOP = "deliberate_stop"
 
 
 class RoomProfile(StrEnum):
@@ -315,6 +318,22 @@ class PumpActual:
 
 
 @dataclass(frozen=True, slots=True)
+class RestoredInput:
+    """A pump value taken from before a service restart (:mod:`ovenbird_core.control.restart`).
+
+    Parameters
+    ----------
+    signal
+        Signal id.
+    age_s
+        Seconds since HeishaMon last confirmed the value (before the restart).
+    """
+
+    signal: SignalId
+    age_s: float
+
+
+@dataclass(frozen=True, slots=True)
 class ControlInputs:
     """Everything a controller sees on one tick.
 
@@ -354,6 +373,9 @@ class ControlInputs:
         A recorded forecast-effective outside temperature (replay rebuilds it from the
         record): used instead of computing it from ``forecast`` (``None``: computed; a
         recorded ``measured`` fallback takes this tick's filtered value).
+    restored
+        Pump values in ``snapshot`` that the service took from before its restart
+        (fresh at their real age); the note names them.
     """
 
     now: Instant
@@ -368,6 +390,7 @@ class ControlInputs:
     forecast: StoredForecast | None = None
     uncontrolled_reason: ControlGap | None = None
     outside_effective: EffectiveOutside | None = None
+    restored: tuple[RestoredInput, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

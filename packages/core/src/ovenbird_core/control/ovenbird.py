@@ -9,16 +9,22 @@
    Direct) or ``Operating_Mode_State`` (not heat) refuse: no intents at all. Missing
    required inputs hold: the last intents are repeated (a power intent of ovenbird's
    own off episode included).
-3. **Terms**: ``curve(filtered outside)`` + ``room_feedback`` (PI) + ``plan`` (+
-   ``boost``) + ``start_ramp`` (≤ 0) + ``cycling_floor`` (≥ 0), each recorded before
-   and after its own clamp.
+3. **Terms**: ``curve(filtered outside)`` + ``room_feedback`` (PI, with the optional
+   room trend term of :mod:`ovenbird_core.control.trend`) + ``plan`` (+ ``boost``) +
+   ``start_ramp`` (≤ 0) + ``cycling_floor`` (≥ 0), each recorded before and after its
+   own clamp.
 4. **Safety** clamps the continuous value to the envelope (``pre_round``).
 5. **Rounding with hysteresis, deadband, dwell**: the issued integer setpoint keeps
    its value while ``pre_round`` stays within ``0.5 + hysteresis`` (rounding) or
    ``deadband`` (≥ 1 K) of it; a change also waits for the dwell time since the
    previous change (a shorter one while a start ramp caps, none on the ramp's
    first cap or when the compressor stops under the cap); during defrost and DHW the
-   setpoint never decreases.
+   setpoint never decreases. With the floor-stop rule
+   (:attr:`~ovenbird_core.control.config.CyclingConfig.floor_stop`, off by default) a
+   decrease at a compressor frequency floor that would meet the pump's stop rule is
+   held (``floor_hold``) unless it is a deliberate stop (``deliberate_stop``; see
+   :func:`~ovenbird_core.control.stages.floor_stop`); nothing is checked during a
+   wood-stove episode or its tail or while the summer switch is on.
 6. **Hard constraints** bypass stage 5: the cycling floor (inside the minimum-run
    window; a decrease there must also keep extra headroom so outlet jitter cannot
    flip the setpoint) and the safety envelope on the integer value, which always
@@ -163,6 +169,7 @@ from ovenbird_core.control import power as power_mode
 from ovenbird_core.control import schedule as schedule_mode
 from ovenbird_core.control import stove as stove_mode
 from ovenbird_core.control.config import (
+    FloorStopMode,
     OutsideSource,
     OvenbirdConfig,
     QuietDefrost,
@@ -206,9 +213,17 @@ from ovenbird_core.control.notes import (
 from ovenbird_core.control.observe import as_number
 from ovenbird_core.control.protocol import StepResult
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue, Term
+from ovenbird_core.control.restart import restored_clause
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
 from ovenbird_core.control.schedule import ScheduleSlot, ScheduleStep
-from ovenbird_core.control.stages import dwell_time, hard_constraints, soften
+from ovenbird_core.control.stages import (
+    FloorStop,
+    Stages,
+    dwell_time,
+    floor_stop,
+    hard_constraints,
+    soften,
+)
 from ovenbird_core.control.state import ControlGap, OvenbirdState, RampPhase
 from ovenbird_core.control.stove import (
     StoveStep,
@@ -241,10 +256,12 @@ from ovenbird_core.control.terms import (
     start_ramp,
     summer_term,
 )
+from ovenbird_core.control.trend import RoomTrend, freeze_reason, room_trend
 from ovenbird_core.control.types import (
     ActualValue,
     CommandIntent,
     ControlInputs,
+    FrequencyRegime,
     IntentKind,
     LadderLevel,
     Mode,
@@ -258,6 +275,7 @@ from ovenbird_core.control.types import (
     RoomProfile,
 )
 from ovenbird_core.derived import compressor_running, defrost_active, dhw_active
+from ovenbird_core.pumpmodel import frequency_regime
 from ovenbird_core.readings import SignalId
 from ovenbird_core.store import SignalView, Snapshot
 
@@ -267,7 +285,13 @@ CROSSCHECK_LEARN_HELD_S: Final = 6 * 3600.0
 CROSSCHECK_HYSTERESIS_K: Final = 0.5
 
 
-def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) -> OvenbirdState:
+def carry_state(
+    state: OvenbirdState,
+    old: OvenbirdConfig,
+    new: OvenbirdConfig,
+    *,
+    room_signal_changed: bool = False,
+) -> OvenbirdState:
     """Carry the controller state over a configuration change without a setpoint jump.
 
     The issued setpoint, its change time (dwell timer), the run and filter state
@@ -285,7 +309,10 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     configuration without the summer switch forgets its slow mean and turns it off; a
     configuration without a time schedule forgets its latched condition verdicts (a
     changed schedule drops them at its next tick, see
-    :func:`~ovenbird_core.control.schedule.advance`).
+    :func:`~ovenbird_core.control.schedule.advance`); a configuration with the room trend
+    term off, another room sensor, or a room profile of another kind or step forgets the
+    trend's filters (they would compare two sensors); a configuration with the floor-stop
+    rule off forgets the frequency regime.
 
     Parameters
     ----------
@@ -293,6 +320,8 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
         State after the last tick under ``old``.
     old, new
         Previous and new configuration.
+    room_signal_changed
+        The room sensor's signal differs between the two (the signal is the caller's).
 
     Returns
     -------
@@ -343,6 +372,14 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
             house_target_at=None,
             house_target_pi=None,
         )
+    room_moved = room_signal_changed or (old.room.kind, old.room.step_k) != (
+        new.room.kind,
+        new.room.step_k,
+    )
+    if not new.feedback.trend_on or room_moved:
+        carried = replace(carried, room_fast_c=None, room_slow_c=None, room_trend_at=None)
+    if not new.cycling.floor_stop_on:
+        carried = replace(carried, freq_regime=None, floor_since=None)
     return carried
 
 
@@ -591,6 +628,8 @@ class _Tick:
     effective: EffectiveOutside | None = None
     state: OvenbirdState = field(default_factory=OvenbirdState)
     issued_ts: float | None = None
+    trend: RoomTrend | None = None
+    frequency: float | None = None
 
     @property
     def control_room(self) -> RoomInput | None:
@@ -685,6 +724,7 @@ class _Setpoint:
     reference: int | None
     dwell: float
     last_change_at: float | None
+    floor: FloorStop | None = None
 
 
 _PLAN_LADDER: Final = {
@@ -896,6 +936,7 @@ class OvenbirdController:
             )
             outside_at = now
         summer = self._track_summer(state, observed, now)
+        regime, floor_since = self._track_regime(state, observed, now)
         flow, flow_at = state.house_flow_lpm, state.house_flow_at
         if self.config.house_curve.mode is not HouseCurveMode.OFF:
             heating = (
@@ -928,7 +969,27 @@ class OvenbirdController:
             summer_active=summer[3],
             house_flow_lpm=flow,
             house_flow_at=flow_at,
+            freq_regime=regime,
+            floor_since=floor_since,
         )
+
+    def _track_regime(
+        self, state: OvenbirdState, observed: _Observed, now: float
+    ) -> tuple[FrequencyRegime | None, float | None]:
+        """Return the compressor's frequency regime and since when it is at a floor.
+
+        Both are ``None`` while the floor-stop rule is ``off``; the time at the floor
+        runs on across a switch between the two floors.
+        """
+        cc = self.config.cycling
+        if not cc.floor_stop_on:
+            return None, None
+        regime = frequency_regime(
+            observed.outside, observed.frequency, observed.running, cc.floors, state.freq_regime
+        )
+        if not regime.at_floor:
+            return regime, None
+        return regime, now if state.floor_since is None else state.floor_since
 
     def _restarts_hold(
         self, before: float, elapsed: float, restarts: int, observed: _Observed
@@ -1074,6 +1135,8 @@ class OvenbirdController:
         flat = state.as_flat()
         flat.update(extra or {})
         flat.update(effective_entries(self._effective(inputs, state.outside_filtered)))
+        if inputs.restored:
+            note = f"{note} {restored_clause(inputs.restored)}"
         return DecisionRecord(
             at=inputs.now,
             controller=self.name,
@@ -1271,9 +1334,12 @@ class OvenbirdController:
             detail = "outside or outlet temperature unavailable"
             return self._hold(state, inputs, observed, ReasonCode.INPUTS_MISSING, detail, gap=gap)
         reset_from: float | None = None
+        live = gap is None and state.uncontrolled_since is not None
         if gap is None:
             state, reset_from = go_live(self.config, state, inputs.now.monotonic)
-        tick = self._tick(previous, state, inputs, observed, outside, outlet, outside_f)
+        tick = self._tick(
+            previous, state, inputs, observed, outside, outlet, outside_f, go_live=live
+        )
         total = self._sum(state, tick)
         setpoint = self._setpoint(previous, state, inputs, tick, total)
         integral, frozen_by, at_life = self._integrator(
@@ -1319,6 +1385,8 @@ class OvenbirdController:
             ),
             tick.stove,
         )
+        if tick.trend is not None:
+            new_state = tick.trend.state(new_state)
         reason = reason_code(
             setpoint.binding,
             tick.override is not None,
@@ -1435,6 +1503,8 @@ class OvenbirdController:
         outside: float,
         outlet: float,
         outside_f: float,
+        *,
+        go_live: bool = False,
     ) -> _Tick:
         """Gather what this tick sees: overrides, the trusted room value and the stove.
 
@@ -1454,6 +1524,8 @@ class OvenbirdController:
             Water outlet temperature, in °C.
         outside_f
             Filtered outside temperature, in °C.
+        go_live
+            This tick ends a gap in control (the room trend term starts again).
         """
         cfg = self.config
         now = inputs.now.monotonic
@@ -1501,6 +1573,21 @@ class OvenbirdController:
             else None
         )
         lost_for = 0.0 if room_lost_at is None else now - room_lost_at
+        trend = room_trend(
+            cfg.feedback,
+            state,
+            None if room is None else room.value,
+            now,
+            freeze_reason(
+                room=None if room is None else room.value,
+                seen=inputs.room is not None,
+                fallback=room is None and fallback is not None and fallback.room is not None,
+                stove=stove.active,
+                stove_tail=stove.blocked or stove.level_blocked,
+                summer=summer,
+                go_live=go_live,
+            ),
+        )
         return _Tick(
             now=now,
             dt=dt,
@@ -1553,6 +1640,8 @@ class OvenbirdController:
             effective=self._effective(inputs, outside_f),
             state=state,
             issued_ts=None if inputs.forecast is None else inputs.forecast.issued_ts,
+            trend=trend,
+            frequency=observed.frequency,
         )
 
     def _effective(
@@ -1833,6 +1922,7 @@ class OvenbirdController:
             lost_for=tick.lost_for,
             summer=tick.summer,
             fallback=None if tick.fallback is None else tick.fallback.clause,
+            trend=tick.trend,
         )
         terms.append(feedback.term)
         schedule_raw, schedule_w, schedule_t = schedule_term(
@@ -1970,9 +2060,13 @@ class OvenbirdController:
             tick.dhw,
             manual,
         )
+        check = self._floor_check(state, tick, total, stages, reference, manual)
+        held = None if check is None else check.apply(cfg.cycling.floor_stop)
         final, binding, integer_clamp = hard_constraints(
-            cfg, stages, total.floor.floor, reference, total.bounds
+            cfg, held or stages, total.floor.floor, reference, total.bounds
         )
+        if check is not None and not self._floor_survives(check, total, reference):
+            check = None
         if binding is None:
             feedback = total.feedback
             binding = soft_binding(
@@ -1989,7 +2083,67 @@ class OvenbirdController:
             )
         changed = reference is None or final != reference
         last_change_at = tick.now if changed else previous.last_change_at
-        return _Setpoint(final, binding, integer_clamp, reference, dwell, last_change_at)
+        return _Setpoint(
+            final, binding, integer_clamp, reference, dwell, last_change_at, floor=check
+        )
+
+    def _floor_check(
+        self,
+        state: OvenbirdState,
+        tick: _Tick,
+        total: _Sum,
+        stages: Stages,
+        reference: int | None,
+        manual: bool,
+    ) -> FloorStop | None:
+        """Return the floor-stop check of this tick's stage-5 candidate, if any.
+
+        Parameters
+        ----------
+        state
+            Controller state after this tick's tracking (the frequency regime).
+        tick
+            What this tick sees before any term is computed.
+        total
+            Summed terms of this tick.
+        stages
+            The stage-5 candidate and its binding.
+        reference
+            Setpoint currently in force, in °C, if known.
+        manual
+            A manual setpoint is active.
+        """
+        feedback = total.feedback
+        trend = feedback.trend
+        slope = None if trend is None or trend.frozen is not None else trend.slope_k_per_h
+        stove = tick.stove
+        paused = stove.active or stove.blocked or stove.level_blocked or tick.summer
+        return floor_stop(
+            self.config.cycling,
+            stages,
+            regime=state.freq_regime,
+            hz=tick.frequency,
+            outlet=tick.outlet,
+            pre_round=total.pre_round,
+            reference=reference,
+            manual=manual,
+            room_k=None if feedback.error is None else -feedback.error,
+            slope_k_per_h=slope,
+            paused=paused,
+        )
+
+    def _floor_survives(self, check: FloorStop, total: _Sum, reference: int | None) -> bool:
+        """Whether the floor-stop verdict is still the outcome after the hard constraints.
+
+        A verdict the cycling floor or the safety envelope overrides is not recorded; in
+        ``shadow`` the constraints are applied to the verdict the rule would have given.
+        """
+        verdict = check.apply(FloorStopMode.ON)
+        if verdict is None:
+            return False
+        floor = total.floor.floor
+        _, binding, _ = hard_constraints(self.config, verdict, floor, reference, total.bounds)
+        return binding == verdict.binding
 
     def _integrator(
         self,
@@ -2168,6 +2322,11 @@ class OvenbirdController:
             extra["ramp_relaxed_hz"] = cfg.ramp.threshold_hz(observed.outside)
         extra |= self._fallback_extra(tick)
         extra |= house_curve_entries(total.house)
+        if feedback.trend is not None:
+            extra |= feedback.trend.entries()
+        if cfg.cycling.floor_stop_on:
+            check = setpoint.floor
+            extra["floor_stop"] = None if check is None else check.entry(cfg.cycling.floor_stop)
         if not cfg.weather_compensation:
             extra["base"] = "fixed"
         if cfg.outside is not None:
@@ -2222,6 +2381,11 @@ class OvenbirdController:
                     total.house.outside_c
                     if total.house is not None and total.house.applied
                     else None
+                ),
+                floor_stop=(
+                    None
+                    if setpoint.floor is None
+                    else setpoint.floor.clause(cfg.cycling.floor_stop)
                 ),
             )
         )

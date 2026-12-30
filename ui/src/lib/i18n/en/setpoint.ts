@@ -83,6 +83,10 @@ export const setpoint = {
     'The compressor just started, so the start ramp keeps the water {rampAbs} K below the curve while it warms up. Water setpoint {setpoint} °C.',
   explain_reason_cycling_protect:
     'Minimum run raises the setpoint by {cycling} so the pump does not stop early in its minimum run time. Water setpoint {setpoint} °C.',
+  explain_reason_floor_hold:
+    'The compressor runs at its lowest frequency and cannot slow down further, so lowering the setpoint towards {preRound} °C would make the pump stop itself. The setpoint stays at {setpoint} °C until a larger drop is needed or the room is warm and still rising.',
+  explain_reason_deliberate_stop:
+    'The compressor runs at its lowest frequency and the house needs less heat, so the setpoint is lowered to {setpoint} °C on purpose: the pump will stop the compressor.',
   explain_reason_defrost_freeze:
     'The pump is defrosting, so the setpoint is not lowered meanwhile. Water setpoint {setpoint} °C.',
   explain_reason_dhw_freeze:
@@ -122,6 +126,10 @@ export const setpoint = {
     'The safety envelope allows no more than {high} °C at this outside temperature.',
   explain_binding_cycling_floor:
     'Minimum run keeps the setpoint at or above the pump’s stop threshold.',
+  explain_binding_floor_hold:
+    'A lower setpoint would make the pump stop the compressor at its lowest frequency, so the setpoint holds.',
+  explain_binding_deliberate_stop:
+    'The setpoint is lowered on purpose, although the pump stops the compressor at its lowest frequency.',
   explain_binding_defrost_hold: 'The setpoint is not lowered during defrost.',
   explain_binding_dhw_hold: 'The setpoint is not lowered while the pump heats hot water.',
   explain_binding_dwell: 'Wait time: {dwellMin} min left before the setpoint may change.',

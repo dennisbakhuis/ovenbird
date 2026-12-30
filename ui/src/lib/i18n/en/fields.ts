@@ -77,6 +77,18 @@ export const fields = {
   'cfg.control_feedback_go_live_reset_after_s.label': 'Reset the integral after',
   'cfg.control_feedback_go_live_reset_after_s.help':
     'While ovenbird’s setpoint does not reach the pump (Shadow, paused, released, off, refused, a command hold, the daily write budget used up) the integral part holds: the room then follows another controller or the pump’s last value, not ovenbird. When ovenbird takes control again after Shadow or off, the integral always starts at 0. After a pause or a hold because someone else changed the setpoint, it starts at 0 only when that lasted at least this long; a shorter one keeps it. A refusal, a failed check of a command or a used-up budget never resets it. 0 turns off the reset after a long pause or hold, not the one after Shadow or off.',
+  'cfg.control_feedback_trend_td_s.label': 'Room trend time',
+  'cfg.control_feedback_trend_td_s.help':
+    'Lets the room correction react to how fast the room is changing, not only to how far it is off. The room is cooling 0.1 K per hour and this is 4 h: the correction acts as if the room were 0.4 K colder (within the trend limit), so the floor gets heat before the room has dropped. A rising room lowers the water earlier in the same way. Only the measured room counts, so a schedule, plan, boost or away step does not trigger it. 0 switches the trend off.',
+  'cfg.control_feedback_trend_fast_s.label': 'Room trend: fast filter',
+  'cfg.control_feedback_trend_fast_s.help':
+    'Smoothing time of the fast room average the trend is taken from. It must be shorter than the slow filter.',
+  'cfg.control_feedback_trend_slow_s.label': 'Room trend: slow filter',
+  'cfg.control_feedback_trend_slow_s.help':
+    'Smoothing time of the slow room average. The trend is the difference between the two averages divided by the difference between their times.',
+  'cfg.control_feedback_trend_limit_k.label': 'Room trend limit',
+  'cfg.control_feedback_trend_limit_k.help':
+    'The most the trend may add to or take off the room error, in K of room temperature (up to 1). The room correction multiplies it by the proportional gain.',
   'cfg.safety_room_floor_k.label': 'Room too cold margin',
   'cfg.safety_room_floor_k.help':
     'Raise a warning when the room stays this many K below the comfort target. Empty switches the monitor off.',
@@ -102,6 +114,9 @@ export const fields = {
   'cfg.control_dwell_s.label': 'Wait time between changes',
   'cfg.control_dwell_s.help':
     'Minimum time between two setpoint changes. It protects the daily write budget; below 10 minutes is not recommended.',
+  'cfg.control_restart_memory_enabled.label': 'Bridge a restart with the last pump values',
+  'cfg.control_restart_memory_enabled.help':
+    'After ovenbird restarts, the heat pump’s values on the MQTT broker count as unconfirmed until HeishaMon sends them all again, which can take up to 5 minutes. With this on, values that have not changed since ovenbird’s last decision before the restart count as confirmed at their real age, so the controller can decide and record straight away. Nothing is sent to the pump until HeishaMon has confirmed the values itself. Off waits for HeishaMon as before; switching it off also stops a bridge that is running.',
   'cfg.control_ramp_enabled.label': 'Slow start',
   'cfg.control_ramp_enabled.help':
     'After the compressor starts, hold the water setpoint below the curve and release it slowly (soft start).',
@@ -139,6 +154,27 @@ export const fields = {
     'Keeps the setpoint high enough early in a run so the pump does not stop and restart. Switching it off raises a warning.',
   'cfg.control_cycling_min_run_s.label': 'Minimum run window',
   'cfg.control_cycling_min_run_s.help': 'The minimum run time the protection tries to secure.',
+  'cfg.control_cycling_floor_stop.label': 'Hold at the lowest frequency',
+  'cfg.control_cycling_floor_stop.help':
+    'At its lowest compressor frequency the pump cannot slow down, so the water runs warmer than the setpoint, and lowering the setpoint by one degree can make the pump stop itself. With this on, such a small step down is held; the setpoint still goes down when the calculated value is at least the stop distance lower, or when the room is above its target and still rising (needs the room trend). Shadow changes nothing and only records what it would have done.',
+  'cfg.control_cycling_floor_stop.opt.off': 'Off',
+  'cfg.control_cycling_floor_stop.opt.shadow': 'Shadow (record only)',
+  'cfg.control_cycling_floor_stop.opt.on': 'On',
+  'cfg.control_cycling_floor_stop_k.label': 'Stop distance at the lowest frequency',
+  'cfg.control_cycling_floor_stop_k.help':
+    'How far the calculated setpoint must lie below the current one before a step down that stops the compressor goes through anyway.',
+  'cfg.control_cycling_floor_mild_hz.label': 'Lowest frequency, mild weather',
+  'cfg.control_cycling_floor_mild_hz.help':
+    'A compressor frequency at or below this counts as the pump’s lowest one in mild weather.',
+  'cfg.control_cycling_floor_cold_hz.label': 'Lowest frequency, cold weather',
+  'cfg.control_cycling_floor_cold_hz.help':
+    'A compressor frequency at or below this counts as the pump’s lowest one in cold weather.',
+  'cfg.control_cycling_floor_cold_at_c.label': 'Cold-weather minimum from',
+  'cfg.control_cycling_floor_cold_at_c.help':
+    'At or below this outside temperature (the pump’s own reading) the cold-weather lowest frequency applies.',
+  'cfg.control_cycling_floor_mild_at_c.label': 'Mild-weather minimum from',
+  'cfg.control_cycling_floor_mild_at_c.help':
+    'At or above this outside temperature (the pump’s own reading) only the mild-weather lowest frequency applies; in between the previous one holds.',
   'cfg.control_pump_duty.label': 'Control pump duty',
   'cfg.control_pump_duty.help':
     "Let the controller set the maximum pump duty: higher while heating, lower when idle. Off by default: it replaces the pump's own setting, so enter values that suit your installation (ask your installer) before switching it on.",

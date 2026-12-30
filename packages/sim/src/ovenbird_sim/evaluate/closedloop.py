@@ -35,6 +35,12 @@ the inputs carry no forecast, as before.
 :class:`RecordedSetpoints` is the controller-agnostic baseline: it writes the
 recorded applied water setpoint of every tick, whatever wrote it, so the plant
 driven by it can be compared with the measured room, heat and starts.
+
+``residual_heat_w`` in the options replays heat the plant model misses (off by default):
+per tick, signed, into the air node. :func:`day_block_bootstrap` builds such a series
+from recorded days (the residual of
+:func:`ovenbird_sim.identify.calibrate.residual_heat`, cut with :func:`day_blocks`), so
+a run sees the day-to-day disturbances of the house without replaying one fixed record.
 """
 
 from __future__ import annotations
@@ -242,6 +248,9 @@ class LoopOptions:
         Period of the provider calls.
     forecast_feed
         The stored forecast handed to the controller every tick (``None``: none).
+    residual_heat_w
+        Signed extra heat into the air node per tick in W, at least as long as the
+        weather (``None``: none).
     """
 
     initial_setpoint: int
@@ -255,6 +264,7 @@ class LoopOptions:
     plan_forecast: ForecastView | None = None
     plan_every_s: float = PLAN_EVERY_S
     forecast_feed: ForecastFeed | None = None
+    residual_heat_w: FloatArray | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -320,6 +330,62 @@ class Trace:
     room_feedback: FloatArray = field(default_factory=lambda: np.zeros(0))
     hz: FloatArray = field(default_factory=lambda: np.zeros(0))
     plan_room_offset_k: FloatArray = field(default_factory=lambda: np.zeros(0))
+
+
+def day_blocks(values: FloatArray, first: int, per_day: int) -> FloatArray:
+    """Cut a per-tick series into whole days.
+
+    Parameters
+    ----------
+    values
+        Per-tick series.
+    first
+        Index of the first tick of the first day (a fixed clock time, e.g. midnight).
+    per_day
+        Ticks per day.
+
+    Returns
+    -------
+    FloatArray
+        One row per whole day, shape ``(n_days, per_day)``; a partial last day is
+        dropped.
+    """
+    if first < 0 or per_day <= 0:
+        raise ValueError("need first >= 0 and per_day > 0")
+    days = (values.size - first) // per_day
+    return np.asarray(values[first : first + days * per_day], dtype=np.float64).reshape(
+        days, per_day
+    )
+
+
+def day_block_bootstrap(blocks: FloatArray, n: int, seed: int, offset: int = 0) -> FloatArray:
+    """Return ``n`` ticks of recorded days drawn with replacement.
+
+    Parameters
+    ----------
+    blocks
+        Recorded days, one per row (:func:`day_blocks`).
+    n
+        Ticks to return.
+    seed
+        Seed of the day draws.
+    offset
+        Tick of the day the series starts at (the run's first tick after the clock time
+        the rows start at).
+
+    Returns
+    -------
+    FloatArray
+        The drawn days, concatenated, from ``offset`` into the first one.
+    """
+    if blocks.ndim != 2 or blocks.shape[0] == 0 or blocks.shape[1] == 0:
+        raise ValueError("need at least one recorded day")
+    per_day = blocks.shape[1]
+    if not 0 <= offset < per_day:
+        raise ValueError("offset must lie within a day")
+    days = -(-(n + offset) // per_day)
+    draws = np.random.default_rng(seed).integers(0, blocks.shape[0], days)
+    return np.concatenate(blocks[draws])[offset : offset + n]
 
 
 def quantise(value: float, step_k: float) -> float:
@@ -717,6 +783,9 @@ def simulate[S](
     n = weather.n
     dt = weather.dt
     times = weather.times()
+    residual = options.residual_heat_w
+    if residual is not None and residual.size < n:
+        raise ValueError("residual_heat_w is shorter than the weather")
     cols = {
         name: np.zeros(n)
         for name in (
@@ -812,7 +881,11 @@ def simulate[S](
             duty = duty_intent.value
             duty_writes += 1
         exo = Exogenous(
-            outside, float(weather.ghi_w_m2[k]), float(weather.local_hour[k]), weather.humidity(k)
+            outside,
+            float(weather.ghi_w_m2[k]),
+            float(weather.local_hour[k]),
+            weather.humidity(k),
+            residual_heat_w=0.0 if residual is None else float(residual[k]),
         )
         before = plant
         plant, obs = step(plant, params, float(applied), exo, dt)

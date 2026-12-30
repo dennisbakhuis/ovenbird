@@ -26,7 +26,8 @@ always resets it, the other reasons never do). A new configuration
 (:meth:`ControlLoop.reconfigure`) is swapped in between ticks: the controller state
 is carried over (:func:`~ovenbird_core.control.carry_state`), and the store's
 staleness policy, the adapter's setpoint clamp, the safety monitor's limits and the
-registered hooks (the HA subscription set) follow; the first decision made with it
+registered hooks (the HA subscription set) follow, and a restart memory still in use is
+dropped when ``control_restart_memory_enabled`` goes off; the first decision made with it
 carries the new configuration version.
 
 Overrides: the loop's :class:`~ovenbird.stove.session.StoveSession` keeps the
@@ -113,7 +114,7 @@ from ovenbird.control.alarms import (
     AlarmEventKind,
     Severity,
 )
-from ovenbird.control.arbiter import Action, arbitrate
+from ovenbird.control.arbiter import Action, arbitrate, hold_restored
 from ovenbird.control.forecastread import ForecastFeed, PlanContext
 from ovenbird.control.guard import PublishGuard
 from ovenbird.control.monitors import SafetyMonitor, monitor_config
@@ -147,9 +148,12 @@ from ovenbird_core.control import (
     OvenbirdState,
     PlanSlice,
     PowerCommand,
+    RestartMemory,
+    RestoredInput,
     RoomSensorProfile,
     carry_state,
     control_inputs,
+    pump_actual,
 )
 from ovenbird_core.control import power as power_mode
 from ovenbird_core.control.forecast import StoredForecast
@@ -344,6 +348,14 @@ class ControlLoop:
         Boost and away settings; the defaults with the controller's comfort when omitted.
     boost_request, away_request
         Boost and away period to start with (restored after a restart).
+    restart_memory
+        The pump values the previous run confirmed (restored after a restart): the
+        controller sees the broker's retained replay of unchanged values as confirmed
+        then, until HeishaMon confirms them itself. Arbitration uses the live values, and
+        while any value is restored every ``send`` becomes a ``skip`` ("inputs from
+        before the restart"): the controller decides and the decision is recorded, but
+        nothing is written until HeishaMon confirms the inputs live. ``None`` without a
+        memory, or with ``control_restart_memory_enabled`` off.
     """
 
     def __init__(
@@ -369,6 +381,7 @@ class ControlLoop:
         target_limits: TargetLimits | None = None,
         boost_request: BoostRequest | None = None,
         away_request: AwayRequest | None = None,
+        restart_memory: RestartMemory | None = None,
     ) -> None:
         if adapter is not None and not guard.installed:
             raise ValueError("an adapter requires a publish guard that permits publishing")
@@ -409,6 +422,7 @@ class ControlLoop:
         self.dayshift: DayShiftRunner | None = None
         self.forecast_feed: ForecastFeed | None = None
         self.power_command = PowerCommand.NONE
+        self.restart_memory = restart_memory
         if adapter is not None:
             adapter.listeners.append(self._power_feedback)
 
@@ -458,13 +472,21 @@ class ControlLoop:
         settings, version = pending
         old = self.controller.config
         new = controller_config(settings)
-        self.state = carry_state(self.state, old, new)
+        self.state = carry_state(
+            self.state,
+            old,
+            new,
+            room_signal_changed=settings.control_room_signal != self.room_signal,
+        )
         self.controller = OvenbirdController(new, self.controller.name)
         if new.stove is None and self.stove.request is not None:
             self.stove.set(None, moment)
         self.targets.configure(TargetLimits.from_settings(settings), moment)
         self.room_signal = settings.control_room_signal
         self.room_profile = new.room
+        if not settings.control_restart_memory_enabled and self.restart_memory is not None:
+            self.restart_memory = None
+            LOGGER.info("restart memory switched off: values wait for HeishaMon")
         self.runtime.store.policy = settings.staleness_policy()
         safety = new.safety
         if self.adapter is not None:
@@ -505,9 +527,10 @@ class ControlLoop:
             self.adapter.expire_operator(moment)
         mode = self.effective_mode
         snapshot = self.runtime.store.snapshot(moment)
+        bridged, restored = self._bridge(snapshot)
         request = self.stove.live(moment)
         inputs = control_inputs(
-            snapshot,
+            bridged,
             room_signal=self.room_signal,
             mode=mode,
             override=None if request is None else request.override(moment),
@@ -522,6 +545,7 @@ class ControlLoop:
             power_command=self.power_command,
             forecast=self._forecast(moment),
             uncontrolled_reason=self._uncontrolled(mode, moment),
+            restored=restored,
         )
         summer_before = self.state.summer_active
         power_before = self.state
@@ -548,9 +572,10 @@ class ControlLoop:
             except Exception:
                 LOGGER.exception("tick hook failed")
         adapter = self.adapter if mode is Mode.AUTO else None
-        decisions = arbitrate(
-            result.intents, inputs.actual, adapter.view() if adapter is not None else None
-        )
+        live = pump_actual(snapshot) if restored else inputs.actual
+        decisions = arbitrate(result.intents, live, adapter.view() if adapter is not None else None)
+        if restored:
+            decisions = hold_restored(decisions)
         sends = [item.intent for item in decisions if item.action is Action.SEND]
         self.desired_setpoint = next(
             (
@@ -608,6 +633,28 @@ class ControlLoop:
             or "no intents",
         )
         return row
+
+    def _bridge(self, snapshot: Snapshot) -> tuple[Snapshot, tuple[RestoredInput, ...]]:
+        """Return the snapshot to control with and the values restored from before the restart.
+
+        Parameters
+        ----------
+        snapshot
+            This tick's snapshot of the store.
+
+        Returns
+        -------
+        tuple
+            ``snapshot`` with the restart memory applied, and what it restored.
+        """
+        memory = self.restart_memory
+        if memory is None:
+            return snapshot, ()
+        bridged = memory.apply(snapshot)
+        self.restart_memory = bridged.memory
+        if bridged.memory is None:
+            LOGGER.info("restart memory done: HeishaMon confirms or contradicts every value")
+        return bridged.snapshot, bridged.restored
 
     def plan_context(self, moment: Instant, inputs: ControlInputs) -> PlanContext:
         """Return what a plan rule needs at ``moment``.

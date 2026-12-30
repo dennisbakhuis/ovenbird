@@ -263,7 +263,7 @@ Body `{}` (the request rules apply). Revokes the key at once (see above) and ans
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.11.1", "api_version": 1,
+{"live": true, "ready": true, "version": "0.12.0", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1205,7 +1205,10 @@ dynamic bounds follow the current emitter and limits).
   forecast lead's `control_forecast_lead_*` settings (`enabled`, `lead_h`, `weight_now`,
   `max_disagreement_k`, `max_age_s`, `bias_window_h`, `max_bias_k`) sit in the `weather`
   group and the integrator's `control_feedback_go_live_reset_after_s` (6 h, 0 to 30 days;
-  0 turns off the length-based reset only) in `feedback`.
+  0 turns off the length-based reset only) in `feedback`, with the advanced room trend
+  settings `control_feedback_trend_td_s` (0 to 8 h, 0: off), `_trend_fast_s` (1800 s),
+  `_trend_slow_s` (5400 s; `trend_fast_not_below_slow` unless the fast one is shorter) and
+  `_trend_limit_k` (0 to 1 K, 0.3 K; soft maximum 0.5 K).
   `summer` (after `dayshift`) holds the summer switch: `control_summer_enabled` (off by
   default), `control_summer_off_c` (10 to 25 °C, 18 °C: no space heating while the slow
   outside mean is above it), `control_summer_hysteresis_k` (0.5 to 5 K, 2 K: heating
@@ -1287,7 +1290,11 @@ dynamic bounds follow the current emitter and limits).
   are checked again and the connection goes to the checked address (the name stays the
   `Host` header and the TLS name), so a changing DNS answer cannot reach a refused
   address; private LAN ranges are allowed. `control_cycling_max_raise_k` is an advanced field of
-  `cycling`.
+  `cycling`, as are the floor-stop rule `control_cycling_floor_stop` (`off`, `shadow` or `on`;
+  off by default) and its stop distance `control_cycling_floor_stop_k` (0.5 to 5 K, 1.5 K; soft
+  maximum 3 K); the pump's frequency floors `control_cycling_floor_mild_hz` (21 Hz),
+  `_cold_hz` (36 Hz), `_cold_at_c` (4 °C) and `_mild_at_c` (5 °C; above `_cold_at_c`) are expert
+  fields of `controller`.
 - `feature`: the feature a field tunes (the ids of `GET control/features`), null for a
   general field. `read_only`: true for a field the API does not change (the expert tier),
   so a UI can show expert values flagged as fixed.
@@ -1397,6 +1404,9 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `curve_range` | error | `min`, `max` | water outside [minimum setpoint, maximum supply] |
 | `outside_envelope` | error | `at`, `by_k` | the curve leaves the safety envelope |
 | `integral_above_output` | error | - | integrator limit above the output limit |
+| `trend_fast_not_below_slow` | error | `max` | the room trend's fast filter (`control_feedback_trend_fast_s`) not shorter than its slow one (`max`) |
+| `floor_mild_above_cold` | error | `max` | the mild frequency floor (`control_cycling_floor_mild_hz`) above the cold one (`max`, Hz) |
+| `floor_cold_not_below_mild` | error | `max` | the cold floor's outside reading (`control_cycling_floor_cold_at_c`) not below the mild floor's (`max`, °C) |
 | `ramp_below_envelope` | error | `max` | start ramp reaching below the envelope |
 | `upper_limit_needs_pro` | error | `max` | a room correction cap (`control_feedback_upper_limit_k`) above `max` (5 K) while pro mode (`pump_pro_enabled`) is off; also refuses switching pro mode off under such a cap |
 | `fixed_range` | error | `min`, `max` | with weather-dependent control off, a fixed water temperature outside [minimum setpoint, maximum supply] |
@@ -1774,7 +1784,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.11.1", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.12.0", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -3222,7 +3232,7 @@ service.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.11.1", "api_version": 1, "service_time": "...",
+{"version": "0.12.0", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",

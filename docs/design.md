@@ -154,6 +154,23 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   `main/Room_Thermostat_Temp` drives the PI while it is fresh, plausible (5–35 °C, not a
   constant default) and moving, minus the cross-check's learned offset; reduced trust, so
   the wood-stove detection, the pump power-off and plan slices never act on it.
+- Room trend (opt-in, `control_feedback_trend_*`, off by default): a derivative on the
+  measured room, not on the error, so a target step (schedule, plan, boost, away) never
+  kicks it. A screed floor answers hours after a setpoint change, and a PI that sees only
+  the current error pushes late when the room starts to fall and backs off late when it
+  rises fast. Two first-order filters of the room value (30 and 90 min) give the slope as
+  `(fast − slow) / (τ_slow − τ_fast)` (each filter lags a ramp by its own time constant);
+  the term is `trend_k = clamp(−Td · slope, ±0.3 K room)` and the PI works on
+  `kp · (error + trend_k) + I`, while the integrator still integrates only the error. The
+  filters advance with the tick's time and hold the room value between reports, so an
+  `on_change` sensor's 0.05 K staircase gives a slope that ripples around the ramp rate
+  rather than jumping per report. The term is 0 and both filters start again from the
+  room value while the room value is not trusted or the pump's thermostat stands in for
+  it, during a wood-stove episode and its tail, while the summer switch is on, at the
+  go-live after a gap in control and after a gap in ticks longer than
+  `max_integration_step_s`. The room feedback's note says, for example, "trend −0.08 K/h
+  → +0.30 K"; the record carries `room_slope_k_per_h`, `trend_k` and `trend_frozen_by`.
+  With `Td` 0 nothing is recorded and the decisions are those without the term.
 - Plan term: planner works in **room-temperature offsets**; with a room sensor they shift
   the PI target, without one they map to water via the curve's sensitivity.
 - Start ramp (on by default for high-mass emitters): setpoint tracks just under outlet for
@@ -168,6 +185,32 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   unit 36 Hz below 5 °C outside), the hold starts again, at most 7 times per run.
 - Cycling: never let the setpoint trigger the pump's stop rule inside a minimum-run window;
   prefer fewer, longer runs. KPI: share of runs < 20 min.
+- Floor stop (opt-in, `control_cycling_floor_stop` `off|shadow|on`, off by default): a
+  Panasonic unit cannot modulate below its minimum compressor frequency, and that floor
+  follows the pump's own integer outside reading (a T-CAP unit: about 20 Hz at 5 °C and
+  above, about 35 Hz at 4 °C and below, the values HeishaMoNR's soft start uses). At a
+  floor the outlet floats 1–2 K above the setpoint, so the usual −1 K step of the integer
+  setpoint can meet the pump's stop rule (outlet ≥ setpoint + 2 K) and stop the compressor:
+  a start spent on a rounding step. `frequency_regime` (`ovenbird_core.pumpmodel`) labels
+  each tick `off`, `mild_floor`, `cold_floor`, `modulating` or `unknown` (stale inputs)
+  from the frequency (at or below 21 Hz, or at or below 36 Hz on the cold side) and the
+  pump's outside reading (cold at or below 4 °C, mild at or above 5 °C, the previous side in
+  between). When stage 5 lowers the setpoint at a floor and the outlet lies at least
+  `stop_delta_k − margin_k` (1.5 K) above the new setpoint (the outlet does not follow the
+  setpoint down at a floor, and its jitter over the rule's three minutes is what the
+  cycling floor's margin covers), the decrease is a stop decision: it
+  goes through as `deliberate_stop` only when the continuous setpoint lies at least
+  `floor_stop_k` (1.5 K) below the current setpoint, or when the room is above its target
+  and the room trend sees it rising or steady (without a working trend term only the first
+  case counts); otherwise the current setpoint holds with `floor_hold`. The integrator
+  keeps integrating through the hold, as through the deadband, so a room that stays warm
+  eventually asks for the 1.5 K drop. The cycling floor and the safety envelope apply
+  after it as always: no stop inside the minimum-run window, never above the safety
+  maximum. A manual setpoint, a wood-stove episode or its tail and the summer switch are
+  never checked (their own setpoint steps, not floor stops). `shadow` changes nothing and
+  records `would_hold` or `would_stop`. The record
+  carries `freq_regime`, `floor_since`, `at_floor_s` and `floor_stop`, only while the rule
+  is not `off`.
 - Optional: idle pump duty (never lowered while the compressor runs or a DHW run is active;
   no duty command during a defrost; idle
   circulation must continue); quiet mode by schedule and as a capacity cap above a
@@ -643,6 +686,19 @@ proposal of 0.5.0 were removed in 0.6.0: see the [note](notes/house-model-attemp
   container; audit trail; ACLs as hardening guide.
 - Reliability: config.db / history.db separate, WAL, integrity checks; TaskGroup
   supervision; liveness vs readiness; ntfy + external dead-man ping; MQTT discovery hygiene.
+- Restart: the controller state, the adapter's budget and holds and a **restart memory**
+  come back. HeishaMon publishes on change and in a full dump every 300 s, and a retained
+  replay confirms nothing, so after a restart the unchanged pump values (the heating and
+  operating mode, the outside temperature, defrost and DHW) stayed stale for up to 5 min
+  and the controller refused with `mode_unknown` for up to 5 min after every restart. The
+  memory, built from the latest journalled
+  decision, lets a replayed value that equals the value the previous run used count as
+  confirmed when the previous run saw it, up to 660 s old, while HeishaMon is alive, has
+  not rebooted (uptime) and has not dropped out since; a different replay waits for
+  HeishaMon. Only the controller sees the restored values: it decides and records, but
+  nothing is sent while any input is restored (a `skip`, "inputs from before the
+  restart"), and writes are arbitrated on live values (`docs/control-interface.md`,
+  [decision](decisions/2026-12-30-restart-memory.md)).
 - HA presence: MQTT discovery entities are **read-only** — Energy-dashboard-ready sensors
   (electricity in, heat out with correct `device_class`/`state_class`), status/reason/plan
   sensors, problem binary sensors. **Writes go through the custom integration** (HACS, in its own repository

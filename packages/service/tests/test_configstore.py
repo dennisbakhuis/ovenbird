@@ -208,6 +208,11 @@ def test_every_editable_bound_is_enforced(base: Settings, edge: str) -> None:
             "control_feedback_integral_limit_k",
             "integral_above_output",
         ),
+        (
+            {"control_feedback_trend_fast_s": 7200, "control_feedback_trend_slow_s": 3600},
+            "control_feedback_trend_fast_s",
+            "trend_fast_not_below_slow",
+        ),
         ({"control_min_setpoint_c": 40}, "control_min_setpoint_c", "min_above_max"),
         ({"control_max_supply_c": 45}, "control_max_supply_c", "max_supply_raise"),
         ({"control_pump_duty_idle": 170}, "control_pump_duty_idle", "pump_duty_order"),

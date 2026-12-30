@@ -31,7 +31,7 @@ from ovenbird.runtime import Runtime
 from ovenbird.service import build_control
 from ovenbird.testing import FakeClock, pump_messages
 from ovenbird_core import Instant
-from ovenbird_core.control import OvenbirdState, PowerCause, RampPhase
+from ovenbird_core.control import FrequencyRegime, OvenbirdState, PowerCause, RampPhase
 
 T0 = datetime(2026, 1, 14, 12, tzinfo=UTC).timestamp()
 PUBLISH: dict[str, Any] = {
@@ -407,3 +407,52 @@ def test_the_option_fields_survive_a_restart() -> None:
     assert restored is not None
     assert restored.ramp_restarts == 3
     assert restored.room_untrusted_since == pytest.approx(1_000.0 - 1_860.0)
+
+
+def test_the_room_trend_is_left_out_while_off() -> None:
+    """Without the trend term none of its filters is stored."""
+    clock = FakeClock(T0)
+    body = json.loads(encode_state(state(clock), clock()))
+    assert not any(key.startswith("room_fast") or "trend" in key for key in body["state"])
+    assert "room_slow_c" not in body["state"]
+
+
+def test_the_room_trend_filters_survive_a_restart() -> None:
+    """The trend's filters are restored and its sample time re-anchored as an age."""
+    saved_at = FakeClock(T0)
+    now = saved_at()
+    trended = replace(
+        state(saved_at),
+        room_fast_c=20.84,
+        room_slow_c=20.91,
+        room_trend_at=now.monotonic - 60.0,
+    )
+    later = FakeClock(T0 + 30.0)
+    restored, _ = decode_state(encode_state(trended, now), Instant(1_000.0, later().wall), 900.0)
+    assert restored is not None
+    assert (restored.room_fast_c, restored.room_slow_c) == (20.84, 20.91)
+    assert restored.room_trend_at == pytest.approx(1_000.0 - 90.0)
+
+
+def test_the_frequency_regime_is_left_out_while_off() -> None:
+    """Without the floor-stop rule no regime is stored."""
+    clock = FakeClock(T0)
+    body = json.loads(encode_state(state(clock), clock()))
+    assert "freq_regime" not in body["state"]
+    assert "floor_since" not in body["state"]
+
+
+def test_the_frequency_regime_survives_a_restart() -> None:
+    """The regime is restored and the floor's start re-anchored as an age."""
+    saved_at = FakeClock(T0)
+    now = saved_at()
+    floored = replace(
+        state(saved_at),
+        freq_regime=FrequencyRegime.COLD_FLOOR,
+        floor_since=now.monotonic - 600.0,
+    )
+    later = FakeClock(T0 + 30.0)
+    restored, _ = decode_state(encode_state(floored, now), Instant(1_000.0, later().wall), 900.0)
+    assert restored is not None
+    assert restored.freq_regime is FrequencyRegime.COLD_FLOOR
+    assert restored.floor_since == pytest.approx(1_000.0 - 630.0)

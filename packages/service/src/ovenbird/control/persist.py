@@ -15,6 +15,10 @@
   active at shutdown (a latched hold stays latched; a timed hold keeps its end), and
   the operator's ``queued`` pump-setting requests of the last 24 h keep their rate
   limits.
+- **Restart memory** (:mod:`ovenbird_core.control.restart`) is rebuilt from the
+  journal as well: the latest decision's fresh HeishaMon inputs with their ages give
+  the values HeishaMon last confirmed and when, so the broker's retained replay of
+  unchanged values can bridge the wait for HeishaMon's next full dump.
 """
 
 from __future__ import annotations
@@ -34,12 +38,21 @@ from ovenbird.control.adapter import (
     RestoredAdapter,
 )
 from ovenbird.control.alarms import HOLD_JOURNAL_CODE, AlarmEventKind
-from ovenbird.history.journal import alarms_since, command_events_of, count_sent, read_state
+from ovenbird.history.journal import (
+    alarms_since,
+    command_events_of,
+    count_sent,
+    latest_decision,
+    read_state,
+)
 from ovenbird_core import PUMP_SETTINGS, Instant, PumpAction, PumpSetting
 from ovenbird_core.control import (
+    DecisionRecord,
+    FrequencyRegime,
     OvenbirdState,
     PowerCause,
     RampPhase,
+    RestartMemory,
     StoveSource,
     StoveTrigger,
 )
@@ -70,6 +83,8 @@ TIME_FIELDS: Final = frozenset(
         "uncontrolled_since",
         "house_flow_at",
         "house_target_at",
+        "room_trend_at",
+        "floor_since",
     }
 )
 POWER_FIELDS: Final = frozenset(
@@ -104,6 +119,11 @@ OPTIONAL_FIELDS: Final = (
             "house_target_c",
             "house_target_at",
             "house_target_pi",
+            "room_fast_c",
+            "room_slow_c",
+            "room_trend_at",
+            "freq_regime",
+            "floor_since",
         }
     )
     | POWER_FIELDS
@@ -113,6 +133,7 @@ ENUM_FIELDS: Final = {
     "stove_source": StoveSource,
     "stove_trigger": StoveTrigger,
     "power_owner": PowerCause,
+    "freq_regime": FrequencyRegime,
 }
 
 
@@ -131,7 +152,8 @@ def encode_state(state: OvenbirdState, now: Instant) -> str:
     str
         ``{"schema", "wall", "state"}`` with times as ages in seconds; the summer
         switch's, the pump power's, the soft-start restart count's, the room-sensor
-        fallback's, the time schedule's and the control gap's fields are left out while
+        fallback's, the time schedule's, the control gap's, the room trend's and the
+        frequency regime's fields are left out while
         at their defaults
         (a missing field loads as its default), so a configuration without them stores
         what it did before.
@@ -311,3 +333,43 @@ def restore_adapter(path: Path, now: Instant) -> RestoredAdapter:
         hold=hold,
         operator_requests=operator,
     )
+
+
+def restart_memory(path: Path, now: Instant) -> RestartMemory | None:
+    """Return the restart memory of the latest journalled decision.
+
+    Parameters
+    ----------
+    path
+        ``history.db``.
+    now
+        Current instant; a decision after it (a restarted simulated clock) is ignored.
+
+    Returns
+    -------
+    RestartMemory or None
+        ``None`` without a journal, a decision, a usable record or a fresh pump value
+        in it.
+    """
+    if not path.exists():
+        return None
+    try:
+        row = latest_decision(path)
+    except Exception:
+        LOGGER.exception("cannot read the latest decision; no restart memory")
+        return None
+    if row is None or row.ts > now.wall.timestamp():
+        return None
+    try:
+        record = DecisionRecord.from_json_dict(json.loads(row.record))
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        LOGGER.warning("latest decision unreadable (%s); no restart memory", type(exc).__name__)
+        return None
+    memory = RestartMemory.from_record(record)
+    if memory is not None:
+        LOGGER.info(
+            "restart memory: %d pump values from the decision %.0f s ago",
+            len(memory.values),
+            now.wall.timestamp() - row.ts,
+        )
+    return memory

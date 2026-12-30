@@ -44,7 +44,10 @@ switching
     ``stop_delay_s``; start when the setpoint changes and the inlet is at or below
     ``setpoint - start_trigger_margin_k``, or when the inlet stays at or below
     ``setpoint - start_steady_margin_k`` for ``start_steady_delay_s`` with an unchanged
-    setpoint; never within ``min_off_s`` of a stop.
+    setpoint; never within ``min_off_s`` of a stop. While the pump's reading puts the
+    next run on the raised cold floor the steady margin widens by
+    ``start_steady_cold_extra_k`` (a pump whose minimum heat is large for its house
+    waits longer before it restarts in cold weather).
 defrost
     frost is water vapour deposited on the evaporator. The coil runs at
     ``T_c = coil0 + coil_o T_o + coil_h Hz`` (fitted on the pump's outdoor pipe
@@ -85,6 +88,8 @@ class HeatPumpParams:
         Start on a setpoint change when ``inlet <= setpoint - margin``.
     start_steady_margin_k, start_steady_delay_s
         Start with a steady setpoint when ``inlet <= setpoint - margin`` for the delay.
+    start_steady_cold_extra_k
+        Added to the steady start margin while a start would run on the cold floor.
     min_off_s
         Minimum compressor off time.
     stop_margin_k, stop_delay_s
@@ -154,6 +159,7 @@ class HeatPumpParams:
     start_trigger_margin_k: float = 3.75
     start_steady_margin_k: float = 5.5
     start_steady_delay_s: float = 600.0
+    start_steady_cold_extra_k: float = 0.0
     min_off_s: float = 180.0
     stop_margin_k: float = 2.0
     stop_delay_s: float = 180.0
@@ -303,6 +309,17 @@ def sensor_outside(p: HeatPumpParams, outside_c: float, running: bool) -> int:
 def min_frequency(p: HeatPumpParams, sensor_c: float) -> float:
     """Minimum compressor frequency for the pump's outdoor reading."""
     return p.hz_min_cold if sensor_c <= p.cold_floor_outside_c else p.hz_min
+
+
+def cold_floor_start(p: HeatPumpParams, outside_c: float) -> bool:
+    """Return whether a start at ``outside_c`` would run on the raised cold floor."""
+    return min_frequency(p, sensor_outside(p, outside_c, running=True)) > p.hz_min
+
+
+def steady_start_margin(p: HeatPumpParams, outside_c: float) -> float:
+    """Return the steady start margin (K below the setpoint) at ``outside_c``."""
+    extra = p.start_steady_cold_extra_k if cold_floor_start(p, outside_c) else 0.0
+    return p.start_steady_margin_k + extra
 
 
 def capacity_range(

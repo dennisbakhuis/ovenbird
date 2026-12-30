@@ -1,8 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { pinCycleMinute } from './clock';
 
 test.skip(Boolean(process.env['BASE_URL']), 'Home scenarios run on the mock');
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Ovenbird-Request': '1' };
+/** A cycle minute where the mock decides normally: hold and refusal decisions carry no terms. */
+const NORMAL_MINUTE = 130;
 const tag = () => `tag:h${Math.random().toString(36).slice(2, 10)}`;
 
 async function scenario(context: BrowserContext, value: string, baseURL?: string): Promise<void> {
@@ -323,6 +326,7 @@ test.describe('Why and Replay links', () => {
 
   test('a ⚙ link on a term lands on its setting', async ({ page, context, baseURL }) => {
     await scenario(context, tag(), baseURL);
+    await pinCycleMinute(context, baseURL, NORMAL_MINUTE);
     await english(page);
     await page.goto('./#/insights/why');
     const link = page.getByTestId('waterfall').first().locator('[data-setting="control_curve"]');

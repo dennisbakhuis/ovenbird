@@ -36,6 +36,8 @@ BINDINGS: Final = frozenset(
     {
         *(bound.value for bound in Bound),
         "cycling_floor",
+        "floor_hold",
+        "deliberate_stop",
         "defrost_hold",
         "dhw_hold",
         "dwell",
@@ -69,6 +71,8 @@ BINDING_REASONS: Final[dict[str, ReasonCode]] = {
     Bound.ENVELOPE_MAX.value: ReasonCode.SAFETY_CLAMP,
     Bound.ENVELOPE_MIN.value: ReasonCode.SAFETY_CLAMP,
     "cycling_floor": ReasonCode.CYCLING_PROTECT,
+    "floor_hold": ReasonCode.FLOOR_HOLD,
+    "deliberate_stop": ReasonCode.DELIBERATE_STOP,
     "defrost_hold": ReasonCode.DEFROST_FREEZE,
     "dhw_hold": ReasonCode.DHW_FREEZE,
     "dwell": ReasonCode.DWELL_HOLD,
@@ -85,6 +89,7 @@ HOLD_EXPLANATIONS: Final[dict[str, str]] = {
     "defrost_hold": "no decrease during defrost",
     "dhw_hold": "no decrease during DHW",
     "cycling_floor": "the min-run window keeps headroom to the pump's stop rule",
+    "floor_hold": "a decrease would stop the compressor at its frequency floor",
 }
 
 
@@ -435,6 +440,9 @@ class NoteInputs:
     house_outside_c
         The outside temperature the house curve used while it gives ``curve_sp``, in °C
         (``None``: the configured curve).
+    floor_stop
+        The floor-stop clause (a decrease that stops the compressor at a frequency
+        floor, held or deliberate), ``None`` without one.
     """
 
     curve_sp: float
@@ -471,6 +479,7 @@ class NoteInputs:
     not_in_control: bool = False
     reset_from_k: float | None = None
     house_outside_c: float | None = None
+    floor_stop: str | None = None
 
 
 def decision_note(note: NoteInputs) -> str:
@@ -486,6 +495,7 @@ def decision_note(note: NoteInputs) -> str:
         *_clause_parts(note),
         *_ramp_parts(note),
         *_floor_parts(note),
+        *_floor_stop_parts(note),
         *_clamp_parts(note),
     ]
     return "; ".join(parts) + f"; {_outcome(note)}."
@@ -583,6 +593,11 @@ def _floor_parts(note: NoteInputs) -> list[str]:
     if note.cycling_lift_k > 0.0:
         return [f"min-run window lifts the target to {note.floor_c:.1f} °C"]
     return []
+
+
+def _floor_stop_parts(note: NoteInputs) -> list[str]:
+    """Return the floor-stop clause: a decrease that stops the compressor at a floor."""
+    return [] if note.floor_stop is None else [note.floor_stop]
 
 
 def _clamp_parts(note: NoteInputs) -> list[str]:

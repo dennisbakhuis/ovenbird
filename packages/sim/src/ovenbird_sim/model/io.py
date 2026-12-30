@@ -26,7 +26,7 @@ def _clean(value: Any) -> Any:
     return value
 
 
-def params_to_dict(params: PlantParams) -> dict[str, dict[str, float]]:
+def params_to_dict(params: PlantParams) -> dict[str, dict[str, Any]]:
     """Plain dictionaries of both parameter layers."""
     return {"heat_pump": asdict(params.heat_pump), "building": asdict(params.building)}
 
@@ -36,8 +36,15 @@ def params_from_dict(data: dict[str, Any]) -> PlantParams:
     hp_names = {f.name for f in fields(HeatPumpParams)}
     b_names = {f.name for f in fields(BuildingParams)}
     hp = HeatPumpParams(**{k: float(v) for k, v in data["heat_pump"].items() if k in hp_names})
-    b = BuildingParams(**{k: float(v) for k, v in data["building"].items() if k in b_names})
+    b = BuildingParams(**{k: _number(v) for k, v in data["building"].items() if k in b_names})
     return PlantParams(hp, b)
+
+
+def _number(value: Any) -> Any:
+    """Return a JSON number as a float and a JSON list as a tuple of floats."""
+    if isinstance(value, list | tuple):
+        return tuple(float(v) for v in value)
+    return float(value)
 
 
 def save(path: Path, params: PlantParams, extra: dict[str, Any] | None = None) -> Path:

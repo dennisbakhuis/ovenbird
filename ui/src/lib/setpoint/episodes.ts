@@ -43,7 +43,7 @@ export interface EpisodeOptions {
 
 const MINUTE = 60_000;
 const START_GROUP = new Set(['start_ramp', 'cycling_protect']);
-const KEEP_GROUP = new Set(['deadband_hold', 'dwell_hold']);
+const KEEP_GROUP = new Set(['deadband_hold', 'dwell_hold', 'floor_hold']);
 const STEADY_GROUPS = new Set([
   'room_feedback',
   'curve',

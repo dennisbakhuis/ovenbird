@@ -88,6 +88,7 @@ from ovenbird_core.control.stove import (
     StoveConfig,
 )
 from ovenbird_core.control.types import RoomProfile
+from ovenbird_core.pumpmodel import FrequencyFloors
 from ovenbird_core.readings import SignalId
 from ovenbird_core.setting import check_settings, setting, setting_metadata
 from ovenbird_core.store import HA_MAX_AGE_S, StalenessPolicy
@@ -175,6 +176,8 @@ MAX_UPPER_LIMIT_K: Final = 15.0
 RELAXED_HZ: Final = 21.0
 TCAP_RELAXED_HZ: Final = 36.0
 TCAP_BELOW_C: Final = 5.0
+COLD_FLOOR_AT_C: Final = 4.0
+FLOOR_STOP_K: Final = 1.5
 MAX_RAMP_RESTARTS: Final = 7
 FALLBACK_AFTER_S: Final = 5 * 3600.0
 _WEEK_S: Final = 604_800.0
@@ -271,6 +274,41 @@ class RoomFeedbackConfig:
             "adapter at least this long (0: never after those); a refusal never resets it."
         ),
     )
+    trend_td_s: float = setting(
+        0.0,
+        ge=0.0,
+        le=8 * _HOUR_S,
+        unit="s",
+        doc=(
+            "Derivative time of the room trend term (0: off): the feedback adds kp times "
+            "minus this time times the measured room's slope, so a falling room raises "
+            "the water before the error grows and a rising one lowers it earlier."
+        ),
+    )
+    trend_fast_s: float = setting(
+        1800.0,
+        gt=0.0,
+        le=6 * _HOUR_S,
+        unit="s",
+        doc="Time constant of the fast room filter of the trend term (below the slow one).",
+    )
+    trend_slow_s: float = setting(
+        5400.0,
+        gt=0.0,
+        le=12 * _HOUR_S,
+        unit="s",
+        doc=(
+            "Time constant of the slow room filter of the trend term; the slope is the "
+            "difference of the two filters over the difference of their time constants."
+        ),
+    )
+    trend_limit_k: float = setting(
+        0.3,
+        ge=0.0,
+        le=1.0,
+        unit="K",
+        doc="Clamp of the trend term (±, K room) before the gain.",
+    )
 
     def __post_init__(self) -> None:
         """Validate the gains and limits."""
@@ -279,6 +317,15 @@ class RoomFeedbackConfig:
             self.integral_limit_k <= self.output_limit_k,
             "integral limit must be in [0, output_limit_k]",
         )
+        _check(
+            self.trend_fast_s < self.trend_slow_s,
+            "the trend's fast time constant must be below its slow one",
+        )
+
+    @property
+    def trend_on(self) -> bool:
+        """Whether the room trend term is on (a derivative time above 0)."""
+        return self.trend_td_s > 0.0
 
     @property
     def ki_per_s(self) -> float:
@@ -648,9 +695,22 @@ class StartRampConfig:
         return self.relaxed_hz
 
 
+class FloorStopMode(StrEnum):
+    """What the floor-stop rule does with a decrease that would stop the compressor.
+
+    ``off`` (default): nothing, not even recorded; ``shadow``: the decision is
+    unchanged, the record says what the rule would have done; ``on``: such a decrease
+    is held (``floor_hold``) unless it is a deliberate stop (``deliberate_stop``).
+    """
+
+    OFF = "off"
+    SHADOW = "shadow"
+    ON = "on"
+
+
 @dataclass(frozen=True, slots=True)
 class CyclingConfig:
-    """Protection against the pump's own stop rule early in a run.
+    """Protection against the pump's own stop rule.
 
     The pump stops when ``outlet >= setpoint + stop_delta_k`` for about three
     minutes. Within ``min_run_s`` of a detected start, the setpoint is kept at or
@@ -659,8 +719,16 @@ class CyclingConfig:
     inside the window must leave ``decrease_headroom_k`` more room than a raise,
     so the outlet's 0.25-0.5 K jitter cannot flip the setpoint between the two.
     This is an approximation: the rule's timer and the firmware's exact hysteresis
-    are not observable, so the margins stand in for both. The settings are described
-    on the fields.
+    are not observable, so the margins stand in for both.
+
+    **Floor stop** (``floor_stop``, off by default): at a frequency floor
+    (:func:`~ovenbird_core.pumpmodel.frequency_regime` with :attr:`floors`) the pump
+    cannot modulate down, so a decrease that brings the setpoint more than
+    ``stop_delta_k - margin_k`` under the outlet stops the compressor.
+    Such a decrease is held unless the continuous setpoint lies at least
+    ``floor_stop_k`` below the current one, or the room is above its target and still
+    rising (see :func:`~ovenbird_core.control.stages.floor_stop`). The settings are
+    described on the fields.
     """
 
     enabled: bool = setting(True, doc="Protection against the pump's stop rule early in a run.")
@@ -683,11 +751,80 @@ class CyclingConfig:
     decrease_headroom_k: float = setting(
         0.5, ge=0.0, le=5.0, unit="K", doc="Extra distance to the floor a decrease must keep."
     )
+    floor_stop: FloorStopMode = setting(
+        FloorStopMode.OFF,
+        doc=(
+            "At a compressor frequency floor, hold a decrease that would meet the pump's "
+            "stop rule unless it is a deliberate stop: ``off`` (default), ``shadow`` "
+            "(record only) or ``on``."
+        ),
+    )
+    floor_stop_k: float = setting(
+        FLOOR_STOP_K,
+        ge=0.5,
+        le=5.0,
+        unit="K",
+        doc=(
+            "A decrease at a frequency floor stops the compressor deliberately when the "
+            "continuous setpoint lies at least this far below the current setpoint."
+        ),
+    )
+    floor_mild_hz: float = setting(
+        RELAXED_HZ,
+        ge=10.0,
+        le=60.0,
+        unit="Hz",
+        doc="Highest compressor frequency that counts as the mild-weather floor.",
+    )
+    floor_cold_hz: float = setting(
+        TCAP_RELAXED_HZ,
+        ge=10.0,
+        le=80.0,
+        unit="Hz",
+        doc="Highest compressor frequency that counts as the cold-weather floor.",
+    )
+    floor_cold_at_c: float = setting(
+        COLD_FLOOR_AT_C,
+        ge=-15.0,
+        le=15.0,
+        unit="°C",
+        doc="Pump outside reading at or below which the cold-weather floor applies.",
+    )
+    floor_mild_at_c: float = setting(
+        TCAP_BELOW_C,
+        ge=-15.0,
+        le=20.0,
+        unit="°C",
+        doc=(
+            "Pump outside reading at or above which the mild-weather floor applies (in "
+            "between, the previous one holds)."
+        ),
+    )
 
     def __post_init__(self) -> None:
         """Validate the cycling parameters."""
         check_settings(self)
         _check(self.margin_k < self.stop_delta_k, "margin_k must be in [0, stop_delta_k)")
+        _check(
+            self.floor_mild_hz <= self.floor_cold_hz,
+            "the mild frequency floor must not lie above the cold one",
+        )
+        _check(
+            self.floor_cold_at_c < self.floor_mild_at_c,
+            "the cold floor's outside reading must lie below the mild floor's",
+        )
+
+    @property
+    def floor_stop_on(self) -> bool:
+        """Whether the floor-stop rule runs (``shadow`` or ``on``)."""
+        return self.floor_stop is not FloorStopMode.OFF
+
+    @property
+    def floors(self) -> FrequencyFloors:
+        """The pump's frequency floors."""
+        return FrequencyFloors(
+            self.floor_mild_hz, self.floor_cold_hz, self.floor_cold_at_c, self.floor_mild_at_c
+        )
 
 
 @dataclass(frozen=True, slots=True)

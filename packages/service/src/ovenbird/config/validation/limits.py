@@ -1,4 +1,4 @@
-"""Cross-field rules of the safety limits, the heating curve, the feedback and the ramp."""
+"""Cross-field rules of the limits, the curve, the feedback, the ramp and the frequency floors."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ UPPER_LIMIT_WITHOUT_PRO_K: Final = 5.0
 
 
 def limit_issues(settings: Settings) -> list[Issue]:
-    """Return the violated rules of the safety limits, curve, feedback and start ramp.
+    """Return the violated rules of the safety limits, curve, feedback, ramp and floors.
 
     A room correction cap above ``UPPER_LIMIT_WITHOUT_PRO_K`` (5 K) needs pro mode
     (``upper_limit_needs_pro``); the same rule refuses switching pro mode off while
@@ -102,6 +102,33 @@ def limit_issues(settings: Settings) -> list[Issue]:
                 "control_feedback_integral_limit_k",
                 "integral_above_output",
                 "the integrator limit must not exceed the feedback output limit",
+            )
+        )
+    if settings.control_feedback_trend_fast_s >= settings.control_feedback_trend_slow_s:
+        issues.append(
+            Issue(
+                "control_feedback_trend_fast_s",
+                "trend_fast_not_below_slow",
+                "the room trend's fast filter must be faster (shorter) than its slow filter",
+                {"max": settings.control_feedback_trend_slow_s},
+            )
+        )
+    if settings.control_cycling_floor_mild_hz > settings.control_cycling_floor_cold_hz:
+        issues.append(
+            Issue(
+                "control_cycling_floor_mild_hz",
+                "floor_mild_above_cold",
+                "the mild frequency floor must not lie above the cold one",
+                {"max": settings.control_cycling_floor_cold_hz},
+            )
+        )
+    if settings.control_cycling_floor_cold_at_c >= settings.control_cycling_floor_mild_at_c:
+        issues.append(
+            Issue(
+                "control_cycling_floor_cold_at_c",
+                "floor_cold_not_below_mild",
+                "the cold floor's outside reading must lie below the mild floor's",
+                {"max": settings.control_cycling_floor_mild_at_c},
             )
         )
     upper = settings.control_feedback_upper_limit_k

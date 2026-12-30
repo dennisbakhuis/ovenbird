@@ -4,6 +4,68 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.12.0] - 2026-12-30
+
+### Added
+
+- **Room trend term** (off by default). Underfloor heating answers hours late, so the room
+  feedback can also look at how fast the room warms or cools: two filters of the measured
+  room give its slope, and `control_feedback_trend_td_s` (seconds of look-ahead) times that
+  slope, clamped to `control_feedback_trend_limit_k`, is added to the error before the gain.
+  The integrator still sees only the error, and target steps cannot kick the term because it
+  reads the measured room. It is frozen when the room is untrusted or on the fall-back
+  sensor, in stove mode and its tail, in summer, at go-live and after a gap. The note shows
+  the slope and the term, e.g. "trend -0.10 K/h → +0.30 K".
+- **Floor stop: no compressor stop by a rounding step** (off by default). At its lowest
+  compressor frequency the pump cannot slow down, the outlet runs 1–2 K above the
+  setpoint, and a 1 K lower setpoint can make the pump stop itself. The controller now
+  knows the frequency regime (`off`, `mild_floor`, `cold_floor`, `modulating`, `unknown`)
+  from the compressor frequency and the pump's own outside reading. With
+  `control_cycling_floor_stop` `on`, a decrease at a floor that would meet the stop rule is
+  held (`floor_hold`) unless the calculated setpoint is at least
+  `control_cycling_floor_stop_k` (1.5 K) lower or the room is above its target and still
+  rising; such a stop is recorded as `deliberate_stop` with a note, e.g. "lowering to 30 °C
+  stops the compressor (20 Hz mild floor, outlet 32.4 °C): room +0.25 K, rising". The
+  minimum run and the safety limits still decide first, and stove mode (with its tail) and
+  the summer switch are never checked. `shadow` only records
+  `would_hold` or `would_stop`. Harness invariant `floor_stop`; the golden streams are
+  unchanged.
+- **Simulator calibration against the live pump.** The plant model gains three optional
+  parts, all off by default so existing runs and the golden streams are unchanged:
+  - a wider steady restart margin while the next run would start on the pump's raised
+    cold floor (`start_steady_cold_extra_k`);
+  - an hourly profile of the internal gains (`q_int_hourly_w`, 24 values, may be
+    negative) for what the building network misses at each time of day;
+  - a replay of signed residual heat in the closed loop (`LoopOptions.residual_heat_w`),
+    with `day_blocks` and `day_block_bootstrap` to draw recorded days.
+
+  `ovenbird_sim.identify.calibrate` holds the generic steps: the true outside temperature,
+  the capacity refit on steady running minutes, the start gaps per floor regime, the
+  residual heat, its hourly profile and cycling figures per regime. A local-only test checks
+  a fitted private plant against the live house when the private files are present.
+
+### Fixed
+
+- **No more `mode_unknown` after a restart.** The broker's retained HeishaMon values are not
+  fresh, and HeishaMon confirms unchanged ones only in its full dump every 300 s, so after
+  every restart the controller refused for up to 5 min. The service
+  now remembers, from the latest journalled decision, what HeishaMon last confirmed and
+  when. A retained value that is unchanged since then counts at its real age, up to 660 s,
+  while HeishaMon is alive and has not rebooted or dropped out since; a changed value waits
+  for HeishaMon. The controller decides and records on these values, but nothing is sent
+  while any of them is restored: every write is skipped ("inputs from before the restart")
+  until HeishaMon confirms the inputs live, and writes are arbitrated on live values only.
+  `control_restart_memory_enabled` (on) switches the memory off. The note says which
+  values came from before the restart and how old they are. The golden streams with a
+  restart change accordingly.
+- **Setpoint page layout shift and two flaky end-to-end tests.** The Setpoint page locked
+  its cards with whole-pixel heights while their real heights are fractional, which shifted
+  the layout by a fraction of a pixel on the first hover; it now uses the exact height. The
+  ⚙ link test pins a normal cycle minute instead of a random one (hold and refusal minutes
+  have no terms and so no link), and the crosshair test compares to 0.05 px.
+
 ## [0.11.1] - 2026-12-26
 
 ### Fixed

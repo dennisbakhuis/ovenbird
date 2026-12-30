@@ -27,6 +27,16 @@ Decisions (``ovenbird_core.control.ovenbird``)
     - defrost: no pump-duty intent at all (the pump drives its own duty);
     - wood-stove mode: while an episode runs the integrator stays at the value it had
       when the episode started (``stove_integral_k``) and the room feedback term is 0;
+    - room trend (``room_trend``, only with ``trend_td_s`` above 0): every controlled
+      decision records ``trend_k`` within ``±trend_limit_k``; a frozen term
+      (``trend_frozen_by``) is exactly 0, and the term is frozen during a wood-stove
+      episode, while the summer switch is on and on the room-sensor fallback;
+    - floor stop (``floor_stop``, only with ``floor_stop`` ``on``): no decrease of the
+      issued setpoint at a compressor frequency floor (``freq_regime``) that meets the
+      pump's stop rule (outlet at or above the new setpoint plus ``stop_delta_k -
+      margin_k``) without the binding ``deliberate_stop`` (a safety
+      upper bound or a manual setpoint excepted); ``floor_hold`` keeps the previous
+      setpoint, and neither binding appears unless the rule is ``on``;
     - pump duty: below the heat duty never while the compressor runs or a DHW run
       is active;
     - bypass bindings are real: ``cycling_floor`` only while the compressor runs
@@ -152,7 +162,14 @@ from ovenbird_core import (
     PumpAction,
     PumpSetting,
 )
-from ovenbird_core.control import IntentKind, LadderLevel, Mode, OvenbirdConfig, ReasonCode
+from ovenbird_core.control import (
+    FloorStopMode,
+    IntentKind,
+    LadderLevel,
+    Mode,
+    OvenbirdConfig,
+    ReasonCode,
+)
 from ovenbird_core.control.housecurve import room_pi
 from ovenbird_core.control.record import DecisionRecord
 from ovenbird_core.control.safety import Bound
@@ -180,19 +197,25 @@ REFUSE_REASONS: Final = frozenset(
 SAFETY_BINDINGS: Final = frozenset(bound.value for bound in Bound)
 HARD_HIGH: Final = frozenset({Bound.MAX_SUPPLY.value, Bound.ENVELOPE_MAX.value})
 BYPASS_BINDINGS: Final = SAFETY_BINDINGS | {"cycling_floor"}
-KNOWN_BINDINGS: Final = SAFETY_BINDINGS | {
-    "cycling_floor",
-    "defrost_hold",
-    "dhw_hold",
-    "dwell",
-    "deadband",
-    "rounding",
-    "override",
-    "start_ramp",
-    "room_feedback_limit",
-    "room_authority",
-    "plan_limit",
-}
+FLOOR_BINDINGS: Final = frozenset({"floor_hold", "deliberate_stop"})
+FLOOR_REGIMES: Final = frozenset({"mild_floor", "cold_floor"})
+KNOWN_BINDINGS: Final = (
+    SAFETY_BINDINGS
+    | FLOOR_BINDINGS
+    | {
+        "cycling_floor",
+        "defrost_hold",
+        "dhw_hold",
+        "dwell",
+        "deadband",
+        "rounding",
+        "override",
+        "start_ramp",
+        "room_feedback_limit",
+        "room_authority",
+        "plan_limit",
+    }
+)
 CONCLUSIONS: Final = frozenset(
     {CommandStatus.VERIFIED, CommandStatus.RETRY, CommandStatus.FAILED, CommandStatus.DROPPED}
 )
@@ -498,6 +521,8 @@ class InvariantChecker:
         self._check_outside_control(row, record, state)
         self._check_go_live(row, record, state)
         self._check_stove(row, record, state)
+        self._check_trend(row, record, state)
+        self._check_floor_stop(row, record, state)
         self._check_bypass(row, record, state)
         self._check_envelope(row, record)
         self._check_queued_against(row, record)
@@ -772,6 +797,81 @@ class InvariantChecker:
         feedback = next((t.value for t in record.terms if t.name == "room_feedback"), None)
         if feedback is not None and abs(feedback) > EPSILON:
             self._fail("stove_freeze", row.ts, f"room feedback {feedback:+.3f} K in stove mode")
+
+    def _check_trend(self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]) -> None:
+        """Check that the room trend stays within its clamp and is 0 while frozen.
+
+        Parameters
+        ----------
+        row
+            The decision row.
+        record
+            Its decision record.
+        state
+            Its flat controller state.
+        """
+        fb = self.config.feedback
+        if not fb.trend_on or record.ladder not in CONTROL_LEVELS:
+            return
+        self.observations["room_trend_checked"] += 1
+        trend = _number(state.get("trend_k"))
+        if trend is None:
+            self._fail("room_trend", row.ts, "no trend_k with the room trend term on")
+            return
+        if abs(trend) > fb.trend_limit_k + EPSILON:
+            self._fail("room_trend", row.ts, f"trend_k {trend:+.3f} K beyond ±{fb.trend_limit_k} K")
+        frozen = state.get("trend_frozen_by")
+        if frozen is not None and trend != 0.0:
+            self._fail("room_trend", row.ts, f"trend_k {trend:+.3f} K while frozen by {frozen}")
+        must = (
+            state.get("stove_state") == "active"
+            or state.get("summer_state") == "active"
+            or state.get("room_fallback") is True
+        )
+        if must and frozen is None:
+            self._fail("room_trend", row.ts, "room trend not frozen in stove, summer or fallback")
+
+    def _check_floor_stop(
+        self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
+    ) -> None:
+        """Check that a decrease stopping the compressor at a floor is a deliberate stop.
+
+        Parameters
+        ----------
+        row
+            The decision row.
+        record
+            Its decision record.
+        state
+            Its flat controller state.
+        """
+        binding = record.binding
+        rule_on = self.config.cycling.floor_stop is FloorStopMode.ON
+        if binding in FLOOR_BINDINGS and not rule_on:
+            self._fail("floor_stop", row.ts, f"binding {binding} with the floor-stop rule off")
+            return
+        prev = self._prev
+        if not rule_on or prev is None or record.ladder not in CONTROL_LEVELS:
+            return
+        reference, setpoint = prev.get("setpoint"), record.setpoint
+        if reference is None or setpoint is None:
+            return
+        if binding == "floor_hold" and setpoint != reference:
+            self._fail("floor_stop", row.ts, f"floor_hold but setpoint {reference} → {setpoint}")
+        outlet = _number(_ref(record, HeishaSignal.OUTLET_TEMP)[0])
+        if setpoint >= reference or outlet is None or state.get("freq_regime") not in FLOOR_REGIMES:
+            return
+        self.observations["floor_stop_checked"] += 1
+        cc = self.config.cycling
+        stops = outlet >= setpoint + cc.stop_delta_k - cc.margin_k - EPSILON
+        exempt = binding == "deliberate_stop" or binding in HARD_HIGH or binding == "override"
+        if stops and not exempt:
+            self._fail(
+                "floor_stop",
+                row.ts,
+                f"setpoint {reference} → {setpoint} at the {state.get('freq_regime')} with "
+                f"outlet {outlet:g} °C stops the compressor (binding {binding})",
+            )
 
     def _check_bypass(
         self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]

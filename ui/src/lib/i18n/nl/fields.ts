@@ -79,6 +79,18 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_feedback_go_live_reset_after_s.label': 'Integraal opnieuw na',
   'cfg.control_feedback_go_live_reset_after_s.help':
     'Zolang de setpoint van ovenbird de pomp niet bereikt (Shadow, gepauzeerd, teruggegeven, uit, geweigerd, een blokkade van de commando’s, het dagbudget voor schrijfacties op) staat het integrerende deel stil: de kamer volgt dan een andere regeling of de laatste waarde van de pomp, niet ovenbird. Neemt ovenbird de regeling weer over na Shadow of uit, dan begint de integraal altijd bij 0. Na een pauze of een blokkade omdat iemand anders de setpoint veranderde begint hij alleen bij 0 als die minstens deze duur duurde; een kortere houdt hem. Een weigering, een mislukte controle van een commando of een opgebruikt budget zet hem nooit terug. 0 zet het terugzetten na een lange pauze of blokkade uit, niet dat na Shadow of uit.',
+  'cfg.control_feedback_trend_td_s.label': 'Kamertrendtijd',
+  'cfg.control_feedback_trend_td_s.help':
+    'Laat de ruimtecorrectie reageren op hoe snel de kamer verandert, niet alleen op hoe ver ze afwijkt. Koelt de kamer 0,1 K per uur af en staat dit op 4 uur, dan corrigeert ze alsof de kamer 0,4 K kouder is (binnen de trendgrens), zodat de vloer warmte krijgt voordat de kamer gezakt is. Een stijgende kamer verlaagt het water op dezelfde manier eerder. Alleen de gemeten kamer telt, dus een stap van het schema, het plan, een boost of afwezig zet hem niet in gang. 0 schakelt de trend uit.',
+  'cfg.control_feedback_trend_fast_s.label': 'Kamertrend: snel filter',
+  'cfg.control_feedback_trend_fast_s.help':
+    'Middelingstijd van het snelle kamergemiddelde waaruit de trend komt. Moet korter zijn dan het langzame filter.',
+  'cfg.control_feedback_trend_slow_s.label': 'Kamertrend: langzaam filter',
+  'cfg.control_feedback_trend_slow_s.help':
+    'Middelingstijd van het langzame kamergemiddelde. De trend is het verschil tussen beide gemiddelden gedeeld door het verschil tussen hun tijden.',
+  'cfg.control_feedback_trend_limit_k.label': 'Kamertrendgrens',
+  'cfg.control_feedback_trend_limit_k.help':
+    'Het meeste dat de trend bij de kamerafwijking mag optellen of eraf mag halen, in K kamertemperatuur (tot 1). De ruimtecorrectie vermenigvuldigt hem met de proportionele versterking.',
   'cfg.safety_room_floor_k.label': 'Marge voor te koude kamer',
   'cfg.safety_room_floor_k.help':
     'Geef een waarschuwing als de kamer zoveel K onder het comfortdoel blijft. Leeg schakelt de bewaking uit.',
@@ -104,6 +116,9 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_dwell_s.label': 'Wachttijd tussen wijzigingen',
   'cfg.control_dwell_s.help':
     'Minimale tijd tussen twee wijzigingen van de aanvoertemperatuur. Beschermt het dagelijkse schrijfbudget; onder 10 minuten wordt afgeraden.',
+  'cfg.control_restart_memory_enabled.label': 'Herstart overbruggen met de laatste pompwaarden',
+  'cfg.control_restart_memory_enabled.help':
+    'Na een herstart van ovenbird tellen de waarden van de warmtepomp op de MQTT-broker als onbevestigd tot HeishaMon ze allemaal opnieuw stuurt, wat tot 5 minuten kan duren. Met dit aan tellen waarden die sinds de laatste beslissing van ovenbird vóór de herstart niet veranderd zijn als bevestigd op hun echte leeftijd, zodat de regelaar meteen kan beslissen en vastleggen. Er gaat niets naar de pomp tot HeishaMon de waarden zelf heeft bevestigd. Uit wacht zoals vroeger op HeishaMon; uitzetten stopt ook een lopende overbrugging.',
   'cfg.control_ramp_enabled.label': 'Zachte start',
   'cfg.control_ramp_enabled.help':
     'Houd de aanvoertemperatuur na een compressorstart onder de stooklijn en geef haar langzaam vrij.',
@@ -143,6 +158,27 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_cycling_min_run_s.label': 'Venster van de pendelbeveiliging',
   'cfg.control_cycling_min_run_s.help':
     'De minimale looptijd die de beveiliging probeert veilig te stellen.',
+  'cfg.control_cycling_floor_stop.label': 'Vasthouden op de laagste frequentie',
+  'cfg.control_cycling_floor_stop.help':
+    'Op zijn laagste compressorfrequentie kan de pomp niet verder terug, dus het water wordt warmer dan de aanvoertemperatuur, en een graad lager kan de pomp zelf laten stoppen. Staat dit aan, dan wordt zo’n kleine stap omlaag vastgehouden; de aanvoertemperatuur gaat toch omlaag als de berekende waarde minstens de stopafstand lager ligt, of als de kamer boven het kamerdoel zit en nog stijgt (vraagt de kamertrend). Shadow verandert niets en legt alleen vast wat het gedaan zou hebben.',
+  'cfg.control_cycling_floor_stop.opt.off': 'Uit',
+  'cfg.control_cycling_floor_stop.opt.shadow': 'Shadow (alleen vastleggen)',
+  'cfg.control_cycling_floor_stop.opt.on': 'Aan',
+  'cfg.control_cycling_floor_stop_k.label': 'Stopafstand op de laagste frequentie',
+  'cfg.control_cycling_floor_stop_k.help':
+    'Hoe ver de berekende aanvoertemperatuur onder de huidige moet liggen voordat een stap omlaag die de compressor laat stoppen toch doorgaat.',
+  'cfg.control_cycling_floor_mild_hz.label': 'Laagste frequentie, zacht weer',
+  'cfg.control_cycling_floor_mild_hz.help':
+    'Een compressorfrequentie op of onder deze waarde telt als de laagste van de pomp bij zacht weer.',
+  'cfg.control_cycling_floor_cold_hz.label': 'Laagste frequentie, koud weer',
+  'cfg.control_cycling_floor_cold_hz.help':
+    'Een compressorfrequentie op of onder deze waarde telt als de laagste van de pomp bij koud weer.',
+  'cfg.control_cycling_floor_cold_at_c.label': 'Minimum bij koud weer vanaf',
+  'cfg.control_cycling_floor_cold_at_c.help':
+    'Op of onder deze buitentemperatuur (de eigen meting van de pomp) geldt de laagste frequentie van koud weer.',
+  'cfg.control_cycling_floor_mild_at_c.label': 'Minimum bij zacht weer vanaf',
+  'cfg.control_cycling_floor_mild_at_c.help':
+    'Op of boven deze buitentemperatuur (de eigen meting van de pomp) geldt alleen de laagste frequentie van zacht weer; daartussen blijft de vorige gelden.',
   'cfg.control_pump_duty.label': 'Pompvermogen regelen',
   'cfg.control_pump_duty.help':
     'Laat de regelaar het maximale pompvermogen instellen: hoger tijdens verwarmen, lager in rust. Standaard uit: dit vervangt de eigen instelling van de pomp, dus vul eerst waarden in die bij je installatie passen (vraag je installateur) voordat je het aanzet.',

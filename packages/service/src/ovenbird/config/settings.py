@@ -281,6 +281,12 @@ class Settings(
         when it takes control again after ``shadow`` or ``off`` (always), or after a
         pause, a foreign-writer hold or a missing adapter of at least this long (6 h;
         0: never after those). A refusal never resets it.
+    control_feedback_trend_td_s, control_feedback_trend_fast_s,
+    control_feedback_trend_slow_s, control_feedback_trend_limit_k
+        Room trend term: the feedback also works on minus the derivative time (0 to
+        8 h; 0, the default: off) times the measured room's slope, from a fast and a
+        slow room filter (30 and 90 min, fast below slow), clamped to ±0.3 K room (at
+        most 1 K).
     control_max_supply_c
         Hard maximum water setpoint; unset takes the emitter's (40 °C screed and
         mixed, 55 °C radiators). The configuration API only lowers it.
@@ -298,6 +304,15 @@ class Settings(
         compressor runs above 21 Hz (a T-CAP unit: 36 Hz below 5 °C), at most 7 times.
     control_cycling_enabled, control_cycling_min_run_s
         Protection against the pump's stop rule early in a run.
+    control_cycling_floor_stop, control_cycling_floor_stop_k
+        Floor-stop rule: ``off`` (default), ``shadow`` (recorded only) or ``on`` (at a
+        compressor frequency floor a decrease that would stop the compressor is held
+        unless the continuous setpoint is at least 1.5 K lower or the room is above its
+        target and still rising).
+    control_cycling_floor_mild_hz, control_cycling_floor_cold_hz,
+    control_cycling_floor_cold_at_c, control_cycling_floor_mild_at_c
+        The pump's frequency floors (expert): 21 Hz, and 36 Hz at a pump outside reading
+        of 4 °C or less (5 °C or more: the mild floor only).
     control_quiet_windows
         Up to four daily quiet-mode windows ``{start, end, level}`` (JSON list).
     control_timezone
@@ -445,6 +460,11 @@ class Settings(
         operator releases it (``POST api/v1/control/release-hold``).
     control_state_max_age_s
         Saved controller state (integrator, timers) older than this is not restored.
+    control_restart_memory_enabled
+        Restart memory (on): after a restart the broker's retained HeishaMon values that
+        are unchanged since the previous run's last decision count at their real age
+        until HeishaMon confirms them (:mod:`ovenbird_core.control.restart`); nothing is
+        sent meanwhile. Off: no memory at start, and applying it drops one still in use.
     safety_interval_s
         Seconds between safety monitor evaluations.
     safety_outlet_margin_k, safety_outlet_sustain_s

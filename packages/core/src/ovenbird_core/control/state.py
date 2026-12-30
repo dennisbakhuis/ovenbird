@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from ovenbird_core.control.record import StateValue
+from ovenbird_core.pumpmodel import FrequencyRegime
 
 
 class RampPhase(StrEnum):
@@ -220,6 +221,15 @@ class OvenbirdState:
         curve is ``off``): when it flips, the house curve's target is taken as it is, not
         ramped, because the room-target offsets then move between the target and the
         curve's slope.
+    room_fast_c, room_slow_c, room_trend_at
+        The room trend term's fast and slow filters of the measured room value and when
+        they last advanced (``None`` while the term is off, or reset without a room
+        value; see :mod:`ovenbird_core.control.trend`).
+    freq_regime, floor_since
+        The compressor's frequency regime after this tick's tracking and since when it
+        runs at a frequency floor (``None`` while the floor-stop rule is ``off``, and
+        ``floor_since`` also while it is not at a floor; see
+        :func:`~ovenbird_core.pumpmodel.frequency_regime`).
     """
 
     setpoint: int | None = None
@@ -283,6 +293,11 @@ class OvenbirdState:
     house_target_c: float | None = None
     house_target_at: float | None = None
     house_target_pi: bool | None = None
+    room_fast_c: float | None = None
+    room_slow_c: float | None = None
+    room_trend_at: float | None = None
+    freq_regime: FrequencyRegime | None = None
+    floor_since: float | None = None
 
     @property
     def stove_active(self) -> bool:
@@ -305,6 +320,13 @@ class OvenbirdState:
         )
 
     @property
+    def at_floor_s(self) -> float | None:
+        """Seconds the compressor has run at a frequency floor up to the last tick."""
+        if self.floor_since is None or self.last_tick_at is None:
+            return None
+        return max(0.0, self.last_tick_at - self.floor_since)
+
+    @property
     def held_integral_k(self) -> float:
         """Integrator kept when the room value is not trusted (its positive part)."""
         return max(0.0, self.integral_k)
@@ -318,7 +340,10 @@ class OvenbirdState:
         and the pump power entries only once one of them left its default
         (``power_verified`` only during an episode of ovenbird's), the time schedule's
         only with a schedule, the gap in control only while ovenbird does not control, and
-        the house curve's live flow and target only while it tracks them,
+        the house curve's live flow and target only while it tracks them, and the room
+        trend's filters only while the trend term holds them, and the frequency regime
+        (with ``at_floor_s``, the time at the floor up to this tick) only while the
+        floor-stop rule tracks it,
         so a configuration without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
@@ -401,5 +426,17 @@ class OvenbirdState:
                 "house_target_c": self.house_target_c,
                 "house_target_at": self.house_target_at,
                 "house_target_pi": self.house_target_pi,
+            }
+        if self.room_trend_at is not None:
+            flat |= {
+                "room_fast_c": self.room_fast_c,
+                "room_slow_c": self.room_slow_c,
+                "room_trend_at": self.room_trend_at,
+            }
+        if self.freq_regime is not None:
+            flat |= {
+                "freq_regime": self.freq_regime.value,
+                "floor_since": self.floor_since,
+                "at_floor_s": self.at_floor_s,
             }
         return flat

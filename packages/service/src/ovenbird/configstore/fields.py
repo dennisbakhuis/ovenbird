@@ -193,6 +193,10 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_feedback_integral_limit_k": FieldMeta("feedback", A, step=0.1, preset=True),
     "control_feedback_upper_limit_k": FieldMeta("feedback", A, step=0.5, soft_max=5.0),
     "control_feedback_go_live_reset_after_s": FieldMeta("feedback", A, display="h", step=3600.0),
+    "control_feedback_trend_td_s": FieldMeta("feedback", A, display="h", step=1800.0),
+    "control_feedback_trend_fast_s": FieldMeta("feedback", A, display="min", step=300.0),
+    "control_feedback_trend_slow_s": FieldMeta("feedback", A, display="min", step=300.0),
+    "control_feedback_trend_limit_k": FieldMeta("feedback", A, step=0.05, soft_max=0.5),
     "control_min_setpoint_c": FieldMeta(
         "limits", B, step=0.5, soft_min=20.0, soft_max=30.0, preset=True
     ),
@@ -201,6 +205,7 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_dwell_s": FieldMeta(
         "behaviour", A, display="min", step=60.0, soft_min=600.0, preset=True
     ),
+    "control_restart_memory_enabled": FieldMeta("behaviour", A),
     "control_ramp_enabled": FieldMeta("ramp", A, preset=True),
     "control_ramp_hold_s": FieldMeta("ramp", A, display="min", step=60.0, preset=True),
     "control_ramp_max_below_curve_k": FieldMeta("ramp", A, step=0.5, preset=True),
@@ -214,6 +219,8 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_ramp_max_restarts": FieldMeta("ramp", A, step=1.0),
     "control_cycling_enabled": FieldMeta("cycling", A, preset=True),
     "control_cycling_min_run_s": FieldMeta("cycling", A, display="min", step=60.0, preset=True),
+    "control_cycling_floor_stop": FieldMeta("cycling", A),
+    "control_cycling_floor_stop_k": FieldMeta("cycling", A, step=0.1, soft_max=3.0),
     "control_pump_duty": FieldMeta("pump_duty", B),
     "control_pump_duty_heat": FieldMeta("pump_duty", B, step=1.0),
     "control_pump_duty_idle": FieldMeta("pump_duty", B, step=1.0),
@@ -374,6 +381,10 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_cycling_margin_k": FieldMeta("controller", X, preset=True),
     "control_cycling_max_raise_k": FieldMeta("cycling", A, step=0.5, preset=True),
     "control_cycling_decrease_headroom_k": FieldMeta("controller", X, preset=True),
+    "control_cycling_floor_mild_hz": FieldMeta("controller", X),
+    "control_cycling_floor_cold_hz": FieldMeta("controller", X),
+    "control_cycling_floor_cold_at_c": FieldMeta("controller", X),
+    "control_cycling_floor_mild_at_c": FieldMeta("controller", X),
     "control_feedback_max_integration_step_s": FieldMeta("controller", X, preset=True),
     "control_room_decay_start_s": FieldMeta("controller", X, display="h", preset=True),
     "control_room_crosscheck_threshold_k": FieldMeta("controller", X, preset=True),
