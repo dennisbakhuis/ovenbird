@@ -268,6 +268,29 @@ recorded heat pump traffic. On a real installation it ran in Shadow next to Heis
 go-live checklist above. Expect changes between versions, and read the
 [changelog](CHANGELOG.md) before upgrading.
 
+## What's next
+
+Planned, not in a release yet. Each part arrives switched off, and runs in Shadow or passes
+a simulator evaluation before it can act.
+
+- **0.12, room control** (in progress):
+  - A trend term in the room feedback. Underfloor heating answers hours late, so the
+    controller also looks at how fast the room warms or cools, not only how far it is
+    from its target.
+  - The simulator learns that an inverter pump has a higher minimum speed in cold
+    weather, so it reproduces the real starts and stops.
+  - ovenbird knows when the pump runs at its minimum speed. There, a lower setpoint
+    stops the compressor, so ovenbird lowers it only when it means to stop.
+  - The heating mode is remembered across a restart.
+- **0.13, price and solar planner** (planned):
+  - Day-ahead prices and a tariff model: fixed, day/night or dynamic, with net
+    metering, a feed-in price or no export value.
+  - Hours to avoid; the default is 17:00 to 20:00.
+  - The house's floor and walls as a heat store: warm up in cheap or sunny hours and coast
+    through the expensive ones, within a comfort band you set (default +1.0 / −0.5 K).
+  - On cold nights, when the pump's minimum output is more than the house needs, ovenbird
+    decides when each run starts and how much heat it delivers.
+
 ## Getting started
 
 To run it, see [docs/deploy.md](docs/deploy.md): the container, its settings, and how to
