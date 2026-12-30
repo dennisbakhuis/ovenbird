@@ -77,6 +77,18 @@ export const fields = {
   'cfg.control_feedback_go_live_reset_after_s.label': 'Reset the integral after',
   'cfg.control_feedback_go_live_reset_after_s.help':
     'While ovenbird’s setpoint does not reach the pump (Shadow, paused, released, off, refused, a command hold, the daily write budget used up) the integral part holds: the room then follows another controller or the pump’s last value, not ovenbird. When ovenbird takes control again after Shadow or off, the integral always starts at 0. After a pause or a hold because someone else changed the setpoint, it starts at 0 only when that lasted at least this long; a shorter one keeps it. A refusal, a failed check of a command or a used-up budget never resets it. 0 turns off the reset after a long pause or hold, not the one after Shadow or off.',
+  'cfg.control_feedback_trend_td_s.label': 'Room trend time',
+  'cfg.control_feedback_trend_td_s.help':
+    'Lets the room correction react to how fast the room is changing, not only to how far it is off. The room is cooling 0.1 K per hour and this is 4 h: the correction acts as if the room were 0.4 K colder (within the trend limit), so the floor gets heat before the room has dropped. A rising room lowers the water earlier in the same way. Only the measured room counts, so a schedule, plan, boost or away step does not trigger it. 0 switches the trend off.',
+  'cfg.control_feedback_trend_fast_s.label': 'Room trend: fast filter',
+  'cfg.control_feedback_trend_fast_s.help':
+    'Smoothing time of the fast room average the trend is taken from. It must be shorter than the slow filter.',
+  'cfg.control_feedback_trend_slow_s.label': 'Room trend: slow filter',
+  'cfg.control_feedback_trend_slow_s.help':
+    'Smoothing time of the slow room average. The trend is the difference between the two averages divided by the difference between their times.',
+  'cfg.control_feedback_trend_limit_k.label': 'Room trend limit',
+  'cfg.control_feedback_trend_limit_k.help':
+    'The most the trend may add to or take off the room error, in K of room temperature (up to 1). The room correction multiplies it by the proportional gain.',
   'cfg.safety_room_floor_k.label': 'Room too cold margin',
   'cfg.safety_room_floor_k.help':
     'Raise a warning when the room stays this many K below the comfort target. Empty switches the monitor off.',

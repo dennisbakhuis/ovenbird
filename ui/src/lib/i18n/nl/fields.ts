@@ -79,6 +79,18 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_feedback_go_live_reset_after_s.label': 'Integraal opnieuw na',
   'cfg.control_feedback_go_live_reset_after_s.help':
     'Zolang de setpoint van ovenbird de pomp niet bereikt (Shadow, gepauzeerd, teruggegeven, uit, geweigerd, een blokkade van de commando’s, het dagbudget voor schrijfacties op) staat het integrerende deel stil: de kamer volgt dan een andere regeling of de laatste waarde van de pomp, niet ovenbird. Neemt ovenbird de regeling weer over na Shadow of uit, dan begint de integraal altijd bij 0. Na een pauze of een blokkade omdat iemand anders de setpoint veranderde begint hij alleen bij 0 als die minstens deze duur duurde; een kortere houdt hem. Een weigering, een mislukte controle van een commando of een opgebruikt budget zet hem nooit terug. 0 zet het terugzetten na een lange pauze of blokkade uit, niet dat na Shadow of uit.',
+  'cfg.control_feedback_trend_td_s.label': 'Kamertrendtijd',
+  'cfg.control_feedback_trend_td_s.help':
+    'Laat de ruimtecorrectie reageren op hoe snel de kamer verandert, niet alleen op hoe ver ze afwijkt. Koelt de kamer 0,1 K per uur af en staat dit op 4 uur, dan corrigeert ze alsof de kamer 0,4 K kouder is (binnen de trendgrens), zodat de vloer warmte krijgt voordat de kamer gezakt is. Een stijgende kamer verlaagt het water op dezelfde manier eerder. Alleen de gemeten kamer telt, dus een stap van het schema, het plan, een boost of afwezig zet hem niet in gang. 0 schakelt de trend uit.',
+  'cfg.control_feedback_trend_fast_s.label': 'Kamertrend: snel filter',
+  'cfg.control_feedback_trend_fast_s.help':
+    'Middelingstijd van het snelle kamergemiddelde waaruit de trend komt. Moet korter zijn dan het langzame filter.',
+  'cfg.control_feedback_trend_slow_s.label': 'Kamertrend: langzaam filter',
+  'cfg.control_feedback_trend_slow_s.help':
+    'Middelingstijd van het langzame kamergemiddelde. De trend is het verschil tussen beide gemiddelden gedeeld door het verschil tussen hun tijden.',
+  'cfg.control_feedback_trend_limit_k.label': 'Kamertrendgrens',
+  'cfg.control_feedback_trend_limit_k.help':
+    'Het meeste dat de trend bij de kamerafwijking mag optellen of eraf mag halen, in K kamertemperatuur (tot 1). De ruimtecorrectie vermenigvuldigt hem met de proportionele versterking.',
   'cfg.safety_room_floor_k.label': 'Marge voor te koude kamer',
   'cfg.safety_room_floor_k.help':
     'Geef een waarschuwing als de kamer zoveel K onder het comfortdoel blijft. Leeg schakelt de bewaking uit.',

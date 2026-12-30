@@ -496,6 +496,34 @@
       "stored": null,
       "value": 21600.0
     },
+    "control_feedback_trend_fast_s": {
+      "default": 1800.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 1800.0
+    },
+    "control_feedback_trend_limit_k": {
+      "default": 0.3,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 0.3
+    },
+    "control_feedback_trend_slow_s": {
+      "default": 5400.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 5400.0
+    },
+    "control_feedback_trend_td_s": {
+      "default": 0.0,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 0.0
+    },
     "control_feedback_upper_limit_k": {
       "default": null,
       "locked": false,

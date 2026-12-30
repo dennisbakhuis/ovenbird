@@ -135,6 +135,8 @@ export const settings: Record<keyof typeof en, string> = {
   check_curve_range:
     'Watertemperaturen van de stooklijn moeten tussen het minimale setpoint ({min} °C) en de maximale aanvoer ({max} °C) liggen.',
   check_integral_above_output: 'De integraalgrens mag de uitgangsgrens niet overschrijden.',
+  check_trend_fast_not_below_slow:
+    'Het snelle filter van de kamertrend moet korter zijn dan het langzame ({max} s).',
   check_upper_limit_needs_pro:
     'Een correctiegrens omhoog boven {max} K vraagt de pro-modus voor pompinstellingen (Instellingen → Pompbescherming). Zet de pro-modus aan, of verlaag de grens tot {max} K of minder voordat je de pro-modus uitzet.',
   check_ramp_below_envelope:

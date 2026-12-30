@@ -281,6 +281,12 @@ class Settings(
         when it takes control again after ``shadow`` or ``off`` (always), or after a
         pause, a foreign-writer hold or a missing adapter of at least this long (6 h;
         0: never after those). A refusal never resets it.
+    control_feedback_trend_td_s, control_feedback_trend_fast_s,
+    control_feedback_trend_slow_s, control_feedback_trend_limit_k
+        Room trend term: the feedback also works on minus the derivative time (0 to
+        8 h; 0, the default: off) times the measured room's slope, from a fast and a
+        slow room filter (30 and 90 min, fast below slow), clamped to ±0.3 K room (at
+        most 1 K).
     control_max_supply_c
         Hard maximum water setpoint; unset takes the emitter's (40 °C screed and
         mixed, 55 °C radiators). The configuration API only lowers it.

@@ -1205,7 +1205,10 @@ dynamic bounds follow the current emitter and limits).
   forecast lead's `control_forecast_lead_*` settings (`enabled`, `lead_h`, `weight_now`,
   `max_disagreement_k`, `max_age_s`, `bias_window_h`, `max_bias_k`) sit in the `weather`
   group and the integrator's `control_feedback_go_live_reset_after_s` (6 h, 0 to 30 days;
-  0 turns off the length-based reset only) in `feedback`.
+  0 turns off the length-based reset only) in `feedback`, with the advanced room trend
+  settings `control_feedback_trend_td_s` (0 to 8 h, 0: off), `_trend_fast_s` (1800 s),
+  `_trend_slow_s` (5400 s; `trend_fast_not_below_slow` unless the fast one is shorter) and
+  `_trend_limit_k` (0 to 1 K, 0.3 K; soft maximum 0.5 K).
   `summer` (after `dayshift`) holds the summer switch: `control_summer_enabled` (off by
   default), `control_summer_off_c` (10 to 25 °C, 18 °C: no space heating while the slow
   outside mean is above it), `control_summer_hysteresis_k` (0.5 to 5 K, 2 K: heating
@@ -1397,6 +1400,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `curve_range` | error | `min`, `max` | water outside [minimum setpoint, maximum supply] |
 | `outside_envelope` | error | `at`, `by_k` | the curve leaves the safety envelope |
 | `integral_above_output` | error | - | integrator limit above the output limit |
+| `trend_fast_not_below_slow` | error | `max` | the room trend's fast filter (`control_feedback_trend_fast_s`) not shorter than its slow one (`max`) |
 | `ramp_below_envelope` | error | `max` | start ramp reaching below the envelope |
 | `upper_limit_needs_pro` | error | `max` | a room correction cap (`control_feedback_upper_limit_k`) above `max` (5 K) while pro mode (`pump_pro_enabled`) is off; also refuses switching pro mode off under such a cap |
 | `fixed_range` | error | `min`, `max` | with weather-dependent control off, a fixed water temperature outside [minimum setpoint, maximum supply] |

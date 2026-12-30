@@ -154,6 +154,23 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   `main/Room_Thermostat_Temp` drives the PI while it is fresh, plausible (5–35 °C, not a
   constant default) and moving, minus the cross-check's learned offset; reduced trust, so
   the wood-stove detection, the pump power-off and plan slices never act on it.
+- Room trend (opt-in, `control_feedback_trend_*`, off by default): a derivative on the
+  measured room, not on the error, so a target step (schedule, plan, boost, away) never
+  kicks it. A screed floor answers hours after a setpoint change, and a PI that sees only
+  the current error pushes late when the room starts to fall and backs off late when it
+  rises fast. Two first-order filters of the room value (30 and 90 min) give the slope as
+  `(fast − slow) / (τ_slow − τ_fast)` (each filter lags a ramp by its own time constant);
+  the term is `trend_k = clamp(−Td · slope, ±0.3 K room)` and the PI works on
+  `kp · (error + trend_k) + I`, while the integrator still integrates only the error. The
+  filters advance with the tick's time and hold the room value between reports, so an
+  `on_change` sensor's 0.05 K staircase gives a slope that ripples around the ramp rate
+  rather than jumping per report. The term is 0 and both filters start again from the
+  room value while the room value is not trusted or the pump's thermostat stands in for
+  it, during a wood-stove episode and its tail, while the summer switch is on, at the
+  go-live after a gap in control and after a gap in ticks longer than
+  `max_integration_step_s`. The room feedback's note says, for example, "trend −0.08 K/h
+  → +0.30 K"; the record carries `room_slope_k_per_h`, `trend_k` and `trend_frozen_by`.
+  With `Td` 0 nothing is recorded and the decisions are those without the term.
 - Plan term: planner works in **room-temperature offsets**; with a room sensor they shift
   the PI target, without one they map to water via the curve's sensitivity.
 - Start ramp (on by default for high-mass emitters): setpoint tracks just under outlet for

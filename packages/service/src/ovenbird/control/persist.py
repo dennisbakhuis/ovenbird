@@ -82,6 +82,7 @@ TIME_FIELDS: Final = frozenset(
         "uncontrolled_since",
         "house_flow_at",
         "house_target_at",
+        "room_trend_at",
     }
 )
 POWER_FIELDS: Final = frozenset(
@@ -116,6 +117,9 @@ OPTIONAL_FIELDS: Final = (
             "house_target_c",
             "house_target_at",
             "house_target_pi",
+            "room_fast_c",
+            "room_slow_c",
+            "room_trend_at",
         }
     )
     | POWER_FIELDS
@@ -143,7 +147,8 @@ def encode_state(state: OvenbirdState, now: Instant) -> str:
     str
         ``{"schema", "wall", "state"}`` with times as ages in seconds; the summer
         switch's, the pump power's, the soft-start restart count's, the room-sensor
-        fallback's, the time schedule's and the control gap's fields are left out while
+        fallback's, the time schedule's, the control gap's and the room trend's fields are
+        left out while
         at their defaults
         (a missing field loads as its default), so a configuration without them stores
         what it did before.

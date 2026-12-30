@@ -194,6 +194,16 @@ the integrator carries `integral_reset_k`, the value it had. The reset happens a
 `refused`, `hold` and `budget` never reset it. Both keys are absent on a controlled tick that did
 not reset.
 
+**The room trend.** With `control_feedback_trend_td_s` above 0 (off by default; at most 8 h) the
+room feedback adds a derivative on the measured room: `room_feedback` is
+`kp · (error + trend_k) + I`, with `trend_k = clamp(−Td · slope, ±control_feedback_trend_limit_k)`
+(0.3 K room, at most 1 K) and the slope from a fast and a slow room filter
+(`control_feedback_trend_fast_s` 1800 s, `control_feedback_trend_slow_s` 5400 s; fast below slow).
+A controlled tick then carries `room_slope_k_per_h`, `trend_k` and `trend_frozen_by` (`null`
+while it works; else `no_room`, `room_untrusted`, `fallback`, `stove`, `stove_tail`, `summer`,
+`go_live`, `gap` or `start`, with `trend_k` 0), and the state carries the filters `room_fast_c`,
+`room_slow_c` and `room_trend_at`. With the term off none of these keys appears.
+
 ## Outputs
 
 ```python

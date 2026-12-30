@@ -407,3 +407,28 @@ def test_the_option_fields_survive_a_restart() -> None:
     assert restored is not None
     assert restored.ramp_restarts == 3
     assert restored.room_untrusted_since == pytest.approx(1_000.0 - 1_860.0)
+
+
+def test_the_room_trend_is_left_out_while_off() -> None:
+    """Without the trend term none of its filters is stored."""
+    clock = FakeClock(T0)
+    body = json.loads(encode_state(state(clock), clock()))
+    assert not any(key.startswith("room_fast") or "trend" in key for key in body["state"])
+    assert "room_slow_c" not in body["state"]
+
+
+def test_the_room_trend_filters_survive_a_restart() -> None:
+    """The trend's filters are restored and its sample time re-anchored as an age."""
+    saved_at = FakeClock(T0)
+    now = saved_at()
+    trended = replace(
+        state(saved_at),
+        room_fast_c=20.84,
+        room_slow_c=20.91,
+        room_trend_at=now.monotonic - 60.0,
+    )
+    later = FakeClock(T0 + 30.0)
+    restored, _ = decode_state(encode_state(trended, now), Instant(1_000.0, later().wall), 900.0)
+    assert restored is not None
+    assert (restored.room_fast_c, restored.room_slow_c) == (20.84, 20.91)
+    assert restored.room_trend_at == pytest.approx(1_000.0 - 90.0)
