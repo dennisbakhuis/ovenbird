@@ -54,6 +54,11 @@ All notable changes to this project are documented here. The format follows
   for HeishaMon. Writes are still arbitrated on live values only. The note says which
   values came from before the restart and how old they are. The golden streams with a
   restart change accordingly.
+- **Setpoint page layout shift and two flaky end-to-end tests.** The Setpoint page locked
+  its cards with whole-pixel heights while their real heights are fractional, which shifted
+  the layout by a fraction of a pixel on the first hover; it now uses the exact height. The
+  ⚙ link test pins a normal cycle minute instead of a random one (hold and refusal minutes
+  have no terms and so no link), and the crosshair test compares to 0.05 px.
 
 ## [0.11.1] - 2026-12-26
 

@@ -35,8 +35,9 @@ and nothing is sent to the pump until you have watched it decide for a while.
 ## How it works
 
 - **Setpoint.** Heating curve + room feedback (a slow PI correction on the difference
-  between room and target), rounded, with a dead band and a wait time so the pump is not
-  pushed around by every tenth of a degree. Insights → Why shows each step as a bar.
+  between room and target, optionally with a trend term for how fast the room is moving),
+  rounded, with a dead band and a wait time so the pump is not pushed around by every
+  tenth of a degree. Insights → Why shows each step as a bar.
 - **Safety limits.** The setpoint always stays inside an envelope around the curve that
   follows the outside temperature, and inside hard minimum and maximum water temperatures.
 - **What it writes.** Only the water setpoint, and with their features on, the maximum
@@ -78,7 +79,9 @@ acts only on request (see the [changelog](CHANGELOG.md)).
 | Weather compensation | Water temperature from the outside temperature along your heating curve, edited as a picture and reviewed before it applies |
 | Room feedback | Nudges the water temperature until the room reaches its target; a stale or doubtful sensor counts for less |
 | Slow start | Holds the water a little below the curve after a start and lets it rise slowly, so it does not overshoot |
+| Room trend | Looks at how fast the room warms or cools, not only how far it is from its target, because underfloor heating answers hours late; off by default |
 | Minimum run | Keeps the compressor from stopping early after a start: fewer, longer, steadier runs |
+| Floor stop | Off, Shadow or On. At the pump's minimum speed a lower setpoint stops the compressor, so ovenbird lowers it there only when it means to stop |
 | Pump duty | Sets the speed of the water pump: faster while heating, slower when idle |
 | Quiet mode | Quiet windows by time of day, and quiet around a compressor start |
 | Wood stove | Backs the heating off while a wood stove warms the room, and picks up again when it is out; optionally switches the pump off while the stove burns |
@@ -130,7 +133,18 @@ page that explains the terms it uses.
 ### Control
 
 - Decides the water setpoint once a minute: heating curve (or a fixed water temperature),
-  room feedback, slow start, smoothing, rounding, a dead band and a wait time.
+  room feedback (optionally with a room trend term), slow start, smoothing, rounding, a
+  dead band and a wait time.
+- Optional room trend term (off by default): the room feedback also looks at how fast the
+  room warms or cools, because underfloor heating answers hours late. It reads the
+  measured room, so a new target does not kick it, and it stands still when the room
+  reading is doubtful, in stove mode and in summer.
+- Optional floor stop (off, Shadow or On): knows when the pump runs at its minimum speed,
+  where a lower setpoint stops the compressor, and lowers it there only when it means to
+  stop. Shadow records what it would have done.
+- Remembers the heating mode across a restart: values HeishaMon has not changed since the
+  last run count again at their real age, so the controller does not wait for the next full
+  dump before it decides.
 - Keeps every setpoint inside a safety envelope that follows the outside temperature, and
   inside hard minimum and maximum water temperatures.
 - Writes only the water setpoint, and with their features on the maximum pump duty and the
@@ -273,14 +287,14 @@ go-live checklist above. Expect changes between versions, and read the
 Planned, not in a release yet. Each part arrives switched off, and runs in Shadow or passes
 a simulator evaluation before it can act.
 
-- **0.12, room control** (in progress):
+- **0.12, room control** (built, in the next release, off by default):
   - A trend term in the room feedback. Underfloor heating answers hours late, so the
     controller also looks at how fast the room warms or cools, not only how far it is
     from its target.
   - The simulator learns that an inverter pump has a higher minimum speed in cold
     weather, so it reproduces the real starts and stops.
-  - ovenbird knows when the pump runs at its minimum speed. There, a lower setpoint
-    stops the compressor, so ovenbird lowers it only when it means to stop.
+  - A floor stop: ovenbird knows when the pump runs at its minimum speed. There, a lower
+    setpoint stops the compressor, so ovenbird lowers it only when it means to stop.
   - The heating mode is remembered across a restart.
 - **0.13, price and solar planner** (planned):
   - Day-ahead prices and a tariff model: fixed, day/night or dynamic, with net

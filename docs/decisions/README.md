@@ -16,3 +16,4 @@ changelog and the design document.
 | 2026-11-28 | [The sun day shift after the evaluation](2026-11-28-sun-day-shift-after-evaluation.md) |
 | 2026-12-24 | [The house curve: learned from the house, approved by the owner](2026-12-24-house-curve.md) |
 | 2026-12-30 | [The restart memory: unchanged pump values bridge the wait for HeishaMon's dump](2026-12-30-restart-memory.md) |
+| 2026-12-30 | [The room trend term and the floor stop, rolled out stepwise](2026-12-30-trend-term-and-floor-stop.md) |
