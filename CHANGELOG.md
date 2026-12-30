@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **No more `mode_unknown` after a restart.** The broker's retained HeishaMon values are not
+  fresh, and HeishaMon confirms unchanged ones only in its full dump every 300 s, so after
+  each restart the controller refused for up to 5 min (19 times in December). The service
+  now remembers, from the latest journalled decision, what HeishaMon last confirmed and
+  when. A retained value that is unchanged since then counts at its real age, up to 660 s,
+  while HeishaMon is alive and has not rebooted or dropped out since; a changed value waits
+  for HeishaMon. Writes are still arbitrated on live values only. The note says which
+  values came from before the restart and how old they are. The golden streams with a
+  restart change accordingly.
+
 ## [0.11.1] - 2026-12-26
 
 ### Fixed

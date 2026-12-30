@@ -206,6 +206,7 @@ from ovenbird_core.control.notes import (
 from ovenbird_core.control.observe import as_number
 from ovenbird_core.control.protocol import StepResult
 from ovenbird_core.control.record import DecisionRecord, InputRef, StateValue, Term
+from ovenbird_core.control.restart import restored_clause
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
 from ovenbird_core.control.schedule import ScheduleSlot, ScheduleStep
 from ovenbird_core.control.stages import dwell_time, hard_constraints, soften
@@ -1074,6 +1075,8 @@ class OvenbirdController:
         flat = state.as_flat()
         flat.update(extra or {})
         flat.update(effective_entries(self._effective(inputs, state.outside_filtered)))
+        if inputs.restored:
+            note = f"{note} {restored_clause(inputs.restored)}"
         return DecisionRecord(
             at=inputs.now,
             controller=self.name,

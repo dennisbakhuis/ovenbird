@@ -15,3 +15,4 @@ changelog and the design document.
 | 2026-11-28 | [The house model is removed](2026-11-28-house-model-removed.md) |
 | 2026-11-28 | [The sun day shift after the evaluation](2026-11-28-sun-day-shift-after-evaluation.md) |
 | 2026-12-24 | [The house curve: learned from the house, approved by the owner](2026-12-24-house-curve.md) |
+| 2026-12-30 | [The restart memory: unchanged pump values bridge the wait for HeishaMon's dump](2026-12-30-restart-memory.md) |

@@ -53,7 +53,7 @@ from ovenbird.control.forecastread import ForecastFeed
 from ovenbird.control.guard import ModeHold
 from ovenbird.control.loop import alarm_row
 from ovenbird.control.monitors import SafetyMonitor, monitor_config
-from ovenbird.control.persist import load_state, restore_adapter
+from ovenbird.control.persist import load_state, restart_memory, restore_adapter
 from ovenbird.control.roomtarget import TargetLimits, load_away, load_boost
 from ovenbird.control.starts import start_counter
 from ovenbird.grid.day import GridConfig
@@ -518,6 +518,7 @@ def build_control(
         away_request=load_away(settings.history_path, now)
         if settings.control_away_enabled
         else None,
+        restart_memory=restart_memory(settings.history_path, now),
     )
     store = facts if facts is not None else Facts()
     loop.safety = SafetyMonitor(

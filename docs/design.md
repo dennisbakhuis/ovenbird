@@ -643,6 +643,18 @@ proposal of 0.5.0 were removed in 0.6.0: see the [note](notes/house-model-attemp
   container; audit trail; ACLs as hardening guide.
 - Reliability: config.db / history.db separate, WAL, integrity checks; TaskGroup
   supervision; liveness vs readiness; ntfy + external dead-man ping; MQTT discovery hygiene.
+- Restart: the controller state, the adapter's budget and holds and a **restart memory**
+  come back. HeishaMon publishes on change and in a full dump every 300 s, and a retained
+  replay confirms nothing, so after a restart the unchanged pump values (the heating and
+  operating mode, the outside temperature, defrost and DHW) stayed stale for up to 5 min
+  and the controller refused with `mode_unknown` (live: 19 restarts from 1 to 30 December
+  2026, each refusing for 1 to 5 min). The memory, built from the latest journalled
+  decision, lets a replayed value that equals the value the previous run used count as
+  confirmed when the previous run saw it, up to 660 s old, while HeishaMon is alive, has
+  not rebooted (uptime) and has not dropped out since; a different replay waits for
+  HeishaMon. Only the controller sees the restored values; writes are arbitrated on live
+  values (`docs/control-interface.md`,
+  [decision](decisions/2026-12-30-restart-memory.md)).
 - HA presence: MQTT discovery entities are **read-only** — Energy-dashboard-ready sensors
   (electricity in, heat out with correct `device_class`/`state_class`), status/reason/plan
   sensors, problem binary sensors. **Writes go through the custom integration** (HACS, in its own repository

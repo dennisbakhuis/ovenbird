@@ -53,7 +53,26 @@ class ControlInputs:
     outside_effective: EffectiveOutside | None = None  # a recorded forecast-effective
                                      # outside temperature (replay): used instead of
                                      # computing it from `forecast`
+    restored: tuple[RestoredInput, ...] = ()  # pump values in `snapshot` the service took
+                                     # from before its restart (signal, age_s); the note
+                                     # names them
 ```
+
+**After a restart** the broker replays HeishaMon's retained `main/*` topics, which are
+not fresh (a retained delivery confirms nothing), and HeishaMon confirms unchanged ones
+only in its next full dump (up to 300 s). The service bridges that wait with a
+`RestartMemory` (`ovenbird_core.control.restart`) built from the latest journalled
+decision: each fresh `main/*` input it used, with its value and the time HeishaMon last
+confirmed it (`T` = decision time - recorded age). A replayed value is fresh at its real
+age `now - T` only when it equals the remembered value, the signal had no live delivery
+and no invalid payload since the start, `now - T` is at most 660 s (twice the 330 s
+freshness limit), HeishaMon is alive with its `LWT` not `Offline`, its uptime is at least
+`now - T` (no reboot since) and it has not dropped out since the service first saw it
+(a reconnect does not republish). A differing replay is a newer value and waits for
+HeishaMon. A signal leaves the memory once HeishaMon delivers it live; the memory ends
+when none is left. Restored values reach the controller only: the arbiter compares the
+intents with the live values, so a write never rests on a restored value. The note adds
+"Heating_Mode and Operating_Mode_State from before the restart (up to 6 min old; ...)".
 
 The caller resolves the room sensor into a `RoomInput`, so the controller does not need to
 know which entity is the room sensor or how it reports:
