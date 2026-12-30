@@ -799,7 +799,17 @@ class InvariantChecker:
             self._fail("stove_freeze", row.ts, f"room feedback {feedback:+.3f} K in stove mode")
 
     def _check_trend(self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]) -> None:
-        """Check that the room trend stays within its clamp and is 0 while frozen."""
+        """Check that the room trend stays within its clamp and is 0 while frozen.
+
+        Parameters
+        ----------
+        row
+            The decision row.
+        record
+            Its decision record.
+        state
+            Its flat controller state.
+        """
         fb = self.config.feedback
         if not fb.trend_on or record.ladder not in CONTROL_LEVELS:
             return
@@ -824,7 +834,17 @@ class InvariantChecker:
     def _check_floor_stop(
         self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
     ) -> None:
-        """Check that a decrease stopping the compressor at a floor is a deliberate stop."""
+        """Check that a decrease stopping the compressor at a floor is a deliberate stop.
+
+        Parameters
+        ----------
+        row
+            The decision row.
+        record
+            Its decision record.
+        state
+            Its flat controller state.
+        """
         binding = record.binding
         rule_on = self.config.cycling.floor_stop is FloorStopMode.ON
         if binding in FLOOR_BINDINGS and not rule_on:

@@ -64,6 +64,7 @@ import json
 import logging
 import multiprocessing
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -115,17 +116,47 @@ ADVISE_SETTINGS: Final[tuple[tuple[str, Any], ...]] = (
 HOUSE_PREFIXES: Final = ("house_curve_", "house_flow_", "house_target_")
 HOUSE_NOTE: Final = "; house curve"
 FLOW_SIGNAL: Final = "main/Pump_Flow"
+RESTORED_LIST: Final = re.compile(
+    r"(?P<names>[A-Z][A-Za-z0-9_]*(?:(?:, | and )[A-Z][A-Za-z0-9_]*)*) from before the restart"
+)
+
+
+def _without_restored_flow(note: str) -> str:
+    """Return ``note`` without ``Pump_Flow`` in its list of values restored after a restart.
+
+    Parameters
+    ----------
+    note
+        A decision note.
+
+    Returns
+    -------
+    str
+        The note with the flow name dropped from the restart clause, the list rejoined.
+    """
+
+    def rejoin(match: re.Match[str]) -> str:
+        """Return the matched restart list without the flow, rejoined."""
+        names = [n for n in re.split(r", | and ", match["names"]) if n != "Pump_Flow"]
+        listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        return f"{listed} from before the restart"
+
+    return RESTORED_LIST.sub(rejoin, note)
 
 
 def without_house_curve(value: Any) -> Any:
     """Return a golden line's value without what the house curve adds, recursively.
 
     Drops ``house_curve_*``, ``house_flow_*`` and ``house_target_*`` keys, the
-    ``Pump_Flow`` input reference and the curve note's house-curve clause.
+    ``Pump_Flow`` input reference, the curve note's house-curve clause and ``Pump_Flow``
+    in a note's list of values restored after a restart (the house curve uses the flow,
+    so in ``advise`` the previous run's decision remembers it too).
     """
     if isinstance(value, dict):
         if value.get("name") == "curve" and isinstance(value.get("note"), str):
             value = {**value, "note": value["note"].split(HOUSE_NOTE, 1)[0]}
+        if isinstance(value.get("note"), str) and "from before the restart" in value["note"]:
+            value = {**value, "note": _without_restored_flow(value["note"])}
         return {
             key: without_house_curve(item)
             for key, item in value.items()

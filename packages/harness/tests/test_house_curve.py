@@ -92,3 +92,17 @@ def test_without_house_curve_strips_only_its_parts() -> None:
         "inputs_used": [{"signal": "main/Outside_Temp"}],
         "terms": [{"name": "curve", "note": "curve at 4.00 °C"}],
     }
+
+
+def test_without_house_curve_drops_the_flow_from_the_restart_clause() -> None:
+    """The flow the house curve remembers across a restart is not part of the comparison."""
+    note = (
+        "Room on target. Heating_Mode, Max_Pump_Duty and Pump_Flow from before the restart "
+        "(up to 10 min old; the broker's retained values, unchanged since, HeishaMon not rebooted)."
+    )
+    expected = (
+        "Room on target. Heating_Mode and Max_Pump_Duty from before the restart "
+        "(up to 10 min old; the broker's retained values, unchanged since, HeishaMon not rebooted)."
+    )
+    assert without_house_curve({"note": note}) == {"note": expected}
+    assert without_house_curve({"note": expected}) == {"note": expected}

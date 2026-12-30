@@ -176,7 +176,24 @@ def freeze_reason(
 
 
 def _follow(previous: float, sample: float, dt: float, tau: float) -> float:
-    """Advance a first-order filter by ``dt`` with ``sample`` held over the interval."""
+    """Advance a first-order filter by ``dt`` with ``sample`` held over the interval.
+
+    Parameters
+    ----------
+    previous
+        Filter value at the start of the interval, in °C.
+    sample
+        Room value held over the interval, in °C.
+    dt
+        Length of the interval, in s.
+    tau
+        Time constant of the filter, in s.
+
+    Returns
+    -------
+    float
+        Filter value at the end of the interval, in °C.
+    """
     return sample + (previous - sample) * math.exp(-dt / tau)
 
 
