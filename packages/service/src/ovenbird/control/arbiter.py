@@ -5,8 +5,10 @@ Intents are desired states. For every intent the arbiter decides one action:
 - ``none``: nothing to do — the pump already reports the value, or the adapter has
   the same value in flight or queued;
 - ``skip``: do not write now — the pump's current value is unknown or stale (never
-  write blind), the adapter holds after an alarm, or the pump is switched off
-  (``Heatpump_State`` 0) and the intent is a maximum duty or quiet level;
+  write blind), the adapter holds after an alarm, the pump is switched off
+  (``Heatpump_State`` 0) and the intent is a maximum duty or quiet level, or (applied
+  by the control loop with :func:`hold_restored`) some of the controller's inputs come
+  from before a service restart and HeishaMon has not confirmed them live yet;
 - ``send``: hand the value to the command adapter (in ``shadow`` the decision is only
   recorded as what would have been sent).
 
@@ -16,9 +18,9 @@ The arbiter is pure: its result depends only on its arguments.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Any
+from typing import Any, Final
 
 from ovenbird_core.control import ActualValue, CommandIntent, IntentKind, PumpActual
 
@@ -102,6 +104,7 @@ def _switched_off(actual: PumpActual) -> bool:
 
 
 IDLE_WHEN_OFF = frozenset({IntentKind.MAX_PUMP_DUTY, IntentKind.QUIET_MODE})
+RESTORED_REASON: Final = "inputs from before the restart"
 
 
 def arbitrate(
@@ -148,3 +151,27 @@ def arbitrate(
                 Arbitration(intent, value, Action.SEND, f"pump reports {reported.value}")
             )
     return tuple(decisions)
+
+
+def hold_restored(decisions: Sequence[Arbitration]) -> tuple[Arbitration, ...]:
+    """Turn every ``send`` into a ``skip`` while inputs come from before a restart.
+
+    The restart memory lets the controller decide on values HeishaMon confirmed before
+    the restart; a write waits until HeishaMon confirms them live.
+
+    Parameters
+    ----------
+    decisions
+        The arbiter's decisions of this tick.
+
+    Returns
+    -------
+    tuple of Arbitration
+        The decisions with each ``send`` replaced by a ``skip`` (:data:`RESTORED_REASON`).
+    """
+    return tuple(
+        replace(item, action=Action.SKIP, reason=RESTORED_REASON)
+        if item.action is Action.SEND
+        else item
+        for item in decisions
+    )

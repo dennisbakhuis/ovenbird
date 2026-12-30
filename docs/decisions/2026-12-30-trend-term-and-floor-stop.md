@@ -30,9 +30,11 @@ The room spent too much time outside its band. Three causes were found:
    own outside reading. At a floor, a decrease that would stop the compressor is held
    unless the calculated setpoint is clearly lower or the room is above its target and not
    falling. Only then does ovenbird stop on purpose, and it says so. `shadow` records what
-   it would have done.
-3. **Staged rollout.** First the trend term at gain 3, Td 4 h, limit 0.3 K. Then gain 4
-   with the trend. Then the floor stop in shadow, and on after the shadow run is checked.
+   it would have done. The check is skipped during a wood-stove episode and its tail and
+   while the summer switch is on, so their own setpoint steps are not held or reported as
+   floor stops.
+3. **Staged rollout.** First the trend term at the gain in use (Td 4 h, limit 0.3 K). Then
+   a gain one step higher with the trend. Then the floor stop in shadow, and on after the shadow run is checked.
    Each step is judged on the live record before the next.
 
 ## Evidence
@@ -41,7 +43,7 @@ From the simulator after it was calibrated against the live pump's cycling. Dire
 only; the sizes are relative.
 
 - The trend term with Td 4 h reduces the time outside the band by about a quarter.
-- Gain 4 together with the trend reduces it by about half.
+- The higher gain together with the trend reduces it by about half.
 - The floor stop removes the stops caused by rounding at the floors and slightly reduces
   the number of starts.
 - Neither changes the energy use noticeably.

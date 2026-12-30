@@ -205,6 +205,7 @@ FIELDS: Final[dict[str, FieldMeta]] = {
     "control_dwell_s": FieldMeta(
         "behaviour", A, display="min", step=60.0, soft_min=600.0, preset=True
     ),
+    "control_restart_memory_enabled": FieldMeta("behaviour", A),
     "control_ramp_enabled": FieldMeta("ramp", A, preset=True),
     "control_ramp_hold_s": FieldMeta("ramp", A, display="min", step=60.0, preset=True),
     "control_ramp_max_below_curve_k": FieldMeta("ramp", A, step=0.5, preset=True),

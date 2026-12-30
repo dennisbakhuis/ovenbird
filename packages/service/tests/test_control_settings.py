@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from ovenbird.config import Settings
+from ovenbird.config.validation.issues import control_issues
 from ovenbird.control import controller_config
 from ovenbird_core.control import FloorStopMode
 
@@ -178,3 +179,43 @@ def test_crossed_floors_are_rejected_by_the_controller() -> None:
     """A mild floor above the cold one fails the controller's own check."""
     with pytest.raises(ValueError, match="floor"):
         controller_config(settings(control_cycling_floor_mild_hz=40.0))
+
+
+@pytest.mark.parametrize(
+    ("values", "field", "code", "params"),
+    [
+        (
+            {"control_cycling_floor_mild_hz": 40.0},
+            "control_cycling_floor_mild_hz",
+            "floor_mild_above_cold",
+            {"max": 36.0},
+        ),
+        (
+            {"control_cycling_floor_cold_at_c": 5.0},
+            "control_cycling_floor_cold_at_c",
+            "floor_cold_not_below_mild",
+            {"max": 5.0},
+        ),
+        (
+            {"control_cycling_floor_cold_at_c": 3.0, "control_cycling_floor_mild_at_c": 2.0},
+            "control_cycling_floor_cold_at_c",
+            "floor_cold_not_below_mild",
+            {"max": 2.0},
+        ),
+    ],
+)
+def test_crossed_floors_are_field_issues(
+    values: dict[str, object], field: str, code: str, params: dict[str, float]
+) -> None:
+    """Crossed floors name the field and the bound instead of a generic refusal."""
+    crossed = settings().model_copy(update=values)
+    issues = control_issues(crossed)
+    assert [(issue.field, issue.code, issue.params) for issue in issues] == [(field, code, params)]
+
+
+def test_consistent_floors_raise_no_issue() -> None:
+    """Equal frequency floors and thresholds 1 K apart are fine."""
+    same = settings().model_copy(
+        update={"control_cycling_floor_mild_hz": 36.0, "control_cycling_floor_cold_at_c": 4.0}
+    )
+    assert control_issues(same) == []

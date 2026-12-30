@@ -114,6 +114,9 @@ export const fields = {
   'cfg.control_dwell_s.label': 'Wait time between changes',
   'cfg.control_dwell_s.help':
     'Minimum time between two setpoint changes. It protects the daily write budget; below 10 minutes is not recommended.',
+  'cfg.control_restart_memory_enabled.label': 'Bridge a restart with the last pump values',
+  'cfg.control_restart_memory_enabled.help':
+    'After ovenbird restarts, the heat pump’s values on the MQTT broker count as unconfirmed until HeishaMon sends them all again, which can take up to 5 minutes. With this on, values that have not changed since ovenbird’s last decision before the restart count as confirmed at their real age, so the controller can decide and record straight away. Nothing is sent to the pump until HeishaMon has confirmed the values itself. Off waits for HeishaMon as before; switching it off also stops a bridge that is running.',
   'cfg.control_ramp_enabled.label': 'Slow start',
   'cfg.control_ramp_enabled.help':
     'After the compressor starts, hold the water setpoint below the curve and release it slowly (soft start).',

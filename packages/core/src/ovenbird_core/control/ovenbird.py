@@ -23,7 +23,8 @@
    (:attr:`~ovenbird_core.control.config.CyclingConfig.floor_stop`, off by default) a
    decrease at a compressor frequency floor that would meet the pump's stop rule is
    held (``floor_hold``) unless it is a deliberate stop (``deliberate_stop``; see
-   :func:`~ovenbird_core.control.stages.floor_stop`).
+   :func:`~ovenbird_core.control.stages.floor_stop`); nothing is checked during a
+   wood-stove episode or its tail or while the summer switch is on.
 6. **Hard constraints** bypass stage 5: the cycling floor (inside the minimum-run
    window; a decrease there must also keep extra headroom so outlet jitter cannot
    flip the setpoint) and the safety envelope on the integer value, which always
@@ -284,7 +285,13 @@ CROSSCHECK_LEARN_HELD_S: Final = 6 * 3600.0
 CROSSCHECK_HYSTERESIS_K: Final = 0.5
 
 
-def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) -> OvenbirdState:
+def carry_state(
+    state: OvenbirdState,
+    old: OvenbirdConfig,
+    new: OvenbirdConfig,
+    *,
+    room_signal_changed: bool = False,
+) -> OvenbirdState:
     """Carry the controller state over a configuration change without a setpoint jump.
 
     The issued setpoint, its change time (dwell timer), the run and filter state
@@ -303,8 +310,9 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
     configuration without a time schedule forgets its latched condition verdicts (a
     changed schedule drops them at its next tick, see
     :func:`~ovenbird_core.control.schedule.advance`); a configuration with the room trend
-    term off forgets its filters; a configuration with the floor-stop rule off forgets the
-    frequency regime.
+    term off, another room sensor, or a room profile of another kind or step forgets the
+    trend's filters (they would compare two sensors); a configuration with the floor-stop
+    rule off forgets the frequency regime.
 
     Parameters
     ----------
@@ -312,6 +320,8 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
         State after the last tick under ``old``.
     old, new
         Previous and new configuration.
+    room_signal_changed
+        The room sensor's signal differs between the two (the signal is the caller's).
 
     Returns
     -------
@@ -362,7 +372,11 @@ def carry_state(state: OvenbirdState, old: OvenbirdConfig, new: OvenbirdConfig) 
             house_target_at=None,
             house_target_pi=None,
         )
-    if not new.feedback.trend_on:
+    room_moved = room_signal_changed or (old.room.kind, old.room.step_k) != (
+        new.room.kind,
+        new.room.step_k,
+    )
+    if not new.feedback.trend_on or room_moved:
         carried = replace(carried, room_fast_c=None, room_slow_c=None, room_trend_at=None)
     if not new.cycling.floor_stop_on:
         carried = replace(carried, freq_regime=None, floor_since=None)
@@ -2102,6 +2116,8 @@ class OvenbirdController:
         feedback = total.feedback
         trend = feedback.trend
         slope = None if trend is None or trend.frozen is not None else trend.slope_k_per_h
+        stove = tick.stove
+        paused = stove.active or stove.blocked or stove.level_blocked or tick.summer
         return floor_stop(
             self.config.cycling,
             stages,
@@ -2113,6 +2129,7 @@ class OvenbirdController:
             manual=manual,
             room_k=None if feedback.error is None else -feedback.error,
             slope_k_per_h=slope,
+            paused=paused,
         )
 
     def _floor_survives(self, check: FloorStop, total: _Sum, reference: int | None) -> bool:

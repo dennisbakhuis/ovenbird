@@ -206,7 +206,9 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   keeps integrating through the hold, as through the deadband, so a room that stays warm
   eventually asks for the 1.5 K drop. The cycling floor and the safety envelope apply
   after it as always: no stop inside the minimum-run window, never above the safety
-  maximum. `shadow` changes nothing and records `would_hold` or `would_stop`. The record
+  maximum. A manual setpoint, a wood-stove episode or its tail and the summer switch are
+  never checked (their own setpoint steps, not floor stops). `shadow` changes nothing and
+  records `would_hold` or `would_stop`. The record
   carries `freq_regime`, `floor_since`, `at_floor_s` and `floor_stop`, only while the rule
   is not `off`.
 - Optional: idle pump duty (never lowered while the compressor runs or a DHW run is active;
@@ -688,13 +690,14 @@ proposal of 0.5.0 were removed in 0.6.0: see the [note](notes/house-model-attemp
   come back. HeishaMon publishes on change and in a full dump every 300 s, and a retained
   replay confirms nothing, so after a restart the unchanged pump values (the heating and
   operating mode, the outside temperature, defrost and DHW) stayed stale for up to 5 min
-  and the controller refused with `mode_unknown` (live: 19 restarts from 1 to 30 December
-  2026, each refusing for 1 to 5 min). The memory, built from the latest journalled
+  and the controller refused with `mode_unknown` for up to 5 min after every restart. The
+  memory, built from the latest journalled
   decision, lets a replayed value that equals the value the previous run used count as
   confirmed when the previous run saw it, up to 660 s old, while HeishaMon is alive, has
   not rebooted (uptime) and has not dropped out since; a different replay waits for
-  HeishaMon. Only the controller sees the restored values; writes are arbitrated on live
-  values (`docs/control-interface.md`,
+  HeishaMon. Only the controller sees the restored values: it decides and records, but
+  nothing is sent while any input is restored (a `skip`, "inputs from before the
+  restart"), and writes are arbitrated on live values (`docs/control-interface.md`,
   [decision](decisions/2026-12-30-restart-memory.md)).
 - HA presence: MQTT discovery entities are **read-only** — Energy-dashboard-ready sensors
   (electricity in, heat out with correct `device_class`/`state_class`), status/reason/plan

@@ -41,6 +41,30 @@ describe('issueText', () => {
     ).toContain('from mixed to radiators');
   });
 
+  it('shows a bound of a cross-field check in the display unit of the field', () => {
+    expect(
+      issueText(
+        { code: 'trend_fast_not_below_slow', message: 'x', params: { max: 5400 } },
+        sch.fields['control_feedback_trend_fast_s'],
+        english,
+      ),
+    ).toBe('The room trend’s fast filter must be shorter than its slow filter (90 min).');
+    expect(
+      issueText(
+        { code: 'floor_mild_above_cold', message: 'x', params: { max: 36 } },
+        sch.fields['control_cycling_floor_mild_hz'],
+        english,
+      ),
+    ).toContain('(36 Hz)');
+    expect(
+      issueText(
+        { code: 'floor_cold_not_below_mild', message: 'x', params: { max: 5 } },
+        sch.fields['control_cycling_floor_cold_at_c'],
+        english,
+      ),
+    ).toContain('(5 °C)');
+  });
+
   it('shows a whole-configuration issue without a field', () => {
     expect(
       issueText({ code: 'no_change', message: 'nothing changed', params: {} }, undefined, english),

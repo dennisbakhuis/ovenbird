@@ -1405,6 +1405,8 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `outside_envelope` | error | `at`, `by_k` | the curve leaves the safety envelope |
 | `integral_above_output` | error | - | integrator limit above the output limit |
 | `trend_fast_not_below_slow` | error | `max` | the room trend's fast filter (`control_feedback_trend_fast_s`) not shorter than its slow one (`max`) |
+| `floor_mild_above_cold` | error | `max` | the mild frequency floor (`control_cycling_floor_mild_hz`) above the cold one (`max`, Hz) |
+| `floor_cold_not_below_mild` | error | `max` | the cold floor's outside reading (`control_cycling_floor_cold_at_c`) not below the mild floor's (`max`, °C) |
 | `ramp_below_envelope` | error | `max` | start ramp reaching below the envelope |
 | `upper_limit_needs_pro` | error | `max` | a room correction cap (`control_feedback_upper_limit_k`) above `max` (5 K) while pro mode (`pump_pro_enabled`) is off; also refuses switching pro mode off under such a cap |
 | `fixed_range` | error | `min`, `max` | with weather-dependent control off, a fixed water temperature outside [minimum setpoint, maximum supply] |

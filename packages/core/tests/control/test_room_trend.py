@@ -20,6 +20,7 @@ from ovenbird_core.control import (
     Override,
     OverrideKind,
     PlanSlice,
+    RoomProfile,
     StepResult,
     SummerConfig,
     carry_state,
@@ -446,6 +447,30 @@ class TestController:
         assert (off.room_fast_c, off.room_slow_c, off.room_trend_at) == (None, None, None)
         kept = carry_state(state, cfg, with_trend(trend_td_s=2 * HOUR))
         assert kept.room_fast_c == state.room_fast_c
+
+    def test_carry_state_forgets_the_filters_on_another_room_signal(self) -> None:
+        """Another room sensor starts the filters afresh; the same one keeps them."""
+        cfg = with_trend()
+        state = run(OvenbirdController(cfg), falling(1.0))[-1].state
+        assert state.room_fast_c is not None
+        moved = carry_state(state, cfg, cfg, room_signal_changed=True)
+        assert (moved.room_fast_c, moved.room_slow_c, moved.room_trend_at) == (None, None, None)
+        same = carry_state(state, cfg, cfg, room_signal_changed=False)
+        assert same.room_fast_c == state.room_fast_c
+
+    def test_carry_state_forgets_the_filters_on_another_room_profile(self) -> None:
+        """A room sensor that reports another way (its profile or step) starts them afresh."""
+        cfg = with_trend()
+        state = run(OvenbirdController(cfg), falling(1.0))[-1].state
+        other = (
+            RoomProfile.ON_CHANGE if cfg.room.kind is RoomProfile.PERIODIC else RoomProfile.PERIODIC
+        )
+        kind = carry_state(state, cfg, replace(cfg, room=replace(cfg.room, kind=other)))
+        assert (kind.room_fast_c, kind.room_slow_c, kind.room_trend_at) == (None, None, None)
+        step = carry_state(state, cfg, replace(cfg, room=replace(cfg.room, step_k=0.5)))
+        assert step.room_fast_c is None
+        silence = replace(cfg.room, silence_limit_s=cfg.room.silence_limit_s + HOUR)
+        assert carry_state(state, cfg, replace(cfg, room=silence)).room_fast_c == state.room_fast_c
 
     def test_replay_reproduces_the_term(self) -> None:
         """Replaying the records with the same configuration gives the same trend and setpoint."""

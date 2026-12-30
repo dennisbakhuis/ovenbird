@@ -70,8 +70,17 @@ freshness limit), HeishaMon is alive with its `LWT` not `Offline`, its uptime is
 `now - T` (no reboot since) and it has not dropped out since the service first saw it
 (a reconnect does not republish). A differing replay is a newer value and waits for
 HeishaMon. A signal leaves the memory once HeishaMon delivers it live; the memory ends
-when none is left. Restored values reach the controller only: the arbiter compares the
-intents with the live values, so a write never rests on a restored value. The note adds
+when none is left. Restored values reach the controller only: it decides on them and
+the decision is recorded, but while any input is restored every `send` of the arbiter
+becomes a `skip` with the reason "inputs from before the restart", so nothing is written
+until HeishaMon has confirmed the inputs live (the arbiter compares with the live values
+as always). Known limit: a HeishaMon dropout and reconnect, or a broker restarted from
+older persistence, between the previous run's last decision and the new start leaves no
+trace the service can see, so a value changed then can be bridged with the old one until
+HeishaMon's next dump; as nothing is sent meanwhile, it can only colour the recorded
+decision. `control_restart_memory_enabled` (on, advanced) switches the memory off: no
+memory at the next start, and one still bridging is dropped when the setting is applied.
+The note adds
 "Heating_Mode and Operating_Mode_State from before the restart (up to 6 min old; ...)".
 
 The caller resolves the room sensor into a `RoomInput`, so the controller does not need to
@@ -202,7 +211,9 @@ room feedback adds a derivative on the measured room: `room_feedback` is
 A controlled tick then carries `room_slope_k_per_h`, `trend_k` and `trend_frozen_by` (`null`
 while it works; else `no_room`, `room_untrusted`, `fallback`, `stove`, `stove_tail`, `summer`,
 `go_live`, `gap` or `start`, with `trend_k` 0), and the state carries the filters `room_fast_c`,
-`room_slow_c` and `room_trend_at`. With the term off none of these keys appears.
+`room_slow_c` and `room_trend_at`. With the term off none of these keys appears. Applying
+another room sensor (`control_room_signal`) or a room profile of another kind or step clears
+the filters, so the slope never compares two sensors.
 
 **The floor stop.** With `control_cycling_floor_stop` `shadow` or `on` (off by default) every
 decision carries `freq_regime` (`off`, `mild_floor`, `cold_floor`, `modulating` or `unknown`,
@@ -216,7 +227,9 @@ is a stop decision: with `on` it is held at the current setpoint (binding and re
 `control_cycling_floor_stop_k` (1.5 K) below the current setpoint or the room is above its
 target with a room trend ≥ 0 (binding and reason `deliberate_stop`, `floor_stop` `stop`); with
 `shadow` the decision is unchanged and `floor_stop` says `would_hold` or `would_stop`. A verdict
-the cycling floor or a safety bound overrides is not recorded (`floor_stop` `null`). The note
+the cycling floor or a safety bound overrides is not recorded (`floor_stop` `null`), and nothing
+is checked (`floor_stop` `null`, no hold) during a manual setpoint, a wood-stove episode or
+its tail, or while the summer switch is on: their setpoint steps are their own. The note
 gives the clause, e.g. "lowering to 30 °C stops the compressor (20 Hz mild floor, outlet
 32.4 °C): room +0.25 K, rising". The floors are expert settings
 (`control_cycling_floor_mild_hz` 21 Hz, `_cold_hz` 36 Hz, `_cold_at_c` 4 °C, `_mild_at_c` 5 °C).

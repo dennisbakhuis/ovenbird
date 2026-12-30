@@ -238,7 +238,12 @@ def preview_now(
         room_profile=config.room,
     )
     active = OvenbirdController(current_config).step(state, now_inputs).decision
-    carried = carry_state(state, current_config, config)
+    carried = carry_state(
+        state,
+        current_config,
+        config,
+        room_signal_changed=candidate.control_room_signal != room_signal,
+    )
     proposed = OvenbirdController(config).step(carried, cand_inputs).decision
     delta = (
         None

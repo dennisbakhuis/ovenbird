@@ -27,10 +27,19 @@ age ``now - T``, never younger) when all of this holds:
 
 A signal leaves the memory once it is delivered live, invalidated, contradicted or
 older than the bound; without signals left the memory ends. Restored values reach the
-controller only: the service arbitrates with the live values, so nothing is written on
-the strength of a restored value. HeishaMon applies a mode command (another writer's
+controller only: it decides on them and the decision is recorded, but the service
+writes nothing while any input is restored (every ``send`` of the arbiter becomes a
+``skip``, "inputs from before the restart"), so a write waits until HeishaMon has
+confirmed all the inputs live. HeishaMon applies a mode command (another writer's
 included) at its next 5 s query and publishes the change live, which replaces the
 restored value at once.
+
+Known limit: rule 4 only covers what this run sees. A HeishaMon dropout and reconnect,
+or a broker restarted from older persistence, between the previous run's last decision
+and this run's start leaves no trace in the uptime or the ``LWT``, so a value changed
+then can be bridged with the old one until HeishaMon's next dump. Because nothing is
+written while a value is restored, that can only colour the recorded decision, never a
+command.
 """
 
 from __future__ import annotations

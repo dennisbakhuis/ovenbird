@@ -16,6 +16,8 @@ from ovenbird_core.control import (
     OverrideKind,
     ReasonCode,
     StepResult,
+    StoveConfig,
+    SummerConfig,
     carry_state,
     state_from_flat,
 )
@@ -88,6 +90,7 @@ def check(
     manual: bool = False,
     room_k: float | None = 0.3,
     slope: float | None = None,
+    paused: bool = False,
 ) -> FloorStop | None:
     """Return the floor-stop check of a decrease from 31 °C (by default to 30 °C)."""
     return floor_stop(
@@ -101,6 +104,7 @@ def check(
         manual=manual,
         room_k=room_k,
         slope_k_per_h=slope,
+        paused=paused,
     )
 
 
@@ -187,6 +191,12 @@ class TestTheRule:
     def test_a_manual_setpoint_is_not_checked(self) -> None:
         """A manual setpoint is issued as it is."""
         assert check(manual=True) is None
+
+    @pytest.mark.parametrize("pre_round", [29.8, 27.0])
+    def test_a_stove_or_summer_step_is_not_checked(self, pre_round: float) -> None:
+        """While wood-stove mode, its tail or the summer switch acts, nothing is checked."""
+        assert check(pre_round=pre_round) is not None
+        assert check(pre_round=pre_round, paused=True) is None
 
     def test_off_checks_nothing(self) -> None:
         """With the rule off nothing is checked."""
@@ -331,6 +341,48 @@ class TestTheController:
         )
         assert result.decision.setpoint == 30
         assert result.decision.controller_state["floor_stop"] is None
+
+    @pytest.mark.parametrize("mode", [FloorStopMode.ON, FloorStopMode.SHADOW])
+    def test_a_stove_episode_is_not_a_floor_stop(self, mode: FloorStopMode) -> None:
+        """The stove's lower setpoint is neither held nor recorded as a floor stop."""
+        config = replace(with_floor_stop(mode), stove=StoveConfig())
+        stove = Override(OverrideKind.STOVE, 1.0, at(HOUR), "admin")
+        result = tick(config, replace(AT_FLOOR, room=21.3), override=stove)
+        decision = result.decision
+        assert decision.reason is ReasonCode.STOVE
+        assert decision.binding not in ("floor_hold", "deliberate_stop")
+        assert decision.controller_state["floor_stop"] is None
+        assert "compressor (20 Hz" not in decision.note
+        assert (decision.setpoint or 99) < 31
+
+    def test_a_stove_tail_is_not_a_floor_stop(self) -> None:
+        """After a stove episode, while its tail blocks a new detection, nothing is checked."""
+        stove = StoveConfig()
+        config = replace(with_floor_stop(FloorStopMode.ON), stove=stove)
+        room = stove.exit_c(config.comfort_room_c) + 0.1
+        state = running_state(stove_blocked=True)
+        result = tick(config, replace(AT_FLOOR, room=room), state)
+        decision = result.decision
+        assert result.state.stove_blocked is True
+        assert result.state.stove_source is None
+        assert decision.binding not in ("floor_hold", "deliberate_stop")
+        assert decision.controller_state["floor_stop"] is None
+
+    def test_the_summer_switch_is_not_a_floor_stop(self) -> None:
+        """The summer switch's drop to the minimum is not recorded as a deliberate stop."""
+        config = replace(with_floor_stop(FloorStopMode.ON), summer=SummerConfig())
+        state = running_state(
+            summer_mean_c=20.0,
+            summer_mean_at=T0 - 60.0,
+            summer_mean_from=T0 - 2 * 86_400.0,
+            summer_active=True,
+        )
+        result = tick(config, replace(AT_FLOOR, room=21.3, outside=20.0), state)
+        decision = result.decision
+        assert result.state.summer_active is True
+        assert decision.binding not in ("floor_hold", "deliberate_stop")
+        assert decision.controller_state["floor_stop"] is None
+        assert (decision.setpoint or 99) < 31
 
     def test_the_time_at_the_floor_runs_on(self) -> None:
         """``at_floor_s`` counts from the first tick at a floor and ends off it."""

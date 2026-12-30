@@ -644,6 +644,7 @@ class CommandSettings(FeatureSettings):
     command_escalation_factor: float = Field(default=4.0, ge=1.0, le=48.0)
     command_latch_after: int = Field(default=3, ge=2, le=20)
     control_state_max_age_s: float = Field(default=900.0, ge=0.0, le=86_400.0)
+    control_restart_memory_enabled: bool = True
 
     @field_validator("command_brokers", mode="before")
     @classmethod

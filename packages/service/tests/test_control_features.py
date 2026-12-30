@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -1023,3 +1024,22 @@ class TestPumpPower:
         assert rig.loop.controller.config.power is None
         assert not any(key.startswith("power_") or key == "pump_power" for key in rig.state)
         assert rig.loop.power_status()["pump"] == "on"
+
+
+def test_another_room_sensor_restarts_the_room_trend(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """Applying another room sensor forgets the trend filters of the previous one."""
+    other = "sensor.bedroom_temperature"
+    trend = {**HA, "ha_entities": (ROOM, other), "control_feedback_trend_td_s": 4 * HOUR}
+    runtime = Runtime(clock=FakeClock(T0))
+    loop, _ = build_control(make_settings(**trend), runtime, None, sleep=no_sleep)
+    loop.state = replace(loop.state, room_fast_c=20.8, room_slow_c=20.9, room_trend_at=0.0)
+    loop.reconfigure(make_settings(**trend), 2)
+    loop.tick()
+    kept = loop.state
+    assert kept.room_fast_c == 20.8
+    loop.reconfigure(make_settings(**{**trend, "control_room_signal": f"ha/{other}"}), 3)
+    loop.tick()
+    moved = loop.state
+    assert (moved.room_fast_c, moved.room_slow_c) == (None, None)

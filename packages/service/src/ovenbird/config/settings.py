@@ -460,6 +460,11 @@ class Settings(
         operator releases it (``POST api/v1/control/release-hold``).
     control_state_max_age_s
         Saved controller state (integrator, timers) older than this is not restored.
+    control_restart_memory_enabled
+        Restart memory (on): after a restart the broker's retained HeishaMon values that
+        are unchanged since the previous run's last decision count at their real age
+        until HeishaMon confirms them (:mod:`ovenbird_core.control.restart`); nothing is
+        sent meanwhile. Off: no memory at start, and applying it drops one still in use.
     safety_interval_s
         Seconds between safety monitor evaluations.
     safety_outlet_margin_k, safety_outlet_sustain_s

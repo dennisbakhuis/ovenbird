@@ -2743,6 +2743,26 @@
       "type": "number",
       "unit": "Hz"
     },
+    "control_restart_memory_enabled": {
+      "display": null,
+      "editable": true,
+      "env": "OVENBIRD_CONTROL_RESTART_MEMORY_ENABLED",
+      "exclusive_max": false,
+      "exclusive_min": false,
+      "feature": null,
+      "group": "behaviour",
+      "max": null,
+      "min": null,
+      "nullable": false,
+      "preset_default": false,
+      "read_only": false,
+      "soft_max": null,
+      "soft_min": null,
+      "step": null,
+      "tier": "advanced",
+      "type": "boolean",
+      "unit": null
+    },
     "control_room_alive_decay_end_s": {
       "display": "h",
       "editable": true,
@@ -5659,7 +5679,8 @@
     {
       "fields": [
         "control_deadband_k",
-        "control_dwell_s"
+        "control_dwell_s",
+        "control_restart_memory_enabled"
       ],
       "id": "behaviour"
     },

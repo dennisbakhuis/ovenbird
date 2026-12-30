@@ -15,8 +15,9 @@ from ovenbird.mqtt import MqttIngest
 from ovenbird.runtime import Runtime
 from ovenbird.service import build_control
 from ovenbird.testing import DIRECT_PUMP, FakeClock, inbound, pump_messages, stats_message
+from ovenbird_core.control.observe import PumpActualSignals
 
-T0 = datetime(2026, 12, 26, 12, tzinfo=UTC).timestamp()
+T0 = datetime(2026, 1, 15, 12, tzinfo=UTC).timestamp()
 BASE = "panasonic_heat_pump"
 CHANGING = ("Main_Outlet_Temp", "Main_Inlet_Temp")
 
@@ -186,3 +187,67 @@ def test_the_memory_ends_once_heishamon_confirms_everything(
     assert "from before the restart" not in row.payload()["note"]
     assert loop.restart_memory is None
     assert arbiter(row)["water_setpoint"]["reason"] != "actual unknown or stale"
+
+
+def test_nothing_is_sent_while_inputs_are_restored(make_settings: Callable[..., Settings]) -> None:
+    """A live water target alone does not send: the mode and defrost are from before the restart."""
+    settings = make_settings()
+    previous_run(settings, T0 - 120.0)
+    loop, _, ingest = restarted(settings, T0)
+    name = PumpActualSignals().water_target.removeprefix("main/")
+    ingest.ingest(inbound(f"{BASE}/main/{name}", "25"))
+    row = loop.tick()
+    assert row.ladder == "curve_only"
+    assert "Heating_Mode" in row.payload()["note"]
+    water = arbiter(row)["water_setpoint"]
+    assert water["actual"] == 25
+    assert water["action"] == "skip"
+    assert water["reason"] == "inputs from before the restart"
+    assert not any(entry["action"] == "send" for entry in json.loads(row.arbiter))
+
+
+def test_sending_resumes_once_heishamon_confirms_everything(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """After HeishaMon's full dump the memory is gone and a differing setpoint is sent."""
+    settings = make_settings()
+    previous_run(settings, T0 - 120.0)
+    loop, runtime, ingest = restarted(settings, T0)
+    loop.tick()
+    clock = runtime.clock
+    assert isinstance(clock, FakeClock)
+    clock.advance(60.0)
+    for message in pump_messages():
+        ingest.ingest(message)
+    name = PumpActualSignals().water_target.removeprefix("main/")
+    ingest.ingest(inbound(f"{BASE}/main/{name}", "25"))
+    row = loop.tick()
+    assert loop.restart_memory is None
+    water = arbiter(row)["water_setpoint"]
+    assert water["action"] == "send"
+
+
+def test_the_switch_off_builds_no_memory(make_settings: Callable[..., Settings]) -> None:
+    """With ``control_restart_memory_enabled`` off the restart waits for HeishaMon as before."""
+    settings = make_settings(control_restart_memory_enabled=False)
+    previous_run(settings, T0 - 120.0)
+    loop, _, _ = restarted(settings, T0)
+    assert loop.restart_memory is None
+    row = loop.tick()
+    assert row.reason == "mode_unknown"
+    assert "from before the restart" not in row.payload()["note"]
+
+
+def test_switching_it_off_live_drops_the_memory(make_settings: Callable[..., Settings]) -> None:
+    """Applying the switch off drops a memory that is still bridging, from the next tick."""
+    settings = make_settings()
+    previous_run(settings, T0 - 120.0)
+    loop, runtime, _ = restarted(settings, T0)
+    assert loop.restart_memory is not None
+    loop.reconfigure(settings.model_copy(update={"control_restart_memory_enabled": False}), 2)
+    clock = runtime.clock
+    assert isinstance(clock, FakeClock)
+    clock.advance(10.0)
+    row = loop.tick()
+    assert loop.restart_memory is None
+    assert row.reason == "mode_unknown"

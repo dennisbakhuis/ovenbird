@@ -116,6 +116,9 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_dwell_s.label': 'Wachttijd tussen wijzigingen',
   'cfg.control_dwell_s.help':
     'Minimale tijd tussen twee wijzigingen van de aanvoertemperatuur. Beschermt het dagelijkse schrijfbudget; onder 10 minuten wordt afgeraden.',
+  'cfg.control_restart_memory_enabled.label': 'Herstart overbruggen met de laatste pompwaarden',
+  'cfg.control_restart_memory_enabled.help':
+    'Na een herstart van ovenbird tellen de waarden van de warmtepomp op de MQTT-broker als onbevestigd tot HeishaMon ze allemaal opnieuw stuurt, wat tot 5 minuten kan duren. Met dit aan tellen waarden die sinds de laatste beslissing van ovenbird vóór de herstart niet veranderd zijn als bevestigd op hun echte leeftijd, zodat de regelaar meteen kan beslissen en vastleggen. Er gaat niets naar de pomp tot HeishaMon de waarden zelf heeft bevestigd. Uit wacht zoals vroeger op HeishaMon; uitzetten stopt ook een lopende overbrugging.',
   'cfg.control_ramp_enabled.label': 'Zachte start',
   'cfg.control_ramp_enabled.help':
     'Houd de aanvoertemperatuur na een compressorstart onder de stooklijn en geef haar langzaam vrij.',

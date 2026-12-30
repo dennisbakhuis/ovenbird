@@ -136,7 +136,11 @@ export const settings: Record<keyof typeof en, string> = {
     'Watertemperaturen van de stooklijn moeten tussen het minimale setpoint ({min} °C) en de maximale aanvoer ({max} °C) liggen.',
   check_integral_above_output: 'De integraalgrens mag de uitgangsgrens niet overschrijden.',
   check_trend_fast_not_below_slow:
-    'Het snelle filter van de kamertrend moet korter zijn dan het langzame ({max} s).',
+    'Het snelle filter van de kamertrend moet korter zijn dan het langzame ({max} {unit}).',
+  check_floor_mild_above_cold:
+    'De laagste frequentie bij zacht weer mag niet boven die bij koud weer liggen ({max} {unit}).',
+  check_floor_cold_not_below_mild:
+    'Het minimum bij koud weer moet bij een lagere buitentemperatuur beginnen dan dat bij zacht weer ({max} {unit}).',
   check_upper_limit_needs_pro:
     'Een correctiegrens omhoog boven {max} K vraagt de pro-modus voor pompinstellingen (Instellingen → Pompbescherming). Zet de pro-modus aan, of verlaag de grens tot {max} K of minder voordat je de pro-modus uitzet.',
   check_ramp_below_envelope:

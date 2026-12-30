@@ -518,7 +518,9 @@ def build_control(
         away_request=load_away(settings.history_path, now)
         if settings.control_away_enabled
         else None,
-        restart_memory=restart_memory(settings.history_path, now),
+        restart_memory=restart_memory(settings.history_path, now)
+        if settings.control_restart_memory_enabled
+        else None,
     )
     store = facts if facts is not None else Facts()
     loop.safety = SafetyMonitor(

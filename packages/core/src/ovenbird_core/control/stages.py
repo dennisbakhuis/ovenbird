@@ -215,6 +215,7 @@ def floor_stop(
     manual: bool,
     room_k: float | None,
     slope_k_per_h: float | None,
+    paused: bool = False,
 ) -> FloorStop | None:
     """Return the floor-stop check of a decrease that would stop the compressor, if any.
 
@@ -250,14 +251,19 @@ def floor_stop(
         Room minus its target, in K, ``None`` without a room value.
     slope_k_per_h
         Room slope of the trend term, in K/h, ``None`` while it is off or frozen.
+    paused
+        A wood-stove episode or its tail, or the summer switch, acts this tick (never
+        checked: their setpoint steps are their own, not a floor stop).
 
     Returns
     -------
     FloorStop | None
-        ``None`` while the rule is off, nothing decreases, the compressor is not at a
-        floor, or the decrease would not meet the stop rule.
+        ``None`` while the rule is off or paused, nothing decreases, the compressor is
+        not at a floor, or the decrease would not meet the stop rule.
     """
-    if not cc.floor_stop_on or manual or reference is None or stages.binding is not None:
+    if not cc.floor_stop_on or manual or paused or reference is None:
+        return None
+    if stages.binding is not None:
         return None
     if regime is None or not regime.at_floor or hz is None:
         return None

@@ -10,8 +10,7 @@ Date: 2026-12-30. Source: [design.md](../design.md#security-reliability-ha-prese
    publishes on change and in a full dump every 300 s, so the unchanged values
    (`Heating_Mode`, `Operating_Mode_State`, `Outside_Temp`, `Defrosting_State`,
    `ThreeWay_Valve_State`, ...) stayed stale until the next dump. The controller refused with
-   `mode_unknown` (no intents, integrator frozen). Live, from 1 to 30 December 2026: 19
-   restarts, each refusing for 1 to 5 min (for example 26 December, 11:59 to 12:02 UTC).
+   `mode_unknown` (no intents, integrator frozen) for up to 5 min after every restart.
 2. **The memory.** At start the service reads the latest journalled decision. Each fresh
    `main/*` input it used gives a value and the time HeishaMon last confirmed it
    (`T` = decision time - recorded age). Nothing new is persisted.
@@ -29,9 +28,13 @@ Date: 2026-12-30. Source: [design.md](../design.md#security-reliability-ha-prese
    over at once, whatever it brings (a mode command, another writer's included, shows at
    HeishaMon's next 5 s query). A signal leaves the memory once it is live, invalid,
    contradicted or too old; without signals the memory ends.
-4. **Controller only.** Restored values reach the controller's gates and terms. The arbiter
-   compares the intents with the live values, so nothing is written on a restored value
-   (a changed setpoint waits for the live `Z1_Water_Target_Temp`, as before).
+4. **Controller only, no writes.** Restored values reach the controller's gates and terms:
+   it decides on them and the decision is recorded. The arbiter compares the intents with
+   the live values, and while any input is restored every `send` becomes a `skip` with the
+   reason "inputs from before the restart". Nothing is written until HeishaMon has
+   confirmed the inputs live (its next full dump, or a live delivery of each restored
+   value), so a live `Z1_Water_Target_Temp` alone does not let a setpoint through while the
+   mode, defrost or outside temperature are still restored.
 5. **Explained.** The note names the values and the oldest age, for example
    "Heating_Mode and Operating_Mode_State from before the restart (up to 6 min old; the
    broker's retained values, unchanged since, HeishaMon not rebooted)." The inputs keep
@@ -53,5 +56,16 @@ Date: 2026-12-30. Source: [design.md](../design.md#security-reliability-ha-prese
   still wait for HeishaMon, so a tick can hold with `inputs_missing` instead of refusing.
 - A restart longer than about 6 min, a HeishaMon reboot or dropout, or a missing journal
   behave as before: the controller waits for HeishaMon's next dump.
+- The first writes after a restart still wait for HeishaMon's dump, as before: the memory
+  gives the controller its gates and a recorded decision sooner, not an earlier command.
+- Known limit: the dropout check only covers what the new run sees. A HeishaMon dropout and
+  reconnect, or a broker restarted from older persistence, between the previous run's last
+  decision and the new start leaves no trace in the uptime or the `LWT`, so a value that
+  changed then can be bridged with the old one until HeishaMon's next dump. Because nothing
+  is written while a value is restored, this can only colour the recorded decision, never a
+  command.
+- `control_restart_memory_enabled` (on, advanced) switches the memory off without a
+  rollback: off, the service builds no memory at its start and drops one that is still
+  bridging when the setting is applied.
 - The golden streams of the scenarios with a restart change (expected): the ticks after the
   restart no longer refuse with `mode_unknown`.

@@ -144,7 +144,7 @@ page that explains the terms it uses.
   stop. Shadow records what it would have done.
 - Remembers the heating mode across a restart: values HeishaMon has not changed since the
   last run count again at their real age, so the controller does not wait for the next full
-  dump before it decides.
+  dump before it decides. It sends nothing to the pump until HeishaMon confirms the values.
 - Keeps every setpoint inside a safety envelope that follows the outside temperature, and
   inside hard minimum and maximum water temperatures.
 - Writes only the water setpoint, and with their features on the maximum pump duty and the

@@ -993,6 +993,13 @@
       "stored": null,
       "value": 36.0
     },
+    "control_restart_memory_enabled": {
+      "default": true,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": true
+    },
     "control_room_alive_decay_end_s": {
       "default": 28800.0,
       "locked": false,

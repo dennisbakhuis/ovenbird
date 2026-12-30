@@ -21,7 +21,9 @@ one) while no trusted room value exists (none, stale or implausible), while the 
 thermostat stands in for it (fallback), during a wood-stove episode and its tail, while
 the summer switch is on, at the go-live after a gap in control, and when the filters
 have not advanced for longer than ``max_integration_step_s`` (a gap in ticks or a
-restart). The first tick after a reset only takes the sample (``start``).
+restart). A configuration with another room sensor, or a room profile of another kind
+or step, clears the filters (:func:`~ovenbird_core.control.carry_state`). The first
+tick after a reset only takes the sample (``start``).
 
 With ``trend_td_s`` 0 (the default) nothing of this runs: no state, no record entries.
 """

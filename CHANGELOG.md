@@ -26,7 +26,8 @@ All notable changes to this project are documented here. The format follows
   `control_cycling_floor_stop_k` (1.5 K) lower or the room is above its target and still
   rising; such a stop is recorded as `deliberate_stop` with a note, e.g. "lowering to 30 °C
   stops the compressor (20 Hz mild floor, outlet 32.4 °C): room +0.25 K, rising". The
-  minimum run and the safety limits still decide first. `shadow` only records
+  minimum run and the safety limits still decide first, and stove mode (with its tail) and
+  the summer switch are never checked. `shadow` only records
   `would_hold` or `would_stop`. Harness invariant `floor_stop`; the golden streams are
   unchanged.
 - **Simulator calibration against the live pump.** The plant model gains three optional
@@ -47,11 +48,14 @@ All notable changes to this project are documented here. The format follows
 
 - **No more `mode_unknown` after a restart.** The broker's retained HeishaMon values are not
   fresh, and HeishaMon confirms unchanged ones only in its full dump every 300 s, so after
-  each restart the controller refused for up to 5 min (19 times in December). The service
+  every restart the controller refused for up to 5 min. The service
   now remembers, from the latest journalled decision, what HeishaMon last confirmed and
   when. A retained value that is unchanged since then counts at its real age, up to 660 s,
   while HeishaMon is alive and has not rebooted or dropped out since; a changed value waits
-  for HeishaMon. Writes are still arbitrated on live values only. The note says which
+  for HeishaMon. The controller decides and records on these values, but nothing is sent
+  while any of them is restored: every write is skipped ("inputs from before the restart")
+  until HeishaMon confirms the inputs live, and writes are arbitrated on live values only.
+  `control_restart_memory_enabled` (on) switches the memory off. The note says which
   values came from before the restart and how old they are. The golden streams with a
   restart change accordingly.
 - **Setpoint page layout shift and two flaky end-to-end tests.** The Setpoint page locked
