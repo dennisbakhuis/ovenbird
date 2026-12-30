@@ -151,6 +151,27 @@ export const fields = {
     'Keeps the setpoint high enough early in a run so the pump does not stop and restart. Switching it off raises a warning.',
   'cfg.control_cycling_min_run_s.label': 'Minimum run window',
   'cfg.control_cycling_min_run_s.help': 'The minimum run time the protection tries to secure.',
+  'cfg.control_cycling_floor_stop.label': 'Hold at the lowest frequency',
+  'cfg.control_cycling_floor_stop.help':
+    'At its lowest compressor frequency the pump cannot slow down, so the water runs warmer than the setpoint, and lowering the setpoint by one degree can make the pump stop itself. With this on, such a small step down is held; the setpoint still goes down when the calculated value is at least the stop distance lower, or when the room is above its target and still rising (needs the room trend). Shadow changes nothing and only records what it would have done.',
+  'cfg.control_cycling_floor_stop.opt.off': 'Off',
+  'cfg.control_cycling_floor_stop.opt.shadow': 'Shadow (record only)',
+  'cfg.control_cycling_floor_stop.opt.on': 'On',
+  'cfg.control_cycling_floor_stop_k.label': 'Stop distance at the lowest frequency',
+  'cfg.control_cycling_floor_stop_k.help':
+    'How far the calculated setpoint must lie below the current one before a step down that stops the compressor goes through anyway.',
+  'cfg.control_cycling_floor_mild_hz.label': 'Lowest frequency, mild weather',
+  'cfg.control_cycling_floor_mild_hz.help':
+    'A compressor frequency at or below this counts as the pump’s lowest one in mild weather.',
+  'cfg.control_cycling_floor_cold_hz.label': 'Lowest frequency, cold weather',
+  'cfg.control_cycling_floor_cold_hz.help':
+    'A compressor frequency at or below this counts as the pump’s lowest one in cold weather.',
+  'cfg.control_cycling_floor_cold_at_c.label': 'Cold-weather minimum from',
+  'cfg.control_cycling_floor_cold_at_c.help':
+    'At or below this outside temperature (the pump’s own reading) the cold-weather lowest frequency applies.',
+  'cfg.control_cycling_floor_mild_at_c.label': 'Mild-weather minimum from',
+  'cfg.control_cycling_floor_mild_at_c.help':
+    'At or above this outside temperature (the pump’s own reading) only the mild-weather lowest frequency applies; in between the previous one holds.',
   'cfg.control_pump_duty.label': 'Control pump duty',
   'cfg.control_pump_duty.help':
     "Let the controller set the maximum pump duty: higher while heating, lower when idle. Off by default: it replaces the pump's own setting, so enter values that suit your installation (ask your installer) before switching it on.",

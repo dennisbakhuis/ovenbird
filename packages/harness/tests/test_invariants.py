@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import json
 from collections.abc import Callable
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -13,6 +14,7 @@ from ovenbird.history.journal import CommandRow, DecisionRow
 from ovenbird_core.control import Mode, PowerConfig
 from ovenbird_harness.invariants import (
     DUTY_IN_DEFROST,
+    FLOOR_REGIMES,
     InvariantChecker,
     PlantReading,
     envelope_bounds,
@@ -1061,4 +1063,93 @@ def test_the_trend_is_not_checked_while_off(short_run: RecordedRun) -> None:
     assert check.observations["room_trend_checked"] == 0
     assert all(
         "trend_k" not in json.loads(row.record)["controller_state"] for row in short_run.decisions
+    )
+
+
+@pytest.fixture(scope="module")
+def floor_run(tmp_path_factory: pytest.TempPathFactory) -> RecordedRun:
+    """Return a recorded 24 h reference run with the floor-stop rule on."""
+    config = reference_config(
+        tmp_path_factory.mktemp("floor"),
+        24.0,
+        settings=(("control_cycling_floor_stop", "on"),),
+    )
+    return recorded_run(config)
+
+
+def _floor_pair(run: RecordedRun) -> tuple[DecisionRow, DecisionRow]:
+    """Return two consecutive controlled decisions, the second at a frequency floor."""
+    indices = controlled(run)
+    for first, second in pairwise(indices):
+        state = json.loads(run.decisions[second].record)["controller_state"]
+        previous = json.loads(run.decisions[first].record)["controller_state"]
+        if second == first + 1 and state["freq_regime"] in FLOOR_REGIMES and previous["setpoint"]:
+            return run.decisions[first], run.decisions[second]
+    raise AssertionError("no controlled decision at a frequency floor")
+
+
+def test_a_run_with_the_floor_stop_rule_is_clean(floor_run: RecordedRun) -> None:
+    """The rule tracks the regime on every decision and the run has no violation."""
+    assert floor_run.result.passed, floor_run.result.summary
+    check = feed(checker(floor_run), floor_run.decisions)
+    assert check.total == 0, check.summary()
+    regimes = {
+        json.loads(floor_run.decisions[i].record)["controller_state"]["freq_regime"]
+        for i in controlled(floor_run)
+    }
+    assert regimes & FLOOR_REGIMES
+
+
+def _stopping_decrease(
+    previous: DecisionRow, binding: str | None
+) -> Callable[[dict[str, Any]], None]:
+    """Return a change that lowers the setpoint by 1 K under an outlet that meets the stop rule."""
+    before = json.loads(previous.record)["setpoint"]
+
+    def lower(record: dict[str, Any]) -> None:
+        """Lower the setpoint and raise the outlet to the new setpoint plus 2.4 K."""
+        record["setpoint"] = before - 1
+        record["binding"] = binding
+        ref(record, "main/Main_Outlet_Temp")["value"] = before - 1 + 2.4
+        for item in record["intents"]:
+            if item["kind"] == "water_setpoint":
+                item["value"] = before - 1
+
+    return lower
+
+
+def test_a_decrease_that_stops_at_a_floor_needs_a_deliberate_stop(floor_run: RecordedRun) -> None:
+    """A stopping decrease at a floor without ``deliberate_stop`` is a violation."""
+    first, second = _floor_pair(floor_run)
+    check = feed(checker(floor_run), [first, mutate(second, _stopping_decrease(first, None))])
+    assert check.counts["floor_stop"] == 1
+    allowed = feed(
+        checker(floor_run), [first, mutate(second, _stopping_decrease(first, "deliberate_stop"))]
+    )
+    assert allowed.counts["floor_stop"] == 0
+    assert allowed.observations["floor_stop_checked"] == 1
+
+
+def test_a_floor_hold_keeps_the_setpoint(floor_run: RecordedRun) -> None:
+    """``floor_hold`` with a changed setpoint is a violation."""
+    first, second = _floor_pair(floor_run)
+    check = feed(
+        checker(floor_run), [first, mutate(second, _stopping_decrease(first, "floor_hold"))]
+    )
+    assert check.counts["floor_stop"] >= 1
+
+
+def test_the_floor_bindings_need_the_rule_on(short_run: RecordedRun) -> None:
+    """A floor binding while the rule is off is a violation; nothing is recorded then."""
+    index = controlled(short_run)[0]
+
+    def hold(record: dict[str, Any]) -> None:
+        """Name the floor hold as the binding."""
+        record["binding"] = "floor_hold"
+
+    check = feed(checker(short_run), [mutate(short_run.decisions[index], hold)])
+    assert check.counts["floor_stop"] == 1
+    assert all(
+        "freq_regime" not in json.loads(row.record)["controller_state"]
+        for row in short_run.decisions
     )

@@ -204,6 +204,23 @@ while it works; else `no_room`, `room_untrusted`, `fallback`, `stove`, `stove_ta
 `go_live`, `gap` or `start`, with `trend_k` 0), and the state carries the filters `room_fast_c`,
 `room_slow_c` and `room_trend_at`. With the term off none of these keys appears.
 
+**The floor stop.** With `control_cycling_floor_stop` `shadow` or `on` (off by default) every
+decision carries `freq_regime` (`off`, `mild_floor`, `cold_floor`, `modulating` or `unknown`,
+from `main/Compressor_Freq` and the pump's `main/Outside_Temp`, see
+`ovenbird_core.pumpmodel.frequency_regime`), `floor_since` and `at_floor_s` (`null` off a
+floor), and a controlled one `floor_stop`. A stage-5 decrease at a floor that meets the pump's
+stop rule (outlet ≥ new setpoint + `stop_delta_k` − `margin_k`, 1.5 K: the outlet does not follow
+the setpoint down at a floor, and it moves in 0.25 K steps and drifts over the rule's three minutes)
+is a stop decision: with `on` it is held at the current setpoint (binding and reason `floor_hold`,
+`floor_stop` `hold`) unless the continuous setpoint lies at least
+`control_cycling_floor_stop_k` (1.5 K) below the current setpoint or the room is above its
+target with a room trend ≥ 0 (binding and reason `deliberate_stop`, `floor_stop` `stop`); with
+`shadow` the decision is unchanged and `floor_stop` says `would_hold` or `would_stop`. A verdict
+the cycling floor or a safety bound overrides is not recorded (`floor_stop` `null`). The note
+gives the clause, e.g. "lowering to 30 °C stops the compressor (20 Hz mild floor, outlet
+32.4 °C): room +0.25 K, rising". The floors are expert settings
+(`control_cycling_floor_mild_hz` 21 Hz, `_cold_hz` 36 Hz, `_cold_at_c` 4 °C, `_mild_at_c` 5 °C).
+
 ## Outputs
 
 ```python
@@ -672,7 +689,8 @@ curve, room_feedback, start_ramp, cycling_protect, defrost_freeze, dhw_freeze, r
 room_implausible, heishamon_dead, mode_mismatch, mode_unknown, mode_off, inputs_missing,
 safety_clamp, deadband_hold, dwell_hold, override, override_missing, plan_preheat,
 plan_setback, pump_duty_heat, pump_duty_idle, quiet_schedule, quiet_start, stove,
-room_target, away, summer, pump_off_panel, pump_power_on, room_fallback, schedule
+room_target, away, summer, pump_off_panel, pump_power_on, room_fallback, schedule,
+floor_hold, deliberate_stop
 ```
 
 `RoomProfile`:

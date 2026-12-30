@@ -2,6 +2,7 @@
 
 from ovenbird_core.control.config import (
     CyclingConfig,
+    FloorStopMode,
     ForecastLeadConfig,
     HouseCurveConfig,
     HouseCurveMode,
@@ -79,6 +80,7 @@ from ovenbird_core.control.types import (
     ActualValue,
     CommandIntent,
     ControlInputs,
+    FrequencyRegime,
     IntentKind,
     LadderLevel,
     Mode,
@@ -109,7 +111,9 @@ __all__ = [
     "CyclingConfig",
     "DecisionRecord",
     "EmitterType",
+    "FloorStopMode",
     "ForecastLeadConfig",
+    "FrequencyRegime",
     "HeatingCurve",
     "HouseCurveConfig",
     "HouseCurveMode",

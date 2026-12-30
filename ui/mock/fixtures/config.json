@@ -267,6 +267,48 @@
       "stored": null,
       "value": true
     },
+    "control_cycling_floor_cold_at_c": {
+      "default": 4.0,
+      "locked": true,
+      "source": "default",
+      "stored": null,
+      "value": 4.0
+    },
+    "control_cycling_floor_cold_hz": {
+      "default": 36.0,
+      "locked": true,
+      "source": "default",
+      "stored": null,
+      "value": 36.0
+    },
+    "control_cycling_floor_mild_at_c": {
+      "default": 5.0,
+      "locked": true,
+      "source": "default",
+      "stored": null,
+      "value": 5.0
+    },
+    "control_cycling_floor_mild_hz": {
+      "default": 21.0,
+      "locked": true,
+      "source": "default",
+      "stored": null,
+      "value": 21.0
+    },
+    "control_cycling_floor_stop": {
+      "default": "off",
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": "off"
+    },
+    "control_cycling_floor_stop_k": {
+      "default": 1.5,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 1.5
+    },
     "control_cycling_margin_k": {
       "default": 0.5,
       "locked": true,

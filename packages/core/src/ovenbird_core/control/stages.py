@@ -1,9 +1,11 @@
 """From the continuous ``pre_round`` to the issued integer setpoint (pipeline stages 5-6).
 
 Stage 5 keeps the issued setpoint through rounding hysteresis, deadband, dwell and the
-no-decrease rule of defrost and DHW. Stage 6 applies the hard constraints that bypass
-it: the cycling floor inside the minimum-run window and the safety envelope on the
-integer value, which always has the last word.
+no-decrease rule of defrost and DHW, and (with the floor-stop rule, :func:`floor_stop`)
+holds a decrease at a compressor frequency floor that would stop the compressor unless
+it is a deliberate stop. Stage 6 applies the hard constraints that bypass it: the
+cycling floor inside the minimum-run window and the safety envelope on the integer
+value, which always has the last word.
 """
 
 from __future__ import annotations
@@ -11,9 +13,17 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from ovenbird_core.control.config import OvenbirdConfig, SetpointStageConfig
+from ovenbird_core.control.config import (
+    CyclingConfig,
+    FloorStopMode,
+    OvenbirdConfig,
+    SetpointStageConfig,
+)
 from ovenbird_core.control.safety import EPSILON, SafetyBounds
 from ovenbird_core.control.state import RampPhase
+from ovenbird_core.pumpmodel import FrequencyRegime
+
+FLOOR_NAMES = {FrequencyRegime.MILD_FLOOR: "mild", FrequencyRegime.COLD_FLOOR: "cold"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +124,155 @@ def soften(
     if last_change_at is not None and now - last_change_at < dwell:
         return Stages(reference, "dwell")
     return Stages(rounded, None)
+
+
+@dataclass(frozen=True, slots=True)
+class FloorStop:
+    """A decrease at a frequency floor that meets the pump's stop rule, and its verdict.
+
+    Parameters
+    ----------
+    regime
+        The floor the compressor runs at.
+    hz
+        Compressor frequency, in Hz.
+    outlet
+        Water outlet temperature, in °C.
+    reference
+        Setpoint currently in force, in °C.
+    candidate
+        The lower setpoint stage 5 would issue, in °C.
+    pre_round
+        Continuous safety-clamped setpoint, in °C.
+    room_k
+        Room minus its target, in K (``None`` without a room value the feedback uses).
+    slope_k_per_h
+        Room slope of the trend term, in K/h (``None`` while the term is off or frozen).
+    drop
+        The continuous setpoint lies at least ``floor_stop_k`` below ``reference``.
+    allowed
+        The stop is deliberate: ``drop``, or the room above its target and not falling.
+    """
+
+    regime: FrequencyRegime
+    hz: float
+    outlet: float
+    reference: int
+    candidate: int
+    pre_round: float
+    room_k: float | None
+    slope_k_per_h: float | None
+    drop: bool
+    allowed: bool
+
+    def apply(self, mode: FloorStopMode) -> Stages | None:
+        """Return the stage-5 result under ``mode`` (``None``: unchanged, as in ``shadow``)."""
+        if mode is not FloorStopMode.ON:
+            return None
+        if self.allowed:
+            return Stages(self.candidate, "deliberate_stop")
+        return Stages(self.reference, "floor_hold")
+
+    def entry(self, mode: FloorStopMode) -> str:
+        """Return the record's ``floor_stop`` entry: ``stop``, ``hold`` or ``would_*`` in shadow."""
+        verdict = "stop" if self.allowed else "hold"
+        return verdict if mode is FloorStopMode.ON else f"would_{verdict}"
+
+    def _room_text(self) -> str:
+        """Return the room part of the clause, e.g. ``room +0.25 K, rising``."""
+        if self.room_k is None:
+            return "no room value"
+        text = f"room {self.room_k + 0.0:+.2f} K"
+        if self.slope_k_per_h is None:
+            return f"{text}, no room trend"
+        if self.slope_k_per_h > 0.0:
+            return f"{text}, rising"
+        return f"{text}, falling" if self.slope_k_per_h < 0.0 else f"{text}, steady"
+
+    def clause(self, mode: FloorStopMode) -> str:
+        """Return the note's clause, e.g. ``lowering to 30 stops the compressor (...): ...``."""
+        floor = f"{self.hz:g} Hz {FLOOR_NAMES[self.regime]} floor, outlet {self.outlet:g} °C"
+        if self.allowed and self.drop:
+            why = f"{self.reference - self.pre_round:.1f} K below {self.reference} °C"
+        else:
+            why = self._room_text()
+        verb = "stops" if self.allowed else "would stop"
+        text = f"lowering to {self.candidate} °C {verb} the compressor ({floor}): {why}"
+        if mode is FloorStopMode.SHADOW:
+            return f"floor stop (shadow) would {'allow' if self.allowed else 'hold'}: {text}"
+        return text if self.allowed else f"{text}; held"
+
+
+def floor_stop(
+    cc: CyclingConfig,
+    stages: Stages,
+    *,
+    regime: FrequencyRegime | None,
+    hz: float | None,
+    outlet: float,
+    pre_round: float,
+    reference: int | None,
+    manual: bool,
+    room_k: float | None,
+    slope_k_per_h: float | None,
+) -> FloorStop | None:
+    """Return the floor-stop check of a decrease that would stop the compressor, if any.
+
+    At a frequency floor the pump cannot modulate down, so the outlet does not follow a
+    lower setpoint: one the outlet already exceeds by ``stop_delta_k - margin_k`` (the
+    cycling floor's margin for the outlet's jitter, its 0.25 K steps and its drift over
+    the rule's three minutes) stops the compressor. Holding costs nothing when the
+    current setpoint meets the rule as well (the pump stops on its own then), so that
+    case is held too. That stop is deliberate when the continuous setpoint lies
+    at least ``floor_stop_k`` below the current setpoint (a real decrease, not one by
+    rounding), or when the room is above its target and the trend term sees it rising
+    or steady; without a working trend term only the first case counts.
+
+    Parameters
+    ----------
+    cc
+        Cycling settings (mode, stop rule, ``floor_stop_k``).
+    stages
+        The stage-5 candidate and its binding.
+    regime
+        The compressor's frequency regime this tick.
+    hz
+        Fresh compressor frequency, in Hz.
+    outlet
+        Water outlet temperature, in °C.
+    pre_round
+        Continuous safety-clamped setpoint, in °C.
+    reference
+        Setpoint currently in force, in °C, if known.
+    manual
+        A manual setpoint is active (never checked).
+    room_k
+        Room minus its target, in K, ``None`` without a room value.
+    slope_k_per_h
+        Room slope of the trend term, in K/h, ``None`` while it is off or frozen.
+
+    Returns
+    -------
+    FloorStop | None
+        ``None`` while the rule is off, nothing decreases, the compressor is not at a
+        floor, or the decrease would not meet the stop rule.
+    """
+    if not cc.floor_stop_on or manual or reference is None or stages.binding is not None:
+        return None
+    if regime is None or not regime.at_floor or hz is None:
+        return None
+    candidate = stages.candidate
+    if candidate >= reference:
+        return None
+    if outlet < candidate + cc.stop_delta_k - cc.margin_k - EPSILON:
+        return None
+    drop = pre_round <= reference - cc.floor_stop_k + EPSILON
+    warm = room_k is not None and room_k > 0.0
+    rising = slope_k_per_h is not None and slope_k_per_h >= 0.0
+    allowed = drop or (warm and rising)
+    return FloorStop(
+        regime, hz, outlet, reference, candidate, pre_round, room_k, slope_k_per_h, drop, allowed
+    )
 
 
 def hard_constraints(

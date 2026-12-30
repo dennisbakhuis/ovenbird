@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from ovenbird.config import Settings
 from ovenbird.control import controller_config
+from ovenbird_core.control import FloorStopMode
 
 
 def settings(**values: object) -> Settings:
@@ -130,3 +131,50 @@ def test_invalid_room_trend_settings_are_rejected(values: dict[str, object]) -> 
     """A fast filter not below the slow one, Td above 8 h or a clamp above 1 K is rejected."""
     with pytest.raises(ValueError, match="trend"):
         settings(**values)
+
+
+def test_the_floor_stop_rule_is_off_by_default() -> None:
+    """The floor-stop rule is off with the HeishaMoNR floors and 1.5 K."""
+    cycling = controller_config(settings()).cycling
+    assert cycling.floor_stop is FloorStopMode.OFF
+    assert cycling.floor_stop_k == 1.5
+    assert (cycling.floor_mild_hz, cycling.floor_cold_hz) == (21.0, 36.0)
+    assert (cycling.floor_cold_at_c, cycling.floor_mild_at_c) == (4.0, 5.0)
+
+
+def test_the_floor_stop_settings_reach_the_controller() -> None:
+    """The mode, the stop distance and the floors reach the cycling configuration."""
+    cycling = controller_config(
+        settings(
+            control_cycling_floor_stop="shadow",
+            control_cycling_floor_stop_k=2.0,
+            control_cycling_floor_mild_hz=22.0,
+            control_cycling_floor_cold_hz=38.0,
+            control_cycling_floor_cold_at_c=3.0,
+            control_cycling_floor_mild_at_c=6.0,
+        )
+    ).cycling
+    assert cycling.floor_stop is FloorStopMode.SHADOW
+    assert cycling.floor_stop_k == 2.0
+    assert (cycling.floor_mild_hz, cycling.floor_cold_hz) == (22.0, 38.0)
+    assert (cycling.floor_cold_at_c, cycling.floor_mild_at_c) == (3.0, 6.0)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"control_cycling_floor_stop": "always"},
+        {"control_cycling_floor_stop_k": 0.1},
+        {"control_cycling_floor_mild_hz": 5.0},
+    ],
+)
+def test_invalid_floor_stop_settings_are_rejected(values: dict[str, object]) -> None:
+    """An unknown mode or a value outside its range is rejected."""
+    with pytest.raises(ValidationError):
+        settings(**values)
+
+
+def test_crossed_floors_are_rejected_by_the_controller() -> None:
+    """A mild floor above the cold one fails the controller's own check."""
+    with pytest.raises(ValueError, match="floor"):
+        controller_config(settings(control_cycling_floor_mild_hz=40.0))

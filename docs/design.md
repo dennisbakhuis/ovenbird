@@ -185,6 +185,30 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   unit 36 Hz below 5 °C outside), the hold starts again, at most 7 times per run.
 - Cycling: never let the setpoint trigger the pump's stop rule inside a minimum-run window;
   prefer fewer, longer runs. KPI: share of runs < 20 min.
+- Floor stop (opt-in, `control_cycling_floor_stop` `off|shadow|on`, off by default): a
+  Panasonic unit cannot modulate below its minimum compressor frequency, and that floor
+  follows the pump's own integer outside reading (a T-CAP unit: about 20 Hz at 5 °C and
+  above, about 35 Hz at 4 °C and below, the values HeishaMoNR's soft start uses). At a
+  floor the outlet floats 1–2 K above the setpoint, so the usual −1 K step of the integer
+  setpoint can meet the pump's stop rule (outlet ≥ setpoint + 2 K) and stop the compressor:
+  a start spent on a rounding step. `frequency_regime` (`ovenbird_core.pumpmodel`) labels
+  each tick `off`, `mild_floor`, `cold_floor`, `modulating` or `unknown` (stale inputs)
+  from the frequency (at or below 21 Hz, or at or below 36 Hz on the cold side) and the
+  pump's outside reading (cold at or below 4 °C, mild at or above 5 °C, the previous side in
+  between). When stage 5 lowers the setpoint at a floor and the outlet lies at least
+  `stop_delta_k − margin_k` (1.5 K) above the new setpoint (the outlet does not follow the
+  setpoint down at a floor, and its jitter over the rule's three minutes is what the
+  cycling floor's margin covers), the decrease is a stop decision: it
+  goes through as `deliberate_stop` only when the continuous setpoint lies at least
+  `floor_stop_k` (1.5 K) below the current setpoint, or when the room is above its target
+  and the room trend sees it rising or steady (without a working trend term only the first
+  case counts); otherwise the current setpoint holds with `floor_hold`. The integrator
+  keeps integrating through the hold, as through the deadband, so a room that stays warm
+  eventually asks for the 1.5 K drop. The cycling floor and the safety envelope apply
+  after it as always: no stop inside the minimum-run window, never above the safety
+  maximum. `shadow` changes nothing and records `would_hold` or `would_stop`. The record
+  carries `freq_regime`, `floor_since`, `at_floor_s` and `floor_stop`, only while the rule
+  is not `off`.
 - Optional: idle pump duty (never lowered while the compressor runs or a DHW run is active;
   no duty command during a defrost; idle
   circulation must continue); quiet mode by schedule and as a capacity cap above a

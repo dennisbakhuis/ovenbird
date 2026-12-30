@@ -155,6 +155,27 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_cycling_min_run_s.label': 'Venster van de pendelbeveiliging',
   'cfg.control_cycling_min_run_s.help':
     'De minimale looptijd die de beveiliging probeert veilig te stellen.',
+  'cfg.control_cycling_floor_stop.label': 'Vasthouden op de laagste frequentie',
+  'cfg.control_cycling_floor_stop.help':
+    'Op zijn laagste compressorfrequentie kan de pomp niet verder terug, dus het water wordt warmer dan de aanvoertemperatuur, en een graad lager kan de pomp zelf laten stoppen. Staat dit aan, dan wordt zo’n kleine stap omlaag vastgehouden; de aanvoertemperatuur gaat toch omlaag als de berekende waarde minstens de stopafstand lager ligt, of als de kamer boven het kamerdoel zit en nog stijgt (vraagt de kamertrend). Shadow verandert niets en legt alleen vast wat het gedaan zou hebben.',
+  'cfg.control_cycling_floor_stop.opt.off': 'Uit',
+  'cfg.control_cycling_floor_stop.opt.shadow': 'Shadow (alleen vastleggen)',
+  'cfg.control_cycling_floor_stop.opt.on': 'Aan',
+  'cfg.control_cycling_floor_stop_k.label': 'Stopafstand op de laagste frequentie',
+  'cfg.control_cycling_floor_stop_k.help':
+    'Hoe ver de berekende aanvoertemperatuur onder de huidige moet liggen voordat een stap omlaag die de compressor laat stoppen toch doorgaat.',
+  'cfg.control_cycling_floor_mild_hz.label': 'Laagste frequentie, zacht weer',
+  'cfg.control_cycling_floor_mild_hz.help':
+    'Een compressorfrequentie op of onder deze waarde telt als de laagste van de pomp bij zacht weer.',
+  'cfg.control_cycling_floor_cold_hz.label': 'Laagste frequentie, koud weer',
+  'cfg.control_cycling_floor_cold_hz.help':
+    'Een compressorfrequentie op of onder deze waarde telt als de laagste van de pomp bij koud weer.',
+  'cfg.control_cycling_floor_cold_at_c.label': 'Minimum bij koud weer vanaf',
+  'cfg.control_cycling_floor_cold_at_c.help':
+    'Op of onder deze buitentemperatuur (de eigen meting van de pomp) geldt de laagste frequentie van koud weer.',
+  'cfg.control_cycling_floor_mild_at_c.label': 'Minimum bij zacht weer vanaf',
+  'cfg.control_cycling_floor_mild_at_c.help':
+    'Op of boven deze buitentemperatuur (de eigen meting van de pomp) geldt alleen de laagste frequentie van zacht weer; daartussen blijft de vorige gelden.',
   'cfg.control_pump_duty.label': 'Pompvermogen regelen',
   'cfg.control_pump_duty.help':
     'Laat de regelaar het maximale pompvermogen instellen: hoger tijdens verwarmen, lager in rust. Standaard uit: dit vervangt de eigen instelling van de pomp, dus vul eerst waarden in die bij je installatie passen (vraag je installateur) voordat je het aanzet.',

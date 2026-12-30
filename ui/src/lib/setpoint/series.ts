@@ -185,6 +185,8 @@ const REASON_CATEGORIES: Record<string, ReasonCategory> = {
   summer: 'stopped',
   start_ramp: 'limited',
   cycling_protect: 'limited',
+  floor_hold: 'limited',
+  deliberate_stop: 'normal',
   safety_clamp: 'limited',
   deadband_hold: 'limited',
   dwell_hold: 'limited',
