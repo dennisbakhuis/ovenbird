@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Cycling floor: raise late, release in steps** (off by default). The legacy floor keeps
+  the setpoint at or above `outlet − 1.5 K` in the minimum-run window and so raises at the
+  first outlet reading at which the pump would slow down by itself: after a start or a
+  defrost the setpoint climbs up to +3 K, the compressor stays fast, and when the window
+  ends the setpoint falls back at once and the pump stops. With `control_cycling_raise`
+  `late` the floor is `outlet − control_cycling_late_raise_at_k` (1.75 K), a raise goes back
+  into the pump's hold band in one write, a flip from the mild to the cold frequency floor
+  during a run opens a new window, and after the window the setpoint comes down at most
+  1 K per `ramp_dwell_s` for at most `control_cycling_release_max_s` (30 min), not below the
+  outlet's stop margin while the room is not above its target. Notes say what it did, e.g.
+  "late raise: outlet 36 ≥ sp 34 + 1.75 → keep ≥ 34.50 °C" or "stepped release 37 → 36 °C";
+  a decision records `cycling_phase` and the state `floor_window_at`, only in `late` mode.
+- **Simulator: the pump's frequency hold band** (`band_hold_k`, off by default): hold up to
+  +1.5 K, fall from there and faster from +2 K, on the 0.25 K outlet reading.
+
 ## [0.12.0] - 2026-12-30
 
 ### Added

@@ -312,7 +312,9 @@ def carry_state(
     :func:`~ovenbird_core.control.schedule.advance`); a configuration with the room trend
     term off, another room sensor, or a room profile of another kind or step forgets the
     trend's filters (they would compare two sensors); a configuration with the floor-stop
-    rule off forgets the frequency regime.
+    rule and the late raise off forgets the frequency regime; a configuration with the
+    late raise off forgets its window, and switching it on during a run opens the window
+    at the run's start.
 
     Parameters
     ----------
@@ -378,8 +380,12 @@ def carry_state(
     )
     if not new.feedback.trend_on or room_moved:
         carried = replace(carried, room_fast_c=None, room_slow_c=None, room_trend_at=None)
-    if not new.cycling.floor_stop_on:
+    if not new.cycling.tracks_regime:
         carried = replace(carried, freq_regime=None, floor_since=None)
+    if not new.cycling.late:
+        carried = replace(carried, floor_window_at=None)
+    elif not old.cycling.late and carried.running is True:
+        carried = replace(carried, floor_window_at=carried.run_started_at)
     return carried
 
 
@@ -937,6 +943,7 @@ class OvenbirdController:
             outside_at = now
         summer = self._track_summer(state, observed, now)
         regime, floor_since = self._track_regime(state, observed, now)
+        window_at = self._track_window(state, observed, now, regime)
         flow, flow_at = state.house_flow_lpm, state.house_flow_at
         if self.config.house_curve.mode is not HouseCurveMode.OFF:
             heating = (
@@ -971,6 +978,7 @@ class OvenbirdController:
             house_flow_at=flow_at,
             freq_regime=regime,
             floor_since=floor_since,
+            floor_window_at=window_at,
         )
 
     def _track_regime(
@@ -978,11 +986,11 @@ class OvenbirdController:
     ) -> tuple[FrequencyRegime | None, float | None]:
         """Return the compressor's frequency regime and since when it is at a floor.
 
-        Both are ``None`` while the floor-stop rule is ``off``; the time at the floor
-        runs on across a switch between the two floors.
+        Both are ``None`` while the floor-stop rule and the late raise are off; the time
+        at the floor runs on across a switch between the two floors.
         """
         cc = self.config.cycling
-        if not cc.floor_stop_on:
+        if not cc.tracks_regime:
             return None, None
         regime = frequency_regime(
             observed.outside, observed.frequency, observed.running, cc.floors, state.freq_regime
@@ -990,6 +998,42 @@ class OvenbirdController:
         if not regime.at_floor:
             return regime, None
         return regime, now if state.floor_since is None else state.floor_since
+
+    def _track_window(
+        self,
+        state: OvenbirdState,
+        observed: _Observed,
+        now: float,
+        regime: FrequencyRegime | None,
+    ) -> float | None:
+        """Return when the late raise's minimum-run window started (``None``: no window).
+
+        A compressor start opens a window, and so does a flip from the mild to the cold
+        frequency floor while the compressor runs (the pump's outside reading fell to
+        the cold side and the frequency stepped up to the cold floor, which overshoots
+        the outlet); a stop ends it. ``None`` always with the late raise off.
+
+        Parameters
+        ----------
+        state
+            State before this tick.
+        observed
+            What this tick read from the snapshot.
+        now
+            Monotonic time of this tick, in s.
+        regime
+            The compressor's frequency regime after this tick's tracking.
+        """
+        if not self.config.cycling.late or observed.running is False:
+            return None
+        if observed.running is not True:
+            return state.floor_window_at
+        if state.running is False:
+            return now
+        flip = state.freq_regime is FrequencyRegime.MILD_FLOOR
+        if flip and regime is FrequencyRegime.COLD_FLOOR and state.running is True:
+            return now
+        return state.floor_window_at
 
     def _restarts_hold(
         self, before: float, elapsed: float, restarts: int, observed: _Observed
@@ -1375,6 +1419,7 @@ class OvenbirdController:
                 crosscheck_latched=tick.check.latched,
                 room_lost_at=tick.room_lost_at,
                 integral_at_life_k=at_life,
+                floor_window_at=total.floor.window_at,
                 house_target_c=(
                     state.house_target_c if total.house is None else total.house.target_c
                 ),
@@ -1975,6 +2020,7 @@ class OvenbirdController:
         if tick.manual_setpoint is not None:
             terms.append(override_term(tick.manual_setpoint, raw_sum))
             raw_sum = tick.manual_setpoint.value
+        stove = tick.stove
         floor = cycling_floor(
             cfg,
             state,
@@ -1986,6 +2032,9 @@ class OvenbirdController:
             outlet=tick.outlet,
             base=base,
             raw_sum=raw_sum,
+            reference=state.setpoint,
+            room_warm=feedback.error is not None and feedback.error < 0.0,
+            paused=stove.active or stove.blocked or stove.level_blocked or tick.summer,
         )
         terms.append(floor.term)
         pre_clamp = raw_sum + floor.cycling
@@ -2048,6 +2097,8 @@ class OvenbirdController:
             state.ramp_cap,
             stopped=stopped and state.running is False,
         )
+        if total.floor.release:
+            dwell = min(dwell, cfg.stages.ramp_dwell_s)
         manual = tick.manual_setpoint is not None
         stages = soften(
             cfg.stages,
@@ -2063,7 +2114,12 @@ class OvenbirdController:
         check = self._floor_check(state, tick, total, stages, reference, manual)
         held = None if check is None else check.apply(cfg.cycling.floor_stop)
         final, binding, integer_clamp = hard_constraints(
-            cfg, held or stages, total.floor.floor, reference, total.bounds
+            cfg,
+            held or stages,
+            total.floor.floor,
+            reference,
+            total.bounds,
+            headroom=not total.floor.release,
         )
         if check is not None and not self._floor_survives(check, total, reference):
             check = None
@@ -2142,7 +2198,14 @@ class OvenbirdController:
         if verdict is None:
             return False
         floor = total.floor.floor
-        _, binding, _ = hard_constraints(self.config, verdict, floor, reference, total.bounds)
+        _, binding, _ = hard_constraints(
+            self.config,
+            verdict,
+            floor,
+            reference,
+            total.bounds,
+            headroom=not total.floor.release,
+        )
         return binding == verdict.binding
 
     def _integrator(
@@ -2324,6 +2387,9 @@ class OvenbirdController:
         extra |= house_curve_entries(total.house)
         if feedback.trend is not None:
             extra |= feedback.trend.entries()
+        if cfg.cycling.late:
+            phase = total.floor.phase
+            extra["cycling_phase"] = None if phase is None else phase.value
         if cfg.cycling.floor_stop_on:
             check = setpoint.floor
             extra["floor_stop"] = None if check is None else check.entry(cfg.cycling.floor_stop)
@@ -2387,6 +2453,7 @@ class OvenbirdController:
                     if setpoint.floor is None
                     else setpoint.floor.clause(cfg.cycling.floor_stop)
                 ),
+                floor_release=total.floor.release,
             )
         )
         others = self._schedule_sentence(tick, inputs)

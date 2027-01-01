@@ -185,6 +185,36 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   unit 36 Hz below 5 °C outside), the hold starts again, at most 7 times per run.
 - Cycling: never let the setpoint trigger the pump's stop rule inside a minimum-run window;
   prefer fewer, longer runs. KPI: share of runs < 20 min.
+- Late raise (opt-in, `control_cycling_raise` `legacy|late`, `legacy` by default). Above
+  its floor a Panasonic unit holds its frequency while the outlet lies within about
+  −0.5 to +1.5 K of the setpoint, lowers it by about 5 Hz/min from +1.5 K, faster from
+  +2 K, where the stop rule's three minutes start. The legacy floor (setpoint ≥ outlet −
+  1.5 K, rounded up) raises at the first 0.25 K outlet step above +1.5 K and so puts the
+  pump back into its hold band each time it would slow down: after a start or a defrost
+  the setpoint ratchets up by 1 K per kelvin of outlet rise, the compressor stays well
+  above its floor, and when the window ends the setpoint falls back 2–4 K at once and the
+  pump stops a few minutes later (the release cliff). With `late` the floor keeps the
+  setpoint at or above `outlet − late_raise_at_k` (1.75 K, at least 1.5 K and below 2 K):
+  the pump's own frequency cut acts first, and on the 0.25 K outlet grid the first raise
+  comes at +2.0 K, one control tick into the stop rule's three minutes. A raise then goes
+  to at least `outlet − stop_delta_k + margin_k` in one write, back into the hold band,
+  never more than `max_raise_k` above the unconstrained value. A flip from the mild to the
+  cold frequency floor while the compressor runs (the pump's outside reading falling from
+  5 to 4 °C steps the frequency from about 20 to 35 Hz and overshoots the outlet) opens a
+  new window. After the window the setpoint comes down at most 1 K per `ramp_dwell_s`
+  (the stage-5 dwell is that short while the release holds the setpoint up) and, while
+  the room is not above its target, not below `outlet − stop_delta_k + margin_k`, and an
+  outlet more than `late_raise_at_k` above the setpoint still raises it as in the window
+  (a cool room still needs the run at the cold floor); the release ends for good once the calculated setpoint needs no floor, after
+  `release_max_s` (30 min), or at a wood-stove episode or its tail or the summer switch.
+  Defrost, DHW, a manual setpoint and the safety clamp act as with the legacy floor: no
+  floor in a defrost or DHW run, the manual value and the safety bounds win. The binding
+  stays `cycling_floor`; the term's note says what the mode did ("late raise: outlet
+  36 ≥ sp 34 + 1.75 → keep ≥ 34.50 °C", "stepped release 37 → 36 °C"), the record carries
+  `cycling_phase` (`window`, `release` or `null`) and the state `floor_window_at`, only with
+  `late`. With the floor stop on as well, a release step
+  that would stop the compressor at a floor is held (`floor_hold`), and the drop at the
+  release's end is a deliberate stop.
 - Floor stop (opt-in, `control_cycling_floor_stop` `off|shadow|on`, off by default): a
   Panasonic unit cannot modulate below its minimum compressor frequency, and that floor
   follows the pump's own integer outside reading (a T-CAP unit: about 20 Hz at 5 °C and

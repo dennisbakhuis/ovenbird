@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New, off by default: raise late, release in steps. After a start or a defrost the minimum-run protection lifts the water later and brings it back down one degree at a time, so the pump slows down by itself instead of stopping when the protection ends.
+
 ## 0.12.0 - 2026-12-30
 
 - New, off by default: a room trend term. Underfloor heating answers hours late, so the room correction can also look at how fast the room warms or cools.

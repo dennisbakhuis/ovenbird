@@ -309,6 +309,10 @@ class Settings(
         compressor frequency floor a decrease that would stop the compressor is held
         unless the continuous setpoint is at least 1.5 K lower or the room is above its
         target and still rising).
+    control_cycling_raise, control_cycling_late_raise_at_k, control_cycling_release_max_s
+        Cycling floor raise: ``legacy`` (default) or ``late`` (raise only once the outlet
+        lies more than 1.75 K above the setpoint, a new window on a flip to the cold
+        frequency floor, then down in 1 K steps for at most 30 min).
     control_cycling_floor_mild_hz, control_cycling_floor_cold_hz,
     control_cycling_floor_cold_at_c, control_cycling_floor_mild_at_c
         The pump's frequency floors (expert): 21 Hz, and 36 Hz at a pump outside reading

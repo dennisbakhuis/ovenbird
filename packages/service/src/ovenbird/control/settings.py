@@ -29,6 +29,7 @@ from ovenbird.config.values import (
     MAX_QUIET_WINDOWS,
     ControlModeName,
     CurvePairs,
+    CyclingRaiseName,
     DefrostLowFlowMode,
     EmitterName,
     FloorStopModeName,
@@ -45,6 +46,7 @@ from ovenbird.control.dayshift import DEFAULT_MIN_SUN_WM2, DEFAULT_RECOVERY_S
 from ovenbird.stove.settings import power_config
 from ovenbird_core.control import (
     CyclingConfig,
+    CyclingRaise,
     FloorStopMode,
     ForecastLeadConfig,
     HouseCurveConfig,
@@ -475,6 +477,12 @@ class TuningSettings(FeatureSettings):
         floor a decrease that would meet the pump's stop rule is held unless the
         continuous setpoint lies at least this far below the current one (1.5 K) or the
         room is above its target and still rising.
+    control_cycling_raise, control_cycling_late_raise_at_k, control_cycling_release_max_s
+        How the cycling floor raises and releases the setpoint (``legacy`` by default;
+        see :func:`~ovenbird_core.control.terms.late_floor`): ``late`` raises only once
+        the outlet lies more than 1.75 K above the setpoint, opens a new window on a
+        flip to the cold frequency floor and brings the setpoint down after the window
+        in 1 K steps, for at most 30 min.
     control_cycling_floor_mild_hz, control_cycling_floor_cold_hz,
     control_cycling_floor_cold_at_c, control_cycling_floor_mild_at_c
         The pump's frequency floors (expert): at or below 21 Hz the mild one, at or
@@ -543,6 +551,9 @@ class TuningSettings(FeatureSettings):
     control_cycling_min_run_s: float | None = core_field(CyclingConfig, "min_run_s", unset=True)
     control_cycling_floor_stop: FloorStopModeName = core_field(CyclingConfig, "floor_stop")
     control_cycling_floor_stop_k: float = core_field(CyclingConfig, "floor_stop_k")
+    control_cycling_raise: CyclingRaiseName = core_field(CyclingConfig, "raise_mode")
+    control_cycling_late_raise_at_k: float = core_field(CyclingConfig, "late_raise_at_k")
+    control_cycling_release_max_s: float = core_field(CyclingConfig, "release_max_s")
     control_cycling_floor_mild_hz: float = core_field(CyclingConfig, "floor_mild_hz")
     control_cycling_floor_cold_hz: float = core_field(CyclingConfig, "floor_cold_hz")
     control_cycling_floor_cold_at_c: float = core_field(CyclingConfig, "floor_cold_at_c")
@@ -781,6 +792,9 @@ def controller_config(settings: Settings) -> OvenbirdConfig:
             ),
             floor_stop=FloorStopMode(settings.control_cycling_floor_stop),
             floor_stop_k=settings.control_cycling_floor_stop_k,
+            raise_mode=CyclingRaise(settings.control_cycling_raise),
+            late_raise_at_k=settings.control_cycling_late_raise_at_k,
+            release_max_s=settings.control_cycling_release_max_s,
             floor_mild_hz=settings.control_cycling_floor_mild_hz,
             floor_cold_hz=settings.control_cycling_floor_cold_hz,
             floor_cold_at_c=settings.control_cycling_floor_cold_at_c,

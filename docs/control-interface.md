@@ -234,6 +234,24 @@ gives the clause, e.g. "lowering to 30 °C stops the compressor (20 Hz mild floo
 32.4 °C): room +0.25 K, rising". The floors are expert settings
 (`control_cycling_floor_mild_hz` 21 Hz, `_cold_hz` 36 Hz, `_cold_at_c` 4 °C, `_mild_at_c` 5 °C).
 
+**The late raise.** With `control_cycling_raise` `late` (default `legacy`) the cycling floor
+inside the minimum-run window is `outlet − control_cycling_late_raise_at_k` (1.75 K; 1.5 to
+below 2 K) instead of `outlet − stop_delta_k + margin_k`, so it raises only once the outlet lies
+more than that above the current setpoint, and then to at least `outlet − stop_delta_k +
+margin_k` (at most `max_raise_k` above the unconstrained value). The window opens at a
+compressor start and again when the compressor flips from the mild to the cold frequency floor
+while it runs. After the window a stepped release follows for at most
+`control_cycling_release_max_s` (30 min): the setpoint comes down at most 1 K per
+`ramp_dwell_s` and, unless the room is above its target, not below `outlet − stop_delta_k +
+margin_k` (an outlet more than the margin above the setpoint raises it as in the window); it ends once the calculated setpoint needs no floor, and at a wood-stove episode or
+its tail or the summer switch. No floor in a defrost or DHW run and none for a manual setpoint;
+the safety clamp has the last word. The binding and reason stay `cycling_floor` and
+`cycling_protect`; the `cycling_floor` term's note names the step ("late raise: outlet 36 ≥ sp
+34 + 1.75 → keep ≥ 34.50 °C", "stepped release 37 → 36 °C", "stepped release holds 37 °C"). A
+controlled decision carries `cycling_phase` (`window`, `release` or `null`) and the state
+`floor_window_at` while a window or its release is open, only with `late`; the state keeps the
+frequency regime (`freq_regime`, `floor_since`, `at_floor_s`) with `late` or the floor stop.
+
 ## Outputs
 
 ```python

@@ -1292,7 +1292,10 @@ dynamic bounds follow the current emitter and limits).
   address; private LAN ranges are allowed. `control_cycling_max_raise_k` is an advanced field of
   `cycling`, as are the floor-stop rule `control_cycling_floor_stop` (`off`, `shadow` or `on`;
   off by default) and its stop distance `control_cycling_floor_stop_k` (0.5 to 5 K, 1.5 K; soft
-  maximum 3 K); the pump's frequency floors `control_cycling_floor_mild_hz` (21 Hz),
+  maximum 3 K), and the late raise `control_cycling_raise` (`legacy` or `late`; `legacy` by
+  default), its margin `control_cycling_late_raise_at_k` (1.5 to below 2 K, 1.75 K) and its
+  longest stepped release `control_cycling_release_max_s` (0 to 7200 s, 1800 s; shown in
+  minutes); the pump's frequency floors `control_cycling_floor_mild_hz` (21 Hz),
   `_cold_hz` (36 Hz), `_cold_at_c` (4 °C) and `_mild_at_c` (5 °C; above `_cold_at_c`) are expert
   fields of `controller`.
 - `feature`: the feature a field tunes (the ids of `GET control/features`), null for a

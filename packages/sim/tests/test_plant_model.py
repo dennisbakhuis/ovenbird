@@ -133,6 +133,37 @@ def test_frequency_controller_respects_rate_limits() -> None:
     assert hold == 30.0
 
 
+def test_the_frequency_band_is_off_by_default() -> None:
+    """Without ``band_hold_k`` the integral modulation decides, as before."""
+    p = PARAMS.heat_pump
+    assert p.band_hold_k == 0.0
+    assert hp.next_frequency(p, 40.0, 30.0, 31.0, 60.0) < 40.0
+
+
+@pytest.mark.parametrize(
+    ("outlet", "change"),
+    [(29.25, 1.25), (29.5, 0.0), (31.25, 0.0), (31.5, -5.0), (31.75, -5.0), (32.0, -7.0)],
+)
+def test_the_frequency_band_rule(outlet: float, change: float) -> None:
+    """Rise below -0.5 K, hold up to +1.5 K, fall from +1.5 K and fast from +2 K (setpoint 30)."""
+    p = replace(PARAMS.heat_pump, band_hold_k=1.5)
+    assert hp.next_frequency(p, 40.0, 30.0, outlet, 60.0) == pytest.approx(40.0 + change)
+
+
+def test_the_frequency_band_works_on_the_outlet_reading() -> None:
+    """The band rule sees the outlet in 0.25 K steps and stays within the floor."""
+    p = replace(PARAMS.heat_pump, band_hold_k=1.5)
+    assert hp.next_frequency(p, 40.0, 30.0, 31.4, 60.0) == pytest.approx(35.0)
+    assert hp.next_frequency(p, 40.0, 30.0, 31.3, 60.0) == pytest.approx(40.0)
+    assert hp.next_frequency(p, 36.0, 30.0, 33.0, 60.0, floor_hz=35.0) == pytest.approx(35.0)
+
+
+def test_a_band_below_its_hold_edge_is_rejected() -> None:
+    """The fast fall cannot start below the hold band's edge."""
+    with pytest.raises(ValueError, match="band"):
+        HeatPumpParams(band_hold_k=1.5, band_fast_k=1.0)
+
+
 def test_defrost_draws_heat_and_lowers_delivered_heat() -> None:
     """Defrost draws heat from the loop and lowers the heat delivered per running minute."""
     frosty = replace(PARAMS.heat_pump, defrost0=1.0, defrost_o=0.0, defrost_max_outside_c=10.0)

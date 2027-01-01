@@ -83,6 +83,7 @@ STATE_TIME_FIELDS: Final = frozenset(
         "house_target_at",
         "room_trend_at",
         "floor_since",
+        "floor_window_at",
     }
 )
 SERVICE_GAPS: Final = frozenset(

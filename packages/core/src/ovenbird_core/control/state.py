@@ -229,7 +229,13 @@ class OvenbirdState:
         The compressor's frequency regime after this tick's tracking and since when it
         runs at a frequency floor (``None`` while the floor-stop rule is ``off``, and
         ``floor_since`` also while it is not at a floor; see
-        :func:`~ovenbird_core.pumpmodel.frequency_regime`).
+        :func:`~ovenbird_core.pumpmodel.frequency_regime`; the late raise of the
+        cycling floor tracks them as well).
+    floor_window_at
+        With the late raise of the cycling floor: when the current minimum-run window
+        started (the compressor start, or a later flip from the mild to the cold
+        frequency floor); ``None`` while the compressor is off, once the stepped
+        release after the window has ended, and always with the late raise off.
     """
 
     setpoint: int | None = None
@@ -298,6 +304,7 @@ class OvenbirdState:
     room_trend_at: float | None = None
     freq_regime: FrequencyRegime | None = None
     floor_since: float | None = None
+    floor_window_at: float | None = None
 
     @property
     def stove_active(self) -> bool:
@@ -343,7 +350,8 @@ class OvenbirdState:
         the house curve's live flow and target only while it tracks them, and the room
         trend's filters only while the trend term holds them, and the frequency regime
         (with ``at_floor_s``, the time at the floor up to this tick) only while the
-        floor-stop rule tracks it,
+        floor-stop rule or the late raise tracks it, and the late raise's window start only
+        while it holds one,
         so a configuration without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
@@ -439,4 +447,6 @@ class OvenbirdState:
                 "floor_since": self.floor_since,
                 "at_floor_s": self.at_floor_s,
             }
+        if self.floor_window_at is not None:
+            flat["floor_window_at"] = self.floor_window_at
         return flat
