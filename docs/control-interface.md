@@ -239,18 +239,28 @@ inside the minimum-run window is `outlet − control_cycling_late_raise_at_k` (1
 below 2 K) instead of `outlet − stop_delta_k + margin_k`, so it raises only once the outlet lies
 more than that above the current setpoint, and then to at least `outlet − stop_delta_k +
 margin_k` (at most `max_raise_k` above the unconstrained value). The window opens at a
-compressor start and again when the compressor flips from the mild to the cold frequency floor
-while it runs. After the window a stepped release follows for at most
-`control_cycling_release_max_s` (30 min): the setpoint comes down at most 1 K per
-`ramp_dwell_s` and, unless the room is above its target, not below `outlet − stop_delta_k +
-margin_k` (an outlet more than the margin above the setpoint raises it as in the window); it ends once the calculated setpoint needs no floor, and at a wood-stove episode or
-its tail or the summer switch. No floor in a defrost or DHW run and none for a manual setpoint;
-the safety clamp has the last word. The binding and reason stay `cycling_floor` and
-`cycling_protect`; the `cycling_floor` term's note names the step ("late raise: outlet 36 ≥ sp
+compressor start and again at the run's first flip of the compressor from the mild to the cold
+frequency floor (later flips of the same run open none). After the window a stepped release
+follows: the setpoint comes down at most 1 K per `ramp_dwell_s` (the step has no deadband).
+For `control_cycling_release_max_s` (30 min) it does not go below `outlet − stop_delta_k +
+margin_k` unless the room has been above its target, by more than one sensor step, during this
+release (the release then steps without that guard to its end), and an outlet more than the
+margin above the setpoint raises it as in the window, but not within `ramp_dwell_s` of a release
+step. Past that bound the steps go on without the guard and without a raise, so the rest of the
+release takes at most the raise's size times `ramp_dwell_s`. It ends once its next step reaches
+the calculated setpoint (the last kelvin is the controller's own, with its dwell and deadband), and
+at a wood-stove episode or its tail or the summer switch; while some inputs come from before a
+restart (nothing is written) it holds the setpoint. No floor in a defrost or DHW run and none for a
+manual setpoint; the safety clamp has the last word. The binding and reason stay `cycling_floor`
+and `cycling_protect`; the `cycling_floor` term's note names the step ("late raise: outlet 36 ≥ sp
 34 + 1.75 → keep ≥ 34.50 °C", "stepped release 37 → 36 °C", "stepped release holds 37 °C"). A
 controlled decision carries `cycling_phase` (`window`, `release` or `null`) and the state
-`floor_window_at` while a window or its release is open, only with `late`; the state keeps the
-frequency regime (`freq_regime`, `floor_since`, `at_floor_s`) with `late` or the floor stop.
+`floor_window_at` while a window or its release is open, `floor_flipped` once the run's flip
+opened a window, `floor_warm` once the room was warm in the release and `floor_step_at` after a
+release step, each only with `late` and only while set; the state keeps the frequency regime
+(`freq_regime`, `floor_since`, `at_floor_s`) with `late` or the floor stop. With `late`,
+`control_cycling_late_raise_at_k` must lie below `control_cycling_stop_delta_k`
+(`late_raise_not_below_stop`).
 
 ## Outputs
 

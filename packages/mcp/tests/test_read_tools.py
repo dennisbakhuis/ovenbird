@@ -492,6 +492,28 @@ async def test_config_keeps_value_source_and_default_and_filters_by_prefix() -> 
         "control_comfort_c": {"value": 21.5, "source": "store", "default": 21.0},
         "control_dwell_s": {"value": 300, "source": "default"},
     }
+    assert "changed_only" not in data
+    assert "hint" not in data
+    assert [r.url.path for r in api.requests] == ["/api/v1/config"]
+
+
+async def test_config_without_a_filter_keeps_only_the_changed_fields() -> None:
+    """Unfiltered, only fields that differ from their default, with a hint to the full list."""
+    api = FakeApi({"GET config": (200, CONFIG)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_config", {}))
+    assert data["version"] == 12
+    assert data["applied_version"] == 11
+    assert data["mode"] == {"configured": "auto", "effective": "auto", "paused": False}
+    assert data["changed_only"] is True
+    assert data["total"] == 4
+    assert data["count"] == 2
+    assert data["fields"] == {
+        "control_comfort_c": {"value": 21.5, "source": "store", "default": 21.0},
+        "mqtt_password": {"value": "set", "source": "env", "default": None},
+    }
+    assert "group" in data["hint"]
+    assert "prefix" in data["hint"]
     assert [r.url.path for r in api.requests] == ["/api/v1/config"]
 
 

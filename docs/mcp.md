@@ -32,7 +32,7 @@ Always available:
 | `get_schedule_preview` | the time schedule's coming changes | `control/schedule/preview` |
 | `get_boost_away_features` | boost, away and every feature's state | `control/boost`, `control/away`, `control/features` |
 | `get_access` | the role this connection has | `auth/me` |
-| `get_config` | the effective configuration: value, source (env, file, store, preset, default) and default per field, the version and the applied version; filter by `group` or name `prefix` (the full list is large); secrets show as `set`/`unset` | `config` (`config/schema` for a group filter) |
+| `get_config` | the effective configuration: value, source (env, file, store, preset, default) and default per field, the version and the applied version; without a filter only the fields whose value differs from the default (`changed_only`, the `total` field count and a `hint`), with a `group` or a name `prefix` every field they match; secrets show as `set`/`unset` | `config` (`config/schema` for a group filter) |
 | `get_commands` | the command journal in a range (newest 50 by default, at most 200): kind, value, status, attempt, detail, without topic and payload | `commands` |
 | `get_runs` | compressor run statistics per day and in total: runs, short runs, median, longest, shortest off time | `insight/runs` |
 | `get_weather` | the outside temperature now, measured, filtered and forecast (thinned to 200 points), forecast error | `weather` |

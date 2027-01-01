@@ -10,6 +10,7 @@ const FIELD_VALUE_CODES = new Set([
   'trend_fast_not_below_slow',
   'floor_mild_above_cold',
   'floor_cold_not_below_mild',
+  'late_raise_not_below_stop',
 ]);
 const FIELD_VALUES = ['min', 'max'] as const;
 const FIELD_PARAMS = ['min_field', 'max_field'] as const;

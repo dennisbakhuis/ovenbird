@@ -141,6 +141,8 @@ export const settings: Record<keyof typeof en, string> = {
     'De laagste frequentie bij zacht weer mag niet boven die bij koud weer liggen ({max} {unit}).',
   check_floor_cold_not_below_mild:
     'Het minimum bij koud weer moet bij een lagere buitentemperatuur beginnen dan dat bij zacht weer ({max} {unit}).',
+  check_late_raise_not_below_stop:
+    'Met de late verhoging moet de marge onder de overschrijding blijven waarbij de pomp stopt ({max} {unit}).',
   check_upper_limit_needs_pro:
     'Een correctiegrens omhoog boven {max} K vraagt de pro-modus voor pompinstellingen (Instellingen → Pompbescherming). Zet de pro-modus aan, of verlaag de grens tot {max} K of minder voordat je de pro-modus uitzet.',
   check_ramp_below_envelope:

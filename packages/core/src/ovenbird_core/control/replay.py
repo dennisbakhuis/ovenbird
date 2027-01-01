@@ -84,6 +84,7 @@ STATE_TIME_FIELDS: Final = frozenset(
         "room_trend_at",
         "floor_since",
         "floor_window_at",
+        "floor_step_at",
     }
 )
 SERVICE_GAPS: Final = frozenset(
@@ -175,6 +176,8 @@ def state_from_flat(flat: Mapping[str, StateValue]) -> OvenbirdState:
             "power_on_wanted",
             "power_panel_off",
             "uncontrolled_resets",
+            "floor_flipped",
+            "floor_warm",
         ):
             values[item.name] = bool(raw)
         elif item.name in ("ramp_restarts", "schedule_met"):

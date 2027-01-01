@@ -136,6 +136,8 @@ export const settings = {
     'The lowest frequency in mild weather may not be above the one in cold weather ({max} {unit}).',
   check_floor_cold_not_below_mild:
     'The cold-weather minimum must start at a lower outside temperature than the mild-weather one ({max} {unit}).',
+  check_late_raise_not_below_stop:
+    'With the late raise, its margin must stay below the overshoot at which the pump stops ({max} {unit}).',
   check_upper_limit_needs_pro:
     'An upward correction limit above {max} K needs pro mode for pump settings (Settings → Pump protection). Switch pro mode on, or lower the limit to {max} K or less before switching pro mode off.',
   check_ramp_below_envelope:

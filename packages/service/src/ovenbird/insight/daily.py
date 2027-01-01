@@ -94,19 +94,17 @@ THERMOSTATIC_SQL: Final = """
 WITH {days}, r AS (
     SELECT bucket, minimum, maximum, last, LAG(last) OVER (ORDER BY bucket) AS prev
     FROM rollup WHERE step = ? AND signal_id = ? AND bucket >= ? AND bucket < ?
-), d AS (
-    SELECT bucket FROM rollup
-    WHERE step = ? AND signal_id = ? AND bucket >= ? AND bucket < ? AND maximum >= ?
+), s AS (
+    SELECT bucket FROM r
+    WHERE (prev < ? AND maximum >= ?) OR (prev >= ? AND minimum < ? AND last >= ?)
 )
 SELECT days.idx, COUNT(*)
-FROM days JOIN r ON r.bucket >= days.start AND r.bucket < days.stop
-WHERE (
-        (r.prev < ? AND r.maximum >= ?)
-        OR (r.prev >= ? AND r.minimum < ? AND r.last >= ?)
-    )
-    AND NOT EXISTS (
-        SELECT 1 FROM d WHERE d.bucket >= r.bucket - ? AND d.bucket <= r.bucket
-    )
+FROM s JOIN days ON s.bucket >= days.start AND s.bucket < days.stop
+WHERE NOT EXISTS (
+    SELECT 1 FROM rollup AS d
+    WHERE d.step = ? AND d.signal_id = ? AND d.bucket BETWEEN s.bucket - ? AND s.bucket
+        AND d.maximum >= ?
+)
 GROUP BY days.idx
 """
 
@@ -385,28 +383,9 @@ def _thermostatic(
     if compressor_id is None or defrost_id is None or not windows:
         return found
     cte, params = _days_cte(windows)
-    lookback = windows[0].start - SECONDS_PER_DAY
-    on = RUNNING_HZ
     rows = conn.execute(
         THERMOSTATIC_SQL.format(days=cte),
-        [
-            *params,
-            STEP,
-            compressor_id,
-            lookback,
-            windows[-1].end,
-            STEP,
-            defrost_id,
-            lookback - DEFROST_RESTART_S,
-            windows[-1].end,
-            FLAG_ON,
-            on,
-            on,
-            on,
-            on,
-            on,
-            DEFROST_RESTART_S,
-        ],
+        _thermostatic_params(params, windows, compressor_id, defrost_id),
     ).fetchall()
     for idx, count in rows:
         found[int(idx)] = int(count)
@@ -420,6 +399,30 @@ def _writes(conn: sqlite3.Connection, windows: Sequence[LocalDay]) -> list[int |
     cte, params = _days_cte(windows)
     counts = dict(conn.execute(WRITES_SQL.format(days=cte), params).fetchall())
     return [int(counts.get(idx, 0)) for idx in range(len(windows))]
+
+
+def _thermostatic_params(
+    days: Sequence[float], windows: Sequence[LocalDay], compressor_id: int, defrost_id: int
+) -> list[float]:
+    """Return the parameters of :data:`THERMOSTATIC_SQL` after the ``days`` CTE's ``days``.
+
+    The starts are filtered first (the edge rule of :func:`_transitions`, with a day of
+    lookback for the first minute's previous value); each then looks up a defrost minute
+    in the inclusive :data:`DEFROST_RESTART_S` before it on the rollup's primary key.
+
+    Parameters
+    ----------
+    days
+        Parameters of the ``days`` CTE.
+    windows
+        Local days to count in.
+    compressor_id, defrost_id
+        Signals to read.
+    """
+    on = RUNNING_HZ
+    lookback = windows[0].start - SECONDS_PER_DAY
+    starts = [STEP, compressor_id, lookback, windows[-1].end, on, on, on, on, on]
+    return [*days, *starts, STEP, defrost_id, DEFROST_RESTART_S, FLAG_ON]
 
 
 def _signal_ids(conn: sqlite3.Connection, names: Sequence[str]) -> dict[str, int]:

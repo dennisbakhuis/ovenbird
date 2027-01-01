@@ -17,6 +17,7 @@ from ovenbird_core.control import (
     OvenbirdState,
     Override,
     OverrideKind,
+    RestoredInput,
     StepResult,
     StoveConfig,
     carry_state,
@@ -56,6 +57,9 @@ def floor_at(
     room_warm: bool = False,
     paused: bool = False,
     cc: object = CC,
+    latched: bool = False,
+    step_at: float | None = None,
+    restored: bool = False,
 ) -> Floor:
     """Return the late floor ``age_s`` after the window started at ``T0``."""
     return late_floor(
@@ -69,6 +73,10 @@ def floor_at(
         room_warm=room_warm,
         paused=paused,
         keep=T0,
+        latched=latched,
+        step_at=step_at,
+        restored=restored,
+        undo_s=LATE.stages.ramp_dwell_s,
     )
 
 
@@ -110,9 +118,14 @@ def tick(
 
 
 def plant(
-    outlet: float, hz: int = 40, outside: float = 0.0, defrost: int = 0, valve: int = 0
+    outlet: float,
+    hz: int = 40,
+    outside: float = 0.0,
+    defrost: int = 0,
+    valve: int = 0,
+    room: float | None = 21.0,
 ) -> PlantView:
-    """Return a running plant at ``outlet`` with the room at its target."""
+    """Return a running plant at ``outlet`` with the room at ``room`` (its target by default)."""
     return PlantView(
         outside=outside,
         outlet=outlet,
@@ -120,8 +133,43 @@ def plant(
         compressor_hz=hz,
         defrost=defrost,
         valve=valve,
-        room=21.0,
+        room=room,
     )
+
+
+def released(setpoint: int = 37, **fields: object) -> OvenbirdState:
+    """Return a running state at ``setpoint`` at the end of the window (the release starts)."""
+    return running_state(
+        setpoint=setpoint,
+        run_for_s=WINDOW_END,
+        last_change_at=T0 - 10 * MINUTE,
+        floor_window_at=T0 - WINDOW_END,
+        **fields,
+    )
+
+
+def run_minutes(
+    config: OvenbirdConfig,
+    state: OvenbirdState,
+    views: list[PlantView],
+    restored: tuple[RestoredInput, ...] = (),
+    start: int = 0,
+) -> tuple[list[int], OvenbirdState]:
+    """Tick once a minute from minute ``start`` through ``views``; return setpoints and state."""
+    setpoints: list[int] = []
+    controller = OvenbirdController(config)
+    for minute, view in enumerate(views, start):
+        inputs = replace(synthetic_inputs(at(minute * MINUTE), view), restored=restored)
+        result = controller.step(state, inputs)
+        state = result.state
+        assert result.decision.setpoint is not None
+        setpoints.append(result.decision.setpoint)
+    return setpoints, state
+
+
+def writes(start: int, setpoints: list[int]) -> int:
+    """Return the number of setpoint changes in ``setpoints`` after ``start``."""
+    return sum(a != b for a, b in pairwise([start, *setpoints]))
 
 
 class TestTheRaise:
@@ -303,11 +351,13 @@ class TestTheRelease:
         assert floor.term.note.startswith("stepped release ended")
 
     def test_the_release_is_bounded(self) -> None:
-        """After ``release_max_s`` the floor is gone whatever the outlet."""
+        """After ``release_max_s`` the outlet guard is gone: the release ends in 1 K steps."""
         floor = floor_at(RELEASE_END, 38.0, reference=37)
-        assert floor.floor is None
-        assert floor.window_at is None
-        assert floor.term.note == "stepped release ended"
+        assert floor.floor == 36.0
+        done = floor_at(RELEASE_END + 10 * MINUTE, 38.0, reference=35, raw_sum=34.0)
+        assert done.floor is None
+        assert done.window_at is None
+        assert done.term.note == "stepped release ended: the calculated setpoint needs no floor"
 
     def test_no_release_without_a_release_time(self) -> None:
         """``release_max_s`` 0 ends the floor with the window, as the legacy floor does."""
@@ -439,7 +489,11 @@ class TestWithTheFloorStop:
     """The late raise and the floor stop together at the cold floor."""
 
     def test_a_release_step_at_the_floor_is_held_then_the_bound_stops_deliberately(self) -> None:
-        """At 35 Hz a release step that meets the stop rule is held; at the bound it goes."""
+        """At 35 Hz a release step that meets the stop rule is held; past the bound it goes.
+
+        Past the bound the floor-stop check measures the controller's own value (34 °C,
+        2 K below), so the first 1 K step is a deliberate stop rather than a hold.
+        """
         config = replace(LATE, cycling=replace(CC, floor_stop=FloorStopMode.ON))
         age = WINDOW_END + 5 * MINUTE
         state = running_state(
@@ -461,7 +515,7 @@ class TestWithTheFloorStop:
             floor_since=T0 - HOUR,
         )
         stopped = tick(config, plant(36.5, hz=35, outside=2.0), after)
-        assert stopped.decision.setpoint == 34
+        assert stopped.decision.setpoint == 35
         assert stopped.decision.binding == "deliberate_stop"
 
 
@@ -477,6 +531,12 @@ class TestDefaultsAndState:
         assert result.decision.setpoint == 35
         assert not set(LATE_KEYS) & set(result.decision.controller_state)
         assert "freq_regime" not in result.decision.controller_state
+
+    def test_the_late_margin_must_lie_below_the_stop_delta(self) -> None:
+        """With the late raise ``late_raise_at_k`` must stay below ``stop_delta_k``."""
+        with pytest.raises(ValueError, match="late_raise_at_k"):
+            CyclingConfig(raise_mode=CyclingRaise.LATE, stop_delta_k=1.75)
+        assert CyclingConfig(stop_delta_k=1.75).stop_delta_k == 1.75
 
     def test_the_flat_state_round_trips(self) -> None:
         """``state_from_flat`` restores the window start."""
@@ -498,3 +558,188 @@ class TestDefaultsAndState:
         carried = carry_state(state, LATE, LEGACY)
         assert carried.floor_window_at is None
         assert carried.freq_regime is None
+
+
+def flicker(minutes: int, outlet: float = 38.5) -> list[PlantView]:
+    """Return a plant whose room alternates 0.05 K above and below its target each minute."""
+    return [plant(outlet, room=21.05 if m % 2 == 0 else 20.95) for m in range(minutes)]
+
+
+class TestTheWarmLatch:
+    """A room hovering at its target does not flap the release; a raise does not undo a step."""
+
+    def test_a_room_flickering_at_its_target_does_not_flap(self) -> None:
+        """Warm once is warm for the rest of the release: 37 → 36 → 35 → 34, never back up."""
+        setpoints, state = run_minutes(LATE, released(), flicker(34))
+        assert all(b <= a for a, b in pairwise(setpoints))
+        assert writes(37, setpoints) == 3
+        assert setpoints[-1] == 34
+        assert state.floor_warm is False
+
+    def test_the_latch_is_state_and_recorded_only_while_set(self) -> None:
+        """The latch is kept in the state during the release and left out of the record without."""
+        warm = tick(LATE, plant(38.5, room=21.05), released())
+        assert warm.state.floor_warm is True
+        assert warm.decision.controller_state["floor_warm"] is True
+        assert state_from_flat(warm.state.as_flat()).floor_warm is True
+        cool = tick(LATE, plant(38.5, room=20.95), released())
+        assert cool.state.floor_warm is False
+        assert "floor_warm" not in cool.decision.controller_state
+
+    def test_a_latched_room_keeps_the_guard_off(self) -> None:
+        """With the latch set a room just below its target still gets 1 K steps, no guard."""
+        floor = floor_at(WINDOW_END + 5 * MINUTE, 38.0, reference=37, latched=True)
+        assert issued(floor, reference=37, candidate=34) == 36
+        assert floor.warm
+
+    def test_the_room_is_warm_only_beyond_its_sensor_step(self) -> None:
+        """0.05 K above the target on a 0.1 K sensor is no warm room: the guard holds."""
+        inputs = synthetic_inputs(at(0.0), plant(38.5, room=21.05))
+        assert inputs.room is not None
+        inputs = replace(inputs, room=replace(inputs.room, quantum_k=0.1))
+        result = OvenbirdController(LATE).step(released(), inputs)
+        assert result.decision.setpoint == 37
+        assert result.state.floor_warm is False
+
+    def test_a_raise_does_not_undo_a_step_within_the_ramp_dwell(self) -> None:
+        """A release step is not raised back before ``ramp_dwell_s`` has passed."""
+        now = WINDOW_END + 5 * MINUTE
+        recent = floor_at(
+            now, 37.0, reference=35, raw_sum=33.0, base=33.0, step_at=T0 + now - MINUTE
+        )
+        assert issued(recent, reference=35, candidate=33) == 35
+        assert recent.release
+        assert "no raise within 3 min of a step" in recent.term.note
+        dwell = LATE.stages.ramp_dwell_s
+        older = floor_at(now, 37.0, reference=35, raw_sum=33.0, base=33.0, step_at=T0 + now - dwell)
+        assert issued(older, reference=35, candidate=33) == 36
+
+    def test_a_held_raise_keeps_the_release(self) -> None:
+        """A raise held back at the calculated setpoint keeps the release for a later raise."""
+        now = WINDOW_END + 5 * MINUTE
+        held = floor_at(now, 36.0, reference=34, step_at=T0 + now - MINUTE)
+        assert held.release
+        assert held.cycling == 0.0
+        assert issued(held, reference=34, candidate=34) == 34
+
+    def test_the_controller_waits_before_raising_after_a_step(self) -> None:
+        """A step at 37.5 °C, then the outlet at 38 °C: the raise waits a ramp dwell."""
+        views = [plant(37.5, room=20.9)] + [plant(38.0, room=20.9)] * 5
+        setpoints, state = run_minutes(LATE, released(), views)
+        dwell = int(LATE.stages.ramp_dwell_s / MINUTE)
+        assert setpoints[:dwell] == [36] * dwell
+        assert setpoints[dwell] == 37
+        assert state.floor_step_at == pytest.approx(T0)
+
+
+class TestBoundedFlipWindows:
+    """A compressor that follows a 4/5 °C toggle does not open a window on every flip."""
+
+    def toggle(self, config: OvenbirdConfig, minutes: int) -> tuple[list[int], list[float]]:
+        """Flip between the mild and the cold floor every two minutes; return setpoints, windows."""
+        state = running_state(setpoint=34, run_for_s=3 * HOUR)
+        controller = OvenbirdController(config)
+        setpoints: list[int] = []
+        starts: list[float] = []
+        for minute in range(minutes):
+            cold = (minute // 2) % 2 == 1
+            outlet, hz, outside = (36.5, 35, 4.0) if cold else (35.0, 20, 5.0)
+            view = plant(outlet, hz=hz, outside=outside)
+            result = controller.step(state, synthetic_inputs(at(minute * MINUTE), view))
+            state = result.state
+            assert result.decision.setpoint is not None
+            setpoints.append(result.decision.setpoint)
+            window = state.floor_window_at
+            if window is not None and (not starts or starts[-1] != window):
+                starts.append(window)
+        return setpoints, starts
+
+    def test_alternating_flips_open_one_window_per_run(self) -> None:
+        """Only the run's first flip opens a window: writes stop once its release is over."""
+        setpoints, starts = self.toggle(LATE, 180)
+        assert starts == [pytest.approx(T0 + 2 * MINUTE)]
+        assert writes(34, setpoints) <= 8
+        after = int((2 * MINUTE + RELEASE_END) / MINUTE) + 1
+        assert writes(setpoints[after], setpoints[after:]) == 0
+
+    def test_a_flip_inside_the_window_keeps_it(self) -> None:
+        """A flip while a window runs does not restart it."""
+        state = running_state(
+            freq_regime=FrequencyRegime.MILD_FLOOR,
+            floor_since=T0 - HOUR,
+            floor_window_at=T0 - 10 * MINUTE,
+        )
+        cold = tick(LATE, plant(35.5, hz=35, outside=4.0), state)
+        assert cold.state.freq_regime is FrequencyRegime.COLD_FLOOR
+        assert cold.state.floor_window_at == pytest.approx(T0 - 10 * MINUTE)
+
+    def test_a_second_flip_in_the_run_opens_none(self) -> None:
+        """After the run's flip window a later flip keeps the window as it is."""
+        state = running_state(freq_regime=FrequencyRegime.MILD_FLOOR, floor_since=T0 - HOUR)
+        first = tick(LATE, plant(35.5, hz=35, outside=4.0), state)
+        assert first.state.floor_window_at == pytest.approx(T0)
+        assert first.state.floor_flipped is True
+        assert first.decision.controller_state["floor_flipped"] is True
+        later = replace(first.state, freq_regime=FrequencyRegime.MILD_FLOOR, floor_window_at=None)
+        second = tick(LATE, plant(35.5, hz=35, outside=4.0), later, HOUR)
+        assert second.state.floor_window_at is None
+        assert second.state.floor_flipped is True
+
+    def test_a_new_run_may_flip_again(self) -> None:
+        """A stop forgets the run's flip; the next run has one of its own."""
+        state = running_state(
+            freq_regime=FrequencyRegime.MILD_FLOOR, floor_since=T0 - HOUR, floor_flipped=True
+        )
+        stopped = tick(LATE, plant(30.0, hz=0, outside=4.0), state)
+        assert stopped.state.floor_flipped is False
+        assert "floor_flipped" not in stopped.decision.controller_state
+
+
+class TestTheStepsReachTheBound:
+    """The release steps with a wide deadband and keeps stepping past its time bound."""
+
+    def test_a_wide_deadband_still_steps(self) -> None:
+        """A deadband above 1 K does not hold the 1 K release step."""
+        config = replace(LATE, stages=replace(LATE.stages, deadband_k=1.5))
+        views = [plant(36.0 - 0.1 * m) for m in range(34)]
+        setpoints, _ = run_minutes(config, released(), views)
+        dwell = int(LATE.stages.ramp_dwell_s / MINUTE)
+        assert setpoints[0] == 36
+        assert setpoints[dwell] == 35
+        assert all(a - b <= 1 for a, b in pairwise([37, *setpoints]))
+
+    def test_past_the_bound_the_release_keeps_stepping(self) -> None:
+        """Without a room value the guard holds to the bound; then 1 K per ramp dwell, no cliff."""
+        views = [plant(38.5, room=None) for _ in range(45)]
+        setpoints, state = run_minutes(LATE, released(), views)
+        bound = int(CC.release_max_s / MINUTE)
+        dwell = int(LATE.stages.ramp_dwell_s / MINUTE)
+        assert setpoints[: bound - 1] == [37] * (bound - 1)
+        assert all(a - b <= 1 for a, b in pairwise([37, *setpoints]))
+        assert setpoints[bound] == 36
+        assert setpoints[bound + dwell] == 35
+        assert state.floor_window_at is None
+
+    def test_the_step_past_the_bound_has_no_guard_and_no_raise(self) -> None:
+        """Past the bound the floor is the 1 K step whatever the outlet and the room."""
+        floor = floor_at(RELEASE_END, 38.0, reference=37)
+        assert floor.release
+        assert floor.overdue
+        assert issued(floor, reference=37, candidate=34) == 36
+        assert "past its" in floor.term.note
+        rising = floor_at(RELEASE_END + MINUTE, 38.0, reference=35, raw_sum=33.0, base=33.0)
+        assert issued(rising, reference=35, candidate=33) == 34
+
+
+class TestRestoredInputs:
+    """While restart memory holds the inputs nothing is written, so the release holds."""
+
+    def test_no_release_step_while_inputs_are_restored(self) -> None:
+        """The release holds while inputs are restored and steps 1 K once they are live."""
+        restored = (RestoredInput("main/Heating_Mode", 30.0),)
+        views = [plant(36.0) for _ in range(8)]
+        held, state = run_minutes(LATE, released(), views, restored=restored)
+        assert held == [37] * 8
+        assert state.floor_step_at is None
+        live, _ = run_minutes(LATE, state, [plant(36.0)], start=8)
+        assert live == [36]

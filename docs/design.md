@@ -201,20 +201,32 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   never more than `max_raise_k` above the unconstrained value. A flip from the mild to the
   cold frequency floor while the compressor runs (the pump's outside reading falling from
   5 to 4 °C steps the frequency from about 20 to 35 Hz and overshoots the outlet) opens a
-  new window. After the window the setpoint comes down at most 1 K per `ramp_dwell_s`
-  (the stage-5 dwell is that short while the release holds the setpoint up) and, while
-  the room is not above its target, not below `outlet − stop_delta_k + margin_k`, and an
-  outlet more than `late_raise_at_k` above the setpoint still raises it as in the window
-  (a cool room still needs the run at the cold floor); the release ends for good once the calculated setpoint needs no floor, after
-  `release_max_s` (30 min), or at a wood-stove episode or its tail or the summer switch.
+  new window, once per run: a compressor that follows a 4/5 °C toggle would otherwise get
+  a window at every flip and a write at every other. After the window the setpoint comes
+  down at most 1 K per `ramp_dwell_s` (the stage-5 dwell is that short while the release
+  holds the setpoint up, and the step has no deadband). For `release_max_s` (30 min) it
+  does not go below `outlet − stop_delta_k + margin_k` unless the room has been above its
+  target, by more than one sensor step, during this release: that latches for the rest of
+  it, so a room hovering at its target cannot switch the guard on and off at every tick.
+  With the room not warm an outlet more than `late_raise_at_k` above the setpoint still
+  raises it as in the window (a cool room still needs the run at the cold floor), but not
+  within `ramp_dwell_s` of a release step. Past `release_max_s` the steps go on without
+  the guard and without a raise, so the rest takes at most the raise's size times
+  `ramp_dwell_s` instead of one drop; the release ends once its next step reaches the
+  calculated setpoint (the last kelvin is the controller's own), or at a wood-stove
+  episode or its tail or the summer switch. While restart memory supplies inputs (the
+  service writes nothing) the release holds the setpoint, so the first real write is at
+  most one step.
   Defrost, DHW, a manual setpoint and the safety clamp act as with the legacy floor: no
   floor in a defrost or DHW run, the manual value and the safety bounds win. The binding
   stays `cycling_floor`; the term's note says what the mode did ("late raise: outlet
   36 ≥ sp 34 + 1.75 → keep ≥ 34.50 °C", "stepped release 37 → 36 °C"), the record carries
-  `cycling_phase` (`window`, `release` or `null`) and the state `floor_window_at`, only with
-  `late`. With the floor stop on as well, a release step
-  that would stop the compressor at a floor is held (`floor_hold`), and the drop at the
-  release's end is a deliberate stop.
+  `cycling_phase` (`window`, `release` or `null`) and the state `floor_window_at`,
+  `floor_flipped`, `floor_warm` and `floor_step_at`, only with `late` and only while set.
+  With the floor stop on as well, a release step that would stop the compressor at a
+  floor is held (`floor_hold`); past `release_max_s` the check measures the controller's
+  own value, so a step is a deliberate stop when that lies `floor_stop_k` below the
+  setpoint. With `late`, `late_raise_at_k` must lie below `stop_delta_k`.
 - Floor stop (opt-in, `control_cycling_floor_stop` `off|shadow|on`, off by default): a
   Panasonic unit cannot modulate below its minimum compressor frequency, and that floor
   follows the pump's own integer outside reading (a T-CAP unit: about 20 Hz at 5 °C and
