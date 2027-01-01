@@ -85,6 +85,7 @@ TIME_FIELDS: Final = frozenset(
         "house_target_at",
         "room_trend_at",
         "floor_since",
+        "floor_window_at",
     }
 )
 POWER_FIELDS: Final = frozenset(
@@ -124,6 +125,7 @@ OPTIONAL_FIELDS: Final = (
             "room_trend_at",
             "freq_regime",
             "floor_since",
+            "floor_window_at",
         }
     )
     | POWER_FIELDS

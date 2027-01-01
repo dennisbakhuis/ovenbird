@@ -287,11 +287,14 @@ def hard_constraints(
     floor: float | None,
     reference: int | None,
     bounds: SafetyBounds,
+    *,
+    headroom: bool = True,
 ) -> tuple[int, str | None, tuple[int, int] | None]:
     """Apply the cycling floor and the integer safety clamp to the stage-5 candidate.
 
     A decrease inside the minimum-run window must also keep ``decrease_headroom_k``
-    above the floor, so outlet jitter cannot flip the setpoint.
+    above the floor, so outlet jitter cannot flip the setpoint; the late raise's
+    stepped release (``headroom`` false) is a floor for its 1 K steps and has none.
 
     Parameters
     ----------
@@ -305,6 +308,8 @@ def hard_constraints(
         Setpoint currently in force, in °C, if known.
     bounds
         Safety envelope at the current outside temperature.
+    headroom
+        A decrease keeps ``decrease_headroom_k`` above the floor (not in the release).
 
     Returns
     -------
@@ -317,7 +322,8 @@ def hard_constraints(
         cc = cfg.cycling
         floor_int = math.ceil(floor - EPSILON)
         decrease_floor = math.ceil(floor + cc.decrease_headroom_k - EPSILON)
-        if reference is not None and final < reference and final < decrease_floor:
+        decrease = reference is not None and final < reference and final < decrease_floor
+        if headroom and decrease and reference is not None:
             final, binding = min(reference, decrease_floor), "cycling_floor"
         if final < floor_int:
             final, binding = floor_int, "cycling_floor"

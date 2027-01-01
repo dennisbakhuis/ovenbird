@@ -2,6 +2,7 @@
 
 from ovenbird_core.control.config import (
     CyclingConfig,
+    CyclingRaise,
     FloorStopMode,
     ForecastLeadConfig,
     HouseCurveConfig,
@@ -109,6 +110,7 @@ __all__ = [
     "CurveOutside",
     "CurvePoint",
     "CyclingConfig",
+    "CyclingRaise",
     "DecisionRecord",
     "EmitterType",
     "FloorStopMode",

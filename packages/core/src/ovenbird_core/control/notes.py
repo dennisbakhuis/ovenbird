@@ -443,6 +443,8 @@ class NoteInputs:
     floor_stop
         The floor-stop clause (a decrease that stops the compressor at a frequency
         floor, held or deliberate), ``None`` without one.
+    floor_release
+        The cycling floor is the late raise's stepped release after the window.
     """
 
     curve_sp: float
@@ -480,6 +482,7 @@ class NoteInputs:
     reset_from_k: float | None = None
     house_outside_c: float | None = None
     floor_stop: str | None = None
+    floor_release: bool = False
 
 
 def decision_note(note: NoteInputs) -> str:
@@ -583,15 +586,28 @@ def _ramp_parts(note: NoteInputs) -> list[str]:
 
 
 def _floor_parts(note: NoteInputs) -> list[str]:
-    """Return what the cycling floor or the min-run window did to the setpoint."""
+    """Return what the cycling floor or the min-run window did to the setpoint.
+
+    Parameters
+    ----------
+    note
+        The decision's note inputs.
+    """
     if note.floor_c is None:
         return []
     if note.binding == "cycling_floor":
+        if note.floor_release and note.reference is not None:
+            if note.final < note.reference:
+                return [f"stepped release {note.reference} → {note.final} °C"]
+            if note.final > note.reference:
+                return [f"stepped release raises to {note.final} °C"]
+            return [f"stepped release holds {note.final} °C"]
         if note.reference is not None and note.final <= note.reference:
             return [f"cycling floor {note.floor_c:.1f} °C limits the decrease"]
         return [f"cycling floor raises to {note.final} °C"]
     if note.cycling_lift_k > 0.0:
-        return [f"min-run window lifts the target to {note.floor_c:.1f} °C"]
+        what = "stepped release" if note.floor_release else "min-run window"
+        return [f"{what} lifts the target to {note.floor_c:.1f} °C"]
     return []
 
 

@@ -309,6 +309,13 @@
       "stored": null,
       "value": 1.5
     },
+    "control_cycling_late_raise_at_k": {
+      "default": 1.75,
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": 1.75
+    },
     "control_cycling_margin_k": {
       "default": 0.5,
       "locked": true,
@@ -327,6 +334,20 @@
       "default": 1800.0,
       "locked": false,
       "source": "preset",
+      "stored": null,
+      "value": 1800.0
+    },
+    "control_cycling_raise": {
+      "default": "legacy",
+      "locked": false,
+      "source": "default",
+      "stored": null,
+      "value": "legacy"
+    },
+    "control_cycling_release_max_s": {
+      "default": 1800.0,
+      "locked": false,
+      "source": "default",
       "stored": null,
       "value": 1800.0
     },
