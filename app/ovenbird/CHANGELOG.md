@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.1 - 2027-01-01
 
 - New, off by default: raise late, release in steps. After a start or a defrost the minimum-run protection lifts the water later and brings it back down one degree at a time, so the pump slows down by itself instead of stopping when the protection ends. A room hovering at its target does not make it go up and down, and a toggling outside reading does not keep the protection on.
 - New: the daily insight separates the compressor starts after a defrost from the others (Energy, wear), and the MCP server has read tools for the configuration, the command journal, run statistics, weather and shadow divergence.
