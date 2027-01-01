@@ -63,6 +63,13 @@ describe('issueText', () => {
         english,
       ),
     ).toContain('(5 °C)');
+    expect(
+      issueText(
+        { code: 'late_raise_not_below_stop', message: 'x', params: { max: 1.75 } },
+        sch.fields['control_cycling_late_raise_at_k'],
+        english,
+      ),
+    ).toContain('(1.75 K)');
   });
 
   it('shows a whole-configuration issue without a field', () => {

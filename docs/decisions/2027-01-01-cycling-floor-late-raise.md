@@ -29,21 +29,32 @@ reading falls from 5 to 4 °C during a run, its lowest frequency steps from abou
    control tick into the stop rule's three minutes. A raise goes to at least
    `outlet − stop_delta_k + margin_k` in one write, within `max_raise_k` of the controller's
    value, so it does not chase every 0.25 K step.
-2. **Release in steps.** After the window, for at most `release_max_s` (30 min), the
-   setpoint comes down at most 1 K per `ramp_dwell_s`; while the room is not above its
-   target it does not go below `outlet − stop_delta_k + margin_k`, and an outlet more than
-   `late_raise_at_k` above the setpoint still raises it as in the window. The release ends
-   for good once the calculated setpoint needs no floor, at its time bound, and at a
-   wood-stove episode or its tail or the summer switch.
-3. **Flip window.** A flip from the mild to the cold frequency floor while the compressor
-   runs opens a new window. The window start is persisted (`floor_window_at`) and kept
-   across a restart.
+2. **Release in steps.** After the window the setpoint comes down at most 1 K per
+   `ramp_dwell_s`; the step has no deadband (a deadband above 1 K would hold every step).
+   For `release_max_s` (30 min) it does not go below `outlet − stop_delta_k + margin_k`
+   unless the room is warm, and an outlet more than `late_raise_at_k` above the setpoint
+   still raises it as in the window, but not within `ramp_dwell_s` of a release step.
+   "Warm" is the room above its target by more than one sensor step, and it latches for
+   the rest of the release (`floor_warm`), so a room at its target cannot switch the
+   guard on and off at every tick. Past `release_max_s` the steps go on without the guard
+   and without a raise, so the rest of the release takes at most the raise's size times
+   `ramp_dwell_s` rather than one drop. The release ends for good once its next step
+   reaches the calculated setpoint (the last kelvin is the controller's own, with its
+   dwell and deadband), and at a wood-stove episode or its tail or the summer switch;
+   while restart memory supplies inputs (nothing is written) it holds the setpoint.
+3. **Flip window.** The run's first flip from the mild to the cold frequency floor while
+   the compressor runs opens a new window; later flips of the same run open none
+   (`floor_flipped`). The window start (`floor_window_at`), the flip mark, the warm latch
+   and the last release step (`floor_step_at`) are persisted and kept across a restart.
+4. **Consistent margins.** With `late`, `late_raise_at_k` must lie below `stop_delta_k`
+   (`late_raise_not_below_stop`); the legacy floor does not use it and has no such check.
 
 Defrost, DHW, manual setpoints and the safety clamp act as before. The binding stays
 `cycling_floor`; notes name the step ("late raise: outlet 36 ≥ sp 34 + 1.75 → keep ≥
 34.50 °C", "stepped release 37 → 36 °C"). With the floor stop on as well, a release step
-that would stop the compressor at a floor is held, and the drop at the bound is a
-deliberate stop. The rollout is a live trial: switch it on, compare starts, the room band
+that would stop the compressor at a floor is held; past the bound the check measures the
+controller's own value, so a step is a deliberate stop when that lies `floor_stop_k`
+below the setpoint. The rollout is a live trial: switch it on, compare starts, the room band
 and writes per day against the legacy days at similar weather.
 
 ## Evidence
@@ -74,4 +85,15 @@ most 10 % more writes.
   setpoint after each raise, at the edge of the pump's frequency cut, and the next 0.25 K
   step would trigger again.
 - **A release without a time bound.** It would turn the minimum-run window into a
-  permanent floor.
+  permanent floor. The bound ends the outlet guard; the steps after it are bounded by the
+  raise's size.
+- **Ending the release at its bound in one drop.** With no room value, an untrusted one
+  or a room not above its target and the outlet high, the guard holds to the bound, and
+  one drop of up to `max_raise_k` there is the cliff the release exists to avoid.
+- **The raw room error for "warm".** A room alternating 0.05 K around its target switched
+  the guard at every tick: a step down, a raise at once (the floor bypasses the dwell),
+  16 writes in one release in a test. The sensor-step deadband and the latch remove it.
+- **A new window at every flip.** A compressor that follows a toggling 4/5 °C reading
+  (20 ↔ 35 Hz every few minutes) would never leave the window: 46 windows and 23 writes
+  in three hours in a test, against 4 writes with one flip window per run. A bound by
+  window age instead still let a window open every 30 min once the release ended early.

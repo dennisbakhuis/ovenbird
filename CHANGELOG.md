@@ -16,10 +16,17 @@ All notable changes to this project are documented here. The format follows
   `late` the floor is `outlet − control_cycling_late_raise_at_k` (1.75 K), a raise goes back
   into the pump's hold band in one write, a flip from the mild to the cold frequency floor
   during a run opens a new window, and after the window the setpoint comes down at most
-  1 K per `ramp_dwell_s` for at most `control_cycling_release_max_s` (30 min), not below the
-  outlet's stop margin while the room is not above its target. Notes say what it did, e.g.
-  "late raise: outlet 36 ≥ sp 34 + 1.75 → keep ≥ 34.50 °C" or "stepped release 37 → 36 °C";
-  a decision records `cycling_phase` and the state `floor_window_at`, only in `late` mode.
+  1 K per `ramp_dwell_s`, without a deadband. For `control_cycling_release_max_s` (30 min)
+  it stays above the outlet's stop margin unless the room has been above its target (by
+  more than one sensor step) during the release, which latches for the rest of it; a raise
+  in the release does not undo a step within `ramp_dwell_s`. Past that bound the steps go
+  on without the margin, so the release never drops more than 1 K at once. Only the run's
+  first flip to the cold floor opens a window, and while restart memory supplies the inputs
+  the release holds. Notes say what it did, e.g. "late raise: outlet 36 ≥ sp 34 + 1.75 →
+  keep ≥ 34.50 °C" or "stepped release 37 → 36 °C"; a decision records `cycling_phase` and
+  the state `floor_window_at`, `floor_flipped`, `floor_warm` and `floor_step_at`, only in
+  `late` mode and only while set. With `late`, `control_cycling_late_raise_at_k` must lie
+  below `control_cycling_stop_delta_k` (validation code `late_raise_not_below_stop`).
 - **Simulator: the pump's frequency hold band** (`band_hold_k`, off by default): hold up to
   +1.5 K, fall from there and faster from +2 K, on the 0.25 K outlet reading.
 - `insight/daily` has `thermostatic_starts`: the compressor starts that do not follow a
@@ -27,8 +34,9 @@ All notable changes to this project are documented here. The format follows
   defrost restart). `compressor_starts` is unchanged. Computed from the 1 min rollups, `null`
   without defrost data; the `daily` table is unchanged. The Energy tab shows it under wear, and
   `get_energy_daily` carries it.
-- MCP read tools `get_config` (effective value, source and default; filter by group or
-  prefix), `get_commands`, `get_runs`, `get_weather` and `get_shadow_divergence`.
+- MCP read tools `get_config` (effective value, source and default; without a filter only
+  the fields that differ from their default, with a group or prefix every field they
+  match), `get_commands`, `get_runs`, `get_weather` and `get_shadow_divergence`.
 
 ### Fixed
 

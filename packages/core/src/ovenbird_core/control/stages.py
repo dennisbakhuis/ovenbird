@@ -87,6 +87,8 @@ def soften(
     defrost: bool,
     dhw: bool,
     manual: bool,
+    *,
+    release: bool = False,
 ) -> Stages:
     """Return the integer candidate after rounding hysteresis, deadband and dwell.
 
@@ -110,6 +112,9 @@ def soften(
         The heat pump is making domestic hot water.
     manual
         A manual setpoint is active, so nothing is softened.
+    release
+        The late raise's stepped release binds: its 1 K step has no deadband (a deadband
+        above 1 K would hold every step and drop all at once at the end).
     """
     rounded = round_half_up(pre_round)
     if reference is None or manual:
@@ -117,7 +122,7 @@ def soften(
     distance = abs(pre_round - reference)
     if distance <= 0.5 + stages.rounding_hysteresis_k:
         return Stages(reference, "rounding" if rounded != reference else None)
-    if distance < stages.deadband_k:
+    if distance < stages.deadband_k and not release:
         return Stages(reference, "deadband")
     if rounded < reference and (defrost or dhw):
         return Stages(reference, "defrost_hold" if defrost else "dhw_hold")

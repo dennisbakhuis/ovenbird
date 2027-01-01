@@ -715,9 +715,9 @@ class CyclingRaise(StrEnum):
     ``legacy`` (default): inside the minimum-run window the setpoint is kept at or above
     ``outlet - stop_delta_k + margin_k``, and when the window ends the floor falls away
     at once. ``late``: the floor raises only once the outlet reaches ``late_raise_at_k``
-    above the setpoint (the pump lowers its own frequency first), a floor-to-floor flip
-    of the compressor starts a new window, and after the window the setpoint comes
-    down in 1 K steps (see :func:`~ovenbird_core.control.terms.cycling_floor`).
+    above the setpoint (the pump lowers its own frequency first), the run's first
+    floor-to-floor flip of the compressor starts a new window, and after the window the
+    setpoint comes down in 1 K steps (see :func:`~ovenbird_core.control.terms.late_floor`).
     """
 
     LEGACY = "legacy"
@@ -747,12 +747,15 @@ class CyclingConfig:
 
     **Late raise** (``raise_mode`` ``late``, off by default): inside the window the
     setpoint is raised only when the outlet lies more than ``late_raise_at_k`` above it,
-    and then to at least ``outlet - stop_delta_k + margin_k``; a flip of the compressor
-    from the mild to the cold frequency floor while it runs starts a new window; after
-    the window the setpoint comes down at most 1 K per ``ramp_dwell_s`` and, while the
-    room is not above its target, not below ``outlet - stop_delta_k + margin_k`` (and
-    it is still raised as in the window), for at most ``release_max_s``. The settings
-    are described on the fields.
+    and then to at least ``outlet - stop_delta_k + margin_k``; the run's first flip of
+    the compressor from the mild to the cold frequency floor starts a new window; after
+    the window the setpoint comes down at most 1 K per ``ramp_dwell_s`` and, for
+    ``release_max_s`` and while the room has not been above its target in the release,
+    not below ``outlet - stop_delta_k + margin_k`` (and it is still raised as in the
+    window, but not within ``ramp_dwell_s`` of a step); past ``release_max_s`` the steps
+    go on without that guard until the calculated setpoint needs no floor. With the
+    late raise ``late_raise_at_k`` must lie below ``stop_delta_k``. The settings are
+    described on the fields.
     """
 
     enabled: bool = setting(True, doc="Protection against the pump's stop rule early in a run.")
@@ -829,7 +832,7 @@ class CyclingConfig:
         doc=(
             "How the cycling floor raises and releases the setpoint: ``legacy`` (default) "
             "or ``late`` (raise only near the stop rule, release in 1 K steps, a new "
-            "window on a flip to the cold frequency floor)."
+            "window on the run's first flip to the cold frequency floor)."
         ),
     )
     late_raise_at_k: float = setting(
@@ -848,8 +851,9 @@ class CyclingConfig:
         le=2 * _HOUR_S,
         unit="s",
         doc=(
-            "With the late raise, the longest stepped release after the minimum-run "
-            "window (0: none)."
+            "With the late raise, how long the stepped release after the minimum-run "
+            "window keeps the outlet guard; past it the release steps on 1 K per ramp "
+            "dwell (0: no release)."
         ),
     )
 
@@ -864,6 +868,10 @@ class CyclingConfig:
         _check(
             self.floor_cold_at_c < self.floor_mild_at_c,
             "the cold floor's outside reading must lie below the mild floor's",
+        )
+        _check(
+            not self.late or self.late_raise_at_k < self.stop_delta_k,
+            "with the late raise, late_raise_at_k must lie below stop_delta_k",
         )
 
     @property

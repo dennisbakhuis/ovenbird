@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 
 from ovenbird_core.control import (
+    CyclingRaise,
     OvenbirdConfig,
     envelope_violations,
 )
@@ -129,6 +130,20 @@ def limit_issues(settings: Settings) -> list[Issue]:
                 "floor_cold_not_below_mild",
                 "the cold floor's outside reading must lie below the mild floor's",
                 {"max": settings.control_cycling_floor_mild_at_c},
+            )
+        )
+    stop_delta = pick(
+        settings.control_cycling_stop_delta_k,
+        OvenbirdConfig.preset(settings.emitter).cycling.stop_delta_k,
+    )
+    late = settings.control_cycling_raise == CyclingRaise.LATE.value
+    if late and settings.control_cycling_late_raise_at_k >= stop_delta:
+        issues.append(
+            Issue(
+                "control_cycling_late_raise_at_k",
+                "late_raise_not_below_stop",
+                "with the late raise, its margin must lie below the pump's stop overshoot",
+                {"max": stop_delta},
             )
         )
     upper = settings.control_feedback_upper_limit_k

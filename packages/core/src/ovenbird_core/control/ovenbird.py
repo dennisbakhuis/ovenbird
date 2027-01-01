@@ -383,7 +383,13 @@ def carry_state(
     if not new.cycling.tracks_regime:
         carried = replace(carried, freq_regime=None, floor_since=None)
     if not new.cycling.late:
-        carried = replace(carried, floor_window_at=None)
+        carried = replace(
+            carried,
+            floor_window_at=None,
+            floor_flipped=False,
+            floor_warm=False,
+            floor_step_at=None,
+        )
     elif not old.cycling.late and carried.running is True:
         carried = replace(carried, floor_window_at=carried.run_started_at)
     return carried
@@ -636,6 +642,7 @@ class _Tick:
     issued_ts: float | None = None
     trend: RoomTrend | None = None
     frequency: float | None = None
+    restored: bool = False
 
     @property
     def control_room(self) -> RoomInput | None:
@@ -943,7 +950,7 @@ class OvenbirdController:
             outside_at = now
         summer = self._track_summer(state, observed, now)
         regime, floor_since = self._track_regime(state, observed, now)
-        window_at = self._track_window(state, observed, now, regime)
+        window_at, flipped = self._track_window(state, observed, now, regime)
         flow, flow_at = state.house_flow_lpm, state.house_flow_at
         if self.config.house_curve.mode is not HouseCurveMode.OFF:
             heating = (
@@ -979,6 +986,7 @@ class OvenbirdController:
             freq_regime=regime,
             floor_since=floor_since,
             floor_window_at=window_at,
+            floor_flipped=flipped,
         )
 
     def _track_regime(
@@ -1005,13 +1013,16 @@ class OvenbirdController:
         observed: _Observed,
         now: float,
         regime: FrequencyRegime | None,
-    ) -> float | None:
-        """Return when the late raise's minimum-run window started (``None``: no window).
+    ) -> tuple[float | None, bool]:
+        """Return when the late raise's minimum-run window started and whether a flip opened one.
 
-        A compressor start opens a window, and so does a flip from the mild to the cold
-        frequency floor while the compressor runs (the pump's outside reading fell to
-        the cold side and the frequency stepped up to the cold floor, which overshoots
-        the outlet); a stop ends it. ``None`` always with the late raise off.
+        A compressor start opens a window (``None``: no window), and so does the first
+        flip of the run from the mild to the cold frequency floor while the compressor
+        runs (the pump's outside reading fell to the cold side and the frequency stepped
+        up to the cold floor, which overshoots the outlet). Later flips of the same run
+        open none, so a compressor that follows a 4/5 °C toggle gets at most two windows
+        per run (its start and one flip); a stop ends the window and the run's flip.
+        ``None`` and ``False`` always with the late raise off.
 
         Parameters
         ----------
@@ -1025,15 +1036,16 @@ class OvenbirdController:
             The compressor's frequency regime after this tick's tracking.
         """
         if not self.config.cycling.late or observed.running is False:
-            return None
+            return None, False
         if observed.running is not True:
-            return state.floor_window_at
+            return state.floor_window_at, state.floor_flipped
         if state.running is False:
-            return now
+            return now, False
         flip = state.freq_regime is FrequencyRegime.MILD_FLOOR
-        if flip and regime is FrequencyRegime.COLD_FLOOR and state.running is True:
-            return now
-        return state.floor_window_at
+        flip = flip and regime is FrequencyRegime.COLD_FLOOR and state.running is True
+        if flip and not state.floor_flipped:
+            return now, True
+        return state.floor_window_at, state.floor_flipped
 
     def _restarts_hold(
         self, before: float, elapsed: float, restarts: int, observed: _Observed
@@ -1420,6 +1432,8 @@ class OvenbirdController:
                 room_lost_at=tick.room_lost_at,
                 integral_at_life_k=at_life,
                 floor_window_at=total.floor.window_at,
+                floor_warm=total.floor.warm,
+                floor_step_at=self._release_step(total.floor, setpoint, tick.now),
                 house_target_c=(
                     state.house_target_c if total.house is None else total.house.target_c
                 ),
@@ -1687,6 +1701,7 @@ class OvenbirdController:
             issued_ts=None if inputs.forecast is None else inputs.forecast.issued_ts,
             trend=trend,
             frequency=observed.frequency,
+            restored=bool(inputs.restored),
         )
 
     def _effective(
@@ -2033,8 +2048,9 @@ class OvenbirdController:
             base=base,
             raw_sum=raw_sum,
             reference=state.setpoint,
-            room_warm=feedback.error is not None and feedback.error < 0.0,
+            room_warm=feedback.e_int < 0.0,
             paused=stove.active or stove.blocked or stove.level_blocked or tick.summer,
+            restored=tick.restored,
         )
         terms.append(floor.term)
         pre_clamp = raw_sum + floor.cycling
@@ -2110,6 +2126,7 @@ class OvenbirdController:
             tick.defrost,
             tick.dhw,
             manual,
+            release=total.floor.release,
         )
         check = self._floor_check(state, tick, total, stages, reference, manual)
         held = None if check is None else check.apply(cfg.cycling.floor_stop)
@@ -2174,19 +2191,38 @@ class OvenbirdController:
         slope = None if trend is None or trend.frozen is not None else trend.slope_k_per_h
         stove = tick.stove
         paused = stove.active or stove.blocked or stove.level_blocked or tick.summer
+        pre_round = total.pre_round
+        if total.floor.overdue:
+            pre_round = total.bounds.clamp(total.pre_clamp - total.floor.cycling)
         return floor_stop(
             self.config.cycling,
             stages,
             regime=state.freq_regime,
             hz=tick.frequency,
             outlet=tick.outlet,
-            pre_round=total.pre_round,
+            pre_round=pre_round,
             reference=reference,
             manual=manual,
             room_k=None if feedback.error is None else -feedback.error,
             slope_k_per_h=slope,
             paused=paused,
         )
+
+    @staticmethod
+    def _release_step(floor: Floor, setpoint: _Setpoint, now: float) -> float | None:
+        """Return when the late raise's stepped release last lowered the setpoint.
+
+        Parameters
+        ----------
+        floor
+            The cycling floor of this tick.
+        setpoint
+            The issued setpoint of this tick.
+        now
+            Monotonic time of this tick, in s.
+        """
+        lowered = setpoint.reference is not None and setpoint.final < setpoint.reference
+        return now if floor.release and lowered else floor.step_at
 
     def _floor_survives(self, check: FloorStop, total: _Sum, reference: int | None) -> bool:
         """Whether the floor-stop verdict is still the outcome after the hard constraints.

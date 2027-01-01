@@ -236,6 +236,16 @@ class OvenbirdState:
         started (the compressor start, or a later flip from the mild to the cold
         frequency floor); ``None`` while the compressor is off, once the stepped
         release after the window has ended, and always with the late raise off.
+    floor_flipped
+        With the late raise: a flip to the cold frequency floor opened a window in the
+        current run (a run gets one such window); ``False`` while the compressor is off.
+    floor_warm
+        With the late raise: the room was above its target (beyond one sensor step)
+        during the current stepped release, which then steps without the outlet guard
+        for the rest of it; ``False`` outside a release.
+    floor_step_at
+        With the late raise: when the current stepped release last lowered the setpoint
+        (a release raise waits ``ramp_dwell_s`` after it); ``None`` outside a release.
     """
 
     setpoint: int | None = None
@@ -305,6 +315,9 @@ class OvenbirdState:
     freq_regime: FrequencyRegime | None = None
     floor_since: float | None = None
     floor_window_at: float | None = None
+    floor_flipped: bool = False
+    floor_warm: bool = False
+    floor_step_at: float | None = None
 
     @property
     def stove_active(self) -> bool:
@@ -350,8 +363,8 @@ class OvenbirdState:
         the house curve's live flow and target only while it tracks them, and the room
         trend's filters only while the trend term holds them, and the frequency regime
         (with ``at_floor_s``, the time at the floor up to this tick) only while the
-        floor-stop rule or the late raise tracks it, and the late raise's window start only
-        while it holds one,
+        floor-stop rule or the late raise tracks it, and the late raise's window start, flip mark,
+        warm latch and last release step only while it holds them,
         so a configuration without these features records exactly what it did before.
         """
         flat: dict[str, StateValue] = {
@@ -449,4 +462,10 @@ class OvenbirdState:
             }
         if self.floor_window_at is not None:
             flat["floor_window_at"] = self.floor_window_at
+        if self.floor_flipped:
+            flat["floor_flipped"] = self.floor_flipped
+        if self.floor_warm:
+            flat["floor_warm"] = self.floor_warm
+        if self.floor_step_at is not None:
+            flat["floor_step_at"] = self.floor_step_at
         return flat

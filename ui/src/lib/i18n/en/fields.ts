@@ -165,15 +165,15 @@ export const fields = {
     'How far the calculated setpoint must lie below the current one before a step down that stops the compressor goes through anyway.',
   'cfg.control_cycling_raise.label': 'Raise late, release in steps',
   'cfg.control_cycling_raise.help':
-    'How the minimum-run protection lifts the setpoint after a start or a defrost. Legacy lifts it as soon as the water runs more than 1.5 K above the setpoint, just where the pump would slow down by itself, so the compressor can stay fast for half an hour and then stop when the lift ends at once. Late lifts it only once the water runs more than the late margin above the setpoint, starts the protection again when the pump steps up to its cold-weather lowest frequency, and afterwards brings the setpoint down one degree at a time.',
+    'How the minimum-run protection lifts the setpoint after a start or a defrost. Legacy lifts it as soon as the water runs more than 1.5 K above the setpoint, just where the pump would slow down by itself, so the compressor can stay fast for half an hour and then stop when the lift ends at once. Late lifts it only once the water runs more than the late margin above the setpoint, starts the protection once more the first time in a run the pump steps up to its cold-weather lowest frequency, and afterwards brings the setpoint down one degree at a time.',
   'cfg.control_cycling_raise.opt.legacy': 'Legacy',
   'cfg.control_cycling_raise.opt.late': 'Late',
   'cfg.control_cycling_late_raise_at_k.label': 'Late margin',
   'cfg.control_cycling_late_raise_at_k.help':
     'With the late raise, how far the water may run above the setpoint before the protection lifts it. The pump slows down from about 1.5 K and stops from 2 K.',
-  'cfg.control_cycling_release_max_s.label': 'Longest stepped release',
+  'cfg.control_cycling_release_max_s.label': 'Stepped release, waiting for the water',
   'cfg.control_cycling_release_max_s.help':
-    'With the late raise, how long after the minimum run the setpoint still comes down one degree at a time instead of all at once. 0 ends the protection with the minimum run.',
+    'With the late raise, how long after the minimum run each one-degree step waits until the water has come down with it. After that the steps go on without waiting, still one degree at a time. 0 ends the protection with the minimum run.',
   'cfg.control_cycling_floor_mild_hz.label': 'Lowest frequency, mild weather',
   'cfg.control_cycling_floor_mild_hz.help':
     'A compressor frequency at or below this counts as the pump’s lowest one in mild weather.',
