@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { pinCycleMinute } from './clock';
 import { settled } from './settle';
 import { join } from 'node:path';
 import {
@@ -18,14 +19,17 @@ const HEADERS = { 'Content-Type': 'application/json', 'X-Ovenbird-Request': '1' 
 const INPUT_TOPIC = 'garden/temp';
 const INPUT_SIGNAL = 'garden_temperature';
 const INPUT_NAME = 'Garden temperature';
+const NORMAL_MINUTE = 130;
 
 let tags = 0;
 
 /**
  * Give the browser its own mock broker (the mock keeps it per scenario cookie), with the given
- * scenario options on top.
+ * scenario options on top, at a normal minute of the mock's decision cycle (a refusal there has no
+ * curve term, so no outside sensor).
  */
 async function scenario(context: BrowserContext, baseURL?: string, value = ''): Promise<void> {
+  await pinCycleMinute(context, baseURL, NORMAL_MINUTE);
   tags += 1;
   const tag = `tag:i${tags}${Math.random().toString(36).slice(2, 8)}`;
   await context.addCookies([
