@@ -210,7 +210,7 @@ const PHONE_BUDGET: Record<string, number> = {
   'advanced-data': 3700,
   'advanced-shadow': 2700,
   'advanced-access-api': 8100,
-  'advanced-access-mcp': 3500,
+  'advanced-access-mcp': 3700,
 };
 const DEFAULT_PHONE_BUDGET = 2500;
 

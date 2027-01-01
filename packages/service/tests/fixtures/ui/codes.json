@@ -454,6 +454,7 @@
     "trend_fast_not_below_slow",
     "floor_mild_above_cold",
     "floor_cold_not_below_mild",
+    "late_raise_not_below_stop",
     "ramp_below_envelope",
     "fixed_range",
     "location_pair",

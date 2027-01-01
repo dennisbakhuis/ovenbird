@@ -10,6 +10,10 @@ MAX_POINTS: Final = 200
 MAX_SCHEDULE_CHANGES: Final = 40
 MAX_PERIODS: Final = 40
 MAX_ALARM_EVENTS: Final = 100
+CONFIG_HINT: Final = (
+    "only the fields whose value differs from the default; pass group (e.g. control) or "
+    "prefix (e.g. control_cycling_) for every field they match"
+)
 STATUS_TEMPERATURES: Final = {
     "outside": "main/Outside_Temp",
     "water_outlet": "main/Main_Outlet_Temp",
@@ -33,6 +37,7 @@ DAY_KEYS: Final = (
     "heat_kwh",
     "cop",
     "compressor_starts",
+    "thermostatic_starts",
     "defrosts",
     "outside_mean_c",
     "room_mean_c",
@@ -59,6 +64,45 @@ PERIOD_KEYS: Final = (
     "pv_kwh",
     "hp_pv_share",
 )
+MAX_COMMANDS: Final = 200
+MAX_EPISODES: Final = 20
+MAX_DETAIL_CHARS: Final = 200
+COMMAND_KEYS: Final = ("at", "kind", "value", "status", "attempt")
+RUN_KEYS: Final = (
+    "runs",
+    "censored",
+    "short_runs",
+    "short_share",
+    "median_min",
+    "mean_min",
+    "longest_min",
+    "min_off_min",
+)
+DIVERGENCE_KEYS: Final = (
+    "minutes",
+    "compared_minutes",
+    "coverage",
+    "mean_abs_k",
+    "max_abs_k",
+    "bias_k",
+    "hours_over",
+    "episodes",
+    "longest_episode_min",
+)
+EPISODE_KEYS: Final = (
+    "start",
+    "end",
+    "minutes",
+    "max_abs_k",
+    "max_diff_k",
+    "ovenbird_c",
+    "pump_c",
+    "reason",
+    "mode",
+    "writer",
+    "ended_by",
+)
+WEATHER_SERIES: Final = ("measured", "filtered", "forecast", "curve_outlook")
 CHANGE_KEYS: Final = ("at", "local", "slot", "action", "target_c", "value", "conditional")
 
 
@@ -350,3 +394,133 @@ def house_curve(reply: Mapping[str, Any]) -> dict[str, Any]:
 def action_result(reply: Mapping[str, Any], state: Mapping[str, Any] | None) -> dict[str, Any]:
     """Build the answer of an action: the stored request and the resulting state."""
     return {"ok": True, "request": reply.get("request"), "state": state}
+
+
+def config(
+    reply: Mapping[str, Any],
+    groups: Mapping[str, str] | None = None,
+    *,
+    group: str | None = None,
+    prefix: str | None = None,
+) -> dict[str, Any]:
+    """Build the configuration answer: effective value, source and default per field.
+
+    Without ``group`` and ``prefix`` only the fields whose value differs from the default
+    are kept (the full list is large), with ``changed_only``, the ``total`` field count
+    and a ``hint`` that a filter gives every field.
+
+    Parameters
+    ----------
+    reply
+        The ``config`` reply.
+    groups
+        Group of each field name, from ``config/schema``; needed for ``group``.
+    group
+        Keep only the fields of this group.
+    prefix
+        Keep only the fields whose name starts with this text.
+
+    Returns
+    -------
+    dict
+        Versions, mode and the chosen fields; ``default`` only where it differs from ``value``.
+    """
+    changed_only = not group and not prefix
+    items = reply.get("fields") or {}
+    fields: dict[str, Any] = {}
+    for name, item in sorted(items.items()):
+        if prefix and not name.startswith(prefix):
+            continue
+        if group and (groups or {}).get(name) != group:
+            continue
+        changed = item.get("default") != item.get("value")
+        if changed_only and not changed:
+            continue
+        entry: dict[str, Any] = {"value": item.get("value"), "source": item.get("source")}
+        if changed:
+            entry["default"] = item.get("default")
+        fields[name] = entry
+    body: dict[str, Any] = {
+        "version": reply.get("version"),
+        "applied_version": reply.get("applied_version"),
+        "updated_at": reply.get("updated_at"),
+        "mode": reply.get("mode"),
+        "count": len(fields),
+        "fields": fields,
+    }
+    if changed_only:
+        body |= {"changed_only": True, "total": len(items), "hint": CONFIG_HINT}
+    if group and not fields:
+        body["groups"] = sorted(set((groups or {}).values()))
+    return body
+
+
+def commands(reply: Mapping[str, Any]) -> dict[str, Any]:
+    """Build the command journal answer: compact entries without topic and payload."""
+    entries = [
+        {**pick(item, COMMAND_KEYS), "detail": cap_text(item.get("detail"), MAX_DETAIL_CHARS)}
+        for item in (reply.get("commands") or [])[-MAX_COMMANDS:]
+    ]
+    return {
+        "from": reply.get("from"),
+        "to": reply.get("to"),
+        "count": len(entries),
+        "commands": entries,
+    }
+
+
+def runs(reply: Mapping[str, Any]) -> dict[str, Any]:
+    """Build the run statistics answer: the total and each day without histograms."""
+    return {
+        "timezone": reply.get("timezone"),
+        "short_run_min": reply.get("short_run_min"),
+        "total": pick(reply.get("total"), RUN_KEYS),
+        "days": [
+            {**pick(item, ("date", "partial")), **pick(item, RUN_KEYS)}
+            for item in reply.get("days") or []
+        ],
+    }
+
+
+def weather(reply: Mapping[str, Any]) -> dict[str, Any]:
+    """Build the weather answer: now, error statistics and thinned series.
+
+    The past forecast is left out; a disabled forecast gives the service's short answer.
+    """
+    if not reply.get("enabled"):
+        return pick(reply, ("enabled", "provider", "reason", "location"))
+    body = pick(
+        reply, ("enabled", "provider", "issued", "age", "stale", "location", "now", "error")
+    )
+    for name in WEATHER_SERIES:
+        series = reply.get(name) or {}
+        points = series.get("points") or []
+        entry: dict[str, Any] = {"step": series.get("step"), "points": thin(points, MAX_POINTS)}
+        if len(points) > MAX_POINTS:
+            entry["downsampled_from"] = len(points)
+        body[name] = entry
+    return body
+
+
+def shadow_divergence(reply: Mapping[str, Any]) -> dict[str, Any]:
+    """Build the divergence answer: summary, per-day figures and the newest episodes.
+
+    The per-minute series is left out.
+    """
+    episodes = reply.get("episodes") or []
+    return {
+        "from": reply.get("from"),
+        "to": reply.get("to"),
+        "step_s": reply.get("step"),
+        "threshold_k": reply.get("threshold_k"),
+        "summary": pick(reply.get("summary"), DIVERGENCE_KEYS),
+        "days": [
+            {"date": item.get("date"), **pick(item, DIVERGENCE_KEYS)}
+            for item in reply.get("days") or []
+        ],
+        "episodes_total": reply.get("episodes_total"),
+        "episodes": [
+            {**pick(item, EPISODE_KEYS), "explained": bool(item.get("explained"))}
+            for item in episodes[-MAX_EPISODES:]
+        ],
+    }

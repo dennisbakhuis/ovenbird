@@ -167,6 +167,17 @@ export const fields: Record<keyof typeof en, string> = {
   'cfg.control_cycling_floor_stop_k.label': 'Stopafstand op de laagste frequentie',
   'cfg.control_cycling_floor_stop_k.help':
     'Hoe ver de berekende aanvoertemperatuur onder de huidige moet liggen voordat een stap omlaag die de compressor laat stoppen toch doorgaat.',
+  'cfg.control_cycling_raise.label': 'Laat verhogen, stapsgewijs verlagen',
+  'cfg.control_cycling_raise.help':
+    'Hoe de pendelbeveiliging de aanvoertemperatuur verhoogt na een start of een ontdooiing. Klassiek verhoogt zodra het water meer dan 1,5 K boven de aanvoertemperatuur komt, precies waar de pomp zelf zou terugschakelen; de compressor kan dan een half uur snel blijven draaien en stopt als de verhoging in één keer vervalt. Laat verhoogt pas als het water meer dan de late marge boven de aanvoertemperatuur komt, start de beveiliging eenmaal opnieuw als de pomp tijdens een run voor het eerst naar zijn laagste frequentie voor koud weer springt, en verlaagt daarna graad voor graad.',
+  'cfg.control_cycling_raise.opt.legacy': 'Klassiek',
+  'cfg.control_cycling_raise.opt.late': 'Laat',
+  'cfg.control_cycling_late_raise_at_k.label': 'Late marge',
+  'cfg.control_cycling_late_raise_at_k.help':
+    'Bij laat verhogen: hoe ver het water boven de aanvoertemperatuur mag komen voordat de beveiliging verhoogt. De pomp schakelt terug vanaf ongeveer 1,5 K en stopt vanaf 2 K.',
+  'cfg.control_cycling_release_max_s.label': 'Stapsgewijs verlagen, wachten op het water',
+  'cfg.control_cycling_release_max_s.help':
+    'Bij laat verhogen: hoe lang na de minimale looptijd elke stap van een graad wacht tot het water mee omlaag is gekomen. Daarna gaan de stappen door zonder te wachten, nog steeds graad voor graad. 0 beëindigt de beveiliging met de minimale looptijd.',
   'cfg.control_cycling_floor_mild_hz.label': 'Laagste frequentie, zacht weer',
   'cfg.control_cycling_floor_mild_hz.help':
     'Een compressorfrequentie op of onder deze waarde telt als de laagste van de pomp bij zacht weer.',

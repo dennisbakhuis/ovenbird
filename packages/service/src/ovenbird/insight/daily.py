@@ -6,7 +6,10 @@ to the next one, so it lasts 23 or 25 h on a daylight saving switch. Energy is t
 time integral of the pump's power estimates over the time with data (gaps are not
 filled); ``coverage`` is the share of the day, up to now for the current day, for
 which both heating power estimates have data. A figure is ``None`` when its
-source has no data that day. Days older than the 1 min rollup retention have no
+source has no data that day. ``thermostatic_starts`` is ``compressor_starts`` without
+the restarts that follow a defrost (a minute with a defrost within
+:data:`DEFROST_RESTART_S` before the start, or in it); it is ``None`` without
+defrost data. Days older than the 1 min rollup retention have no
 data.
 
 The house basics (:mod:`ovenbird.insight.basics`) read two more aggregates from the
@@ -34,6 +37,7 @@ from ovenbird_core import HeishaSignal
 STEP: Final = 60
 MAX_DAYS: Final = 90
 BAND_BELOW_K: Final = 0.5
+DEFROST_RESTART_S: Final = 300
 RUNNING_HZ: Final = 1.0
 FLAG_ON: Final = 1.0
 JOULES_PER_KWH: Final = 3_600_000.0
@@ -83,6 +87,24 @@ SELECT days.idx,
     END),
     SUM(CASE WHEN r.prev IS NOT NULL AND r.last != r.prev THEN 1 ELSE 0 END)
 FROM days JOIN r ON r.bucket >= days.start AND r.bucket < days.stop
+GROUP BY days.idx
+"""
+
+THERMOSTATIC_SQL: Final = """
+WITH {days}, r AS (
+    SELECT bucket, minimum, maximum, last, LAG(last) OVER (ORDER BY bucket) AS prev
+    FROM rollup WHERE step = ? AND signal_id = ? AND bucket >= ? AND bucket < ?
+), s AS (
+    SELECT bucket FROM r
+    WHERE (prev < ? AND maximum >= ?) OR (prev >= ? AND minimum < ? AND last >= ?)
+)
+SELECT days.idx, COUNT(*)
+FROM s JOIN days ON s.bucket >= days.start AND s.bucket < days.stop
+WHERE NOT EXISTS (
+    SELECT 1 FROM rollup AS d
+    WHERE d.step = ? AND d.signal_id = ? AND d.bucket BETWEEN s.bucket - ? AND s.bucket
+        AND d.maximum >= ?
+)
 GROUP BY days.idx
 """
 
@@ -336,6 +358,40 @@ def _transitions(
     return found
 
 
+def _thermostatic(
+    conn: sqlite3.Connection,
+    windows: Sequence[LocalDay],
+    compressor_id: int | None,
+    defrost_id: int | None,
+) -> list[int]:
+    """Count the compressor starts per window that do not follow a defrost.
+
+    A start is a minute in which the compressor rises from off to running, as
+    :func:`_transitions` counts it. It follows a defrost when a minute with
+    ``Defrosting_State`` on lies within :data:`DEFROST_RESTART_S` before it, or in it.
+
+    Parameters
+    ----------
+    conn
+        Open history database connection.
+    windows
+        Local days to count in.
+    compressor_id, defrost_id
+        Signals to read; without either the counts are zero.
+    """
+    found = [0 for _ in windows]
+    if compressor_id is None or defrost_id is None or not windows:
+        return found
+    cte, params = _days_cte(windows)
+    rows = conn.execute(
+        THERMOSTATIC_SQL.format(days=cte),
+        _thermostatic_params(params, windows, compressor_id, defrost_id),
+    ).fetchall()
+    for idx, count in rows:
+        found[int(idx)] = int(count)
+    return found
+
+
 def _writes(conn: sqlite3.Connection, windows: Sequence[LocalDay]) -> list[int | None]:
     """Count the sent commands per window (``None`` without a command journal)."""
     if not windows or not _has_table(conn, "command"):
@@ -343,6 +399,30 @@ def _writes(conn: sqlite3.Connection, windows: Sequence[LocalDay]) -> list[int |
     cte, params = _days_cte(windows)
     counts = dict(conn.execute(WRITES_SQL.format(days=cte), params).fetchall())
     return [int(counts.get(idx, 0)) for idx in range(len(windows))]
+
+
+def _thermostatic_params(
+    days: Sequence[float], windows: Sequence[LocalDay], compressor_id: int, defrost_id: int
+) -> list[float]:
+    """Return the parameters of :data:`THERMOSTATIC_SQL` after the ``days`` CTE's ``days``.
+
+    The starts are filtered first (the edge rule of :func:`_transitions`, with a day of
+    lookback for the first minute's previous value); each then looks up a defrost minute
+    in the inclusive :data:`DEFROST_RESTART_S` before it on the rollup's primary key.
+
+    Parameters
+    ----------
+    days
+        Parameters of the ``days`` CTE.
+    windows
+        Local days to count in.
+    compressor_id, defrost_id
+        Signals to read.
+    """
+    on = RUNNING_HZ
+    lookback = windows[0].start - SECONDS_PER_DAY
+    starts = [STEP, compressor_id, lookback, windows[-1].end, on, on, on, on, on]
+    return [*days, *starts, STEP, defrost_id, DEFROST_RESTART_S, FLAG_ON]
 
 
 def _signal_ids(conn: sqlite3.Connection, names: Sequence[str]) -> dict[str, int]:
@@ -381,6 +461,7 @@ class _DayData:
     dhw_heat: Totals = Totals()
     compressor: Totals = Totals()
     starts: Transitions = Transitions()
+    thermostatic: int = 0
     defrost: Totals = Totals()
     defrosts: Transitions = Transitions()
     valve: Totals = Totals()
@@ -429,6 +510,9 @@ def _day_json(day: LocalDay, data: _DayData, now: float, comfort_c: float | None
         "dhw_electric_kwh": _kwh(data.dhw_electric),
         "dhw_heat_kwh": _kwh(data.dhw_heat),
         "compressor_starts": _count(data.starts, data.compressor),
+        "thermostatic_starts": (
+            data.thermostatic if data.compressor.covered > 0 and data.defrost.covered > 0 else None
+        ),
         "run_s": round(data.compressor.on_s) if compressor_known else None,
         "defrosts": _count(data.defrosts, data.defrost),
         "defrost_s": round(data.defrost.on_s) if data.defrost.covered > 0 else None,
@@ -477,6 +561,7 @@ def _collect(
         _totals(conn, windows, ids.get(DHW_HEAT)),
         _totals(conn, windows, ids.get(COMPRESSOR), on=RUNNING_HZ),
         _transitions(conn, windows, ids.get(COMPRESSOR), on=RUNNING_HZ),
+        _thermostatic(conn, windows, ids.get(COMPRESSOR), ids.get(DEFROST)),
         _totals(conn, windows, ids.get(DEFROST)),
         _transitions(conn, windows, ids.get(DEFROST)),
         _totals(conn, windows, ids.get(VALVE)),

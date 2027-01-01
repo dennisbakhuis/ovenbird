@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from ovenbird.config import Settings
 from ovenbird.config.validation.issues import control_issues
 from ovenbird.control import controller_config
-from ovenbird_core.control import FloorStopMode
+from ovenbird_core.control import CyclingRaise, FloorStopMode
 
 
 def settings(**values: object) -> Settings:
@@ -175,6 +175,43 @@ def test_invalid_floor_stop_settings_are_rejected(values: dict[str, object]) -> 
         settings(**values)
 
 
+def test_the_late_raise_is_off_by_default() -> None:
+    """The cycling floor raises as before: legacy, with the late raise's values at rest."""
+    cycling = controller_config(settings()).cycling
+    assert cycling.raise_mode is CyclingRaise.LEGACY
+    assert cycling.late_raise_at_k == 1.75
+    assert cycling.release_max_s == 1800.0
+
+
+def test_the_late_raise_settings_reach_the_controller() -> None:
+    """The mode, the raise margin and the release time reach the cycling configuration."""
+    cycling = controller_config(
+        settings(
+            control_cycling_raise="late",
+            control_cycling_late_raise_at_k=1.9,
+            control_cycling_release_max_s=1200.0,
+        )
+    ).cycling
+    assert cycling.raise_mode is CyclingRaise.LATE
+    assert cycling.late_raise_at_k == 1.9
+    assert cycling.release_max_s == 1200.0
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"control_cycling_raise": "early"},
+        {"control_cycling_late_raise_at_k": 1.25},
+        {"control_cycling_late_raise_at_k": 2.0},
+        {"control_cycling_release_max_s": 9000.0},
+    ],
+)
+def test_invalid_late_raise_settings_are_rejected(values: dict[str, object]) -> None:
+    """An unknown mode, a raise margin outside [1.5, 2) K or a release above 2 h is rejected."""
+    with pytest.raises(ValidationError):
+        settings(**values)
+
+
 def test_crossed_floors_are_rejected_by_the_controller() -> None:
     """A mild floor above the cold one fails the controller's own check."""
     with pytest.raises(ValueError, match="floor"):
@@ -219,3 +256,27 @@ def test_consistent_floors_raise_no_issue() -> None:
         update={"control_cycling_floor_mild_hz": 36.0, "control_cycling_floor_cold_at_c": 4.0}
     )
     assert control_issues(same) == []
+
+
+def test_a_late_raise_at_the_stop_delta_is_a_field_issue() -> None:
+    """With the late raise its margin must lie below the pump's stop overshoot.
+
+    The stop overshoot is an installation setting (not editable in the store), so the
+    check meets it in the loaded settings rather than in a store change.
+    """
+    late = settings(control_cycling_stop_delta_k=1.75).model_copy(
+        update={"control_cycling_raise": "late"}
+    )
+    issues = control_issues(late)
+    assert [(issue.field, issue.code, issue.params) for issue in issues] == [
+        ("control_cycling_late_raise_at_k", "late_raise_not_below_stop", {"max": 1.75})
+    ]
+    with pytest.raises(ValueError, match="late_raise_at_k"):
+        controller_config(late)
+
+
+def test_a_legacy_floor_ignores_the_late_raise_margin() -> None:
+    """The legacy floor does not use the late margin, so a low stop overshoot stays valid."""
+    legacy = settings(control_cycling_stop_delta_k=1.75)
+    assert control_issues(legacy) == []
+    assert controller_config(legacy).cycling.stop_delta_k == 1.75

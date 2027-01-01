@@ -24,6 +24,7 @@ class InsightDay(ApiModel):
     dhw_electric_kwh: Number | None
     dhw_heat_kwh: Number | None
     compressor_starts: int | None
+    thermostatic_starts: int | None
     run_s: int | None
     defrosts: int | None
     defrost_s: int | None
@@ -37,7 +38,9 @@ class InsightDay(ApiModel):
     below_comfort_kh: Number | None
     setpoint_mean_c: Number | None
     setpoint_changes: int | None
-    writes: int
+    writes: int | None = Field(
+        description="Sent commands that day; None for days before the command journal retention."
+    )
 
 
 class InsightDaily(ApiModel):

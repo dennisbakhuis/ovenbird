@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1 - 2027-01-01
+
+- New, off by default: raise late, release in steps. After a start or a defrost the minimum-run protection lifts the water later and brings it back down one degree at a time, so the pump slows down by itself instead of stopping when the protection ends. A room hovering at its target does not make it go up and down, and a toggling outside reading does not keep the protection on.
+- New: the daily insight separates the compressor starts after a defrost from the others (Energy, wear), and the MCP server has read tools for the configuration, the command journal, run statistics, weather and shadow divergence.
+- Fixed: the daily insight no longer fails for a period longer than the command journal is kept.
+
 ## 0.12.0 - 2026-12-30
 
 - New, off by default: a room trend term. Underfloor heating answers hours late, so the room correction can also look at how fast the room warms or cools.

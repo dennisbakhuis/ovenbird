@@ -134,6 +134,7 @@
       unit: '',
       digits: 0,
       color: SERIES.compressor,
+      why: t('insightStartsWhy'),
       pick: (d) => d.compressor_starts,
     },
     {

@@ -8,7 +8,8 @@ no data of its own.
 
 It reads by default. The tools that change something (boost, away, pause, wood stove) exist
 only when you switch them on, and they still need an operate key. There are no tools for
-the configuration, the pump's settings or anything admin-only.
+changing the configuration, the pump's settings or anything admin-only; `get_config` only reads
+the effective configuration.
 
 The UI lists the same tools and settings under Advanced → Access & API, from
 `ui/src/lib/mcp/tools.gen.json`. That file is generated from the server itself (`make
@@ -26,11 +27,20 @@ Always available:
 | `get_decisions` | decisions in a time range (newest 50 by default, at most 200) | `decisions` |
 | `get_history` | chosen signals over a range with a step (60, 900 or 3600 s), at most 200 points per signal | `history` |
 | `get_alarms` | active alarms and the alarm and hold events in a range | `alarms` |
-| `get_energy_daily` | electricity, heat, COP, starts and temperatures per day, with totals | `insight/daily` |
+| `get_energy_daily` | electricity, heat, COP, starts (all, and without those after a defrost) and temperatures per day, with totals | `insight/daily` |
 | `get_energy_periods` | the same per month, year or heating season, with degree days | `insight/periods` |
 | `get_schedule_preview` | the time schedule's coming changes | `control/schedule/preview` |
 | `get_boost_away_features` | boost, away and every feature's state | `control/boost`, `control/away`, `control/features` |
 | `get_access` | the role this connection has | `auth/me` |
+| `get_config` | the effective configuration: value, source (env, file, store, preset, default) and default per field, the version and the applied version; without a filter only the fields whose value differs from the default (`changed_only`, the `total` field count and a `hint`), with a `group` or a name `prefix` every field they match; secrets show as `set`/`unset` | `config` (`config/schema` for a group filter) |
+| `get_commands` | the command journal in a range (newest 50 by default, at most 200): kind, value, status, attempt, detail, without topic and payload | `commands` |
+| `get_runs` | compressor run statistics per day and in total: runs, short runs, median, longest, shortest off time | `insight/runs` |
+| `get_weather` | the outside temperature now, measured, filtered and forecast (thinned to 200 points), forecast error | `weather` |
+| `get_shadow_divergence` | how far ovenbird's setpoint is from the pump's: summary, per day, the newest 20 episodes | `shadow/divergence` |
+
+Every always-available tool calls an endpoint the read role may use (all `GET`s except the
+ten admin-only ones in [api-v1.md](api-v1.md#roles-and-request-rules)); none calls `config/export`,
+`config/signals` or other admin endpoints, so a read key is enough.
 
 Only with `OVENBIRD_MCP_ACTIONS=on` (each one tells the assistant that it changes the real
 heat pump and must be confirmed with you first):

@@ -25,6 +25,7 @@ function day(date: string, over: Partial<InsightDay> = {}): InsightDay {
     dhw_electric_kwh: null,
     dhw_heat_kwh: null,
     compressor_starts: 4,
+    thermostatic_starts: 3,
     run_s: 7200,
     defrosts: 2,
     defrost_s: 600,
@@ -48,6 +49,7 @@ const NULLS: Partial<InsightDay> = {
   heat_kwh: null,
   cop: null,
   compressor_starts: null,
+  thermostatic_starts: null,
   run_s: null,
   defrosts: null,
   below_comfort_kh: null,
@@ -113,6 +115,7 @@ describe('energyDays and energySummary', () => {
     expect(week.hotWaterKwh).toBe(14);
     expect(week.hotWaterShare).toBeCloseTo(14 / 84);
     expect(week.starts).toBe(28);
+    expect(week.thermostaticStarts).toBe(21);
     expect(week.runH).toBe(14);
     expect(week.defrostH).toBe(7);
   });

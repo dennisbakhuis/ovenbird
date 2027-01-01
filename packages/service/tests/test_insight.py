@@ -21,6 +21,7 @@ from ovenbird.api.insight_api import MAX_DAILY_INFLIGHT
 from ovenbird.clock import ScaledClock
 from ovenbird.config import Settings
 from ovenbird.history import HistoryDatabase, Sample, SampleKind, open_history
+from ovenbird.insight import daily
 from ovenbird.insight.daily import BAND_BELOW_K, daily_payload, local_days
 from ovenbird.runtime import Runtime
 from ovenbird.testing import FakeClock
@@ -51,6 +52,7 @@ DAY_KEYS = {
     "dhw_electric_kwh",
     "dhw_heat_kwh",
     "compressor_starts",
+    "thermostatic_starts",
     "run_s",
     "defrosts",
     "defrost_s",
@@ -339,6 +341,119 @@ def test_writes_are_null_before_the_journal_retention(db_path: Path) -> None:
     assert [day["writes"] for day in body["days"]] == [None, None, 0]
 
 
+def restart_pattern(ts: float) -> dict[str, tuple[float, SampleKind]]:
+    """Return a compressor and defrost pattern with one of each kind of start, by minute of day."""
+    minute = int((ts - utc(2026, 1, 14).timestamp()) // TICK)
+    running = any(
+        first <= minute < last for first, last in ((60, 120), (121, 190), (192, 250), (300, 360))
+    )
+    defrost = any(first <= minute < last for first, last in ((120, 125), (187, 190), (230, 233)))
+    return {
+        COMPRESSOR: (40.0 if running else 0.0, SampleKind.NUMBER),
+        DEFROST: (1.0 if defrost else 0.0, SampleKind.ENUM),
+    }
+
+
+def test_thermostatic_starts_leave_out_restarts_after_a_defrost(db_path: Path) -> None:
+    """A defrost pause and a restart 3 min after a defrost are not thermostatic; others are."""
+    write_history(db_path, utc(2026, 1, 14), utc(2026, 1, 15), restart_pattern)
+    day = daily_payload(db_path, now=utc(2026, 1, 15), days=2, timezone="UTC")["days"][0]
+    assert day["compressor_starts"] == 4
+    assert day["thermostatic_starts"] == 2
+
+
+def test_thermostatic_starts_are_null_without_defrost_data(db_path: Path) -> None:
+    """Without defrost data the split is unknown, while the plain start count remains."""
+
+    def compressor_only(ts: float) -> dict[str, tuple[float, SampleKind]]:
+        """Return the compressor of the restart pattern alone."""
+        return {COMPRESSOR: restart_pattern(ts)[COMPRESSOR]}
+
+    write_history(db_path, utc(2026, 1, 14), utc(2026, 1, 15), compressor_only)
+    day = daily_payload(db_path, now=utc(2026, 1, 15), days=2, timezone="UTC")["days"][0]
+    assert day["compressor_starts"] == 4
+    assert day["thermostatic_starts"] is None
+
+
+def edge_pattern(ts: float) -> dict[str, tuple[float, SampleKind]]:
+    """Return starts with a defrost minute exactly 5 min, 6 min and 0 min before, by minute."""
+    minute = int((ts - utc(2026, 1, 14).timestamp()) // TICK) % 240
+    running = any(first <= minute < last for first, last in ((30, 60), (100, 130), (170, 200)))
+    defrost = minute in (25, 94, 170)
+    return {
+        COMPRESSOR: (40.0 if running else 0.0, SampleKind.NUMBER),
+        DEFROST: (1.0 if defrost else 0.0, SampleKind.ENUM),
+    }
+
+
+def reference_thermostatic(path: Path, windows: list[daily.LocalDay]) -> list[int]:
+    """Count thermostatic starts per window in Python, from the 1 min rollups, as specified."""
+    conn = sqlite3.connect(path)
+    try:
+        ids = dict(conn.execute("SELECT name, id FROM signal").fetchall())
+        rows = conn.execute(
+            "SELECT bucket, minimum, maximum, last FROM rollup WHERE step = ? AND signal_id = ? "
+            "ORDER BY bucket",
+            (daily.STEP, ids[COMPRESSOR]),
+        ).fetchall()
+        defrosts = {
+            bucket
+            for (bucket,) in conn.execute(
+                "SELECT bucket FROM rollup WHERE step = ? AND signal_id = ? AND maximum >= ?",
+                (daily.STEP, ids[DEFROST], daily.FLAG_ON),
+            )
+        }
+    finally:
+        conn.close()
+    on = daily.RUNNING_HZ
+    found = [0 for _ in windows]
+    for (_, _, _, prev), (bucket, low, high, last) in itertools.pairwise(rows):
+        rise = (prev < on and high >= on) or (prev >= on and low < on and last >= on)
+        after = any(bucket - daily.DEFROST_RESTART_S <= d <= bucket for d in defrosts)
+        for idx, day in enumerate(windows):
+            if rise and not after and day.start <= bucket < day.end:
+                found[idx] += 1
+    return found
+
+
+@pytest.mark.parametrize("pattern", [plant, restart_pattern, edge_pattern])
+def test_thermostatic_counts_match_the_rule(
+    db_path: Path, pattern: Callable[[float], dict[str, tuple[float, SampleKind]]]
+) -> None:
+    """The query counts what the rule says: edges as ``_transitions``, a 5 min inclusive window."""
+    write_history(db_path, utc(2026, 1, 13), utc(2026, 1, 16), pattern)
+    windows = local_days(utc(2026, 1, 16, 12), 3, "UTC")
+    conn = sqlite3.connect(db_path)
+    try:
+        ids = dict(conn.execute("SELECT name, id FROM signal").fetchall())
+        counted = daily._thermostatic(conn, windows, ids[COMPRESSOR], ids[DEFROST])
+        starts = [t.rises for t in daily._transitions(conn, windows, ids[COMPRESSOR], on=1.0)]
+    finally:
+        conn.close()
+    assert counted == reference_thermostatic(db_path, windows)
+    assert all(a <= b for a, b in zip(counted, starts, strict=True))
+    if pattern is edge_pattern:
+        assert [b - a for a, b in zip(counted, starts, strict=True)][1] == 12
+
+
+def test_thermostatic_query_searches_the_primary_key(db_path: Path) -> None:
+    """The defrost lookback searches the rollup's primary key per start, not a scan of a CTE."""
+    write_history(db_path, utc(2026, 1, 14), utc(2026, 1, 15), restart_pattern)
+    windows = local_days(utc(2026, 1, 15), 2, "UTC")
+    cte, params = daily._days_cte(windows)
+    conn = sqlite3.connect(db_path)
+    try:
+        plan = conn.execute(
+            "EXPLAIN QUERY PLAN " + daily.THERMOSTATIC_SQL.format(days=cte),
+            daily._thermostatic_params(params, windows, 1, 2),
+        ).fetchall()
+    finally:
+        conn.close()
+    details = [str(row[-1]) for row in plan]
+    assert any(d.startswith("SEARCH d USING PRIMARY KEY") for d in details), details
+    assert not any(d.split(" ")[:2] == ["SCAN", "d"] for d in details), details
+
+
 @pytest.fixture
 def insight_settings(make_settings: Callable[..., Settings]) -> Settings:
     """Return settings with the Amsterdam time zone, a room signal and a comfort target."""
@@ -385,6 +500,22 @@ def test_endpoint_uses_the_service_clock_and_time_zone(
     assert len(month) == 30
     assert month[0]["electric_kwh"] is None
     assert month[-7:] == days
+
+
+def test_endpoint_answers_days_past_the_journal_retention(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """Days reaching past a short command journal retention answer 200 with null writes."""
+    settings = make_settings(control_timezone=AMSTERDAM, history_decision_days=7)
+    clock = FakeClock(local(AMSTERDAM, 2026, 1, 15, 9).timestamp())
+    write_history(settings.history_path, local(AMSTERDAM, 2026, 1, 8), clock().wall, plant)
+    with TestClient(create_app(Runtime(clock=clock), settings)) as client:
+        response = client.get("/api/v1/insight/daily", params={"days": 40})
+    assert response.status_code == 200
+    days = response.json()["days"]
+    assert len(days) == 40
+    assert days[0]["writes"] is None
+    assert days[-1]["writes"] is not None
 
 
 @pytest.mark.parametrize("days", ["0", "91", "seven"])

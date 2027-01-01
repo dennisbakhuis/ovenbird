@@ -145,6 +145,7 @@ DAILY: dict[str, Any] = {
             "heat_kwh": 39.2,
             "cop": 4.08,
             "compressor_starts": 4,
+            "thermostatic_starts": 2,
             "run_s": 51000,
             "defrosts": 3,
             "outside_mean_c": 3.1,
@@ -309,4 +310,148 @@ HOUSE_CURVE: dict[str, Any] = {
     "floor": {"table": [{"heat_w": 0}] * 17},
     "now": {"target_c": 21.5, "house_curve_c": 30.0},
     "backtest": [{"date": "2026-01-13", "asked_c": 30.1, "held_c": 30.0, "error_k": 0.1}],
+}
+
+CONFIG: dict[str, Any] = {
+    "version": 12,
+    "applied_version": 11,
+    "updated_at": "2026-01-14T10:00:00Z",
+    "updated_by": "admin",
+    "mode": {"configured": "auto", "effective": "auto", "paused": False},
+    "fields": {
+        "control_comfort_c": {
+            "value": 21.5,
+            "source": "store",
+            "locked": False,
+            "stored": 21.5,
+            "default": 21.0,
+        },
+        "control_dwell_s": {
+            "value": 300,
+            "source": "default",
+            "locked": False,
+            "stored": None,
+            "default": 300,
+        },
+        "history_1m_days": {
+            "value": 90,
+            "source": "env",
+            "locked": True,
+            "stored": None,
+            "default": 90,
+        },
+        "mqtt_password": {
+            "value": "set",
+            "source": "env",
+            "locked": True,
+            "stored": None,
+            "default": None,
+        },
+    },
+}
+
+CONFIG_SCHEMA: dict[str, Any] = {
+    "fields": {
+        "control_comfort_c": {"group": "control"},
+        "control_dwell_s": {"group": "control"},
+        "history_1m_days": {"group": "history"},
+        "mqtt_password": {"group": "mqtt"},
+    }
+}
+
+COMMANDS: dict[str, Any] = {
+    "from": "2026-01-14T00:00:00Z",
+    "to": "2026-01-15T00:00:00Z",
+    "limit": 500,
+    "commands": [
+        {
+            "at": f"2026-01-14T10:{i % 60:02d}:00Z",
+            "kind": "water_setpoint",
+            "value": 31,
+            "status": "verified",
+            "attempt": 1,
+            "topic": "panasonic_heat_pump/commands/SetCurves",
+            "payload": "x" * 400,
+            "detail": "d" * 500,
+        }
+        for i in range(250)
+    ],
+}
+
+RUN_TOTAL: dict[str, Any] = {
+    "runs": 41,
+    "censored": 1,
+    "short_runs": 6,
+    "short_share": 0.146,
+    "median_min": 48.0,
+    "mean_min": 61.3,
+    "longest_min": 240.0,
+    "min_off_min": 12.0,
+    "histogram": [{"from_min": 0, "to_min": 10, "runs": 2}],
+}
+
+RUNS: dict[str, Any] = {
+    "timezone": "Europe/Amsterdam",
+    "short_run_min": 20.0,
+    "signal": "main/Compressor_Freq",
+    "total": RUN_TOTAL,
+    "days": [{"date": "2026-01-14", "from": "a", "to": "b", "partial": False, **RUN_TOTAL}],
+}
+
+WEATHER: dict[str, Any] = {
+    "enabled": True,
+    "provider": "open-meteo",
+    "issued": "2026-01-14T09:00:00Z",
+    "age": 1200.0,
+    "stale": False,
+    "location": {"latitude": 52.0, "longitude": 5.0, "source": "manual"},
+    "now": {"measured_c": 2, "filtered_c": -0.3, "forecast_c": 1.4, "curve_c": 34.1},
+    "measured": {"step": 900, "points": [[f"t{i}", 2.0] for i in range(500)]},
+    "filtered": {"step": 900, "points": [["t", -0.3]]},
+    "forecast": {"step": 3600, "points": [["t", 1.4, 0.0, 100.0, 3.2]]},
+    "forecast_past": {"lead_h": 24, "points": [["t", 2.1]]},
+    "error": {"lead_h": [6, 24], "bias_k": [0.3, 0.8], "mae_k": [0.9, 1.4], "n": [160, 140]},
+    "curve_outlook": {"points": [["t", 33.2]]},
+}
+
+DIVERGENCE_SUMMARY: dict[str, Any] = {
+    "minutes": 1440,
+    "compared_minutes": 1402,
+    "gap_minutes": 38,
+    "coverage": 0.974,
+    "mean_abs_k": 0.41,
+    "max_abs_k": 3.0,
+    "bias_k": -0.12,
+    "hours_over": 1.5,
+    "episodes": 2,
+    "longest_episode_min": 55,
+}
+
+DIVERGENCE: dict[str, Any] = {
+    "from": "2026-01-13T00:00:00Z",
+    "to": "2026-01-14T00:00:00Z",
+    "step": 60,
+    "threshold_k": 1.0,
+    "summary": DIVERGENCE_SUMMARY,
+    "days": [{"date": "2026-01-13", "from": "a", "to": "b", **DIVERGENCE_SUMMARY}],
+    "episodes_total": 30,
+    "episodes": [
+        {
+            "start": f"2026-01-13T{i % 24:02d}:00:00Z",
+            "end": "e",
+            "minutes": 55,
+            "max_abs_k": 3.0,
+            "max_diff_k": -3.0,
+            "ovenbird_c": 31,
+            "pump_c": 34.0,
+            "reason": "curve",
+            "reason_at_max": "room_trim",
+            "mode": "shadow",
+            "writer": "other",
+            "ended_by": "converged",
+            "explained": None if i % 2 else {"note": "n", "by": "a", "at": "t", "start": "s"},
+        }
+        for i in range(30)
+    ],
+    "series": {"at": ["t"] * 1500, "ovenbird": [31] * 1500},
 }

@@ -178,6 +178,7 @@ TCAP_RELAXED_HZ: Final = 36.0
 TCAP_BELOW_C: Final = 5.0
 COLD_FLOOR_AT_C: Final = 4.0
 FLOOR_STOP_K: Final = 1.5
+LATE_RAISE_AT_K: Final = 1.75
 MAX_RAMP_RESTARTS: Final = 7
 FALLBACK_AFTER_S: Final = 5 * 3600.0
 _WEEK_S: Final = 604_800.0
@@ -708,6 +709,21 @@ class FloorStopMode(StrEnum):
     ON = "on"
 
 
+class CyclingRaise(StrEnum):
+    """How the cycling floor raises and releases the setpoint around a compressor start.
+
+    ``legacy`` (default): inside the minimum-run window the setpoint is kept at or above
+    ``outlet - stop_delta_k + margin_k``, and when the window ends the floor falls away
+    at once. ``late``: the floor raises only once the outlet reaches ``late_raise_at_k``
+    above the setpoint (the pump lowers its own frequency first), the run's first
+    floor-to-floor flip of the compressor starts a new window, and after the window the
+    setpoint comes down in 1 K steps (see :func:`~ovenbird_core.control.terms.late_floor`).
+    """
+
+    LEGACY = "legacy"
+    LATE = "late"
+
+
 @dataclass(frozen=True, slots=True)
 class CyclingConfig:
     """Protection against the pump's own stop rule.
@@ -727,7 +743,18 @@ class CyclingConfig:
     ``stop_delta_k - margin_k`` under the outlet stops the compressor.
     Such a decrease is held unless the continuous setpoint lies at least
     ``floor_stop_k`` below the current one, or the room is above its target and still
-    rising (see :func:`~ovenbird_core.control.stages.floor_stop`). The settings are
+    rising (see :func:`~ovenbird_core.control.stages.floor_stop`).
+
+    **Late raise** (``raise_mode`` ``late``, off by default): inside the window the
+    setpoint is raised only when the outlet lies more than ``late_raise_at_k`` above it,
+    and then to at least ``outlet - stop_delta_k + margin_k``; the run's first flip of
+    the compressor from the mild to the cold frequency floor starts a new window; after
+    the window the setpoint comes down at most 1 K per ``ramp_dwell_s`` and, for
+    ``release_max_s`` and while the room has not been above its target in the release,
+    not below ``outlet - stop_delta_k + margin_k`` (and it is still raised as in the
+    window, but not within ``ramp_dwell_s`` of a step); past ``release_max_s`` the steps
+    go on without that guard until the calculated setpoint needs no floor. With the
+    late raise ``late_raise_at_k`` must lie below ``stop_delta_k``. The settings are
     described on the fields.
     """
 
@@ -800,6 +827,35 @@ class CyclingConfig:
             "between, the previous one holds)."
         ),
     )
+    raise_mode: CyclingRaise = setting(
+        CyclingRaise.LEGACY,
+        doc=(
+            "How the cycling floor raises and releases the setpoint: ``legacy`` (default) "
+            "or ``late`` (raise only near the stop rule, release in 1 K steps, a new "
+            "window on the run's first flip to the cold frequency floor)."
+        ),
+    )
+    late_raise_at_k: float = setting(
+        LATE_RAISE_AT_K,
+        ge=1.5,
+        lt=2.0,
+        unit="K",
+        doc=(
+            "With the late raise, the outlet lies more than this far above the setpoint "
+            "before the cycling floor raises it (below ``stop_delta_k``)."
+        ),
+    )
+    release_max_s: float = setting(
+        30 * 60.0,
+        ge=0.0,
+        le=2 * _HOUR_S,
+        unit="s",
+        doc=(
+            "With the late raise, how long the stepped release after the minimum-run "
+            "window keeps the outlet guard; past it the release steps on 1 K per ramp "
+            "dwell (0: no release)."
+        ),
+    )
 
     def __post_init__(self) -> None:
         """Validate the cycling parameters."""
@@ -813,11 +869,30 @@ class CyclingConfig:
             self.floor_cold_at_c < self.floor_mild_at_c,
             "the cold floor's outside reading must lie below the mild floor's",
         )
+        _check(
+            not self.late or self.late_raise_at_k < self.stop_delta_k,
+            "with the late raise, late_raise_at_k must lie below stop_delta_k",
+        )
 
     @property
     def floor_stop_on(self) -> bool:
         """Whether the floor-stop rule runs (``shadow`` or ``on``)."""
         return self.floor_stop is not FloorStopMode.OFF
+
+    @property
+    def late(self) -> bool:
+        """Whether the cycling floor raises late and releases in steps."""
+        return self.raise_mode is CyclingRaise.LATE
+
+    @property
+    def tracks_regime(self) -> bool:
+        """Whether the controller follows the compressor's frequency regime."""
+        return self.floor_stop_on or self.late
+
+    @property
+    def hold_k(self) -> float:
+        """Outlet overshoot the floor leaves the setpoint: ``stop_delta_k - margin_k``."""
+        return self.stop_delta_k - self.margin_k
 
     @property
     def floors(self) -> FrequencyFloors:

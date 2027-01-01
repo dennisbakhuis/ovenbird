@@ -1153,3 +1153,224 @@ def test_the_floor_bindings_need_the_rule_on(short_run: RecordedRun) -> None:
         "freq_regime" not in json.loads(row.record)["controller_state"]
         for row in short_run.decisions
     )
+
+
+@pytest.fixture(scope="module")
+def late_run(tmp_path_factory: pytest.TempPathFactory) -> RecordedRun:
+    """Return a recorded 24 h reference run with the late raise and the floor stop on."""
+    config = reference_config(
+        tmp_path_factory.mktemp("late"),
+        24.0,
+        settings=(("control_cycling_raise", "late"), ("control_cycling_floor_stop", "on")),
+    )
+    return recorded_run(config)
+
+
+def _late_pair(run: RecordedRun, phase: str) -> tuple[DecisionRow, DecisionRow]:
+    """Return two consecutive controlled decisions, the second in the late raise's ``phase``."""
+    for first, second in pairwise(controlled(run)):
+        state = json.loads(run.decisions[second].record)["controller_state"]
+        previous = json.loads(run.decisions[first].record)["controller_state"]
+        if second == first + 1 and state["cycling_phase"] == phase and previous["setpoint"]:
+            return run.decisions[first], run.decisions[second]
+    raise AssertionError(f"no controlled decision in the late raise's {phase}")
+
+
+def test_a_run_with_the_late_raise_is_clean(late_run: RecordedRun) -> None:
+    """The late raise runs through windows and releases without a violation."""
+    assert late_run.result.passed, late_run.result.summary
+    check = feed(checker(late_run), late_run.decisions)
+    assert check.config.cycling.late
+    assert check.total == 0, check.summary()
+    assert check.observations["cycling_late_checked"] > 0
+    phases = {
+        json.loads(late_run.decisions[i].record)["controller_state"]["cycling_phase"]
+        for i in controlled(late_run)
+    }
+    assert "window" in phases
+
+
+def _released(run: RecordedRun, kelvin: int, age_s: float) -> Callable[[dict[str, Any]], None]:
+    """Return a change into a release tick ``age_s`` after the window start, ``kelvin`` lower."""
+    cc = checker(run).config.cycling
+
+    def lower(record: dict[str, Any]) -> None:
+        """Lower the setpoint by ``kelvin`` and date the window back by ``age_s``."""
+        state = record["controller_state"]
+        before = state["setpoint"]
+        record["setpoint"] = before - kelvin
+        record["binding"] = "rounding"
+        intent(record, "water_setpoint")["value"] = before - kelvin
+        state["setpoint"] = before - kelvin
+        state["cycling_phase"] = "release"
+        state["floor_window_at"] = record["at"]["monotonic"] - cc.min_run_s - age_s
+
+    return lower
+
+
+def _previous_setpoint(first: DecisionRow, second: DecisionRow) -> DecisionRow:
+    """Return ``second`` with the previous decision's setpoint in its state."""
+    before = json.loads(first.record)["setpoint"]
+
+    def keep(record: dict[str, Any]) -> None:
+        """Start from the previous setpoint."""
+        record["controller_state"]["setpoint"] = before
+
+    return mutate(second, keep)
+
+
+def test_a_release_step_above_one_kelvin(late_run: RecordedRun) -> None:
+    """A release tick lowering the setpoint by 2 K is a violation; by 1 K it is not."""
+    first, second = _late_pair(late_run, "window")
+    second = _previous_setpoint(first, second)
+    check = checker(late_run)
+    check.decision(first)
+    check.decision(mutate(second, _released(late_run, 2, 60.0)))
+    assert check.counts["cycling_late"] == 1
+    fine = checker(late_run)
+    fine.decision(first)
+    fine.decision(mutate(second, _released(late_run, 1, 60.0)))
+    assert fine.counts["cycling_late"] == 0
+    assert fine.observations["cycling_release_checked"] == 1
+
+
+def test_a_release_before_the_window_ends(late_run: RecordedRun) -> None:
+    """A release recorded before ``min_run_s`` is a violation; past its bound a step is not."""
+    first, second = _late_pair(late_run, "window")
+    second = _previous_setpoint(first, second)
+    cc = checker(late_run).config.cycling
+    check = checker(late_run)
+    check.decision(first)
+    check.decision(mutate(second, _released(late_run, 1, -60.0)))
+    assert check.counts["cycling_late"] == 1
+    late = checker(late_run)
+    late.decision(first)
+    late.decision(mutate(second, _released(late_run, 1, cc.release_max_s)))
+    assert late.counts["cycling_late"] == 0
+
+
+def test_a_raise_within_the_late_margin(late_run: RecordedRun) -> None:
+    """A cycling-floor raise with the outlet only 1.75 K above the setpoint is a violation."""
+    first, second = _late_pair(late_run, "window")
+    before = json.loads(first.record)["setpoint"]
+
+    def early(record: dict[str, Any]) -> None:
+        """Raise by 1 K with the outlet at the previous setpoint plus 1.75 K."""
+        record["setpoint"] = before + 1
+        record["binding"] = "cycling_floor"
+        intent(record, "water_setpoint")["value"] = before + 1
+        ref(record, "main/Main_Outlet_Temp")["value"] = before + 1.75
+
+    check = feed(checker(late_run), [first, mutate(second, early)])
+    assert check.counts["cycling_late"] == 1
+
+
+def test_late_raise_entries_need_the_mode(short_run: RecordedRun) -> None:
+    """``cycling_phase`` in a legacy run is a violation; a legacy run records none."""
+    index = controlled(short_run)[0]
+
+    def phase(record: dict[str, Any]) -> None:
+        """Add a late-raise phase."""
+        record["controller_state"]["cycling_phase"] = "window"
+
+    check = feed(checker(short_run), [mutate(short_run.decisions[index], phase)])
+    assert check.counts["cycling_late"] == 1
+    assert all(
+        "cycling_phase" not in json.loads(row.record)["controller_state"]
+        for row in short_run.decisions
+    )
+
+
+def _late_triple(run: RecordedRun) -> tuple[DecisionRow, DecisionRow, DecisionRow]:
+    """Return three consecutive controlled decisions, the first with a setpoint."""
+    rows = controlled(run)
+    for a, b, c in zip(rows, rows[1:], rows[2:], strict=False):
+        if b == a + 1 and c == b + 1 and json.loads(run.decisions[a].record)["setpoint"]:
+            return run.decisions[a], run.decisions[b], run.decisions[c]
+    raise AssertionError("no three consecutive controlled decisions")
+
+
+def _release_tick(
+    run: RecordedRun, setpoint: int, binding: str, outlet: float | None = None
+) -> Callable[[dict[str, Any]], None]:
+    """Return a change into a release tick at ``setpoint`` a minute into the release."""
+    cc = checker(run).config.cycling
+
+    def into(record: dict[str, Any]) -> None:
+        """Issue ``setpoint`` in the release."""
+        state = record["controller_state"]
+        record["setpoint"] = setpoint
+        record["binding"] = binding
+        intent(record, "water_setpoint")["value"] = setpoint
+        state["setpoint"] = setpoint
+        state["cycling_phase"] = "release"
+        state["floor_window_at"] = record["at"]["monotonic"] - cc.min_run_s - 60.0
+        if outlet is not None:
+            ref(record, "main/Main_Outlet_Temp")["value"] = outlet
+
+    return into
+
+
+def test_a_release_raise_right_after_a_release_step(late_run: RecordedRun) -> None:
+    """A release raise within ``ramp_dwell_s`` of a release step is a violation."""
+    first, second, third = _late_triple(late_run)
+    before = json.loads(first.record)["setpoint"]
+    second = mutate(second, _release_tick(late_run, before - 1, "cycling_floor"))
+    up = mutate(third, _release_tick(late_run, before, "cycling_floor", outlet=before + 1.0))
+    check = feed(checker(late_run), [first, second, up])
+    assert check.counts["cycling_late"] == 1
+    assert "within" in next(v.detail for v in check.violations if v.rule == "cycling_late")
+    hold = mutate(third, _release_tick(late_run, before - 1, "cycling_floor"))
+    fine = feed(checker(late_run), [first, second, hold])
+    assert fine.counts["cycling_late"] == 0
+    stop = mutate(third, _release_tick(late_run, before, "cycling_floor", outlet=before + 1.5))
+    rule = feed(checker(late_run), [first, second, stop])
+    assert rule.counts["cycling_late"] == 0
+
+
+def test_a_second_flip_window_in_one_run(late_run: RecordedRun) -> None:
+    """A window that opens during a run after the run's flip window is a violation."""
+    first, second = _late_pair(late_run, "window")
+    second = _previous_setpoint(first, second)
+    run = json.loads(second.record)["at"]["monotonic"] - 600.0
+
+    def running(flip: bool) -> Callable[[dict[str, Any]], None]:
+        """Return a change into a run started 10 min ago, its flip used or not."""
+
+        def change(record: dict[str, Any]) -> None:
+            """Date the run back and mark its flip."""
+            state = record["controller_state"]
+            state["run_started_at"] = run
+            state["floor_window_at"] = run
+            state["floor_flipped"] = flip
+
+        return change
+
+    def reopened(record: dict[str, Any]) -> None:
+        """Open a new window this tick, in the same run."""
+        state = record["controller_state"]
+        state["run_started_at"] = run
+        state["floor_window_at"] = record["at"]["monotonic"]
+        state["floor_flipped"] = True
+
+    check = feed(checker(late_run), [mutate(first, running(True)), mutate(second, reopened)])
+    assert check.counts["cycling_late"] == 1
+    fine = feed(checker(late_run), [mutate(first, running(False)), mutate(second, reopened)])
+    assert fine.counts["cycling_late"] == 0
+
+
+def test_a_release_raise_past_its_bound(late_run: RecordedRun) -> None:
+    """Past ``release_max_s`` the release only steps down: a cycling-floor raise is a violation."""
+    first, second = _late_pair(late_run, "window")
+    second = _previous_setpoint(first, second)
+    cc = checker(late_run).config.cycling
+    before = json.loads(first.record)["setpoint"]
+
+    def raised(record: dict[str, Any]) -> None:
+        """Raise by 1 K at the bound with the outlet well above the setpoint."""
+        _release_tick(late_run, before + 1, "cycling_floor", outlet=before + 3.0)(record)
+        state = record["controller_state"]
+        state["floor_window_at"] = record["at"]["monotonic"] - cc.min_run_s - cc.release_max_s
+
+    check = feed(checker(late_run), [first, mutate(second, raised)])
+    assert check.counts["cycling_late"] == 1

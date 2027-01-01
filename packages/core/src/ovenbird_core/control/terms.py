@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
 
-from ovenbird_core.control.config import OvenbirdConfig, SummerConfig
+from ovenbird_core.control.config import CyclingConfig, OvenbirdConfig, SummerConfig
 from ovenbird_core.control.curve import room_offset_to_water
 from ovenbird_core.control.housecurve import (
     FALLBACK_TEXT,
@@ -23,7 +23,7 @@ from ovenbird_core.control.housecurve import (
 )
 from ovenbird_core.control.notes import SECONDS_PER_HOUR, duration_text, kept, room_status, signed
 from ovenbird_core.control.record import Term
-from ovenbird_core.control.safety import SafetyBounds
+from ovenbird_core.control.safety import EPSILON, SafetyBounds
 from ovenbird_core.control.state import OvenbirdState, RampPhase
 from ovenbird_core.control.trend import RoomTrend
 from ovenbird_core.control.types import Override, OverrideKind, PlanSlice, PlanSource, RoomInput
@@ -229,13 +229,36 @@ class Ramp:
     term: Term
 
 
+class FloorPhase(StrEnum):
+    """Where the late raise of the cycling floor stands: in the window or releasing after it."""
+
+    WINDOW = "window"
+    RELEASE = "release"
+
+
 @dataclass(frozen=True, slots=True)
 class Floor:
-    """The cycling floor of one tick (``floor`` is ``None`` outside the min-run window)."""
+    """The cycling floor of one tick (``floor`` is ``None`` outside the min-run window).
+
+    ``phase``, ``window_at``, ``warm``, ``step_at`` and ``overdue`` belong to the late
+    raise and keep their defaults without it: where the floor comes from this tick, the
+    window start, the warm latch and the last release step the state keeps, and whether
+    the release is past its time bound (it steps on without the outlet guard then).
+    """
 
     floor: float | None
     cycling: float
     term: Term
+    phase: FloorPhase | None = None
+    window_at: float | None = None
+    warm: bool = False
+    step_at: float | None = None
+    overdue: bool = False
+
+    @property
+    def release(self) -> bool:
+        """Whether the floor is the late raise's stepped release after the window."""
+        return self.phase is FloorPhase.RELEASE
 
 
 def clamp(value: float, limit: float) -> float:
@@ -855,8 +878,16 @@ def cycling_floor(
     outlet: float,
     base: float,
     raw_sum: float,
+    reference: int | None = None,
+    room_warm: bool = False,
+    paused: bool = False,
+    restored: bool = False,
+    lowest: float | None = None,
 ) -> Floor:
     """Return the cycling floor (≥ 0) inside the compressor's minimum-run window.
+
+    With the late raise (:attr:`~ovenbird_core.control.config.CyclingConfig.raise_mode`
+    ``late``) see :func:`late_floor`.
 
     Parameters
     ----------
@@ -880,10 +911,43 @@ def cycling_floor(
         Sum of the terms before the floor, in °C.
     raw_sum
         Sum of all terms before the floor, in °C.
+    reference
+        Setpoint currently in force, in °C, if known (the late raise only).
+    room_warm
+        The room lies above its target beyond one sensor step (the late raise's release
+        only).
+    paused
+        A wood-stove episode or its tail, or the summer switch, acts this tick (no
+        release with the late raise).
+    restored
+        Some inputs come from before a service restart, so nothing is written (the late
+        raise's release holds).
+    lowest
+        Lower safety bound at this outside temperature, in °C (the late raise's release
+        ends at it).
     """
+    cc = cfg.cycling
+    if cc.late:
+        quiet = cc.enabled and not manual and running and not defrost and not dhw
+        return late_floor(
+            cc,
+            state.floor_window_at if quiet else None,
+            now,
+            outlet=outlet,
+            base=base,
+            raw_sum=raw_sum,
+            reference=reference,
+            room_warm=room_warm,
+            paused=paused,
+            keep=state.floor_window_at,
+            latched=state.floor_warm,
+            step_at=state.floor_step_at,
+            restored=restored,
+            undo_s=cfg.stages.ramp_dwell_s,
+            lowest=lowest,
+        )
     floor: float | None = None
     cycling = 0.0
-    cc = cfg.cycling
     if (
         cc.enabled
         and not manual
@@ -900,6 +964,205 @@ def cycling_floor(
         cyc_note = "outside min-run window"
     term = Term("cycling_floor", 0.0 if floor is None else floor - raw_sum, cycling, "K", cyc_note)
     return Floor(floor, cycling, term)
+
+
+def late_floor(
+    cc: CyclingConfig,
+    window_at: float | None,
+    now: float,
+    *,
+    outlet: float,
+    base: float,
+    raw_sum: float,
+    reference: int | None,
+    room_warm: bool,
+    paused: bool,
+    keep: float | None,
+    latched: bool = False,
+    step_at: float | None = None,
+    restored: bool = False,
+    undo_s: float = 0.0,
+    lowest: float | None = None,
+) -> Floor:
+    """Return the late raise's cycling floor: a late raise in the window, then a stepped release.
+
+    Inside the window (``min_run_s`` from ``window_at``) the setpoint is kept at or above
+    ``outlet - late_raise_at_k``, so the pump lowers its own frequency before the floor
+    acts. Once the outlet lies more than ``late_raise_at_k`` above ``reference`` the floor
+    lifts to ``outlet - stop_delta_k + margin_k`` as well, so the raise puts the pump back
+    inside its hold band in one write rather than chasing each 0.25 K outlet step; the
+    floor never lies more than ``max_raise_k`` above ``base``.
+
+    After the window, for ``release_max_s``, the setpoint comes down at most 1 K at a
+    time (the stages space the steps by ``ramp_dwell_s``) and, unless the room is warm,
+    not below ``outlet - stop_delta_k + margin_k``; with the room not warm an outlet more
+    than ``late_raise_at_k`` above ``reference`` raises it there as in the window, within
+    ``max_raise_k`` of ``base``, but not within ``undo_s`` of the release's last step
+    down unless the outlet already meets the pump's stop rule (``stop_delta_k`` above
+    ``reference``). The room is warm once it lies above its target beyond one sensor step during
+    the release, and stays so for the rest of it (``latched``), so a room hovering at
+    its target cannot flip the guard on and off. Past ``release_max_s`` the release
+    goes on in 1 K steps without the outlet guard and without a raise, so its last
+    part takes at most the raise's size times ``ramp_dwell_s`` rather than one drop.
+    While inputs are restored after a restart (nothing is written) the release holds
+    the setpoint. The release ends for good once the floor no longer lifts the
+    calculated value or would step below the lower safety bound (``lowest``), on a
+    wood-stove episode or its tail or the summer switch, or without a known setpoint;
+    ``release_max_s`` 0 has no release.
+
+    Parameters
+    ----------
+    cc
+        Cycling settings.
+    window_at
+        Start of the current window, ``None`` without one or while the floor does not
+        apply (no floor then).
+    now
+        Monotonic time of this tick, in s.
+    outlet
+        Water outlet temperature, in °C.
+    base
+        Sum of the terms before the ramp, in °C.
+    raw_sum
+        Sum of all terms before the floor, in °C.
+    reference
+        Setpoint currently in force, in °C, if known.
+    room_warm
+        The room lies above its target beyond one sensor step this tick.
+    paused
+        A wood-stove episode or its tail, or the summer switch, acts (no release).
+    keep
+        The window start the state keeps while the floor does not apply this tick.
+    latched
+        The room was warm earlier in this release.
+    step_at
+        When this release last lowered the setpoint, in monotonic s (``None``: not yet).
+    restored
+        Some inputs come from before a service restart (the release holds).
+    undo_s
+        Time after a release step before a release raise may undo it, in s.
+    lowest
+        Lower safety bound, in °C (``None``: none); a release that would step below it
+        ends there.
+    """
+    if window_at is None:
+        note = "outside min-run window"
+        term = Term("cycling_floor", 0.0, 0.0, "K", note)
+        kept_warm = latched and keep is not None
+        kept_step = step_at if keep is not None else None
+        return Floor(None, 0.0, term, window_at=keep, warm=kept_warm, step_at=kept_step)
+    age = now - window_at
+    if age < cc.min_run_s:
+        return _late_raise(cc, window_at, outlet, base, raw_sum, reference)
+    left = cc.min_run_s + cc.release_max_s - age
+    if cc.release_max_s <= 0.0 or paused or reference is None:
+        note = "stepped release ended" if cc.release_max_s > 0.0 else "outside min-run window"
+        return Floor(None, 0.0, Term("cycling_floor", 0.0, 0.0, "K", note))
+    overdue = left <= 0.0
+    warm = latched or room_warm
+    undo = step_at is not None and now - step_at < undo_s - EPSILON
+    step = reference - 1.0
+    held = False
+    if restored:
+        floor = float(reference)
+    else:
+        guard = None if warm or overdue else outlet - cc.hold_k
+        floor = min(float(reference), step if guard is None else max(step, guard))
+        lift = None if guard is None else min(guard, base + cc.max_raise_k)
+        rising = outlet - cc.late_raise_at_k > reference + EPSILON
+        stopping = outlet - cc.stop_delta_k > reference + EPSILON
+        if lift is not None and rising and lift > reference + EPSILON:
+            if undo and not stopping:
+                held = True
+            else:
+                floor = lift
+    if floor <= raw_sum + EPSILON and not held:
+        note = "stepped release ended: the calculated setpoint needs no floor"
+        return Floor(None, 0.0, Term("cycling_floor", 0.0, 0.0, "K", note))
+    if lowest is not None and floor <= lowest + EPSILON and not held:
+        note = "stepped release ended: it reached the safety minimum"
+        return Floor(None, 0.0, Term("cycling_floor", 0.0, 0.0, "K", note))
+    cycling = max(0.0, floor - raw_sum)
+    target = math.ceil(floor - EPSILON)
+    if restored:
+        note = f"stepped release holds {reference} °C: inputs from before the restart"
+    elif target > reference:
+        note = (
+            f"stepped release: outlet {outlet:g} ≥ sp {reference} + {cc.late_raise_at_k:g} "
+            f"→ keep ≥ {floor:.2f} °C"
+        )
+    elif target < reference:
+        note = f"stepped release {reference} → {target} °C"
+    else:
+        note = f"stepped release holds {reference} °C (outlet {outlet:g} °C, floor {floor:.2f} °C)"
+    if held:
+        note += f"; no raise within {undo_s / 60.0:g} min of a step"
+    if overdue:
+        note += f"; past its {cc.release_max_s / 60.0:.0f} min bound, no outlet guard"
+    else:
+        if warm:
+            note += "; room above target, no outlet guard"
+        note += f"; {left / 60.0:.0f} min left"
+    term = Term("cycling_floor", floor - raw_sum, cycling, "K", note)
+    return Floor(
+        floor,
+        cycling,
+        term,
+        FloorPhase.RELEASE,
+        window_at,
+        warm=warm,
+        step_at=step_at,
+        overdue=overdue,
+    )
+
+
+def _late_raise(
+    cc: CyclingConfig,
+    window_at: float,
+    outlet: float,
+    base: float,
+    raw_sum: float,
+    reference: int | None,
+) -> Floor:
+    """Return the late raise's floor inside the window (see :func:`late_floor`).
+
+    Parameters
+    ----------
+    cc
+        Cycling settings.
+    window_at
+        Start of the current window.
+    outlet
+        Water outlet temperature, in °C.
+    base
+        Sum of the terms before the ramp, in °C.
+    raw_sum
+        Sum of all terms before the floor, in °C.
+    reference
+        Setpoint currently in force, in °C, if known.
+    """
+    keep = outlet - cc.late_raise_at_k
+    raising = reference is not None and keep > reference + EPSILON
+    target = max(keep, outlet - cc.hold_k) if raising else keep
+    cap = base + cc.max_raise_k
+    floor = min(target, cap)
+    if reference is None:
+        note = f"late raise: min-run window, keep ≥ {floor:.2f} °C (outlet {outlet:g} °C)"
+    elif raising:
+        note = (
+            f"late raise: outlet {outlet:g} ≥ sp {reference} + {cc.late_raise_at_k:g} → "
+            f"keep ≥ {floor:.2f} °C"
+        )
+    else:
+        note = (
+            f"late raise: outlet {outlet:g} within sp {reference} + {cc.late_raise_at_k:g}, "
+            f"keep ≥ {floor:.2f} °C"
+        )
+    if target > cap + EPSILON:
+        note += f" (at most +{cc.max_raise_k:g} K)"
+    cycling = max(0.0, floor - raw_sum)
+    term = Term("cycling_floor", floor - raw_sum, cycling, "K", note)
+    return Floor(floor, cycling, term, FloorPhase.WINDOW, window_at)
 
 
 def safety_term(bounds: SafetyBounds, pre_clamp: float, outside: float) -> tuple[float, Term]:

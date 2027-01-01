@@ -4,7 +4,45 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.12.1] - 2027-01-01
+
+### Added
+
+- **Cycling floor: raise late, release in steps** (off by default). The legacy floor keeps
+  the setpoint at or above `outlet − 1.5 K` in the minimum-run window and so raises at the
+  first outlet reading at which the pump would slow down by itself: after a start or a
+  defrost the setpoint climbs up to +3 K, the compressor stays fast, and when the window
+  ends the setpoint falls back at once and the pump stops. With `control_cycling_raise`
+  `late` the floor is `outlet − control_cycling_late_raise_at_k` (1.75 K), a raise goes back
+  into the pump's hold band in one write, a flip from the mild to the cold frequency floor
+  during a run opens a new window, and after the window the setpoint comes down at most
+  1 K per `ramp_dwell_s`, without a deadband. For `control_cycling_release_max_s` (30 min)
+  it stays above the outlet's stop margin unless the room has been above its target (by
+  more than one sensor step) during the release, which latches for the rest of it; a raise
+  in the release does not undo a step within `ramp_dwell_s` unless the outlet already meets
+  the pump's stop rule. Past that bound the steps go
+  on without the margin, so the release never drops more than 1 K at once. Only the run's
+  first flip to the cold floor opens a window, and while restart memory supplies the inputs
+  the release holds. Notes say what it did, e.g. "late raise: outlet 36 ≥ sp 34 + 1.75 →
+  keep ≥ 34.50 °C" or "stepped release 37 → 36 °C"; a decision records `cycling_phase` and
+  the state `floor_window_at`, `floor_flipped`, `floor_warm` and `floor_step_at`, only in
+  `late` mode and only while set. With `late`, `control_cycling_late_raise_at_k` must lie
+  below `control_cycling_stop_delta_k` (validation code `late_raise_not_below_stop`).
+- **Simulator: the pump's frequency hold band** (`band_hold_k`, off by default): hold up to
+  +1.5 K, fall from there and faster from +2 K, on the 0.25 K outlet reading.
+- `insight/daily` has `thermostatic_starts`: the compressor starts that do not follow a
+  defrost (a start in a minute with `Defrosting_State` on, or within 5 minutes after one, is a
+  defrost restart). `compressor_starts` is unchanged. Computed from the 1 min rollups, `null`
+  without defrost data; the `daily` table is unchanged. The Energy tab shows it under wear, and
+  `get_energy_daily` carries it.
+- MCP read tools `get_config` (effective value, source and default; without a filter only
+  the fields that differ from their default, with a group or prefix every field they
+  match), `get_commands`, `get_runs`, `get_weather` and `get_shadow_divergence`.
+
+### Fixed
+
+- `GET api/v1/insight/daily?days=31..90` answered `500` when the window reached past the
+  command journal retention: `writes` is `null` there and the reply model required an integer.
 
 ## [0.12.0] - 2026-12-30
 

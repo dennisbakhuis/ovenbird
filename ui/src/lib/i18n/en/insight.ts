@@ -19,6 +19,9 @@ export const insight = {
   insightHeat: 'Heat delivered',
   insightCop: 'COP',
   insightStarts: 'Compressor starts',
+  insightStartsThermostatic: 'Starts without defrost',
+  insightStartsWhy:
+    'Every defrost begins with a short compressor pause, which counts as a start. Starts without defrost are the ones the room thermostat asked for: a start whose pause did not fall within 5 minutes after a defrost. The rest are restarts after a defrost.',
   insightRun: 'Running time',
   insightRunUnit: 'h',
   insightShowAll: 'Show all ({n})',

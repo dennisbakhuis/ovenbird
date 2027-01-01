@@ -36,11 +36,15 @@ async def test_actions_are_registered_when_on() -> None:
 
 
 async def test_no_admin_or_config_tools_exist() -> None:
-    """The tool list never offers configuration, pump settings or admin actions."""
+    """The tool list offers no configuration change, pump settings or admin actions."""
     async with connected(FakeApi(), token=TOKEN, actions=True) as client:
-        names = {tool.name for tool in (await client.list_tools()).tools}
+        tools = (await client.list_tools()).tools
     forbidden = ("config", "pump_setting", "release", "rollback", "admin", "defrost")
-    assert not [name for name in names if any(word in name for word in forbidden)]
+    flagged = {tool.name: tool for tool in tools if any(word in tool.name for word in forbidden)}
+    assert set(flagged) == {"get_config"}
+    annotations = flagged["get_config"].annotations
+    assert annotations is not None
+    assert annotations.read_only_hint is True
 
 
 async def test_start_boost_follows_the_request_rules() -> None:

@@ -61,6 +61,11 @@
   const wear = $derived([
     { id: 'starts', label: t('insightStarts'), value: num(sum.starts, 0) },
     {
+      id: 'thermostatic',
+      label: t('insightStartsThermostatic'),
+      value: num(sum.thermostaticStarts, 0),
+    },
+    {
       id: 'run',
       label: t('insightRun'),
       value: sum.runH === null ? '–' : formatDuration(sum.runH * 3600),

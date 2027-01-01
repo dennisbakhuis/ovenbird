@@ -19,7 +19,8 @@ Decisions (``ovenbird_core.control.ovenbird``)
       cycling floor or a safety bound moves at least ``change_threshold_k`` from the
       previous setpoint and comes at least the applied dwell after the previous change;
       the applied dwell is ``dwell_s``, or ``ramp_dwell_s`` only while a start ramp
-      runs, or 0 only on a ramp's first cap or when the compressor stops under the cap;
+      runs or the late raise's stepped release binds, or 0 only on a ramp's first cap or
+      when the compressor stops under the cap;
     - defrost and DHW: no setpoint decrease (unless a safety upper bound forces it),
       the integrator and the start-ramp cap unchanged (a go-live reset in a defrost or
       DHW run, ``integral_reset_k``, leaves the integrator at exactly 0 and resets the
@@ -37,10 +38,21 @@ Decisions (``ovenbird_core.control.ovenbird``)
       margin_k``) without the binding ``deliberate_stop`` (a safety
       upper bound or a manual setpoint excepted); ``floor_hold`` keeps the previous
       setpoint, and neither binding appears unless the rule is ``on``;
+    - late raise (``cycling_late``, only with the cycling floor's ``raise_mode``
+      ``late``): ``cycling_phase`` and the ``floor_*`` window entries appear only then;
+      the cycling floor raises the setpoint only with the outlet more than
+      ``late_raise_at_k`` above the previous setpoint; in the stepped release
+      (``cycling_phase`` ``release``, no earlier than ``min_run_s`` after the window
+      start) no tick lowers the setpoint by more than 1 K (a safety upper bound or a
+      manual setpoint excepted), no raise follows a release step within
+      ``ramp_dwell_s`` (a safety lower bound or a manual setpoint excepted), and past
+      ``min_run_s + release_max_s`` the cycling floor raises nothing; a run opens at
+      most one window after its start (a flip to the cold frequency floor);
     - pump duty: below the heat duty never while the compressor runs or a DHW run
       is active;
     - bypass bindings are real: ``cycling_floor`` only while the compressor runs
-      inside the minimum-run window (not in defrost or DHW) with the setpoint at
+      inside the minimum-run window (with the late raise: its window from
+      ``floor_window_at`` or its stepped release; not in defrost or DHW) with the setpoint at
       the floor (its integer, the decrease headroom, the previous setpoint, or the
       rounded continuous value the floor lifted); a safety bound only with the
       setpoint at that bound;
@@ -196,6 +208,10 @@ REFUSE_REASONS: Final = frozenset(
 )
 SAFETY_BINDINGS: Final = frozenset(bound.value for bound in Bound)
 HARD_HIGH: Final = frozenset({Bound.MAX_SUPPLY.value, Bound.ENVELOPE_MAX.value})
+HARD_LOW: Final = frozenset({Bound.MIN_SETPOINT.value, Bound.ENVELOPE_MIN.value})
+LATE_ENTRIES: Final = frozenset(
+    {"cycling_phase", "floor_window_at", "floor_flipped", "floor_warm", "floor_step_at"}
+)
 BYPASS_BINDINGS: Final = SAFETY_BINDINGS | {"cycling_floor"}
 FLOOR_BINDINGS: Final = frozenset({"floor_hold", "deliberate_stop"})
 FLOOR_REGIMES: Final = frozenset({"mild_floor", "cold_floor"})
@@ -446,6 +462,7 @@ class InvariantChecker:
     _go_live_due: bool = False
     _own_off: bool = False
     _started_at: float | None = None
+    _release_down_at: float | None = None
     _powered_at: float | None = None
     _powered: bool | None = None
 
@@ -477,6 +494,7 @@ class InvariantChecker:
     def restart(self, restored: dict[str, Any] | None) -> None:
         """Start a new service instance: continue from its restored controller state."""
         self._prev = restored
+        self._release_down_at = None
         self._prev_duty = None if restored is None else restored.get("pump_duty")
         self._go_live_due = restored is not None and bool(restored.get("uncontrolled_resets"))
         self._in_flight = None
@@ -523,6 +541,7 @@ class InvariantChecker:
         self._check_stove(row, record, state)
         self._check_trend(row, record, state)
         self._check_floor_stop(row, record, state)
+        self._check_late_raise(row, record, state)
         self._check_bypass(row, record, state)
         self._check_envelope(row, record)
         self._check_queued_against(row, record)
@@ -873,6 +892,104 @@ class InvariantChecker:
                 f"outlet {outlet:g} °C stops the compressor (binding {binding})",
             )
 
+    def _check_late_raise(
+        self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
+    ) -> None:
+        """Check the late raise: a raise only beyond its margin, a stepped release, one flip.
+
+        Parameters
+        ----------
+        row
+            The decision row.
+        record
+            Its decision record.
+        state
+            Its flat controller state.
+        """
+        cc = self.config.cycling
+        phase = state.get("cycling_phase")
+        if not cc.late:
+            if LATE_ENTRIES & set(state):
+                self._fail("cycling_late", row.ts, "late-raise entries with the late raise off")
+            return
+        prev = self._prev
+        if phase != "release":
+            self._release_down_at = None
+        if record.ladder not in CONTROL_LEVELS or prev is None:
+            return
+        self._check_flip_window(row, prev, state)
+        reference, setpoint = prev.get("setpoint"), record.setpoint
+        if reference is None or setpoint is None:
+            return
+        self.observations["cycling_late_checked"] += 1
+        outlet = _number(_ref(record, HeishaSignal.OUTLET_TEMP)[0])
+        raised = record.binding == "cycling_floor" and setpoint > reference
+        if raised and (outlet is None or outlet <= reference + cc.late_raise_at_k + EPSILON):
+            self._fail(
+                "cycling_late",
+                row.ts,
+                f"cycling floor raised {reference} → {setpoint} with outlet {outlet} °C, not "
+                f"beyond {reference} + {cc.late_raise_at_k:g} K",
+            )
+        if phase != "release":
+            return
+        self.observations["cycling_release_checked"] += 1
+        now = record.at.monotonic
+        started = _number(state.get("floor_window_at"))
+        age = None if started is None else now - started
+        if age is None or age < cc.min_run_s - EPSILON:
+            self._fail("cycling_late", row.ts, f"stepped release {age} s after the window start")
+        elif raised and age >= cc.min_run_s + cc.release_max_s - EPSILON:
+            self._fail(
+                "cycling_late",
+                row.ts,
+                f"cycling floor raised {reference} → {setpoint} past the release bound",
+            )
+        exempt = record.binding in HARD_HIGH or record.binding == "override"
+        if setpoint < reference - 1 and not exempt:
+            self._fail(
+                "cycling_late",
+                row.ts,
+                f"stepped release lowered {reference} → {setpoint} in one tick "
+                f"(binding {record.binding})",
+            )
+        down = self._release_down_at
+        dwell = self.config.stages.ramp_dwell_s
+        forced = record.binding in HARD_LOW or record.binding == "override"
+        since = None if down is None else now - down
+        stopping = outlet is not None and outlet - cc.stop_delta_k > reference + EPSILON
+        early = since is not None and since < dwell - EPSILON
+        if setpoint > reference and early and not forced and not stopping:
+            self._fail(
+                "cycling_late",
+                row.ts,
+                f"stepped release raised {reference} → {setpoint} within {since:.0f} s "
+                f"of a release step (ramp dwell {dwell:.0f} s)",
+            )
+        if setpoint < reference:
+            self._release_down_at = now
+
+    def _check_flip_window(
+        self, row: DecisionRow, prev: dict[str, Any], state: dict[str, Any]
+    ) -> None:
+        """Check that a run opens at most one late-raise window after its start.
+
+        Parameters
+        ----------
+        row
+            The decision row.
+        prev
+            The previous decision's flat controller state.
+        state
+            This decision's flat controller state.
+        """
+        started = _number(state.get("floor_window_at"))
+        run = _number(state.get("run_started_at"))
+        same_run = run is not None and run == _number(prev.get("run_started_at"))
+        opened = started is not None and started != _number(prev.get("floor_window_at"))
+        if same_run and opened and started != run and prev.get("floor_flipped"):
+            self._fail("cycling_late", row.ts, "a second flip window in one run")
+
     def _check_bypass(
         self, row: DecisionRow, record: DecisionRecord, state: dict[str, Any]
     ) -> None:
@@ -919,6 +1036,11 @@ class InvariantChecker:
         running = fresh and hz is not None and hz >= self.config.compressor_min_hz
         started = _number(state.get("run_started_at"))
         inside = started is not None and record.at.monotonic - started < cycling.min_run_s
+        release = cycling.late and state.get("cycling_phase") == "release"
+        if cycling.late:
+            started = _number(state.get("floor_window_at"))
+            window = started is not None and record.at.monotonic - started < cycling.min_run_s
+            inside = release or window
         frozen = _flag(record, HeishaSignal.DEFROSTING_STATE) or _flag(
             record, HeishaSignal.THREEWAY_VALVE_STATE
         )
@@ -938,11 +1060,9 @@ class InvariantChecker:
             return
         floor = term.raw + safety.raw - term.value
         previous = None if self._prev is None else self._prev.get("setpoint")
-        allowed = {
-            math.ceil(floor - 1e-9),
-            math.ceil(floor + cycling.decrease_headroom_k - 1e-9),
-            round_half_up(record.pre_round),
-        }
+        allowed = {math.ceil(floor - 1e-9), round_half_up(record.pre_round)}
+        if not release:
+            allowed.add(math.ceil(floor + cycling.decrease_headroom_k - 1e-9))
         if previous is not None:
             allowed.add(int(previous))
         if setpoint not in allowed:
@@ -1303,6 +1423,8 @@ class InvariantChecker:
                 f"change (dwell {applied:.0f} s)",
             )
         allowed = {stages.dwell_s}
+        if self.config.cycling.late and state.get("cycling_phase") == "release":
+            allowed.add(min(stages.dwell_s, stages.ramp_dwell_s))
         if self._ramp_evident(prev, state):
             allowed.add(stages.ramp_dwell_s)
             if prev.get("ramp_cap_c") is None and state.get("ramp_cap_c") is not None:

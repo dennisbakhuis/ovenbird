@@ -263,7 +263,7 @@ Body `{}` (the request rules apply). Revokes the key at once (see above) and ans
 ## `GET api/v1/health`
 
 ```json
-{"live": true, "ready": true, "version": "0.12.0", "api_version": 1,
+{"live": true, "ready": true, "version": "0.12.1", "api_version": 1,
  "checks": {"mqtt": "connected", "heishamon": "alive", "ha": "disabled", "history": "ok",
             "alarms": "ok", "weather": "disabled"}}
 ```
@@ -1292,7 +1292,10 @@ dynamic bounds follow the current emitter and limits).
   address; private LAN ranges are allowed. `control_cycling_max_raise_k` is an advanced field of
   `cycling`, as are the floor-stop rule `control_cycling_floor_stop` (`off`, `shadow` or `on`;
   off by default) and its stop distance `control_cycling_floor_stop_k` (0.5 to 5 K, 1.5 K; soft
-  maximum 3 K); the pump's frequency floors `control_cycling_floor_mild_hz` (21 Hz),
+  maximum 3 K), and the late raise `control_cycling_raise` (`legacy` or `late`; `legacy` by
+  default), its margin `control_cycling_late_raise_at_k` (1.5 to below 2 K, 1.75 K) and its
+  longest stepped release `control_cycling_release_max_s` (0 to 7200 s, 1800 s; shown in
+  minutes); the pump's frequency floors `control_cycling_floor_mild_hz` (21 Hz),
   `_cold_hz` (36 Hz), `_cold_at_c` (4 °C) and `_mild_at_c` (5 °C; above `_cold_at_c`) are expert
   fields of `controller`.
 - `feature`: the feature a field tunes (the ids of `GET control/features`), null for a
@@ -1407,6 +1410,7 @@ value, e.g. `[0, "start"]` in the quiet windows; "-" means none):
 | `trend_fast_not_below_slow` | error | `max` | the room trend's fast filter (`control_feedback_trend_fast_s`) not shorter than its slow one (`max`) |
 | `floor_mild_above_cold` | error | `max` | the mild frequency floor (`control_cycling_floor_mild_hz`) above the cold one (`max`, Hz) |
 | `floor_cold_not_below_mild` | error | `max` | the cold floor's outside reading (`control_cycling_floor_cold_at_c`) not below the mild floor's (`max`, °C) |
+| `late_raise_not_below_stop` | error | `max` | with the late raise (`control_cycling_raise` `late`), its margin (`control_cycling_late_raise_at_k`) not below the stop overshoot (`control_cycling_stop_delta_k`, `max`, K) |
 | `ramp_below_envelope` | error | `max` | start ramp reaching below the envelope |
 | `upper_limit_needs_pro` | error | `max` | a room correction cap (`control_feedback_upper_limit_k`) above `max` (5 K) while pro mode (`pump_pro_enabled`) is off; also refuses switching pro mode off under such a cap |
 | `fixed_range` | error | `min`, `max` | with weather-dependent control off, a fixed water temperature outside [minimum setpoint, maximum supply] |
@@ -1784,7 +1788,7 @@ responses as `PUT`; audited as `config_rollback`. `404` for an unknown version.
 A download (`Content-Disposition: attachment`):
 
 ```json
-{"ovenbird_config": 1, "app_version": "0.12.0", "exported_at": "...", "version": 13,
+{"ovenbird_config": 1, "app_version": "0.12.1", "exported_at": "...", "version": 13,
  "values": {"control_comfort_c": 21.6}, "effective": {"<every non-secret field>": "..."}}
 ```
 
@@ -2015,7 +2019,7 @@ time on the dev stack).
            "to": "2026-01-14T23:00:00Z", "hours": 24.0, "partial": false,
            "coverage": 0.98, "electric_kwh": 9.6, "heat_kwh": 39.2, "cop": 4.08,
            "dhw_electric_kwh": null, "dhw_heat_kwh": null,
-           "compressor_starts": 4, "run_s": 51000, "defrosts": 3, "defrost_s": 1260,
+           "compressor_starts": 4, "thermostatic_starts": 2, "run_s": 51000, "defrosts": 3, "defrost_s": 1260,
            "dhw_runs": 0, "dhw_s": 0, "outside_mean_c": 3.1, "outside_min_c": 0.4,
            "room_mean_c": 21.4, "room_min_c": 20.9, "comfort_c": 21.5,
            "below_comfort_kh": 2.1, "setpoint_mean_c": 31.7, "setpoint_changes": 21,
@@ -2036,6 +2040,13 @@ its source signal has no data that day.
   `DHW_Power_*` (null when the pump does not report them).
 - `compressor_starts`: `Compressor_Freq` rising to at least 1 Hz (also across a data
   gap when it was off before and runs after); `run_s`: seconds at or above 1 Hz.
+  `thermostatic_starts`: the starts that do not follow a defrost. Every defrost begins
+  with a compressor pause of 30 to 60 s that counts in `compressor_starts`; a start whose
+  minute has `Defrosting_State` on, or follows a minute with it on by at most 5 min, is a
+  defrost restart and left out here. Computed from the same 1 min rollups (no stored
+  column: the `daily` table keeps only `compressor_starts`); null when the compressor or
+  the defrost signal has no data that day. The real-start count is therefore a lower bound
+  of the thermostat-driven starts, as a start within 5 min after a defrost is not counted.
   `defrosts`/`defrost_s` from `Defrosting_State`, `dhw_runs`/`dhw_s` from
   `ThreeWay_Valve_State`. Transitions are seen at 1 min resolution.
 - `outside_mean_c`/`outside_min_c`: `Outside_Temp` (time-weighted mean, lowest value).
@@ -3232,7 +3243,7 @@ service.
 ### `GET api/v1/system/about` (read)
 
 ```json
-{"version": "0.12.0", "api_version": 1, "service_time": "...",
+{"version": "0.12.1", "api_version": 1, "service_time": "...",
  "timezone": "Europe/Amsterdam", "started_at": "...", "uptime_s": 86400.0,
  "service_starts": 7, "previous_start": "...", "failing_components": {},
  "restored_state": true, "setpoint_register": "setcurves_target_high",

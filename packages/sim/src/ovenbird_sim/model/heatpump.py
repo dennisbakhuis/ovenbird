@@ -27,6 +27,14 @@ modulation
     ``hz_rate_down`` / ``hz_rate_up`` Hz/min and kept within ``[hz_min, hz_max]``. The
     slow ramp-down is what lets the outlet overshoot into the stop rule; recorded runs
     can hold a frequency for tens of minutes while the outlet drifts upward.
+frequency band (optional, ``band_hold_k`` above 0)
+    instead of the integral modulation, the band rule a Panasonic unit shows above its
+    floor, on its outlet reading in ``band_step_k`` steps: the frequency rises by
+    ``band_rate_up`` Hz/min while the outlet lies more than ``band_rise_below_k`` under
+    the setpoint, holds up to ``band_hold_k`` above it, falls by ``band_rate_down``
+    Hz/min from ``band_hold_k`` and by ``band_rate_fast`` Hz/min from ``band_fast_k``
+    (where the stop rule's timer runs as well). Off by default, so the modulation
+    above is unchanged.
 COP
     ``ln COP = c0 + c_o T_o + c_s T_out + c_h Hz + c_hh Hz^2 + w exp(-t / tau_w)``,
     clipped to ``[cop_min, cop_max]``, with ``t`` the time since the heating start
@@ -113,6 +121,16 @@ class HeatPumpParams:
         Compressor frequency range while heating.
     hz_min_cold, cold_floor_outside_c
         Raised minimum frequency at or below this outdoor-sensor reading.
+    band_hold_k
+        Outlet overshoot over the setpoint from which the band rule lowers the
+        frequency (0: no band rule, the integral modulation).
+    band_rise_below_k, band_fast_k
+        The band rule raises the frequency with the outlet more than ``band_rise_below_k``
+        under the setpoint and lowers it fast from ``band_fast_k`` over it.
+    band_rate_up, band_rate_down, band_rate_fast
+        The band rule's rates in Hz per minute.
+    band_step_k
+        Step of the outlet reading the band rule works on (0: unrounded).
     k0, k_o, k_s
         Heat per hertz: ``k0 + k_o T_o + k_s T_out`` in W/Hz.
     k_in
@@ -176,6 +194,13 @@ class HeatPumpParams:
     hz_max: float = 90.0
     hz_min_cold: float = 30.0
     cold_floor_outside_c: float = 3.0
+    band_hold_k: float = 0.0
+    band_rise_below_k: float = 0.5
+    band_fast_k: float = 2.0
+    band_rate_up: float = 1.25
+    band_rate_down: float = 5.0
+    band_rate_fast: float = 7.0
+    band_step_k: float = 0.25
     k0: float = 200.0
     k_o: float = 5.0
     k_s: float = 0.0
@@ -230,6 +255,11 @@ class HeatPumpParams:
             raise ValueError("capacity warm-up time must be non-negative")
         if self.frost_capacity_hpa_h < 0:
             raise ValueError("frost capacity must be non-negative")
+        band = (self.band_rise_below_k, self.band_rate_up, self.band_rate_down)
+        if min(self.band_hold_k, self.band_step_k, self.band_rate_fast, *band) < 0:
+            raise ValueError("frequency band values must be non-negative")
+        if self.band_hold_k > 0 and self.band_fast_k < self.band_hold_k:
+            raise ValueError("need band_hold_k <= band_fast_k")
 
     def replace(self, **changes: float) -> HeatPumpParams:
         """Return a copy with some fields changed."""
@@ -478,6 +508,9 @@ def next_frequency(
     float
         Frequency after the step, within ``[floor_hz, hz_max]``.
     """
+    floor = p.hz_min if floor_hz is None else floor_hz
+    if p.band_hold_k > 0:
+        return band_frequency(p, hz, setpoint_c, outlet_c, dt, floor)
     error = setpoint_c + p.outlet_bias_k - outlet_c
     minutes = dt / 60.0
     if abs(error) <= p.hz_deadband_k:
@@ -485,5 +518,46 @@ def next_frequency(
     else:
         change = p.hz_gain * (error - math.copysign(p.hz_deadband_k, error)) * minutes
     change = min(max(change, -p.hz_rate_down * minutes), p.hz_rate_up * minutes)
-    floor = p.hz_min if floor_hz is None else floor_hz
     return min(max(hz + change, floor), p.hz_max)
+
+
+def band_frequency(
+    p: HeatPumpParams,
+    hz: float,
+    setpoint_c: float,
+    outlet_c: float,
+    dt: float,
+    floor_hz: float,
+) -> float:
+    """Advance the compressor frequency over ``dt`` seconds by the band rule.
+
+    Parameters
+    ----------
+    p
+        Parameters (``band_hold_k`` above 0).
+    hz
+        Current frequency.
+    setpoint_c, outlet_c
+        Applied setpoint and current outlet temperature.
+    dt
+        Step in seconds.
+    floor_hz
+        Minimum frequency.
+
+    Returns
+    -------
+    float
+        Frequency after the step, within ``[floor_hz, hz_max]``.
+    """
+    step = p.band_step_k
+    reading = round(outlet_c / step) * step if step > 0 else outlet_c
+    over = reading - setpoint_c + 1e-9
+    if over < -p.band_rise_below_k:
+        rate = p.band_rate_up
+    elif over >= p.band_fast_k:
+        rate = -p.band_rate_fast
+    elif over >= p.band_hold_k:
+        rate = -p.band_rate_down
+    else:
+        rate = 0.0
+    return min(max(hz + rate * dt / 60.0, floor_hz), p.hz_max)
