@@ -216,8 +216,9 @@ def register_read_tools(server: MCPServer, api: OvenbirdApi) -> None:
         """Return the effective configuration: value, source and default per field.
 
         ``source`` is env, file, store, preset or default; ``default`` is left out when it
-        equals the value. Secrets show as set or unset. The full configuration is large:
-        filter by group or name prefix.
+        equals the value. Secrets show as set or unset. Without a filter only the fields
+        that differ from their default come back (the full configuration is large); a
+        group or a name prefix gives every field it matches.
 
         Parameters
         ----------

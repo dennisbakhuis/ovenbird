@@ -10,6 +10,10 @@ MAX_POINTS: Final = 200
 MAX_SCHEDULE_CHANGES: Final = 40
 MAX_PERIODS: Final = 40
 MAX_ALARM_EVENTS: Final = 100
+CONFIG_HINT: Final = (
+    "only the fields whose value differs from the default; pass group (e.g. control) or "
+    "prefix (e.g. control_cycling_) for every field they match"
+)
 STATUS_TEMPERATURES: Final = {
     "outside": "main/Outside_Temp",
     "water_outlet": "main/Main_Outlet_Temp",
@@ -401,6 +405,10 @@ def config(
 ) -> dict[str, Any]:
     """Build the configuration answer: effective value, source and default per field.
 
+    Without ``group`` and ``prefix`` only the fields whose value differs from the default
+    are kept (the full list is large), with ``changed_only``, the ``total`` field count
+    and a ``hint`` that a filter gives every field.
+
     Parameters
     ----------
     reply
@@ -417,14 +425,19 @@ def config(
     dict
         Versions, mode and the chosen fields; ``default`` only where it differs from ``value``.
     """
+    changed_only = not group and not prefix
+    items = reply.get("fields") or {}
     fields: dict[str, Any] = {}
-    for name, item in sorted((reply.get("fields") or {}).items()):
+    for name, item in sorted(items.items()):
         if prefix and not name.startswith(prefix):
             continue
         if group and (groups or {}).get(name) != group:
             continue
+        changed = item.get("default") != item.get("value")
+        if changed_only and not changed:
+            continue
         entry: dict[str, Any] = {"value": item.get("value"), "source": item.get("source")}
-        if item.get("default") != item.get("value"):
+        if changed:
             entry["default"] = item.get("default")
         fields[name] = entry
     body: dict[str, Any] = {
@@ -435,6 +448,8 @@ def config(
         "count": len(fields),
         "fields": fields,
     }
+    if changed_only:
+        body |= {"changed_only": True, "total": len(items), "hint": CONFIG_HINT}
     if group and not fields:
         body["groups"] = sorted(set((groups or {}).values()))
     return body
