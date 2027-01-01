@@ -33,7 +33,9 @@ reading falls from 5 to 4 °C during a run, its lowest frequency steps from abou
    `ramp_dwell_s`; the step has no deadband (a deadband above 1 K would hold every step).
    For `release_max_s` (30 min) it does not go below `outlet − stop_delta_k + margin_k`
    unless the room is warm, and an outlet more than `late_raise_at_k` above the setpoint
-   still raises it as in the window, but not within `ramp_dwell_s` of a release step.
+   still raises it as in the window, but not within `ramp_dwell_s` of a release step
+   unless the outlet already lies more than `stop_delta_k` above the setpoint (the pump
+   would stop). The release also ends once its next step would reach the safety minimum.
    "Warm" is the room above its target by more than one sensor step, and it latches for
    the rest of the release (`floor_warm`), so a room at its target cannot switch the
    guard on and off at every tick. Past `release_max_s` the steps go on without the guard

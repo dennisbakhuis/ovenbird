@@ -468,3 +468,25 @@ def test_the_late_raise_window_survives_a_restart() -> None:
     restored, _ = decode_state(encode_state(windowed, now), Instant(1_000.0, later().wall), 900.0)
     assert restored is not None
     assert restored.floor_window_at == pytest.approx(1_000.0 - 330.0)
+
+
+def test_the_release_state_survives_a_restart() -> None:
+    """The flip, warm latch and last release step are restored and left out while unset."""
+    saved_at = FakeClock(T0)
+    now = saved_at()
+    unset = json.loads(encode_state(state(saved_at), now))["state"]
+    assert not {"floor_flipped", "floor_warm", "floor_step_at"} & unset.keys()
+    released = replace(
+        state(saved_at),
+        floor_window_at=now.monotonic - 2400.0,
+        floor_flipped=True,
+        floor_warm=True,
+        floor_step_at=now.monotonic - 60.0,
+    )
+    later = FakeClock(T0 + 30.0)
+    restored, _ = decode_state(encode_state(released, now), Instant(1_000.0, later().wall), 900.0)
+    assert restored is not None
+    assert restored.floor_window_at == pytest.approx(1_000.0 - 2430.0, abs=1e-3)
+    assert restored.floor_flipped is True
+    assert restored.floor_warm is True
+    assert restored.floor_step_at == pytest.approx(1_000.0 - 90.0, abs=1e-3)

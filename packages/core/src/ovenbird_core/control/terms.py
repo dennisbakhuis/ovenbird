@@ -882,6 +882,7 @@ def cycling_floor(
     room_warm: bool = False,
     paused: bool = False,
     restored: bool = False,
+    lowest: float | None = None,
 ) -> Floor:
     """Return the cycling floor (≥ 0) inside the compressor's minimum-run window.
 
@@ -921,6 +922,9 @@ def cycling_floor(
     restored
         Some inputs come from before a service restart, so nothing is written (the late
         raise's release holds).
+    lowest
+        Lower safety bound at this outside temperature, in °C (the late raise's release
+        ends at it).
     """
     cc = cfg.cycling
     if cc.late:
@@ -940,6 +944,7 @@ def cycling_floor(
             step_at=state.floor_step_at,
             restored=restored,
             undo_s=cfg.stages.ramp_dwell_s,
+            lowest=lowest,
         )
     floor: float | None = None
     cycling = 0.0
@@ -977,6 +982,7 @@ def late_floor(
     step_at: float | None = None,
     restored: bool = False,
     undo_s: float = 0.0,
+    lowest: float | None = None,
 ) -> Floor:
     """Return the late raise's cycling floor: a late raise in the window, then a stepped release.
 
@@ -992,15 +998,17 @@ def late_floor(
     not below ``outlet - stop_delta_k + margin_k``; with the room not warm an outlet more
     than ``late_raise_at_k`` above ``reference`` raises it there as in the window, within
     ``max_raise_k`` of ``base``, but not within ``undo_s`` of the release's last step
-    down. The room is warm once it lies above its target beyond one sensor step during
+    down unless the outlet already meets the pump's stop rule (``stop_delta_k`` above
+    ``reference``). The room is warm once it lies above its target beyond one sensor step during
     the release, and stays so for the rest of it (``latched``), so a room hovering at
     its target cannot flip the guard on and off. Past ``release_max_s`` the release
     goes on in 1 K steps without the outlet guard and without a raise, so its last
     part takes at most the raise's size times ``ramp_dwell_s`` rather than one drop.
     While inputs are restored after a restart (nothing is written) the release holds
     the setpoint. The release ends for good once the floor no longer lifts the
-    calculated value, on a wood-stove episode or its tail or the summer switch, or
-    without a known setpoint; ``release_max_s`` 0 has no release.
+    calculated value or would step below the lower safety bound (``lowest``), on a
+    wood-stove episode or its tail or the summer switch, or without a known setpoint;
+    ``release_max_s`` 0 has no release.
 
     Parameters
     ----------
@@ -1033,6 +1041,9 @@ def late_floor(
         Some inputs come from before a service restart (the release holds).
     undo_s
         Time after a release step before a release raise may undo it, in s.
+    lowest
+        Lower safety bound, in °C (``None``: none); a release that would step below it
+        ends there.
     """
     if window_at is None:
         note = "outside min-run window"
@@ -1059,13 +1070,17 @@ def late_floor(
         floor = min(float(reference), step if guard is None else max(step, guard))
         lift = None if guard is None else min(guard, base + cc.max_raise_k)
         rising = outlet - cc.late_raise_at_k > reference + EPSILON
+        stopping = outlet - cc.stop_delta_k > reference + EPSILON
         if lift is not None and rising and lift > reference + EPSILON:
-            if undo:
+            if undo and not stopping:
                 held = True
             else:
                 floor = lift
     if floor <= raw_sum + EPSILON and not held:
         note = "stepped release ended: the calculated setpoint needs no floor"
+        return Floor(None, 0.0, Term("cycling_floor", 0.0, 0.0, "K", note))
+    if lowest is not None and floor <= lowest + EPSILON and not held:
+        note = "stepped release ended: it reached the safety minimum"
         return Floor(None, 0.0, Term("cycling_floor", 0.0, 0.0, "K", note))
     cycling = max(0.0, floor - raw_sum)
     target = math.ceil(floor - EPSILON)

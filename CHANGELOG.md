@@ -19,7 +19,8 @@ All notable changes to this project are documented here. The format follows
   1 K per `ramp_dwell_s`, without a deadband. For `control_cycling_release_max_s` (30 min)
   it stays above the outlet's stop margin unless the room has been above its target (by
   more than one sensor step) during the release, which latches for the rest of it; a raise
-  in the release does not undo a step within `ramp_dwell_s`. Past that bound the steps go
+  in the release does not undo a step within `ramp_dwell_s` unless the outlet already meets
+  the pump's stop rule. Past that bound the steps go
   on without the margin, so the release never drops more than 1 K at once. Only the run's
   first flip to the cold floor opens a window, and while restart memory supplies the inputs
   the release holds. Notes say what it did, e.g. "late raise: outlet 36 ≥ sp 34 + 1.75 →

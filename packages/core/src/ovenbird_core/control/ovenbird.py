@@ -2051,6 +2051,7 @@ class OvenbirdController:
             room_warm=feedback.e_int < 0.0,
             paused=stove.active or stove.blocked or stove.level_blocked or tick.summer,
             restored=tick.restored,
+            lowest=bounds.low,
         )
         terms.append(floor.term)
         pre_clamp = raw_sum + floor.cycling

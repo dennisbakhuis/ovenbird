@@ -1323,6 +1323,9 @@ def test_a_release_raise_right_after_a_release_step(late_run: RecordedRun) -> No
     hold = mutate(third, _release_tick(late_run, before - 1, "cycling_floor"))
     fine = feed(checker(late_run), [first, second, hold])
     assert fine.counts["cycling_late"] == 0
+    stop = mutate(third, _release_tick(late_run, before, "cycling_floor", outlet=before + 1.5))
+    rule = feed(checker(late_run), [first, second, stop])
+    assert rule.counts["cycling_late"] == 0
 
 
 def test_a_second_flip_window_in_one_run(late_run: RecordedRun) -> None:

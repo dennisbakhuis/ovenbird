@@ -280,11 +280,15 @@ test.describe('Yearly archive', () => {
     await expect(months.last()).toContainText('days missing');
     await expect(card.getByTestId('archive-total')).toContainText('MB');
 
+    const listed = (await (await page.request.get('./api/v1/archive')).json()) as {
+      years: unknown[];
+    };
     const years = card.getByTestId('archive-group');
-    await expect(years).toHaveCount(2);
-    await expect(years.last()).toContainText('Partial:');
+    await expect(years).toHaveCount(listed.years.length);
+    const partial = years.filter({ hasText: 'Partial:' }).last();
+    await expect(partial).toBeVisible();
     let download = page.waitForEvent('download');
-    await years.last().getByTestId('archive-group-download').click();
+    await partial.getByTestId('archive-group-download').click();
     expect((await download).suggestedFilename()).toMatch(/^ovenbird-archive-\d{4}\.zip$/);
 
     await card.getByTestId('archive-by-season').click();

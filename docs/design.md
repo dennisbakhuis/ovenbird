@@ -210,10 +210,11 @@ ramp**, then clamps, rounding with hysteresis, deadband ≥ 1 K and dwell.
   it, so a room hovering at its target cannot switch the guard on and off at every tick.
   With the room not warm an outlet more than `late_raise_at_k` above the setpoint still
   raises it as in the window (a cool room still needs the run at the cold floor), but not
-  within `ramp_dwell_s` of a release step. Past `release_max_s` the steps go on without
+  within `ramp_dwell_s` of a release step unless the outlet already meets the pump's stop
+  rule. Past `release_max_s` the steps go on without
   the guard and without a raise, so the rest takes at most the raise's size times
   `ramp_dwell_s` instead of one drop; the release ends once its next step reaches the
-  calculated setpoint (the last kelvin is the controller's own), or at a wood-stove
+  calculated setpoint (the last kelvin is the controller's own) or the safety minimum, or at a wood-stove
   episode or its tail or the summer switch. While restart memory supplies inputs (the
   service writes nothing) the release holds the setpoint, so the first real write is at
   most one step.

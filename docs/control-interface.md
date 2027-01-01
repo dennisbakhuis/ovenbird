@@ -246,9 +246,10 @@ For `control_cycling_release_max_s` (30 min) it does not go below `outlet − st
 margin_k` unless the room has been above its target, by more than one sensor step, during this
 release (the release then steps without that guard to its end), and an outlet more than the
 margin above the setpoint raises it as in the window, but not within `ramp_dwell_s` of a release
-step. Past that bound the steps go on without the guard and without a raise, so the rest of the
+step unless the outlet already meets the pump's stop rule (`stop_delta_k` above the setpoint).
+Past that bound the steps go on without the guard and without a raise, so the rest of the
 release takes at most the raise's size times `ramp_dwell_s`. It ends once its next step reaches
-the calculated setpoint (the last kelvin is the controller's own, with its dwell and deadband), and
+the calculated setpoint or the safety minimum (the last kelvin is the controller's own, with its dwell and deadband), and
 at a wood-stove episode or its tail or the summer switch; while some inputs come from before a
 restart (nothing is written) it holds the setpoint. No floor in a defrost or DHW run and none for a
 manual setpoint; the safety clamp has the last word. The binding and reason stay `cycling_floor`

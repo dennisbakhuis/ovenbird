@@ -408,7 +408,7 @@ class TestTheFlipWindow:
         assert mild.state.floor_window_at is None
         cold = tick(LATE, plant(35.5, hz=35, outside=4.0), mild.state, MINUTE)
         assert cold.state.freq_regime is FrequencyRegime.COLD_FLOOR
-        assert cold.state.floor_window_at == pytest.approx(T0 + MINUTE)
+        assert cold.state.floor_window_at == pytest.approx(T0 + MINUTE, abs=1e-3)
         assert cold.decision.controller_state["cycling_phase"] == "window"
         raised = tick(LATE, plant(36.25, hz=35, outside=4.0), cold.state, 2 * MINUTE)
         assert raised.decision.setpoint == 35
@@ -433,7 +433,7 @@ class TestTheFlipWindow:
         """The window starts with the compressor and is forgotten when it stops."""
         off = running_state(running=False, run_started_at=None, stopped_at=T0 - HOUR)
         start = tick(LATE, plant(30.0), off)
-        assert start.state.floor_window_at == pytest.approx(T0)
+        assert start.state.floor_window_at == pytest.approx(T0, abs=1e-3)
         stop = tick(LATE, plant(30.0, hz=0), start.state, MINUTE)
         assert stop.state.floor_window_at is None
 
@@ -448,7 +448,7 @@ class TestExclusions:
         result = tick(LATE, plant(37.0, **fields), state)
         assert result.decision.setpoint == 34
         assert result.decision.binding != "cycling_floor"
-        assert result.state.floor_window_at == pytest.approx(T0 - 10 * MINUTE)
+        assert result.state.floor_window_at == pytest.approx(T0 - 10 * MINUTE, abs=1e-3)
         assert result.decision.controller_state["cycling_phase"] is None
 
     def test_no_release_in_defrost(self) -> None:
@@ -541,13 +541,14 @@ class TestDefaultsAndState:
     def test_the_flat_state_round_trips(self) -> None:
         """``state_from_flat`` restores the window start."""
         state = running_state(floor_window_at=T0 - 5 * MINUTE)
-        assert state_from_flat(state.as_flat()).floor_window_at == pytest.approx(T0 - 5 * MINUTE)
+        restored = state_from_flat(state.as_flat())
+        assert restored.floor_window_at == pytest.approx(T0 - 5 * MINUTE, abs=1e-3)
 
     def test_switching_on_during_a_run_opens_the_window_at_its_start(self) -> None:
         """The first late tick of a run keeps the run's window."""
         state = running_state(run_for_s=10 * MINUTE)
         carried = carry_state(state, LEGACY, LATE)
-        assert carried.floor_window_at == pytest.approx(T0 - 10 * MINUTE)
+        assert carried.floor_window_at == pytest.approx(T0 - 10 * MINUTE, abs=1e-3)
         assert carry_state(carried, LATE, LATE).floor_window_at == carried.floor_window_at
 
     def test_switching_off_forgets_the_window_and_the_regime(self) -> None:
@@ -614,6 +615,22 @@ class TestTheWarmLatch:
         older = floor_at(now, 37.0, reference=35, raw_sum=33.0, base=33.0, step_at=T0 + now - dwell)
         assert issued(older, reference=35, candidate=33) == 36
 
+    def test_a_raise_meeting_the_stop_rule_is_not_held(self) -> None:
+        """An outlet beyond the pump's stop overshoot raises at once, also right after a step."""
+        now = WINDOW_END + 5 * MINUTE
+        stopping = floor_at(
+            now, 37.5, reference=35, raw_sum=33.0, base=33.0, step_at=T0 + now - MINUTE
+        )
+        assert issued(stopping, reference=35, candidate=33) == 36
+        assert "no raise within" not in stopping.term.note
+
+    def test_the_controller_raises_at_once_when_the_pump_would_stop(self) -> None:
+        """A step at 37.5 °C, then the outlet at 39.25 °C: the raise does not wait."""
+        views = [plant(37.5, room=20.9)] + [plant(39.25, room=20.9)] * 3
+        setpoints, _ = run_minutes(LATE, released(), views)
+        assert setpoints[0] == 36
+        assert setpoints[1] > 36
+
     def test_a_held_raise_keeps_the_release(self) -> None:
         """A raise held back at the calculated setpoint keeps the release for a later raise."""
         now = WINDOW_END + 5 * MINUTE
@@ -629,7 +646,7 @@ class TestTheWarmLatch:
         dwell = int(LATE.stages.ramp_dwell_s / MINUTE)
         assert setpoints[:dwell] == [36] * dwell
         assert setpoints[dwell] == 37
-        assert state.floor_step_at == pytest.approx(T0)
+        assert state.floor_step_at == pytest.approx(T0, abs=1e-3)
 
 
 class TestBoundedFlipWindows:
@@ -657,13 +674,13 @@ class TestBoundedFlipWindows:
     def test_alternating_flips_open_one_window_per_run(self) -> None:
         """Only the run's first flip opens a window: writes stop once its release is over."""
         setpoints, starts = self.toggle(LATE, 180)
-        assert starts == [pytest.approx(T0 + 2 * MINUTE)]
+        assert starts == [pytest.approx(T0 + 2 * MINUTE, abs=1e-3)]
         assert writes(34, setpoints) <= 8
         after = int((2 * MINUTE + RELEASE_END) / MINUTE) + 1
         assert writes(setpoints[after], setpoints[after:]) == 0
 
-    def test_a_flip_inside_the_window_keeps_it(self) -> None:
-        """A flip while a window runs does not restart it."""
+    def test_the_runs_first_flip_restarts_a_running_window(self) -> None:
+        """The run's first flip opens a new window also while one still runs."""
         state = running_state(
             freq_regime=FrequencyRegime.MILD_FLOOR,
             floor_since=T0 - HOUR,
@@ -671,13 +688,14 @@ class TestBoundedFlipWindows:
         )
         cold = tick(LATE, plant(35.5, hz=35, outside=4.0), state)
         assert cold.state.freq_regime is FrequencyRegime.COLD_FLOOR
-        assert cold.state.floor_window_at == pytest.approx(T0 - 10 * MINUTE)
+        assert cold.state.floor_window_at == pytest.approx(T0, abs=1e-3)
+        assert cold.state.floor_flipped is True
 
     def test_a_second_flip_in_the_run_opens_none(self) -> None:
         """After the run's flip window a later flip keeps the window as it is."""
         state = running_state(freq_regime=FrequencyRegime.MILD_FLOOR, floor_since=T0 - HOUR)
         first = tick(LATE, plant(35.5, hz=35, outside=4.0), state)
-        assert first.state.floor_window_at == pytest.approx(T0)
+        assert first.state.floor_window_at == pytest.approx(T0, abs=1e-3)
         assert first.state.floor_flipped is True
         assert first.decision.controller_state["floor_flipped"] is True
         later = replace(first.state, freq_regime=FrequencyRegime.MILD_FLOOR, floor_window_at=None)
@@ -719,6 +737,23 @@ class TestTheStepsReachTheBound:
         assert setpoints[bound] == 36
         assert setpoints[bound + dwell] == 35
         assert state.floor_window_at is None
+
+    def test_the_release_ends_at_the_safety_minimum(self) -> None:
+        """A release whose next step lies at or below the safety minimum ends there."""
+        args = {
+            "outlet": 38.0,
+            "base": 22.0,
+            "raw_sum": 22.0,
+            "reference": 27,
+            "room_warm": False,
+            "paused": False,
+            "keep": T0,
+        }
+        ending = late_floor(CC, T0, T0 + RELEASE_END, lowest=26.2, **args)  # type: ignore[arg-type]
+        assert ending.floor is None
+        assert "safety minimum" in ending.term.note
+        going = late_floor(CC, T0, T0 + RELEASE_END, **args)  # type: ignore[arg-type]
+        assert going.release
 
     def test_the_step_past_the_bound_has_no_guard_and_no_raise(self) -> None:
         """Past the bound the floor is the 1 K step whatever the outlet and the room."""

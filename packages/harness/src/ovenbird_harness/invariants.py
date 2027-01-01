@@ -957,7 +957,9 @@ class InvariantChecker:
         dwell = self.config.stages.ramp_dwell_s
         forced = record.binding in HARD_LOW or record.binding == "override"
         since = None if down is None else now - down
-        if setpoint > reference and since is not None and since < dwell - EPSILON and not forced:
+        stopping = outlet is not None and outlet - cc.stop_delta_k > reference + EPSILON
+        early = since is not None and since < dwell - EPSILON
+        if setpoint > reference and early and not forced and not stopping:
             self._fail(
                 "cycling_late",
                 row.ts,
