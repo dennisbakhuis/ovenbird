@@ -129,6 +129,7 @@ describe('today from insight/daily', () => {
       heat_kwh: 19.1,
       cop: 3.98,
       compressor_starts: 3,
+      thermostatic_starts: 2,
       run_s: 5400,
       defrosts: 1,
       ...over,

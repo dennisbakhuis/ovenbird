@@ -7929,11 +7929,29 @@
               }
             ]
           },
+          "thermostatic_starts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "to": {
             "type": "string"
           },
           "writes": {
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sent commands that day; None for days before the command journal retention."
           }
         },
         "required": [
@@ -7949,6 +7967,7 @@
           "dhw_electric_kwh",
           "dhw_heat_kwh",
           "compressor_starts",
+          "thermostatic_starts",
           "run_s",
           "defrosts",
           "defrost_s",

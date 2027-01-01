@@ -248,6 +248,157 @@
       "parameters": []
     },
     {
+      "name": "get_config",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return the effective configuration: value, source and default per field.\n\n``source`` is env, file, store, preset or default; ``default`` is left out when it equals the value. Secrets show as set or unset. The full configuration is large: filter by group or name prefix.",
+      "parameters": [
+        {
+          "name": "group",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "Only the fields of this settings group, e.g. control",
+          "default": null
+        },
+        {
+          "name": "prefix",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "Only the fields whose name starts with this text",
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "get_commands",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return the command journal in a time range: what was sent to the pump and its outcome.",
+      "parameters": [
+        {
+          "name": "start",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 start; default 24 h before the end",
+          "default": null
+        },
+        {
+          "name": "end",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 end; default now",
+          "default": null
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "description": "Newest entries to keep (max 200)",
+          "default": 50,
+          "limits": {
+            "minimum": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "get_runs",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return compressor run statistics: runs, short runs, median, longest, shortest off.",
+      "parameters": [
+        {
+          "name": "days",
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "description": "Local days, today last",
+          "default": 7,
+          "limits": {
+            "minimum": 1,
+            "maximum": 90
+          }
+        }
+      ]
+    },
+    {
+      "name": "get_weather",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return the outside temperature now, measured, filtered, forecast and forecast error.",
+      "parameters": [
+        {
+          "name": "back_h",
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "description": "Hours back",
+          "default": 24,
+          "limits": {
+            "minimum": 0,
+            "maximum": 168
+          }
+        },
+        {
+          "name": "ahead_h",
+          "type": "integer",
+          "required": false,
+          "nullable": false,
+          "description": "Hours ahead",
+          "default": 48,
+          "limits": {
+            "minimum": 0,
+            "maximum": 72
+          }
+        }
+      ]
+    },
+    {
+      "name": "get_shadow_divergence",
+      "kind": "read",
+      "read_only": true,
+      "role": "read",
+      "description": "Return how far ovenbird's setpoint differs from the pump's: summary, days, episodes.",
+      "parameters": [
+        {
+          "name": "start",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 start; default 24 h before the end",
+          "default": null
+        },
+        {
+          "name": "end",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "description": "ISO 8601 end; default now",
+          "default": null
+        },
+        {
+          "name": "threshold_k",
+          "type": "number",
+          "required": false,
+          "nullable": true,
+          "description": "Episode threshold in kelvin; default 1.0",
+          "default": null,
+          "limits": {
+            "exclusive_minimum": 0
+          }
+        }
+      ]
+    },
+    {
       "name": "get_access",
       "kind": "read",
       "read_only": true,

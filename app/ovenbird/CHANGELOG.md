@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: the daily insight separates the compressor starts after a defrost from the others (Energy, wear), and the MCP server has read tools for the configuration, the command journal, run statistics, weather and shadow divergence.
+- Fixed: the daily insight no longer fails for a period longer than the command journal is kept.
+
 ## 0.12.0 - 2026-12-30
 
 - New, off by default: a room trend term. Underfloor heating answers hours late, so the room correction can also look at how fast the room warms or cools.

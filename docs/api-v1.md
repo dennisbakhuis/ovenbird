@@ -2015,7 +2015,7 @@ time on the dev stack).
            "to": "2026-01-14T23:00:00Z", "hours": 24.0, "partial": false,
            "coverage": 0.98, "electric_kwh": 9.6, "heat_kwh": 39.2, "cop": 4.08,
            "dhw_electric_kwh": null, "dhw_heat_kwh": null,
-           "compressor_starts": 4, "run_s": 51000, "defrosts": 3, "defrost_s": 1260,
+           "compressor_starts": 4, "thermostatic_starts": 2, "run_s": 51000, "defrosts": 3, "defrost_s": 1260,
            "dhw_runs": 0, "dhw_s": 0, "outside_mean_c": 3.1, "outside_min_c": 0.4,
            "room_mean_c": 21.4, "room_min_c": 20.9, "comfort_c": 21.5,
            "below_comfort_kh": 2.1, "setpoint_mean_c": 31.7, "setpoint_changes": 21,
@@ -2036,6 +2036,13 @@ its source signal has no data that day.
   `DHW_Power_*` (null when the pump does not report them).
 - `compressor_starts`: `Compressor_Freq` rising to at least 1 Hz (also across a data
   gap when it was off before and runs after); `run_s`: seconds at or above 1 Hz.
+  `thermostatic_starts`: the starts that do not follow a defrost. Every defrost begins
+  with a compressor pause of 30 to 60 s that counts in `compressor_starts`; a start whose
+  minute has `Defrosting_State` on, or follows a minute with it on by at most 5 min, is a
+  defrost restart and left out here. Computed from the same 1 min rollups (no stored
+  column: the `daily` table keeps only `compressor_starts`); null when the compressor or
+  the defrost signal has no data that day. The real-start count is therefore a lower bound
+  of the thermostat-driven starts, as a start within 5 min after a defrost is not counted.
   `defrosts`/`defrost_s` from `Defrosting_State`, `dhw_runs`/`dhw_s` from
   `ThreeWay_Valve_State`. Transitions are seen at 1 min resolution.
 - `outside_mean_c`/`outside_min_c`: `Outside_Temp` (time-weighted mean, lowest value).

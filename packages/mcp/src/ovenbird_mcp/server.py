@@ -15,7 +15,7 @@ from pydantic import Field
 from ovenbird_mcp import shape
 from ovenbird_mcp.api import OvenbirdApi
 from ovenbird_mcp.config import ConfigError, Settings
-from ovenbird_mcp.shape import MAX_DECISIONS
+from ovenbird_mcp.shape import MAX_COMMANDS, MAX_DECISIONS
 
 ACTION_TOOLS: Final = frozenset(
     {
@@ -79,7 +79,15 @@ def build_server(
 
 
 def register_read_tools(server: MCPServer, api: OvenbirdApi) -> None:
-    """Register the tools that only read."""
+    """Register the tools that only read.
+
+    Parameters
+    ----------
+    server
+        Server to add the tools to.
+    api
+        Client of the ovenbird API the tools read from.
+    """
 
     @server.tool(annotations=READ_ONLY)
     async def get_status() -> dict[str, Any]:
@@ -195,6 +203,85 @@ def register_read_tools(server: MCPServer, api: OvenbirdApi) -> None:
             api.get("control/boost"), api.get("control/away"), api.get("control/features")
         )
         return shape.boost_away_features(boost, away, features)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_config(
+        group: Annotated[
+            str | None, Field(description="Only the fields of this settings group, e.g. control")
+        ] = None,
+        prefix: Annotated[
+            str | None, Field(description="Only the fields whose name starts with this text")
+        ] = None,
+    ) -> dict[str, Any]:
+        """Return the effective configuration: value, source and default per field.
+
+        ``source`` is env, file, store, preset or default; ``default`` is left out when it
+        equals the value. Secrets show as set or unset. The full configuration is large:
+        filter by group or name prefix.
+
+        Parameters
+        ----------
+        group
+            Settings group to keep.
+        prefix
+            Field-name prefix to keep.
+        """
+        if group:
+            reply, schema = await asyncio.gather(api.get("config"), api.get("config/schema"))
+            groups = {name: item.get("group") for name, item in schema.get("fields", {}).items()}
+            return shape.config(reply, groups, group=group, prefix=prefix)
+        return shape.config(await api.get("config"), prefix=prefix)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_commands(
+        start: Start = None,
+        end: End = None,
+        limit: Annotated[int, Field(ge=1, description="Newest entries to keep (max 200)")] = 50,
+    ) -> dict[str, Any]:
+        """Return the command journal in a time range: what was sent to the pump and its outcome."""
+        reply = await api.get(
+            "commands", **{"from": start, "to": end, "limit": min(limit, MAX_COMMANDS)}
+        )
+        return shape.commands(reply)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_runs(
+        days: Annotated[int, Field(ge=1, le=90, description="Local days, today last")] = 7,
+    ) -> dict[str, Any]:
+        """Return compressor run statistics: runs, short runs, median, longest, shortest off."""
+        return shape.runs(await api.get("insight/runs", days=days))
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_weather(
+        back_h: Annotated[int, Field(ge=0, le=168, description="Hours back")] = 24,
+        ahead_h: Annotated[int, Field(ge=0, le=72, description="Hours ahead")] = 48,
+    ) -> dict[str, Any]:
+        """Return the outside temperature now, measured, filtered, forecast and forecast error."""
+        return shape.weather(await api.get("weather", back_h=back_h, ahead_h=ahead_h))
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_shadow_divergence(
+        start: Start = None,
+        end: End = None,
+        threshold_k: Annotated[
+            float | None, Field(gt=0, description="Episode threshold in kelvin; default 1.0")
+        ] = None,
+    ) -> dict[str, Any]:
+        """Return how far ovenbird's setpoint differs from the pump's: summary, days, episodes.
+
+        Parameters
+        ----------
+        start
+            ISO 8601 start.
+        end
+            ISO 8601 end.
+        threshold_k
+            Difference in kelvin from which a minute counts as diverging.
+        """
+        reply = await api.get(
+            "shadow/divergence", threshold_k=threshold_k, **{"from": start, "to": end}
+        )
+        return shape.shadow_divergence(reply)
 
     @server.tool(annotations=READ_ONLY)
     async def get_access() -> dict[str, Any]:

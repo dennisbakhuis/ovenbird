@@ -51,6 +51,7 @@ DAY_KEYS = {
     "dhw_electric_kwh",
     "dhw_heat_kwh",
     "compressor_starts",
+    "thermostatic_starts",
     "run_s",
     "defrosts",
     "defrost_s",
@@ -339,6 +340,40 @@ def test_writes_are_null_before_the_journal_retention(db_path: Path) -> None:
     assert [day["writes"] for day in body["days"]] == [None, None, 0]
 
 
+def restart_pattern(ts: float) -> dict[str, tuple[float, SampleKind]]:
+    """Return a compressor and defrost pattern with one of each kind of start, by minute of day."""
+    minute = int((ts - utc(2026, 1, 14).timestamp()) // TICK)
+    running = any(
+        first <= minute < last for first, last in ((60, 120), (121, 190), (192, 250), (300, 360))
+    )
+    defrost = any(first <= minute < last for first, last in ((120, 125), (187, 190), (230, 233)))
+    return {
+        COMPRESSOR: (40.0 if running else 0.0, SampleKind.NUMBER),
+        DEFROST: (1.0 if defrost else 0.0, SampleKind.ENUM),
+    }
+
+
+def test_thermostatic_starts_leave_out_restarts_after_a_defrost(db_path: Path) -> None:
+    """A defrost pause and a restart 3 min after a defrost are not thermostatic; others are."""
+    write_history(db_path, utc(2026, 1, 14), utc(2026, 1, 15), restart_pattern)
+    day = daily_payload(db_path, now=utc(2026, 1, 15), days=2, timezone="UTC")["days"][0]
+    assert day["compressor_starts"] == 4
+    assert day["thermostatic_starts"] == 2
+
+
+def test_thermostatic_starts_are_null_without_defrost_data(db_path: Path) -> None:
+    """Without defrost data the split is unknown, while the plain start count remains."""
+
+    def compressor_only(ts: float) -> dict[str, tuple[float, SampleKind]]:
+        """Return the compressor of the restart pattern alone."""
+        return {COMPRESSOR: restart_pattern(ts)[COMPRESSOR]}
+
+    write_history(db_path, utc(2026, 1, 14), utc(2026, 1, 15), compressor_only)
+    day = daily_payload(db_path, now=utc(2026, 1, 15), days=2, timezone="UTC")["days"][0]
+    assert day["compressor_starts"] == 4
+    assert day["thermostatic_starts"] is None
+
+
 @pytest.fixture
 def insight_settings(make_settings: Callable[..., Settings]) -> Settings:
     """Return settings with the Amsterdam time zone, a room signal and a comfort target."""
@@ -385,6 +420,22 @@ def test_endpoint_uses_the_service_clock_and_time_zone(
     assert len(month) == 30
     assert month[0]["electric_kwh"] is None
     assert month[-7:] == days
+
+
+def test_endpoint_answers_days_past_the_journal_retention(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """Days reaching past a short command journal retention answer 200 with null writes."""
+    settings = make_settings(control_timezone=AMSTERDAM, history_decision_days=7)
+    clock = FakeClock(local(AMSTERDAM, 2026, 1, 15, 9).timestamp())
+    write_history(settings.history_path, local(AMSTERDAM, 2026, 1, 8), clock().wall, plant)
+    with TestClient(create_app(Runtime(clock=clock), settings)) as client:
+        response = client.get("/api/v1/insight/daily", params={"days": 40})
+    assert response.status_code == 200
+    days = response.json()["days"]
+    assert len(days) == 40
+    assert days[0]["writes"] is None
+    assert days[-1]["writes"] is not None
 
 
 @pytest.mark.parametrize("days", ["0", "91", "seven"])

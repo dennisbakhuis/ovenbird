@@ -153,6 +153,7 @@ export interface EnergySummary {
   hotWaterKwh: number | null;
   hotWaterShare: number | null;
   starts: number | null;
+  thermostaticStarts: number | null;
   runH: number | null;
   defrosts: number | null;
   defrostH: number | null;
@@ -179,6 +180,7 @@ export function energySummary(days: InsightDay[]): EnergySummary {
     hotWaterKwh: hotWater,
     hotWaterShare: hotWater !== null && both > 0 ? hotWater / both : null,
     starts: base.starts,
+    thermostaticStarts: sumKnown(days.map((d) => d.thermostatic_starts)),
     runH: base.runH,
     defrosts: base.defrosts,
     defrostH: defrostS === null ? null : defrostS / 3600,

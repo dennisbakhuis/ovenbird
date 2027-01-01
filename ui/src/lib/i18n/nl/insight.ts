@@ -21,6 +21,9 @@ export const insight: Record<keyof typeof en, string> = {
   insightHeat: 'Geleverde warmte',
   insightCop: 'COP',
   insightStarts: 'Compressorstarts',
+  insightStartsThermostatic: 'Starts zonder ontdooiing',
+  insightStartsWhy:
+    'Elke ontdooiing begint met een korte compressorpauze, die als start telt. Starts zonder ontdooiing zijn de starts waar de kamerthermostaat om vroeg: een start waarvan de pauze niet binnen 5 minuten na een ontdooiing viel. De rest zijn herstarts na een ontdooiing.',
   insightRun: 'Looptijd',
   insightRunUnit: 'u',
   insightShowAll: 'Toon alle ({n})',

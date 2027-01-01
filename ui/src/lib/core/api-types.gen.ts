@@ -3197,8 +3197,10 @@ export interface components {
       run_s: number | null;
       setpoint_changes: number | null;
       setpoint_mean_c: number | null;
+      thermostatic_starts: number | null;
       to: string;
-      writes: number;
+      /** @description Sent commands that day; None for days before the command journal retention. */
+      writes: number | null;
     };
     /** @description One month, year or heating season: energy, COP, degree days, grid and solar. */
     InsightPeriod: {

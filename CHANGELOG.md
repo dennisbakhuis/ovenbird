@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `insight/daily` has `thermostatic_starts`: the compressor starts that do not follow a
+  defrost (a start in a minute with `Defrosting_State` on, or within 5 minutes after one, is a
+  defrost restart). `compressor_starts` is unchanged. Computed from the 1 min rollups, `null`
+  without defrost data; the `daily` table is unchanged. The Energy tab shows it under wear, and
+  `get_energy_daily` carries it.
+- MCP read tools `get_config` (effective value, source and default; filter by group or
+  prefix), `get_commands`, `get_runs`, `get_weather` and `get_shadow_divergence`.
+
+### Fixed
+
+- `GET api/v1/insight/daily?days=31..90` answered `500` when the window reached past the
+  command journal retention: `writes` is `null` there and the reply model required an integer.
+
 ## [0.12.0] - 2026-12-30
 
 ### Added

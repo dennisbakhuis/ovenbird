@@ -9,14 +9,20 @@ from canned import (
     ALARMS,
     AWAY,
     BOOST,
+    COMMANDS,
+    CONFIG,
+    CONFIG_SCHEMA,
     DAILY,
+    DIVERGENCE,
     FEATURES,
     HOUSE_CURVE,
     LATEST,
     ME,
     PERIODS,
+    RUNS,
     SCHEDULE,
     SNAPSHOT,
+    WEATHER,
     decisions,
     history,
 )
@@ -37,6 +43,11 @@ EXPECTED_READ_TOOLS = {
     "get_boost_away_features",
     "get_house_curve",
     "get_access",
+    "get_config",
+    "get_commands",
+    "get_runs",
+    "get_weather",
+    "get_shadow_divergence",
 }
 
 
@@ -457,3 +468,114 @@ async def test_house_curve_keeps_parameters_and_drops_the_daily_points() -> None
     assert "loss" not in data
     assert "floor" not in data
     assert data["backtest"][0]["error_k"] == 0.1
+
+
+async def test_energy_daily_carries_the_starts_without_defrost() -> None:
+    """Each day names the starts that do not follow a defrost next to all starts."""
+    api = FakeApi({"GET insight/daily": (200, DAILY)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_energy_daily", {"days": 2}))
+    assert data["days"][0]["compressor_starts"] == 4
+    assert data["days"][0]["thermostatic_starts"] == 2
+    assert data["days"][1]["thermostatic_starts"] is None
+
+
+async def test_config_keeps_value_source_and_default_and_filters_by_prefix() -> None:
+    """The configuration drops stored and locked, hides a default equal to the value."""
+    api = FakeApi({"GET config": (200, CONFIG)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_config", {"prefix": "control_"}))
+    assert data["version"] == 12
+    assert data["applied_version"] == 11
+    assert data["count"] == 2
+    assert data["fields"] == {
+        "control_comfort_c": {"value": 21.5, "source": "store", "default": 21.0},
+        "control_dwell_s": {"value": 300, "source": "default"},
+    }
+    assert [r.url.path for r in api.requests] == ["/api/v1/config"]
+
+
+async def test_config_filters_by_group_through_the_schema() -> None:
+    """A group filter reads the schema for the group of each field."""
+    api = FakeApi({"GET config": (200, CONFIG), "GET config/schema": (200, CONFIG_SCHEMA)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_config", {"group": "history"}))
+        unknown = payload(await client.call_tool("get_config", {"group": "nope"}))
+    assert list(data["fields"]) == ["history_1m_days"]
+    assert unknown["count"] == 0
+    assert unknown["groups"] == ["control", "history", "mqtt"]
+    paths = {r.url.path for r in api.requests}
+    assert paths == {"/api/v1/config", "/api/v1/config/schema"}
+    assert "/api/v1/config/export" not in paths
+
+
+async def test_config_shows_secrets_only_as_set() -> None:
+    """A secret field reaches the assistant as the word set, never a value."""
+    api = FakeApi({"GET config": (200, CONFIG)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_config", {"prefix": "mqtt_"}))
+    assert data["fields"]["mqtt_password"]["value"] == "set"
+
+
+async def test_commands_drop_topic_and_payload_and_cap_the_count() -> None:
+    """The journal keeps the newest 200, without topic and payload, with a capped detail."""
+    api = FakeApi({"GET commands": (200, COMMANDS)})
+    async with connected(api) as client:
+        data = payload(
+            await client.call_tool("get_commands", {"start": "2026-01-14T00:00:00Z", "limit": 999})
+        )
+    assert data["count"] == 200
+    assert set(data["commands"][0]) == {"at", "kind", "value", "status", "attempt", "detail"}
+    assert len(data["commands"][0]["detail"]) <= 200
+    assert query(api)["limit"] == ["200"]
+    assert query(api)["from"] == ["2026-01-14T00:00:00Z"]
+
+
+async def test_runs_drop_the_histograms() -> None:
+    """Run statistics keep the counts and lengths of the total and each day."""
+    api = FakeApi({"GET insight/runs": (200, RUNS)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_runs", {"days": 14}))
+    assert query(api)["days"] == ["14"]
+    assert data["total"]["short_runs"] == 6
+    assert "histogram" not in data["total"]
+    assert data["days"][0]["median_min"] == 48.0
+    assert "histogram" not in data["days"][0]
+
+
+async def test_weather_thins_series_and_drops_the_past_forecast() -> None:
+    """The weather keeps now and the error, thins long series and leaves the past forecast."""
+    api = FakeApi({"GET weather": (200, WEATHER)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_weather", {"back_h": 48, "ahead_h": 12}))
+    assert query(api)["back_h"] == ["48"]
+    assert query(api)["ahead_h"] == ["12"]
+    assert data["now"]["forecast_c"] == 1.4
+    assert len(data["measured"]["points"]) == 200
+    assert data["measured"]["downsampled_from"] == 500
+    assert "forecast_past" not in data
+
+
+async def test_weather_off_gives_the_short_answer() -> None:
+    """A disabled forecast returns the service's reason only."""
+    off = {"enabled": False, "provider": "open-meteo", "reason": "weather_enabled is off"}
+    api = FakeApi({"GET weather": (200, off)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_weather", {}))
+    assert data["enabled"] is False
+    assert data["reason"] == "weather_enabled is off"
+    assert "measured" not in data
+
+
+async def test_divergence_keeps_summary_days_and_newest_episodes() -> None:
+    """The divergence drops the per-minute series and keeps the newest 20 episodes."""
+    api = FakeApi({"GET shadow/divergence": (200, DIVERGENCE)})
+    async with connected(api) as client:
+        data = payload(await client.call_tool("get_shadow_divergence", {"threshold_k": 2.0}))
+    assert query(api)["threshold_k"] == ["2.0"]
+    assert data["summary"]["mean_abs_k"] == 0.41
+    assert data["days"][0]["date"] == "2026-01-13"
+    assert data["episodes_total"] == 30
+    assert len(data["episodes"]) == 20
+    assert {item["explained"] for item in data["episodes"]} == {True, False}
+    assert "series" not in data
